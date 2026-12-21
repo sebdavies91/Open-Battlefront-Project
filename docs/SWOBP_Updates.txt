@@ -9,6 +9,7 @@ DOCUMENT INFORMATION
 Project: SW Open Battlefront Project
 Document: Updates
 File Name: SWOBP_Updates.txt
+Author: Mandalore1st & OJP Team
 
 ============================================================================================================================================
 GENERAL DESCRIPTION
@@ -67,7 +68,7 @@ B) DOCUMENTATION, README AND RELEASE STRUCTURE
 
 18) Preserved the full old OJPEU update history for continuity rather than deleting it.
 
-19) Started a new SWOBP update numbering system beginning with Update 1 on 28/07/2026.
+19) Started a new SWOBP update numbering system beginning with the previous update on 28/07/2026.
 
 20) Updated the intended readme naming to SWOBP_Standard_Readme and SWOBP_Expanded_Readme.
 
@@ -797,6 +798,768 @@ R) STABILITY, CRASH PREVENTION AND POLISH
 
 
 Overall, Update 1 28/07/2026 transforms the project from the old SW OJP Enhanced Universe identity into SW Open Battlefront Project while also adding major gameplay, HUD, bot, force, weapon, vehicle, menu, documentation and stability changes.
+
+
+
+
+
+
+Update 2 22/12/2026 (Native 64-Bit Engine, Singleplayer and Cooperative Campaigns, Large Battles, Armies and Extensive Gameplay and Content Upgrade)
+
+All the changes below belong to the same SW Open Battlefront Project. The date is provisional until the public release is finalised. The subsections are only area classifications so the update remains readable. Unless specifically labelled Standard or Expanded, the changes are shared by both editions.
+
+A) NATIVE 64-BIT ENGINE, GAME LIMITS AND LARGE BATTLES
+------------------------------------------------------
+
+1) Transitioned from the previous 32-bit OpenJK-based executable and module distribution to a complete native Open Battlefront Project engine and 64-bit runtime.
+
+2) Added the new openbattlefrontproject.exe client executable and openbattlefrontprojectded.exe dedicated-server executable.
+
+3) Replaced the old 32-bit game, cgame and UI module distribution with standalone 64-bit jampgamex86_64.dll, cgamex86_64.dll and uix86_64.dll modules.
+
+4) Updated both the vanilla-style and Rend2 renderers to native 64-bit builds.
+
+5) Integrated the engine, client, server, renderers, sound, ICARUS and active gameplay modules into the same source and build structure.
+
+6) Increased the maximum number of client slots from 32 to 128, allowing much larger multiplayer and Solo bot battles.
+
+7) Increased the game entity limit from 1024 to 8192.
+
+8) Extended the battlefield capacity to support a target configuration of 128 player/bot slots and 384 SquadTeam NPCs, for up to 512 combatants. A human player occupies one of the 128 client slots.
+
+9) Increased the model index limit from 512 to 4096.
+
+10) Increased the sound index limit from 256 to 2048.
+
+11) Increased the effect index limit from 64 to 2048.
+
+12) Increased the maximum number of configstrings from 1700 to 10240.
+
+13) Increased the game-state character capacity from 65536 to 1048576.
+
+14) Increased the maximum network message length from 49152 to 4194304 bytes.
+
+15) Increased the reliable command ring from 128 to 1024 commands.
+
+16) Increased the received server command history to 32768 entries.
+
+17) Extended client masks, client references, entity identifiers, model/sound/effect indices and equipment/variant flags to work with the increased limits.
+
+18) Expanded snapshot entity capacity to 8192 entries, with separate workload budgets for local and remote clients.
+
+19) Improved the prioritisation of combatants, projectiles and important gameplay state in large snapshots so cosmetic activity is less likely to displace important information.
+
+20) Improved packet serialization, delta processing and reliable command handling for large battles.
+
+21) Reworked entity allocation and cleanup to better preserve live projectiles, deployable items, sabers, trackers and other active entities while freeing expired or disconnected-owner entities.
+
+22) Increased the global vehicle definition limit from 64 to 256 and the global vehicle weapon definition limit from 64 to 512.
+
+23) Increased local effect templates to 4096 and active effect primitives to 32768.
+
+24) Increased client local entities to 32768 and decal/mark capacity to 4096.
+
+25) Increased renderer reference entities, models, skins and images to 32768 each.
+
+26) Increased Ghoul2 instance and shader capacities to 16384, and draw surface/poly vertex capacity to 262144.
+
+27) Increased dynamic-light capacity to 512, sound channels to 512 and looped sound submissions to 2048.
+
+28) Changed the default client capacity and server configuration to 128 slots, with a 40 Hz configured server frame rate.
+
+29) Added shared engine/module limit definitions and matching native compatibility checks to prevent mismatched modules from being loaded.
+
+30) Added more detailed native module loading and ABI mismatch diagnostics.
+
+31) The previous 32-bit engine and native module PK3 should not be mixed with the new 64-bit engine and modules.
+
+
+B) SINGLEPLAYER, COOPERATIVE AND CAMPAIGN GAMEPLAY
+--------------------------------------------------
+
+32) Separated Singleplayer and Cooperative into two independent game modes instead of using the former multiplayer-style singleplayer implementation for both.
+
+33) Added a dedicated Singleplayer option through Play -> Singleplayer -> New Game.
+
+34) Kept Cooperative as a multiplayer game mode selectable through Solo and Create Game, with multiplayer bots and team rules.
+
+35) Reorganised the game-mode identifiers so Singleplayer is 0, FFA 1, Holocron 2, Jedi Master 3, Duel 4, Power Duel 5, Cooperative 6, Team FFA 7, Siege 8, CTF 9 and CTY 10.
+
+36) Made Singleplayer a one-human campaign mode with authored NPCs, individual progression and scoreboard support rather than multiplayer teams and bots.
+
+37) Removed multiplayer team/faction selection, team orders, voting and voice-menu requirements from the Singleplayer flow.
+
+38) Allowed Singleplayer players to configure their character, skills, weapons, items and sabers before joining the mission.
+
+39) Prevented authored mission introductions from starting before the player has finished joining.
+
+40) Preserved the selected character profile and equipment when campaign scripts modify the player or other actors.
+
+41) Improved preservation of both sabers and skill ranks during map transitions and scripted transformations.
+
+42) Separated the campaign allegiance of NPCs from Singleplayer internal team state, retaining selected faction/team behaviour in Cooperative.
+
+43) Disabled ordinary multiplayer frag, capture, duel and time limits in Singleplayer while retaining authored mission deadlines and failure conditions.
+
+44) Updated campaign objective, key, button, panel, arrival, trial and transition handling.
+
+45) Improved scripted map props, weather/cloud effects, beam endpoints, rail sequences, hazards and interactive mission triggers.
+
+46) Added linear story continuation through the campaign map order, with Continue the Story and mission selection support.
+
+47) Added clearer mission completion and mission failure behaviour, including different options for checkpoint continuation and mission restart.
+
+48) Preserved campaign actors and progression when a player respawns in Cooperative rather than resetting the whole map.
+
+49) Improved scripted droid remote-control movement, aiming, camera visibility and ownership.
+
+50) Improved campaign missions and actor interactions in Nar Shaddaa, Korriban, the Academy, Artus, Blenjeel, Nar Kreeta, Tanaab and the T3 mission sequence.
+
+51) Improved Boba Fett's scripted pursuit and other authored actor behaviours during campaign missions.
+
+52) Updated the campaign arena definitions of all 54 Cooperative missions to support both Singleplayer and Cooperative.
+
+53) Retained the 110 compiled maps in each supplied map package and the original compiled mission scripts, with campaign changes principally implemented in the native game and engine.
+
+
+C) CAMPAIGN SAVES, CHECKPOINTS AND CINEMATICS
+---------------------------------------------
+
+54) Added native Singleplayer save and load functionality to preserve actual mission state rather than only the character profile or a checkpoint position.
+
+55) Added six manual save slots, a quicksave slot and an automatic checkpoint slot.
+
+56) Added save and load options to the new campaign menus, including save deletion confirmation.
+
+57) Saved the player profile, skills, equipment, NPCs, vehicles, entity relationships, objectives, keys, mission progression, script state, timers, area portals and relevant world state.
+
+58) Added save handling at safe frame boundaries and automatic checkpoints after the player has joined and at authored checkpoint triggers.
+
+59) Deferred/coalesced checkpoint requests during cinematics and refreshed checkpoints after completed or skipped cinematics where appropriate.
+
+60) Made loading a checkpoint preserve recorded actors, skills and mission progression.
+
+61) Made restarting the mission restore a fresh mission state rather than reusing the latest checkpoint.
+
+62) Prevented completed opening cinematics from playing again when the recorded checkpoint already contains their completed state.
+
+63) Added map, architecture, build, save-format and checksum validation to reject incompatible or damaged saves.
+
+64) Replaced raw process pointer restoration with symbolic function and reference identification and added safer temporary/backup save handling.
+
+65) Added native scripted camera movement, pans, zoom, roll, shake, fades, target tracking and camera-follow behaviour.
+
+66) Improved camera target lifetime and synchronisation between the game, client and engine.
+
+67) Added safer native ROFF animation playback for versions 1 and 2, animation notes, actor effects and sound, and task completion.
+
+68) Improved ICARUS scripted movement, animation, dialogue/voice waits, variables, captions, keys and mission status handling.
+
+69) Added bounds checking for compiled IBI blocks and handling for invalid animation/ROFF waits.
+
+70) Enabled RoQ video playback by default and improved playback, skip, completion and failure handling.
+
+71) Improved pause/resume of campaign world and script time during video playback without blocking real-time or network recovery.
+
+72) Improved Jedi Outcast cinematic animation mapping and camera collision behaviour.
+
+73) Native SWOBP Singleplayer saves are not direct conversions of the original Jedi Outcast or Jedi Academy save files. Cooperative does not use native Singleplayer persistence.
+
+
+D) BOTS, ARMIES, FACTIONS AND SQUADTEAMS
+----------------------------------------
+
+74) Increased the Standard bot roster from 106 to 402 selectable bot profiles.
+
+75) Increased the Expanded bot roster from 729 to 1752 bot profiles, with the old duplicate profile removed and the new names unique.
+
+76) Expanded the Standard model/skin selection from 55 to 190 distinct model/skin paths.
+
+77) Expanded the Expanded model/skin selection from 519 to 1445 distinct model/skin paths.
+
+78) Expanded the Standard roster from three broad faction groups to twelve factions and reorganised the Expanded roster across the same twelve existing factions.
+
+79) The twelve factions are the Old Republic, Sith Empire, Mandalorians, Republic, Confederacy, Bounty Hunters, Rebellion, Empire, Pirates, Resistance, First Order and Civilians.
+
+80) Preserved the nineteen bot classes while expanding their available model/skin and faction combinations.
+
+81) Increased the Standard bot personality library from 174 to 711 JKB files.
+
+82) Increased the Expanded bot personality library from 585 to 711 JKB files.
+
+83) Made the 711 bot personality files identical between the two editions so the same bot personalities can be used with their respective skin and roster selections.
+
+84) Corrected missing Standard personality references and the duplicated/malformed Expanded Deviant Aerial bot entry.
+
+85) Updated and rebalanced many bot names, classes, faction assignments, skin selections and personality references.
+
+86) Added a new Armies selector to both the Solo and Create Game menus.
+
+87) Added sixty selectable army presets to each edition with twelve matchups and five army sizes.
+
+88) Added 10v10, 20v20, 30v30, 40v40 and 50v50 presets for each matchup, with edition-appropriate skins and classes.
+
+89) Added Old Republic vs Sith Empire, Mandalorians vs Sith Empire and Old Republic vs Mandalorians army matchups.
+
+90) Added Republic vs Confederacy, Bounty Hunters vs Confederacy and Republic vs Bounty Hunters army matchups.
+
+91) Added Rebellion vs Empire, Pirates vs Empire and Rebellion vs Pirates army matchups.
+
+92) Added Resistance vs First Order, Civilians vs First Order and Resistance vs Civilians army matchups.
+
+93) Made the army loader populate odd and even slots for opposing blue and red teams automatically while preserving faction colours in bot names.
+
+94) Added support for custom editable army files and an editable army catalogue, with up to 512 catalogue entries and 128 roster lines.
+
+95) Allowed human/empty slots, manual bot selection and custom roster adjustments in addition to the predefined armies.
+
+96) Added safer validation of malformed army files, missing personalities and unknown bot names, with preservation of the previous roster if a new selection is invalid.
+
+97) Improved army selection cycling, None/clear behaviour, slot balancing and the restoration of manual selections.
+
+98) Made faction colours independent from blue/red team assignment in the roster display; human slots use team colour and slot numbers use neutral colours.
+
+99) Improved roster name fitting so long character/class names retain their faction colour and fit the interface.
+
+100) Increased the number of SquadTeam NPC definitions from 9 to 36.
+
+101) Added three SquadTeam variants for each of the twelve factions, with distinct model, weapon, skill and melee/Force-user choices according to the faction.
+
+102) Separated the former generic mercenary SquadTeam into more specific faction selections, including Bounty Hunters, Pirates, Resistance, First Order and Civilians.
+
+103) Improved the application of custom Force/skill profiles for both bots and NPCs.
+
+104) Made bot profiles preserve explicit zero and nonzero skill levels, legal prerequisites and appropriate equipment when joining, changing maps or respawning.
+
+105) Improved NPC definition parsing of individual skills, starting Force, fuel, battery and explicit WP_NONE selections.
+
+106) Improved the handling of Siege class loadouts before spawning, including appropriate jetpack and item eligibility.
+
+
+E) BOT AND NPC AI, NAVIGATION AND ELEVATORS
+-------------------------------------------
+
+107) Improved bot and NPC perception, waypoint queries, collision traces, opponent selection and combat decision-making in large battles.
+
+108) Improved target diversity so large groups of bots are less likely to all attack the same opponent.
+
+109) Refined tactical support and objective priorities in CTF, CTY, Team FFA, Holocron, Jedi Master and Siege.
+
+110) Improved cooperation between bots and owned SquadTeam NPCs.
+
+111) Improved weapon variant, Force power and equipment decisions based on the actual bot and NPC skill profiles.
+
+112) Improved bot use of skill-gated explosives and backpack rockets.
+
+113) Reworked ordinary vehicle target selection so bots and SquadTeam NPCs target hostile occupied vehicles instead of attacking empty vehicles, while respecting authored scripted targets.
+
+114) Added shared crowd movement and passage arbitration for bots and owned SquadTeam infantry.
+
+115) Improved handling of head-on traffic, narrow corridors, blocked doorways and competing groups entering or leaving a passage.
+
+116) Improved stairs, bridges, cliff/ledge checks and actual grounded hull support.
+
+117) Improved waypoint retention, route reacquisition and navigation after respawning or changing routes.
+
+118) Added progress tracking, anti-oscillation behaviour and timed route detours that preserve the original goal where possible.
+
+119) Added a 5-second physical stall recovery check for ordinary bots and owned SquadTeam NPCs.
+
+120) Made the recovery system assess actual movement rather than only changes in waypoints, and attempt short collision-checked grounded alternative paths.
+
+121) Kept scripted movements, lifts, ladders, pain states, special movements and unsafe ground conditions protected from inappropriate recovery commands.
+
+122) Improved the distinction between genuinely blocked actors and deliberately idle actors, holding positions or waiting during combat.
+
+123) Added a common elevator controller for bot and owned SquadTeam navigation across small, large, thin and tall lifts, moving platforms and appropriate vertical doors.
+
+124) Added elevator calling, safe queuing, boarding, positioning, riding, exiting and route-abandonment phases.
+
+125) Improved the detection of inner and outer elevator shaft boundaries.
+
+126) Prevented unsupported approaches to absent elevator cars by checking the actual platform and hull support.
+
+127) Improved use of physical trigger contact and lift-facing/activation requirements.
+
+128) Separated boarding and lift-movement timing to reduce premature departure or repeated contact cancelling lift movement.
+
+129) Improved boarding and exit corridors, intermediate supported positions and exit priority on crowded lifts.
+
+130) Improved recovery from non-departing or stalled lifts by checking vertical progress and replanning when a supported exit is available.
+
+131) Improved upward and downward mover crushing behaviour when an entity is trapped between solid surfaces.
+
+132) Preserved jetpack and grapple mobility recovery separately from ordinary ground-navigation support checks.
+
+133) Improved regeneration of appropriate movement intent in blocked combat situations without teleporting actors through solid walls.
+
+134) Improved the loading of Jedi Outcast botroutes in the native Jedi Academy-based engine.
+
+135) Moved the existing botroutes from each edition's Bots package into its corresponding Maps package.
+
+136) Revised seven existing Standard MP routes: ctf2, ctf3, ctf4, ctf_bonus1, ctf_ns_streets, ffa2 and siege_desert.
+
+137) Revised twelve existing Expanded MP routes, including the preceding seven, duel_bonus1 and ffa_bonus1 through ffa_bonus4.
+
+138) Added twenty root-level route aliases for Jedi Outcast-compatible route lookup to both editions.
+
+139) Added seventy-four additional map-name route identifiers to Expanded, including maps such as Battle for Endor, Battle for Hoth, Battlefront Yavin, Battle of Geonosis, Coruscant, Invisible Hand, Jakku, Kamino, Kashyyyk, Mustafar, Naboo, Scarif, Starkiller Base, Taris, Tatooine and Utapau.
+
+140) Increased the supplied Standard botroute path count from 51 to 71 and the Expanded count from 51 to 145. Aliases do not represent additional playable maps.
+
+141) Improved AI initialisation, class-specific spawn/movement and script ownership.
+
+142) Improved Rancor and Mutant Rancor step/contact damage, including interactions with destroyable entities.
+
+143) Improved sand creature movement, burrowing, hunting and mouth-aligned effects.
+
+144) Improved Boba Fett's pursuit, closer follow distance, ledge handling, jetpack and rocket behaviour.
+
+145) Improved AT-ST NPC spawning, walking, foot impact, walker animation, weapon/muzzle alignment, breakable side cannons and authored brush targets.
+
+146) Improved Probe Droid, other droid and sniper NPC behaviour while retaining authored attacks and sounds.
+
+147) Updated Jedi NPC danger handling and invalid entity/client references to reduce related crashes.
+
+
+F) VEHICLES, VEHICLE WEAPONS AND SPECIAL CHARACTERS
+---------------------------------------------------
+
+148) Increased the number of supplied vehicle definition files from 81 to 142, adding 61 definition files and updating 68 previous definitions.
+
+149) Increased the number of supplied vehicle weapon definitions from 36 to 141, adding 105 definition files and updating 34 previous definitions.
+
+150) Expanded the available ground vehicle selection with A5 and A6 Juggernauts, AAC-1, Arrow-23, AT-AA, AT-AP, AT-DP, AT-RT, BARC, Basilisk, Canderous tank, dwarf spider droid, MTT, OG-9, T1-B, T3-B, T4-B and TX-130 definitions.
+
+151) Expanded the available aircraft and spacecraft selection with Fang fighter, Gauntlet, Hyena bomber, K-wing, Republic Y-wing, TIE Reaper, U-wing, StarViper, Scimitar, Zeta shuttle and additional transports/bombers.
+
+152) Added other vehicle and special-body definitions/variants including HH-87 Starhopper, Hutt medium bomber, Khetanna, Kyr Galaar, MAL-40, MZ-8, NTB-630, Davaab, Gladiator, Outrider, Probe, Punishing One variants, Pursuer, R-41, Rey's speeder, Royal Naboo, Sandcrawler, Sentinel, Skipray, Theta T-2c, TIE Scimitar, Trade Federation bomber/MAF, Trident, WLO-5 and YV-929.
+
+153) Added new vehicle model, animation, material, weapon, projectile, effect and audio resources and updated numerous existing vehicle definitions.
+
+154) Improved deterministic loading of vehicle definitions and vehicle weapons by internal names rather than relying on unstable registry order.
+
+155) Expanded vehicle data buffers and added diagnostics for invalid or missing definitions, reducing the use of large temporary stack allocations.
+
+156) Improved vehicle turret yaw/pitch, muzzle positions, crosshair aiming and ground/stationary vehicle targeting.
+
+157) Corrected model-axis orientation and instantaneous vertical aiming in applicable vehicle weapon paths.
+
+158) Improved T1-B and T3-B turret behaviour, A5 Juggernaut front/rear turret behaviour and AT-AA concussion/flak weapon handling.
+
+159) Improved AT-DP vertical aiming without allowing the walker chassis to tilt with the weapon.
+
+160) Improved Basilisk wing-pose selection according to forward, coast and brake state.
+
+161) Improved rider and occupied vehicle scale, visual attachment and muzzle alignment.
+
+162) Improved vehicle exhaust attachment/effect handling and vehicle-specific weapon sound and effect definitions.
+
+163) Made vehicle weapon damage and shield capacity modifications use per-instance/owner state rather than changing the global definition for all vehicles.
+
+164) Expanded the previous special-character selection into two faction groups with three choices each and a separate main upgrade skill.
+
+165) Added Confederacy special-character selections for Dark Eye, Droideka I and Droideka II.
+
+166) Added Empire special-character selections for Sentry, Viper and Droid MKI.
+
+167) Added native floater movement support for applicable hovering droid/special-character bodies.
+
+168) Added dedicated Dark Eye and Droideka II models, NPC/vehicle definitions, weapon resources and effects.
+
+169) Made a selected special-character droid act as the actual player body instead of an ordinary enterable/dismountable vehicle.
+
+170) Prevented normal live dismounting or stealing of owned special characters and improved linked death, respawn, disconnect and character-change cleanup.
+
+171) Improved special-character physical interaction with doors, buttons, map triggers, item use and player interactions.
+
+172) Improved defensive Force/item interaction and Bacta/shield healing for special-character bodies, avoiding double application to the controller and droid.
+
+173) Added skill-level scaling of special-character damage and shields, including independent shield capacity for each spawned instance.
+
+174) Added clearer missing-definition/ownership handling instead of repeatedly spawning incomplete special characters.
+
+
+G) WEAPONS, BURST FIRE, DAMAGE BALANCE AND OPTICS
+-------------------------------------------------
+
+175) Rebalanced multiple existing weapon families so different weapon options have more distinctive firing patterns, projectile numbers, fire rates, recoil/spread and damage.
+
+176) Preserved the principle that faster firing or multiple projectiles should have compensating damage while respecting each weapon's role and skill-level progression.
+
+177) Improved shared predicted burst state so weapon variant, fire mode, skill rank, weapon changes, overheat, death, spectator state and release of the trigger are handled more consistently.
+
+178) Improved the execution of individual sequential shots with their own muzzle flash, sound and projectile, while keeping simultaneous multi-projectile shots grouped as one firing event.
+
+179) Adjusted damage, heat and recovery timing across complete firing sequences instead of multiplying the original full-shot damage by every added projectile.
+
+180) Reworked the blaster rifle family so E-11, DC-15S and F-11D retain their automatic role, while A280, E-5B and EL-16 use sequential firing patterns.
+
+181) Changed the E-5B primary and secondary fire to three-shot sequences in the style of the A280 and EL-16 with its own firing cadence and effects.
+
+182) Rebalanced the rifle firing cadence so DC-15S is followed by E-11, F-11D, E-5B, EL-16 and A280, with the secondary mode faster than the primary mode.
+
+183) Changed the BC-M bowcaster primary to a charge-dependent multi-bolt attack with a controlled spread.
+
+184) Kept the BC-W as an uncharged single energy-bolt weapon.
+
+185) Reworked the EE-3 primary to a three-shot sequential attack with separate firing events and a slower complete firing cycle.
+
+186) Increased the ST-C primary fire rate while preserving its automatic behaviour.
+
+187) Updated the Canderous Ordo rifle level-3 primary to fire a simultaneous pair of projectiles with a narrower spread.
+
+188) Preserved the Bowcaster family's zoom function rather than using the disruptor scoped-fire mode.
+
+189) Preserved gravity-influenced explosive secondary pulses for the TL-50A and DC-17M repeater variants.
+
+190) Made the DC-17M level-3 secondary fire a single stronger gravity-influenced energy pulse rather than several weaker pulses.
+
+191) Made the DC-15A secondary an accurate concentrated anti-armour shot unaffected by gravity.
+
+192) Updated the T-21 secondary at levels 2 and 3 to fire two simultaneous projectiles, with higher damage at level 3.
+
+193) Rebalanced the flechette and shotgun weapon family, including multi-projectile discharge and secondary projectiles.
+
+194) Changed the DBA primary and level-2 secondary to two simultaneous shots; level-3 secondary fires two pairs in sequence separated by 200 ms.
+
+195) Updated the S-22 secondary projectile to travel directly and adhere to solid surfaces before a timed explosion.
+
+196) Improved rocket launcher differences between lock-capable launchers, crosshair-guided rockets and sequential rocket launchers.
+
+197) Updated the PLX-1 crosshair-guided secondary mode, with one or two rockets according to the skill level and no target lock.
+
+198) Updated the MML secondary to a sequence of two rockets at level 2 or four at level 3, without target locking.
+
+199) Improved the backpack rocket projectile identity so it uses proper rocket flight while retaining its intended impact/explosion variant.
+
+200) Added six dedicated scoped optic textures and corresponding layout selections for DXR-6, DLT-20A, DC-15X, E-5S, Cycler and PSG.
+
+201) Improved preservation of original scope visors and fallback scope display.
+
+202) Changed the PSG primary to a travelling shot and its scoped secondary to three immediate sequential shots instead of charged disintegration.
+
+203) Increased the DC-15X firing speed as a faster sniper variant.
+
+204) Restricted disintegration behaviour to appropriate charged scoped fire rather than every sniper weapon.
+
+205) Improved the Pulse Cannon distinction between primary travelling energy pulse and secondary instantaneous beam.
+
+206) Reworked the Geonosian Sonic weapon pressure cone and expanding sonic wave effects for both fire modes.
+
+207) Restored the Blaster Gauntlet's appropriate alternate firing sound and the Ion Gauntlet's corresponding ion sound.
+
+208) Corrected the Rocket Gauntlet primary sound and made its secondary faster with compensated direct and splash damage.
+
+209) Adjusted Super Battle Droid weapon fire rate and damage balance.
+
+210) Improved the retention of appropriate projectile paths, rocket guidance and original impact behaviour when selecting alternative explosion effects.
+
+211) Improved first- and third-person dual-wield muzzle flash synchronisation and authoritative/predicted hand alternation.
+
+212) Improved model tag, bolt and muzzle placement and the visual convergence of weapon projectiles from their actual muzzle positions.
+
+213) Improved firing sound and muzzle-layer synchronisation for sequential shots, including EE-3 and DBA.
+
+214) Improved projectile and beam colour matching for selected weapons, including DXR-6 yellow, Cycler orange, Stouker white, LJ-70 red, Pulse Cannon orange, Geonosian Sonic yellow, Z-6 orange and Z-12 white.
+
+215) Updated TL-50A, DC-17M and FWMB-10 effect colours to white, cyan and red respectively.
+
+216) Restored an appropriate FWMB-10 alternate firing sound and added protected sonic-wave visibility support.
+
+217) Kept team colour changes limited to appropriate team-sensitive deployable/item effects (E-Web, Forcefield, Sentry and Training Remote/Seeker) rather than applying team colours to ordinary weapon projectiles.
+
+218) Improved projectile, muzzle and impact effect registration and reduced duplicated firing sound/effect events.
+
+219) Improved Bowcaster multi-projectile damage falloff so added projectiles do not each receive a duplicated full-shot damage reduction.
+
+220) The latest audited sequential firing state still permits a held trigger to start another sequence after recovery; the intended release/repress-only rule requires a separate native-code correction and retest before it can be advertised as complete.
+
+
+H) FORCE POWERS, SABERS AND COMBAT RESOURCES
+--------------------------------------------
+
+221) Converted Force Destruction into a charge-on-hold and cast-on-release Force power.
+
+222) Converted Force Blinding into a charge-on-hold and cast-on-release Force power.
+
+223) Added a 1200 ms charge period with a minimum 25% quick-tap strength and progressively stronger released effects up to full charge.
+
+224) Made charge strength influence Destruction damage and Blinding flash/status duration within the intended limits.
+
+225) Made the actual rank cost paid at charge initiation and improved cancellation if the caster becomes invalid, interrupted or changes the selected power.
+
+226) Added a growing red sphere for Force Destruction and a white charge display for Force Blinding.
+
+227) Added appropriate two-handed casting poses and centered charge positioning for applicable level-3 casts, including first-person positioning and wall-safe launch origin.
+
+228) Improved Force charge staging, loop audio and release effects.
+
+229) Added support for bots and NPCs to charge and release the appropriate Force powers under AI control.
+
+230) Improved Force and item immunity, resource checks and appropriate AI ordnance selection.
+
+231) Improved the representation of actual active Force power state as distinct from the currently selected power.
+
+232) Improved saber/Force skill, animation, combat resource and profile persistence handling.
+
+233) Retained the heat and counterforce systems introduced in previous updates while improving their integration with revised attacks and equipment.
+
+
+I) JETPACKS, ITEMS, GADGETS AND THROWERS
+----------------------------------------
+
+234) Expanded the Jetpack skill selection from three variant skill groups to six groups, providing eighteen selectable jetpack and rocketboot configurations.
+
+235) Added selection of Z-6 metal and blue, JT-12 metal and blue, backpack white and sand, SWTOR single-nozzle metal and olive jetpacks.
+
+236) Added Clone single-nozzle white and sand, Clone Trooper white and metal, Dark Trooper white and metal and Spacejet metal and olive jetpacks.
+
+237) Added orange and blue rocketboot effect-only selections without a backpack model.
+
+238) Added sixteen additional jetpack model paths, including single- and dual-nozzle backpacks, and corresponding variant-specific effects.
+
+239) Improved mutually exclusive jetpack selection flags and kept selection flags separate from movement-lock state.
+
+240) Improved jetpack attachment, ownership, spawn/update handling, model placement and nozzle alignment.
+
+241) Improved exhaust plume direction, clearance, single/dual-nozzle separation and appropriate orange/blue exhaust behaviour.
+
+242) Adjusted the blue jetpack emitter height without applying the same offset to orange or exempt backpack effects.
+
+243) Improved jetpack vertical thrust and horizontal steering, fall recovery and route-aware flight behaviour.
+
+244) Improved grapple route and hook selection, while respecting actual ground support, human controls and scripted movement.
+
+245) Extended the thrower/advanced thrower variants through independently represented flame, dioxis, ice, electroshocker, laser support and orbital strike selections.
+
+246) Improved thrower effect direction, activation state and registration.
+
+247) Improved item resource consumption, deployable effect handling and the distinction between selected/owned and physically active items.
+
+248) Improved E-Web, deployable and SquadTeam first-use asset registration and added selective preload options.
+
+249) Restored the distinctive Bacta consumption sound rather than using the generic pickup or shield restoration sound.
+
+250) Improved holdable eligibility and icon active-state checks to follow actual use rather than item ownership alone.
+
+
+J) BATTLEFRONT-STYLE HUD, SCOREBOARD AND MENUS
+----------------------------------------------
+
+251) Further reworked the Battlefront-style HUD introduced in previous updates into four consistent dark resource/status panels.
+
+252) Improved resource bar spacing and sizing for health, armour, fuel, battery, Force, dodge and heat.
+
+253) Improved radar, character portrait, saber style and selection placement.
+
+254) Reorganised item/status presentation into three-column, nine-cell layouts with clearer separation of active equipment and selection.
+
+255) Added a dedicated right-side status section for currently active items and Force powers rather than simply owned or selected items.
+
+256) Displayed See, Confusion/Corruption, Stasis/Insanity, Rage/Valor, Protect/Dark Aura and Absorb/Deadly Sight only when actually active.
+
+257) Displayed active binocular modes, cloak, sphere shield, overload and mounted E-Web in the active item section.
+
+258) Excluded Jetpack, Jump, Grapple, instant/held casts and non-toggle deployed entities from the active item/power icon list.
+
+259) Improved selected item and Force labels, icon sizing, hover boundaries and status layout.
+
+260) Improved objective brackets, hit/target/vehicle displays, chat, notices, spectator and vehicle HUD overlap.
+
+261) Reworked the scoreboard for large rosters, with team and FFA presentation, sorting and page navigation.
+
+262) Added consistent shared typography across menus, HUD, scoreboard, hints and chat, based on arialnb with differentiated title, control/value and description sizes.
+
+263) Improved handling of long names, labels and descriptions so they fit their allocated UI area.
+
+264) Reorganised Play into Singleplayer and Multiplayer, with New Game for Singleplayer and Solo, Create, Join and Demo options for Multiplayer.
+
+265) Added dedicated campaign mission and campaign save pages, Singleplayer/New Game and mission-completion menus.
+
+266) Updated the mission failure, checkpoint, restart and continuation interface.
+
+267) Added separate special-character and vehicle profile pages and split the previous single vehicle page into two pages.
+
+268) Reorganised the bot/army selection interface and enlarged roster handling for 128 client slots.
+
+269) Updated menus for the revised squadteams, special characters, vehicle and jetpack skills and equipment.
+
+270) Improved server browser discovery, filtering, metadata and compatibility display.
+
+271) Updated profile, setup, control, gameplay and other menus and their artwork.
+
+272) Increased the number of runtime menu files from 76 to 84, with nine new menus, 75 modified menus and one replaced/removed menu.
+
+273) Added shared StringEd localization infrastructure for menu, HUD, scoreboard, loading screens, map names, labels and runtime messages.
+
+274) Updated the nine previous English string files and added seven new OBP English string files.
+
+275) Preserved localization identifiers, format fields, faction colour escapes, internal names and fallback labels. Additional language translations are not presented as complete in this update.
+
+276) Improved the loading screen to display localized map names and one genuine currently loaded asset path rather than multiple unrelated loading lines.
+
+277) Added optional diagnostic tracking of actual successful filesystem asset reads during loading.
+
+278) Added a dedicated manifest-matching OBP_UI.pk3 release correction containing all 106 required UI/localization files and the matching build marker.
+
+279) Corrected the two stale loose bot menu files to match the verified final runtime UI.
+
+
+K) GRAPHICS, EFFECTS, SOUND AND PERFORMANCE
+-------------------------------------------
+
+280) Improved the prioritisation of ordinary weapon bolts and combat-critical effects in very large battles.
+
+281) Added protected visible projectile cores for ordinary energy bolts, concussion and applicable ion families and Force Destruction without changing hit simulation or replacing original special projectiles.
+
+282) Added short terminal-impact feedback for eligible projectiles created and destroyed between snapshots without duplicating already visible shots.
+
+283) Improved the protection of important Force/item geometry, lines, tails, arcs, flashes and sprites from ordinary cosmetic eviction.
+
+284) Propagated gameplay importance through scheduled, nested, update and death effects and both renderer paths.
+
+285) Reserved combat-critical bolt and effect references within the expanded renderer scene capacity.
+
+286) Improved effect-pool and local-entity request handling by reducing repeated scans and unnecessary array movement.
+
+287) Improved shader fallback handling so missing important materials can use appropriate substitute glow/beam/radial effects or be skipped safely instead of always triggering a registration assertion.
+
+288) Reduced repeated skeletal bolt queries, duplicate muzzle calculations, redundant packet work and unnecessary perception/trace processing.
+
+289) Improved client frame pacing and capped frame scheduling to reduce unnecessary waiting and irregular frame delivery.
+
+290) Added balanced, fast and full-light performance configuration options.
+
+291) Improved looped sound handling, grouping common audio submissions and cleaning stale sound ownership.
+
+292) Added pressure-aware budgets and distance controls for secondary cosmetic effects, sound and muzzle lighting while protecting important combat feedback.
+
+293) Added selective asset precaching to reduce first-use registration work for SquadTeams, E-Webs, other deployable items and vehicles where enabled.
+
+294) Kept broad eager inventory precaching disabled by default to avoid unnecessarily increasing map-load work.
+
+295) Increased the number of supplied effects definitions from 808 to 1406, adding 598 files and updating 29 previous effects.
+
+296) Increased the number of shader definition files from 142 to 228, adding 87 files, updating ten and removing one.
+
+297) Increased character sound files from 231 to 617 and vehicle sound files from 78 to 340.
+
+298) Increased weapon sound files from 543 to 551, including revised weapon and vehicle firing sounds and effects.
+
+299) Updated the main menu music resource and retained the other forty supplied music files.
+
+300) Improved storage of modified existing textures: their combined uncompressed file payload is approximately 52.5% smaller, while 866 of 868 retain the same dimensions and two increase in pixel area.
+
+301) The performance changes expand capacities and prioritise critical feedback but actual FPS, frame pacing and effect visibility in the 128-client/384-SquadTeam stress configuration must still be measured in-game.
+
+
+L) MODELS, SKINS AND SHARED ASSETS
+----------------------------------
+
+302) Increased the number of files in the shared Assets PK3 from 5276 to 8293, with substantial additions in models, sounds, effects, graphics and entity definitions.
+
+303) Increased the player-model directory count from 80 to 158, including both character and vehicle/special-body models rather than 78 exclusively humanoid playable characters.
+
+304) Added/revised model resources including Clone Ultima, Death Trooper, Gamorrean, IG-88 variants, Jedi Gweth, Jedi Temple Guard, Mandalorian variants, Meetra Surik, New Republic Guard and Old Republic soldier.
+
+305) Added/revised model resources including Praetorian Guard, Rebel Commando, Reborn variants, Resistance, Sith Eradicator, Sith Trooper, Snoova and First Order Stormtrooper.
+
+306) Added new and updated vehicle meshes, animations, materials, textures, icons and visual effects to support the enlarged vehicle catalogue.
+
+307) Increased weapon-model directories from 156 to 176, principally due to jetpack models and new vehicle/special-character resources.
+
+308) Increased the NPC definition file count from 191 to 280, including vehicle NPCs and additional faction SquadTeams.
+
+309) Updated faction skin selections and character/model references in the Standard and Expanded bot rosters while keeping edition-specific skin availability separate.
+
+310) Retained the 88 existing saber definition files, with changes to associated texture resources and native saber/combat logic rather than new saber definitions.
+
+311) Retained the existing weapons.dat, dms.dat and musiclength.dat files; weapon firing and balance changes are primarily in the native code and related effect resources.
+
+
+M) MAPS, LOADING IMAGES, SIEGE AND GAMEPLAY DATA
+------------------------------------------------
+
+312) Retained all 110 compiled BSP maps in both supplied map packages without changing or removing the existing compiled geometry.
+
+313) Retained the original NAV, AUTOSP, ENT and WEATHER data, and the original compiled IBI/ROF and text mission script paths.
+
+314) Kept existing Expanded-specific Siege map, class and team support rather than treating content already present in Expanded as new maps.
+
+315) Reorganised and optimised the Standard loading image selection from 305 to 114 JPGs, replacing many redundant images with appropriately named smaller levelshots.
+
+316) Increased direct Standard map-name levelshot coverage from 78 to 107 of the 110 included BSP maps.
+
+317) Reduced the Standard Maps PK3 size from approximately 470 MiB to 206 MiB, a reduction of 56.3%, without reducing the compiled map count.
+
+318) Increased Expanded levelshots from 305 to 335, including 30 new image paths and 26 revised existing images.
+
+319) Increased direct Expanded map-name levelshot coverage from 78 to 108 of the 110 included BSP maps.
+
+320) Reduced the Expanded Maps PK3 size from approximately 470 MiB to 430 MiB, a reduction of 8.6%, while retaining its community map support.
+
+321) Updated all 69 Standard and 125 Expanded Siege class definitions to use the enlarged skill tree, including faction SquadTeams, vehicles, fighter ships, jetpack variants and special-character skills as applicable.
+
+322) Added radar skill level 2 to the Siege classes and corrected misplaced radar skill tokens in the release correction files (Mercenaries Jedi and Mercenaries Warrior in Standard; Mandalorians Jedi, Mandalorians Jedi II and Mercenaries Jedi in Expanded).
+
+323) Improved Siege class loadout application before equipment spawning and prevented unnecessary reopening of the Siege class menu.
+
+324) Updated arena metadata so the 54 campaign entries can be selected in both Singleplayer and Cooperative.
+
+325) Kept separate community-map and skin distributions specific to Expanded; the new route support and levelshot entries do not by themselves constitute new playable BSP maps.
+
+
+N) STABILITY, SERVER CONFIGURATION, SOURCE AND RELEASE STRUCTURE
+----------------------------------------------------------------
+
+326) Improved safely bounded entity references, owner/client validity handling, Ghoul2 cleanup, invalid vehicle/grapple state, expired events and player disconnect/death cleanup.
+
+327) Improved native maximum capacity definitions across the client, dedicated server and all active modules to reduce old finite-table and index overflow conditions.
+
+328) Improved native source selection, build and package manifest validation, native module signatures and save incompatibility diagnostics.
+
+329) Reorganised native build support through integrated Visual Studio/CMake projects, with x64 and Win32, Debug and Release, both renderers, dedicated server and gameplay module targets.
+
+330) Added build/package stamping, campaign-video installation and legacy Outcast support import utilities.
+
+331) Added native regression, save/campaign, AI/navigation, module and effect validation tests and developer diagnostics.
+
+332) Updated packaged OBPConfig.cfg and OBPServer.cfg to separate client settings and authoritative server-side gameplay/network settings.
+
+333) Updated default fraglimit from 20 to 50, capturelimit from 8 to 10 and timelimit from 0 to 30 while retaining unlimited mission time where appropriate in Singleplayer.
+
+334) Enabled RoQ by default and retained FFA as the default multiplayer game mode under its new identifier.
+
+335) Added server/AI timing, optional inventory preload, NPC idle/waypoint and diagnostic configuration options.
+
+336) Corrected StartOBPServer.bat and ConnectOBPServer.bat for the supplied installation layout, checking the root executables from the mod subfolder and using the actual OBPServer.cfg rather than the missing OBPServer_fixed.cfg.
+
+337) Kept the dedicated server network settings authoritative in OBPServer.cfg instead of overriding its default local binding in the launcher.
+
+338) Retained the separate Standard and Expanded editions, with the same shared engine, gameplay, UI, vehicle, weapon, item and SquadTeam improvements but edition-specific bot and map selections.
+
+339) Preserved the complete previous update history and historical SW OJP Enhanced Universe documentation.
+
+340) Important retest note: install the corrected data and matching UI package and rebuild/package the native modules in the intended Release configuration; do not mix the old 32-bit modules or stale UI files with the new release.
+
+341) Important retest note: test Singleplayer mission introductions, native saves, automatic checkpoints, mission failure/restart, story transitions and Cooperative respawns.
+
+342) Important retest note: test large-battle performance and effect visibility, bot/SquadTeam crowding, elevators, narrow routes and vehicle targeting, and verify all eighteen jetpacks, special characters, six scopes and weapon firing sequences.
+
+343) Important retest note: verify the intended trigger-release rule for sequential weapons, weapon spread, damage, firing sounds, muzzle alignment, team-sensitive effect colours, missing map texture fallback and corrected Siege radar skills in the final in-game build.
+
+
+344) Updated the Standard and Expanded Contents, Readme and Credits files to describe the common native 64-bit release, the edition-specific content, and the new game modes, menus, vehicle armies, squadteams and jetpack roster.
+
+345) Updated the installation and launch instructions for the native executable, matching 64-bit gameplay modules, final OBP_UI.pk3, OBPConfig.cfg and OBPServer.cfg, including local dedicated-server launch and connection.
+
+346) Updated both editions' credits to retain community model, skin, map, weapon, item and texture authorship while crediting the OBP development, asset adaptation, conversion, rigging, effects and integration work.
+
+347) Added references to the original Dark Eye model and its CC BY-SA 4.0 licence, the Droideka II source and conversion credits, and verified or candidate original sources for other imported community assets. Kept unresolved source attribution separate from OBP integration credits.
+
+
+Overall, Update 2 22/12/2026 modernises SW Open Battlefront Project with a complete native 64-bit engine and greatly increased game limits, independent Singleplayer and Cooperative campaigns, native campaign saves, expanded armies and SquadTeams, improved AI and navigation, a substantially larger vehicle selection, revised weapons, Force powers, jetpacks and items, an updated HUD and menu interface, and expanded and optimised assets for both editions.
 
 ============================================================================================================================================
 PLEASE SUBSCRIBE AND RATE THE MOD!!! :)

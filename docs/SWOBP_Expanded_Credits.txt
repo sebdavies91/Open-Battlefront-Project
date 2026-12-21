@@ -15,7 +15,9 @@ File Name: SWOBP_Expanded_Credits.txt
 GENERAL DESCRIPTION
 ============================================================================================================================================
 
-This document preserves the credits and attributions for the Expanded release of SW Open Battlefront Project.
+Credits for the Expanded edition of SW Open Battlefront Project.
+
+Mandalore1st
 
 ============================================================================================================================================
 CREDITS
@@ -26,16 +28,17 @@ A) GAMETYPES
 
 Gametype	/	Author
 
-Cooperative/Single Player	/	OJP Team & Mandalore1st
-Free for All	/	Raven Software & OJP Team & Mandalore1st
-Jedi Master	/	OJP Team & Mandalore1st
-Holocron Free for All	/	OJP Team & Mandalore1st
-Duel	/	Raven Software & OJP Team & Mandalore1st
-Power Duel	/	Raven Software & OJP Team & Mandalore1st
-Team Free for All	/	Raven Software & OJP Team & Mandalore1st
-Capture the Flag	/	Raven Software & OJP Team & Mandalore1st
-Capture the Ysalamiri	/	OJP Team & Mandalore1st
-Siege	/	Raven Software & OJP Team & Mandalore1st
+Capture the Flag	/	Mandalore1st & OJP Team & Raven Software
+Capture the Ysalamiri	/	Mandalore1st & OJP Team
+Cooperative	/	Mandalore1st & OJP Team
+Duel	/	Mandalore1st & OJP Team & Raven Software
+Free for All	/	Mandalore1st & OJP Team & Raven Software
+Holocron Free for All	/	Mandalore1st & OJP Team
+Jedi Master	/	Mandalore1st & OJP Team
+Power Duel	/	Mandalore1st & OJP Team & Raven Software
+Siege	/	Mandalore1st & OJP Team & Raven Software
+Singleplayer	/	Mandalore1st & OJP Team
+Team Free for All	/	Mandalore1st & OJP Team & Raven Software
 
 B) MAPS
 -------
@@ -49,7 +52,8 @@ Alderaan Palace Wars	/	ctf_palace	/	Dad*Mad
 Alzoc 3 Capital	/	alzoc3_capital	/	Krattle
 Alzoc 3 Enclave	/	alzoc3_enclave	/	Sehkola
 Asteroid Smuggler	/	smuggler	/	Hexodious
-Bespin Carbon Chamber	/	duel_carbonchamber	/
+Battle for Endor	/	battleforendor	/	Mandalore1st & Unknown
+Bespin Carbon Chamber	/	duel_carbonchamber	/	Unknown
 Bespin Carbon City	/	carboncity	/	LivingDeadJedi
 Bespin Cloud City	/	cloudcity	/	Immenor
 Bespin Jedi Home	/	jedi_home	/	Stone
@@ -57,18 +61,18 @@ Carrack Cruiser	/	carrack	/	Merrick
 Chandrila Apcotyl Temple	/	apcotyl_temple	/	jashugan
 Confederacy Laboratories I	/	cislabsv1	/	Knux
 Confederacy Laboratories II	/	cislabsV2	/	Juggernut
-Corellia Hangar	/	corellia	/	L-5-R, Profcorron
+Corellia Hangar	/	corellia	/	L-5-R & Profcorron
 Coruscant Bar	/	coruscant_bar	/	=tom=
-Coruscant Battle	/	boc	/	Orbitius and Hatrus
+Coruscant Battle	/	boc	/	Hatrus & Orbitius
 Coruscant Battle	/	siege_boc	/	DarthNormaN
 Coruscant Day	/	coruscant_adventures_day	/	Sith-J-Cull
 Coruscant Dex Club	/	dex_club	/	Sith-J-Cull
-Coruscant Invisible Hand I	/	ffa_boc	/	Orbitius and Hatrus
+Coruscant Invisible Hand I	/	ffa_boc	/	Hatrus & Orbitius
 Coruscant Invisible Hand II	/	invisible_hand	/	Sith-J-Cull
 Coruscant Jedi Archives	/	jedi_archives	/	Sevker
 Coruscant Jedi Council	/	jedicouncilgcx	/	Griffinclaw
-Coruscant Jedi Temple	/	duel_jeditemple	/	Lwkill, Wettergren, =tom=, ACiDuS
-Coruscant Jedi Temple Inside	/	jedi_temple_inside	/	=tom=, ACiDuS
+Coruscant Jedi Temple	/	duel_jeditemple	/	=tom= & ACiDuS & Lwkill & Wettergren
+Coruscant Jedi Temple Inside	/	jedi_temple_inside	/	=tom= & ACiDuS
 Coruscant Jedi Temple Outside	/	jedi_temple_outside	/	several sided sid
 Coruscant Night	/	coruscant_adventures_night	/	Sith-J-Cull
 Coruscant Padme Home	/	padme_home	/	Sith-J-Cull
@@ -78,10 +82,10 @@ Coruscant Speedway	/	coruscant_speedway	/	Sith-J-Cull
 Coruscant The Republic Senate	/	senate	/	Sith-J-Cull
 Coruscant Undercity	/	coruscantuc	/	Szico VII
 Coruscant Vader Chamber	/	vader_chamber	/	Sith-J-Cull
-Dantooine Enclave	/	enclave	/	Smoke, MaceCrusherMadunusus, Plasma
+Dantooine Enclave	/	enclave	/	MaceCrusherMadunusus & Plasma & Smoke
 Dantooine Enclave Duel	/	duel_dantooine	/	Plasma
 Dantooine Estate	/	dantooine_estate	/	SMoKE_89
-Death Star	/	deathstar	/	Frost, Lindsey
+Death Star	/	deathstar	/	Frost & Lindsey
 Death Star Emperor Throne	/	emperor_throne	/	Nw0 Deadlock
 Death Star Trench	/	deathstar_trench	/	Darth Zappa
 Doomgiver Star Destroyer	/	doomgiver	/	Raven Sofware
@@ -94,7 +98,7 @@ Earth Blueice Nightfall	/	blueice_nightfall	/	Szico VII
 Earth Blueice Twilight	/	blueice_twilight	/	Szico VII
 Earth Casa de los Parias	/	casa_de_los_parias	/	Orbitius
 Earth Country Academy	/	countryacademy	/	ShroomDuck
-Earth Forest House	/	forest_house	/	Lil_binger, Ook
+Earth Forest House	/	forest_house	/	Lil_binger & Ook
 Earth Jurancor Park	/	jurancor_park	/	Sith-J-Cull
 Earth Mountain Keep	/	mountainkeep	/	=tom=
 Earth Nowhere	/	nowhere	/	Cye
@@ -109,7 +113,7 @@ Endor Shield Generator	/	siege_endor_shieldgen	/	Monsoontide
 Endor Space Battle	/	battleofendor	/	Tim
 Endor Village	/	siege_endor_village	/	Monsoontide
 Eravana Freighter	/	eravana	/	Plasma
-Felucia The Lost Spider	/	the_lost_spider	/
+Felucia The Lost Spider	/	the_lost_spider	/	Unknown
 Firefly Cruiser	/	serenity	/	Spineless
 Firefly Cruiser RPG	/	serenity_rp	/	Spineless
 Geonosis Arena	/	arena	/	Lindsey
@@ -125,13 +129,13 @@ Ilum Frozen Temple	/	frozen_temple	/	ZidZabre
 Imperial 1 Star Destroyer	/	sdestroyer	/	Plasma
 Imperial 1 Star Destroyer Duel	/	duel_sdestroyer	/	Plasma
 Jakku Battle	/	jakku	/	Plasma
-Kamino Armory	/	kamino	/	Plasma, Darth NormaN, MaceCrusherMadunusus
+Kamino Armory	/	kamino	/	Darth NormaN & MaceCrusherMadunusus & Plasma
 Kamino Facility	/	kamino_ffa	/	Sith-J-Cull
-Kamino Platform	/	duel_kamino	/	Plasma, Darth NormaN, MaceCrusherMadunusus
+Kamino Platform	/	duel_kamino	/	Darth NormaN & MaceCrusherMadunusus & Plasma
 Kashyyyk Battle	/	kashyyyk	/	Sith-J-Cull
 Kessel Base	/	lunarbase	/	Chairwalker
 Korriban Ancient Outpost	/	ancient_outpost	/	Livingdeadjedi
-Korriban Duel	/	duel_korriban	/
+Korriban Duel	/	duel_korriban	/	Unknown
 Korriban Ragnos Arena	/	korriban_ragnosarena	/	Spaghetti
 Korriban Ruins	/	korriban	/	Vic Hatecraft
 Korriban Sith Academy	/	korriban_academy	/	Oobah
@@ -140,13 +144,14 @@ Korriban Undergrounds	/	korriban_undergrounds	/	Chairwalker
 Malachor 5 Expedition	/	expedition	/	Acrobat
 Malachor V Trayus Academy	/	malachor	/	Droid
 Manaan Complex	/	manaan	/	PyroTechnics
+Mos Espa	/	mos_espa	/	Mandalore1st & Unknown
 Mustafar Duel	/	duel_mustafar	/	Plasma
 Mustafar Lava I	/	mustafar_area1	/	Sith-J-Cull
 Mustafar Lava II	/	mustafar	/	Plasma
 Mustafar Vader Castle	/	RO_Vader_Castle	/	GPChannel
 Mygeeto Battle	/	mygeeto	/	J3rk
-Mygeeto Battle	/	siege_mygeeto	/	J3rk
 Mygeeto Battle	/	siege_hotfo	/	J3rk
+Mygeeto Battle	/	siege_mygeeto	/	J3rk
 Naboo Chamber	/	naboo_chamber	/	Master_Jin
 Naboo Crystal Swamp	/	naboo_crystal_sanctuary	/	Sith-J-Cull
 Naboo Duel of the Fates	/	duel_dotf	/	LivingDeadJedi
@@ -162,12 +167,12 @@ Okofo Capture Remnant Officer	/	t2_Port	/	zahar
 Ord Mantell RPG	/	rpg_baseattack	/	Toshik
 Ord Mantell Streets	/	ord_mantell	/	Cydon Prax
 Ravager Star Destroyer Duel	/	ravager	/	MaceCrusherMadunusus
-Ravager Star Destroyer Revan	/	revan	/
+Ravager Star Destroyer Revan	/	revan	/	Unknown
 Raxus Prime Hangar	/	raxus	/	redsaurus
 Ruusan Valley of the Jedi	/	votj	/	Plasma
 Scarif Battle	/	RO_Scarif	/	Plasma
 Space Race	/	spacerace	/	Agent Jones
-Starforge	/	starforge	/	Shadriss, MaceCrusherMadunusus, Inyri
+Starforge	/	starforge	/	Inyri & MaceCrusherMadunusus & Shadriss
 Starkiller Base	/	starkiller_base	/	Plasma
 Starkiller Base Duel	/	duel_starkiller_base	/	Plasma
 Starkiller Snow Facility	/	snowfacility	/	redsaurus
@@ -178,33 +183,34 @@ Tantive IV Corvette	/	tantiveIV	/	LivingDeadJedi
 Taris Horizons	/	taris_horizons	/	MaceCrusherMadunusus
 Taris Streets	/	taris	/	Cydon Prax
 Tatooine Boonta Eve	/	boonta_eve	/	Sith-J-Cull
-Tatooine City	/	tatooine	/	Sith-J-Cull, MaceCrusherMadunusus
+Tatooine City	/	tatooine	/	MaceCrusherMadunusus & Sith-J-Cull
 Tatooine Crash Investigation	/	t2_CoT	/	zahar
 Tatooine Dune Sea	/	dunesea	/	Plasma
 Tatooine Escape	/	siege_usm	/	J3rk
 Tatooine Jabba Palace Day	/	jabba_day	/	Sith-J-Cull
-Tatooine Jabba Palace Duel	/	duel_jabba	/	LivingDeadJedi, MaceCrusherMadunusus
+Tatooine Jabba Palace Duel	/	duel_jabba	/	LivingDeadJedi & MaceCrusherMadunusus
 Tatooine Jabba Palace Sunset	/	jabba_sunset	/	Sith-J-Cull
 Tatooine Luke Home	/	tatooine_outpost	/	LouTranch
 Tatooine Millenium Falcon	/	falcon_desert	/	Sith-J-Cull
 Tatooine Mos Eisley Cantina	/	cantina_int	/	Krattle
 Tatooine Mos Eisley Spaceport	/	cantina	/	Krattle
-Tatooine Mos Espa City	/	mos_espa	/
+Tatooine Mos Espa City	/	mos_espa	/	Unknown
 Tatooine Mos Espa Outskirts	/	mos_espa_outskirts	/	Several Sided Sid
 Tatooine Mos Kreetle City	/	mos_kreetle	/	Sith-J-Cull
 Tatooine Outskirts	/	tatooineduel	/	Tim
 Tatooine RPG	/	tatooine_rpg	/	MageC
 Tatooine Sarlacc Pit	/	sarlacc	/	LivingDeadJedi
 Tatooine Tusken Camp	/	tusken_camp	/	Plasma
+The Lost Spider	/	the_lost_spider	/	Mandalore1st & Unknown
 Trade Federation Ship I	/	tradefed	/	Plasma
 Trade Federation Ship II	/	ffa_tradefed	/	CommanderKEEN
 Utapau Battle	/	utapau	/	Sith-J-Cull
-Utapau Platform	/	duel_utapau	/	Frost, Teelos
-Venator Cruiser Bridge	/	duel_rcbridge	/
-Venator Cruiser Datacore	/	duel_datacore	/
-Venator Cruiser Detention	/	duel_detention	/
+Utapau Platform	/	duel_utapau	/	Frost & Teelos
+Venator Cruiser Bridge	/	duel_rcbridge	/	Unknown
+Venator Cruiser Datacore	/	duel_datacore	/	Unknown
+Venator Cruiser Detention	/	duel_detention	/	Unknown
 Venator Cruiser Hall	/	republiccruiser	/	MaceCrusherMadunusus
-Venator Cruiser Hangar C	/	rc_hangarc	/	Droidee, MaceCrusherMadunusus
+Venator Cruiser Hangar C	/	rc_hangarc	/	Droidee & MaceCrusherMadunusus
 Yavin 4 Battle	/	battlefront_yavin	/	Sith-J-Cull
 Yavin 4 Battle	/	siege_yavin4	/	BiD-One
 Yavin 4 Battlegrounds	/	yavin_battle	/	YooD4
@@ -217,7 +223,7 @@ Yavin 4 Renaissance Academy Night	/	renaissance_academy_night	/	Ganseki
 Yavin 4 Requiem Sanctuary	/	requiem_sanctuary	/	Xenon_7
 Yavin 4 The Academy II	/	the_academy_v2	/	Virtue
 Yavin 4 The Academy III	/	the_academy_v3	/	Virtue
-Yavin Training Grounds	/	t3home2	/
+Yavin Training Grounds	/	t3home2	/	Unknown
 
 C) SKINS
 --------
@@ -226,7 +232,7 @@ Skin	/	Model	/	Author
 
 4-Lom	/	4lom	/	oddjob
 Aayla Secura	/	femaayla	/	Mars Marshall
-Abednedo Male	/	Abednedo	/
+Abednedo Male	/	Abednedo	/	Unknown
 Aden Null	/	aden	/	Mhoker
 Adi Gallia	/	AdiGallia	/	Kualan
 Admiral Ackbar	/	ackbar	/	Moooa
@@ -235,30 +241,33 @@ Admiral Thrawn	/	thrawn	/	Kualan
 Agen Kolar	/	agen_kolar	/	Tompa9
 Agent Kallus	/	AgentKallus	/	Kualan
 Ahsoka Tano	/	AhsokaV3	/	Hirmanator
+Ahsoka Tano Clone Wars	/	ahsoka	/	Mandalore1st & Unknown
+Ahsoka Tano Rebels	/	ahsoka_rebels	/	Mandalore1st & Unknown
 Alderaan Guard	/	AlderaanGuard	/	Kualan
 Alloysius Kallig	/	kallig	/	Jeff
 Alora III	/	alora3	/	CommanderPeral
 Alora IV	/	alora4	/	CommanderPeral
+Anakin Skywalker	/	anakin_dark	/	Mandalore1st & Unknown
 Anakin Skywalker II	/	anakin_ep2	/	Tompa9
 Anakin Skywalker III	/	Anakin	/	Tompa9
-Anakin Skywalker Kid	/	anakin_kid	/
-Aqualish Male	/	Aqualish_Jedi	/
+Anakin Skywalker Kid	/	anakin_kid	/	Unknown
+Aqualish Male	/	Aqualish_Jedi	/	Unknown
 Arcann	/	Arcann	/	RevanKnight
 Asajj Ventress	/	Asajj_NS	/	Kualan
-Asajj Ventress II	/	AssajjCW	/	Monsoontide and Psyk0Sith
+Asajj Ventress II	/	AssajjCW	/	Monsoontide & Psyk0Sith
 Asajj Ventress III	/	Ventress	/	Kualan
-Ashara Zavros	/	Ashara_Zavros	/
-Asharad Hett	/	asharad_hett	/	Spanki, HapSlash
+Ashara Zavros	/	Ashara_Zavros	/	Unknown
+Asharad Hett	/	asharad_hett	/	HapSlash & Spanki
 AT AT Pilot	/	atat_pilot	/	TK-962
 AT ST Pilot	/	atst_pilot	/	Monsoontide
-Atin Omega	/	Atin	/	 Mhoker
+Atin Omega	/	Atin	/	Mhoker
 Atris	/	Atris	/	DarthStiv
 Atton Rand	/	Atton	/	DarthStiv
 Aurra Sing	/	aurrasing	/	Mars Marshall
-Aviar	/	aviar	/	Spanki, HapSlash
+Aviar	/	aviar	/	HapSlash & Spanki
 Bail Organa	/	BailOrgana	/	Kualan
 Barriss Offee	/	barriss_offee	/	Kualan
-Bastila Shan	/	bastila		/	Circa
+Bastila Shan	/	bastila	/	Circa
 Battle C3PO	/	battle3po	/	oddjob
 Battle Droid	/	battledroid	/	Master_Ibonek
 Baze Malbus	/	baze	/	Claim
@@ -270,59 +279,60 @@ Boc Aseca	/	boc	/	LucasArts
 Bodhi Rook	/	bodhi	/	Claim
 Bossk	/	Bossk	/	Kualan
 Bothan	/	bothan	/	Langerd
-Bounty Hunter	/ bounty_hunter	/ Noodle
+Bounty Hunter	/	bounty_hunter	/	Noodle
 Boushh	/	boushh	/	oddjob
+Breha Organa	/	brehaorgana	/	Mandalore1st & Unknown
 Brianna	/	Brianna	/	DarthStiv
-Brick	/	Brick	/
+Brick	/	Brick	/	Unknown
 Bultar Swan	/	bultar	/	Jeff
-Buzz Droid	/	buzzdroid	/
+Buzz Droid	/	buzzdroid	/	Unknown
 BX Droid	/	bxdroid	/	Noob
 C1 10P	/	chopper	/	Jeff
 C3PO	/	c3po	/	Macman
 C3PO Battle	/	bd_c3po	/	oddjob
 Cad Bane	/	cadbane	/	Hirmanator
-Cade Skywalker	/	cade_skywalker	/	Spanki, HapSlash
+Cade Skywalker	/	cade_skywalker	/	HapSlash & Spanki
 Calo Nord	/	calo	/	The Unguided
-Canderous Ordo	/	canderous	/
+Canderous Ordo	/	canderous	/	Unknown
 Captain Phasma	/	CaptainPhasma	/	Kualan
 Carth Onasi	/	Carth	/	DarthStiv
 Cassian Andor	/	cassian	/	GPChannel
-Chadra Fan	/	kabe	/
+Chadra Fan	/	kabe	/	Unknown
 Chewbacca II	/	chewbacca_bespin	/	eMZet
 Chirrut Imwe	/	chirrut	/	Claim
 Cin Drallig	/	cin_drallig	/	Tompa9
 Clone ARC Trooper 501	/	501starc	/	Kualan
-Clone ARC Trooper P1	/	arc	/
+Clone ARC Trooper P1	/	arc	/	Unknown
 Clone ARC Trooper P2	/	arcsremade	/	Laam'inui
 Clone ARF Trooper P1	/	ARFPack/phaseI	/	Jeff
 Clone ARF Trooper P2	/	ARFPack/phaseII	/	Jeff
 Clone Boil	/	Boil	/	JAWSFreelao
 Clone Captain Keeli	/	Captain_Keeli	/	JAWSFreelao
 Clone Commander Bakara	/	clonebacara	/	neomarz1
-Clone Commander Bly	/	CommanderBly	/	 JAWSFreelao
+Clone Commander Bly	/	CommanderBly	/	JAWSFreelao
 Clone Commander Bolton	/	CommanderBolton	/	Kualan
 Clone Commander Cody	/	cody	/	neomarz1
-Clone Commander Doom	/	CommanderDoom	/	 JAWSFreelao
+Clone Commander Doom	/	CommanderDoom	/	JAWSFreelao
 Clone Commander Falco	/	CommanderFalco	/	Kualan
-Clone Commander Fil	/	CommanderFil	/	 JAWSFreelao
+Clone Commander Fil	/	CommanderFil	/	JAWSFreelao
 Clone Commander Fox	/	CommanderFox	/	Kualan
 Clone Commander Frenken	/	CommanderFrenken	/	Kualan
-Clone Commander Hound	/	CommanderHound	/	 JAWSFreelao
-Clone Commander Jet 	/	CommanderJet	/	 JAWSFreelao
-Clone Commander Keller	/	comkeller	/
+Clone Commander Hound	/	CommanderHound	/	JAWSFreelao
+Clone Commander Jet	/	CommanderJet	/	JAWSFreelao
+Clone Commander Keller	/	comkeller	/	Unknown
 Clone Commander Killik	/	CommanderKillik	/	Kualan
 Clone Commander Ponds	/	Commander_Ponds	/	JAWSFreelao
 Clone Commander Rawls	/	CommanderRawls	/	Kualan
 Clone Commander Sohn	/	CommanderSohn	/	Kualan
-Clone Commander Stone	/	CommanderStone	/	 JAWSFreelao
-Clone Commander Thire	/	CommanderThire	/	 JAWSFreelao
+Clone Commander Stone	/	CommanderStone	/	JAWSFreelao
+Clone Commander Thire	/	CommanderThire	/	JAWSFreelao
 Clone Commander Thorn	/	CommanderThorn	/	JAWSFreelao
 Clone Commander Trackshot	/	CommanderTrackshot	/	Kualan
 Clone Commander Trauma	/	CommanderTrauma	/	JAWSFreelao
 Clone Commando	/	cloneultcom	/	neomarz1
 Clone Commando P2	/	clonerc2	/	Rebas14
-Clone Echo	/	Echo	/	 JAWSFreelao
-Clone Fives	/	Fives	/	 JAWSFreelao
+Clone Echo	/	Echo	/	JAWSFreelao
+Clone Fives	/	Fives	/	JAWSFreelao
 Clone Fives 501	/	501stFives	/	Kualan
 Clone Fixer	/	Fixer	/	Sithani
 Clone Flame Trooper	/	FlameTrooper	/	JAWSFreelao
@@ -334,17 +344,19 @@ Clone Marine	/	clonecommander	/	neomarz1
 Clone Navy	/	CloneNaval	/	Kualan
 Clone Para Trooper	/	clonetrooper_ab	/	neomarz1
 Clone Para Trooper 212	/	cbe	/	neomarz1
-Clone Pilot P1	/	clonepilot	/	 Robin 'Izanagi' Molde
+Clone Pilot P1	/	clonepilot	/	Robin 'Izanagi' Molde
 Clone Recon Trooper 501	/	501sta	/	Kualan
-Clone Recon Trooper 91ST 	/	91stReconCorps	/	JAWSFreelao
+Clone Recon Trooper 91ST	/	91stReconCorps	/	JAWSFreelao
 Clone Scorch	/	Scorch	/	Sithani
 Clone Scout Trooper	/	clone_scout	/	Weedsmoker
 Clone Scuba Trooper	/	aqua_trooper	/	JAWSFreelao
 Clone Sev	/	Sev	/	Sithani
 Clone Trainee	/	CloneTrainees	/	JAWSFreelao
+Clone Trooper	/	clonetrooper	/	Mandalore1st & Unknown
 Clone Trooper 41ST P1	/	41stEliteCorps	/	JAWSFreelao
 Clone Trooper 501 P1	/	501stPack	/	Kualan
 Clone Trooper 501 P2	/	501stct	/	Kualan
+Clone Trooper 501ST Squad	/	501stsquad	/	Mandalore1st & Unknown
 Clone Trooper 91ST P2	/	91stPhase2	/	JAWSFreelao
 Clone Trooper P1	/	cloneclassic	/	neomarz1
 Clone Trooper P2	/	cloneultima	/	neomarz1
@@ -353,31 +365,33 @@ Clone Unarmored	/	CloneCivvies	/	JAWSFreelao
 Clone Waxer	/	Waxer	/	JAWSFreelao
 Coleman Trebor	/	coleman_trebor	/	Tompa9
 Corr Omega	/	corr	/	Mhoker
-CorUnderPol	/	CorUnderPol	/
+CorUnderPol	/	CorUnderPol	/	Unknown
 Count Dooku	/	dooku	/	HapSlash
 Crix Madine	/	crixmadine	/	Infinity Blade
 D 0T	/	d0t	/	Daedra
-Darman Omega	/	darman	/	 Mhoker
-Darth Bane	/	darth_bane	/	Spanki, HapSlash
-Darth Krayt	/	darthkrayt2	/	Noob, GP, Unguided, HapSlash
-Darth Krayt II	/	darth_krayt	/	Spanki, HapSlash
-Darth Kruhl	/	darth_kruhl	/	Spanki, HapSlash
-Darth Larith	/	Lord_Larith	/
-Darth Maladi	/	darthmaladi	/	Noob, GP, Unguided, HapSlash
+Darman Omega	/	darman	/	Mhoker
+Darth Bane	/	darth_bane	/	HapSlash & Spanki
+Darth Krayt	/	darthkrayt2	/	GP & HapSlash & Noob & Unguided
+Darth Krayt II	/	darth_krayt	/	HapSlash & Spanki
+Darth Kruhl	/	darth_kruhl	/	HapSlash & Spanki
+Darth Larith	/	Lord_Larith	/	Unknown
+Darth Maladi	/	darthmaladi	/	GP & HapSlash & Noob & Unguided
 Darth Malak	/	malak	/	DarthViper107
 Darth Malgus	/	PSDarthMalgus	/	Psyk0Sith
-Darth Marr	/	darth_marr	/
+Darth Marr	/	darth_marr	/	Unknown
 Darth Maul	/	maulvm	/	Mars Marshall
+Darth Maul Clone Wars	/	maul_cw	/	Mandalore1st & Unknown
 Darth Maul Cybernetic	/	cybernetic_maul	/	Hoodz
 Darth Maul II	/	maulvms	/	Mars Marshall
 Darth Maul III	/	darthmaul	/	Broken-Hope
 Darth Maul Robed	/	maulvmr	/	Mars Marshall
+Darth Maul Tattooed	/	maul_wots	/	Mandalore1st & Unknown
 Darth Nihilus	/	nihilus	/	DarthStiv
 Darth Plagueis	/	darthplagueis	/	Mat Gaunt & Unguided
 Darth Plagueis II	/	plagueis	/	Hirmanator
-Darth Revan	/	swtorrevan	/
+Darth Revan	/	swtorrevan	/	Unknown
 Darth Revan II	/	revan	/	Almighty Gir
-Darth Sidious 	/	lord_sidious	/	Scrounger
+Darth Sidious	/	lord_sidious	/	Scrounger
 Darth Sidious II	/	sidious	/	Hirmanator
 Darth Sidious III	/	palpatine_emperor	/	Hirmanator
 Darth Sion	/	sion	/	JamyzGenius
@@ -389,43 +403,47 @@ Darth Starkiller Dark	/	Starkiller_Dark	/	dark_apprentice
 Darth Starkiller II	/	sith_stalker	/	GustavoPredador
 Darth Starkiller Tie	/	Starkiller_TIE	/	dark_apprentice
 Darth Talon	/	darth_talon	/	Ruxith
+Darth Tenebrous	/	darthtenebrous	/	Bob Billy & GP Channel & Mat Gaunt & Unguided
 Darth Traya	/	darthtraya	/	DarthStiv
-Darth Tenebrous	/	darthtenebrous	/	Mat Gaunt, GP Channel, Unguided, Bob Billy
 Darth Vader	/	vadervmm	/	Mars Marshall
 Darth Vader II	/	am_vader	/	GustavoPredador
 Darth Vitiate	/	Valkorion	/	Jeff
-Darth Wyyrlok	/	darthwyyrlok	/	Noob, GP, Unguided, HapSlash
-Dash Rendar	/	dash_rendar	/	ZaidenSoraX & Pandora
+Darth Wyyrlok	/	darthwyyrlok	/	GP & HapSlash & Noob & Unguided
+Dash Rendar	/	dash_rendar	/	Pandora & ZaidenSoraX
 Death Trooper	/	Death_Trooper	/	Scerendo
 Dengar	/	Dengar	/	Kualan
 Depa Billaba	/	depabillaba	/	Kualan
+Depa Billaba Skirt	/	depa_skirt	/	Mandalore1st & Unknown
 Devaronian	/	devaronian	/	AshuraDX
 Deviant	/	DeviantMando	/	Dark_Diablos
 Din Djarin	/	dindjarin	/	GustavoPredador
 Director Krennic	/	Krennic	/	Kualan
 Dorak	/	Dorak	/	The Unguided
+Droideka (player)	/	droideka_pl	/	OJP Team & Unknown
 Durge	/	durge	/	Sinsta
-EG-5 Hunter Droid	/	PskJHD	/	Psyk0Sith
 Eeth Koth	/	eeth_koth	/	Tompa9
+EG-5 Hunter Droid	/	PskJHD	/	Psyk0Sith
 Eighth Brother	/	8thbrother	/	Jeff
-El-Les	/	El-Lesk	/
+El-Les	/	El-Lesk	/	Unknown
 Even Piell	/	EvenPiell	/	Kualan
 Ewok	/	ewok	/	Jamesh2
-Exar Kun	/	exar_kun	/	Spanki, HapSlash
+Exar Kun	/	exar_kun	/	HapSlash & Spanki
 Exile	/	Exile	/	The Unguided
 Ezra Bridger	/	Ezra	/	dark_apprentice
 Ezra Bridger II	/	EzraBridger	/	dark_apprentice
-Ezra Bridger III	/	ezra_s3	/
+Ezra Bridger III	/	ezra_s3	/	Unknown
 Fi Omega	/	fi	/	Mhoker
 Fifth Brother	/	5thbrother	/	Jeff
 Finis Valorum	/	Valorum	/	Kualan
 Finn	/	Finn_TFA	/	Scerendo
 Finn II	/	Finn_TLJ	/	Scerendo
 Finn III	/	FN-2187	/	Brownjor10
+First Order Shadow Trooper	/	st7_shadow	/	Barricade24 & DT85
 Galen Erso	/	galen	/	Kualan
 Gamorrean	/	gamorrean	/	HapSlash
-Garazeb Orrelios	/	zeb	/
+Garazeb Orrelios	/	zeb	/	Unknown
 Garindan	/	Garindan	/	The Unguided
+Garm Bel Iblis	/	garm_bel_iblis	/	Mandalore1st & Unknown
 Gee	/	Gee	/	Moooa
 General Grievous	/	griev2	/	Mars Marshall
 General Grievous 4 Arms	/	grfour	/	MLZ
@@ -434,15 +452,16 @@ General Hux	/	Hux	/	Scerendo
 General Veers	/	veers	/	EPV
 Geonosian	/	Geonosian	/	Sebastian Barz (Sebcrea)
 Ghost Trooper	/	ghosttrooper	/	Imperial Officer
-Gotab Delta	/	Gotab	/	 Mhoker
-GOTO	/	GOTO	/
+Gotab Delta	/	Gotab	/	Mhoker
+GOTO	/	GOTO	/	Unknown
 Gungan	/	gungan	/	Gamemaster
 Halsey	/	MasterHalsey	/	JAWSFreelao
 Han Solo	/	han_anh	/	Major Clod
+Han Solo	/	han_tfa	/	Mandalore1st & Unknown
 Han Solo II	/	han_esb	/	Major Clod
 Han Solo III	/	han_roj	/	Major Clod
 Heavy Mandalorian	/	mandalorian_heavy	/	Zander_Nao
-Hera Syndulla	/	hera	/	 Jeff
+Hera Syndulla	/	hera	/	Jeff
 HK-47	/	Hk47	/	DarthStiv
 HK-50	/	hk50	/	DarthStiv
 HK-51	/	hk51	/	DarthStiv
@@ -453,43 +472,48 @@ IG 88	/	IG88_shiny	/	Last_Wish
 Ijaat Delta	/	ijaat	/	Mhoker
 Ima Gun Di	/	imagundi	/	JAWSFreelao
 Imperial Assasin	/	impassassin	/	GoodJawa
-Imperial Commando	/	imperialcommando	/
+Imperial Commando	/	imperialcommando	/	Unknown
 Imperial Gunner	/	impgunner	/	Barricade24
-Imperial Sniper	/	imperial_sniper	/
+Imperial Sniper	/	imperial_sniper	/	Unknown
 Imperial Trooper	/	sn7_imperialtrooper	/	Sentra
 Imperial Worker	/	imperial_worker	/	Barricade24
+Imperial Worker Goggles	/	imperial_worker2	/	Mandalore1st & Unknown
 Inferno Trooper	/	inferno	/	Encritary
 Inquisitor	/	TheInquisitor	/	Kualan
 Inquisitor II	/	TheInquisitor2	/	Kualan
 Ithorian	/	ithorian	/	The Unguided
 Ithorian II	/	Itho	/	The Unguided
-Ithorian Jedi Male	/	IthorianJedi	/
+Ithorian Jedi Male	/	IthorianJedi	/	Unknown
 Jabba The Hutt	/	JabbaTheHutt	/	[OTF]Lord XepHiroTH
-Jagged Fel	/	jagged_fel	/	Spanki, HapSlash
+Jagged Fel	/	jagged_fel	/	HapSlash & Spanki
 Jaing Null	/	jaing	/	Mhoker
 Jango Fett	/	jango_fett	/	GustavoPredador
 Jar Jar Binks	/	jarjar	/	Major Clod
 Jawa II	/	jawa2	/	TiM
-Jek Tono Porkins	/	porkins	/
+Jedi (Gwethenea)	/	jedi_gweth	/	HapSlash & Infinity Blade & Jessica Gweth & Mandalore1st
+Jek Tono Porkins	/	porkins	/	Unknown
 Jerec	/	Jerec	/	LucasArts
-Jocasta Nu	/	Jocasta_Nu	/
+Jocasta Nu	/	Jocasta_Nu	/	Unknown
 Jolee Bindo	/	Jolee_bindo	/	Jeff
 Juno Eclipse	/	juno_eclipse	/	NumberWan
 Jyn Erso	/	jyn	/	GPChannel
+K'Kruhk	/	kkruhk	/	Mandalore1st & Unknown
 K3PO	/	k3po	/	Kylo Ren
-Kal Delta	/	kal	/	 Mhoker
+Kal Delta	/	kal	/	Mhoker
 Kanan Jarrus	/	Kanan	/	Kahzmat
-Kanan Jarrus II	/	Kanan_s3	/
+Kanan Jarrus II	/	Kanan_s3	/	Unknown
 Ki Adi Mundi	/	ki_adi	/	Psyk0Sith
-Kit Fisto	/	kit_fisto	/	 JAWSFreelao
-Komrk Null	/	komrk	/	 Mhoker
+Kit Fisto	/	kit_fisto	/	JAWSFreelao
+Komrk Null	/	komrk	/	Mhoker
 Kreia	/	Kreia	/	DarthStiv
+Kyle Katarn Admiral	/	dfii_kyle2	/	Mandalore1st & Unknown
 Kyle Katarn II	/	kyle2	/	CommanderPeral
 Kyle Katarn III	/	kyle3	/	CommanderPeral
 Kyle Katarn IV	/	kyle4	/	CommanderPeral
+Kyle Katarn Mysteries of the Sith	/	mots_kyle	/	Mandalore1st & Unknown
 Kylo Ren	/	kylo_tfa	/	Kualan
-Kyp Durron	/	kyp_durron	/	Spanki, HapSlash
-Lama Su	/	lamasu	/	 Zeke Mass
+Kyp Durron	/	kyp_durron	/	HapSlash & Spanki
+Lama Su	/	lamasu	/	Zeke Mass
 Lando Calrissian II	/	lando_calrissian	/	Tompa9
 Lando Calrissian Jabba	/	lando_jabba	/	Tompa9
 Leia Organa	/	leia_anh	/	StingRay
@@ -498,9 +522,10 @@ Leia Organa Bounty	/	leia_bh	/	StingRay
 Leia Organa Hoth	/	leia_hoth	/	StingRay
 Leia Organa II	/	leia_esb	/	StingRay
 Leia Organa Jabba	/	leia_slave	/	StingRay
-Liutenant Female	/	FO_Female	/
+Liutenant Female	/	FO_Female	/	Unknown
 Liutenant Lyste	/	LtLyste	/	Kualan
-Liutenant Male	/	FO_Male	/
+Liutenant Male	/	FO_Male	/	Unknown
+Lobot	/	lobot	/	Mandalore1st & Unknown
 Ludo Kressh	/	ludo_kressh	/	DarthJava
 Luke Skywalker	/	luke_crait	/	GPChannel
 Luke Skywalker Dago	/	Luke_ESB_Dago	/	dark_apprentice
@@ -515,63 +540,72 @@ Luminara Unduli	/	luminara	/	Mars Marshall
 Mace Windu	/	mace_windu	/	Kualan
 Magnaguard	/	magnaguard	/	Mars Marshall
 Malak	/	Malek	/	DarthStiv
-Mandalore The Preserver	/	mandalore	/
+Mandalore The Preserver	/	mandalore	/	Unknown
 Mandalore The Ultimate	/	MTU	/	zeal
 Mandalorian	/	ini	/	Mhoker
-Mandalorian Crusader	/	mandocrusader	/	Mars Marshall and NeoMarz1
+Mandalorian Crusader	/	mandocrusader	/	Mars Marshall & NeoMarz1
+Mandalorian Trooper	/	mbmandy	/	Mandalore1st & Unknown
 Mara Jade	/	mara	/	Lilandra
 Mara Jade II	/	MaraJade	/	DT
 Mara Jade Jump	/	mara_jumpsuit	/	DT
-Mark 3 Droid	/	mark3	/
+Mara Jade Mysteries of the Sith	/	mots_mara	/	Mandalore1st & Unknown
+Mark 3 Droid	/	mark3	/	Unknown
 Marka Ragnos	/	Lord_Ragnos	/	Xioth
-Mas Amedda	/	MasAmedda	/
+Mas Amedda	/	MasAmedda	/	Unknown
 Maw	/	Maw	/	LucasArts
-Meetra Surik	/	Meetra_surik	/
+Meetra Surik	/	meetra_surik	/	LucasArts & Obsidian Entertainment & Unknown
 Mereel Null	/	mereel	/	Mhoker
-Mira	/	mira	/
+Mira	/	mira	/	Unknown
 Mission Vao	/	Mission	/	DarthStiv
 Moff Tarkin	/	Tarkin	/	Kualan
-Mother Talzin	/	MotherTalzin	/
-Munin Delta	/	munin	/	 Mhoker
-Mustafarian	/	mustafarian	/
+Mother Talzin	/	MotherTalzin	/	Unknown
+Munin Delta	/	munin	/	Mhoker
+Mustafarian	/	mustafarian	/	Unknown
 Naboo Captain Typho	/	CaptainTypho	/	Kualan
-Naboo Guard	/	nabooguard	/
+Naboo Guard	/	nabooguard	/	Unknown
 Naboo Handmaiden	/	handmaiden	/	Liberty Ashford
-Naboo Palace	/	naboopalace	/
-Naboo Quarsh Panaka	/	panaka	/
-Naboo Trooper	/	naboo	/
+Naboo Palace	/	naboopalace	/	Unknown
+Naboo Quarsh Panaka	/	panaka	/	Unknown
+Naboo Trooper	/	naboo	/	Unknown
 Naga Sadow	/	nagasadow	/	Brownjor10
 Nahdar Vebb	/	Nahdar	/	JAWSFreelao
+Nahdar Vebb Hooded	/	nahdar_robe	/	Mandalore1st & Unknown
 Neocrusader Marine	/	mandalorian	/	AshuraDX
 Neocrusader Scout	/	manda_et	/	AshuraDX
 New Republic Vanguard	/	NewRepGuard	/	Jeff
 Nightbrother	/	nightbrother	/	Noodle
 Nightsister	/	nightsister	/	Noodle
-Niner Omega	/	niner	/	 Mhoker
+Niner Omega	/	niner	/	Mhoker
 Noghri II	/	noghri2	/	RO Agent Smith
-Nomi Sunrider	/	Nomi_sunrider	/	Spanki, HapSlash
+Nomi Sunrider	/	Nomi_sunrider	/	HapSlash & Spanki
 Nute Gunray	/	gunray	/	Wytchking/Wector
 Nute Gunray II	/	gunrayep3	/	Wytchking/Wector
 Obi Wan Kenobi	/	obiwan_ep1	/	Tompa9
 Obi Wan Kenobi II	/	obiwan_ep2	/	Tompa9
 Obi Wan Kenobi III	/	obiwan_ep3	/	Tompa9
+Obi-Wan Kenobi	/	oldben	/	Mandalore1st & Unknown
 Old Republic Soldier	/	Oldrepsold	/	DarthStiv
 Old Republic Trooper	/	republictrooper	/	Jeff
 Ootyr	/	ootyr	/	Tyrael64
-Opo Chano	/	OpoChano	/
+Opo Chano	/	OpoChano	/	Unknown
 Oppo Rancisis	/	MasterRancisis	/	Kualan
-Ordo Null	/	ordo	/	 Mhoker
+Ordo Null	/	ordo	/	Mhoker
 Padme Amidala	/	Padme_v2	/	Liberty Ashford
+Padme Amidala Dark Dress	/	padme_v1	/	Mandalore1st & Unknown
 Padme Amidala Dress	/	Padme_Green	/	StingRay
+Padme Amidala Dress Purple	/	padme_purple	/	Mandalore1st & Unknown
 Padme Amidala II	/	padme_ep2	/	StingRay
+Padme Amidala Nightgown	/	padme_nightgown	/	Mandalore1st & Unknown
+Padme Amidala Nightgown Blue	/	padme_nightgownblue	/	Mandalore1st & Unknown
 Plo Koon	/	NewPlo	/	neomarz1
+Plo Koon Armored	/	plo-koon	/	Mandalore1st & Unknown
 Poe Dameron	/	Poe_TFA	/	Scerendo
-Poggle the Lesser	/	Poggle	/
+Poggle the Lesser	/	Poggle	/	Unknown
 Ponda Baba	/	ponda_baba	/	Mark Lubbers
 Praetorian Guard	/	praetorian_guard	/	PreFXDesigns
-Pre Vizsla	/	previzsla	/
-Pre Vizsla II	/	vizsla	/
-Prudii Null	/	prudii	/	 Mhoker
+Pre Vizsla	/	previzsla	/	Unknown
+Pre Vizsla II	/	vizsla	/	Unknown
+Prudii Null	/	prudii	/	Mhoker
 Purge Trooper	/	purge_trooper	/	Tompa9
 Queen Amidala	/	queen_amidala	/	Liberty Ashford
 Qui Gon Ginn	/	quigon	/	yasuakiNk
@@ -586,14 +620,15 @@ Rab-24	/	rab-24	/	Chairwalker
 Rahm Kota	/	Kota	/	Onlycorndog
 Rahm Kota II	/	kota2	/	Onlycorndog
 Rakata	/	Rakata	/	DarthStiv
-Rako Hardeen	/	Rako_Hardeen	/
-Rebel Commando	/	rebel_commando	/
-Rebel Guerrilla	/	rebel_guerilla	/
-Rebel Honor Guard	/	Rebel_Honor_Guard	/
+Rako Hardeen	/	Rako_Hardeen	/	Unknown
+Rebel Commando	/	rebel_commando	/	DT85? & Mat Gaunt/Mandalorian? & NumberWan? & OlgO? & Scerendo? & The Unguided?
+Rebel Guerrilla	/	rebel_guerilla	/	Unknown
+Rebel Honor Guard	/	Rebel_Honor_Guard	/	Unknown
 Rebel Mercenary	/	merc_kyle	/	Infinity Blade
 Rebel Vanguard II	/	rebel_vanguard	/	Jeff
 Reborn II	/	reborn2	/	CommanderPeral
 Redath Gom	/	RedathGom	/	Scoundrel
+Resistance Trooper	/	resistance	/	LucasArts? & Mat Gaunt? & OCD2? & Pandemic? & Scerendo? & The Unguided?
 Rey Skywalker	/	Rey_TFA	/	dark_apprentice
 Rey Skywalker II	/	Rey_TLJ	/	dark_apprentice
 Rig Nema	/	RigNema	/	Kualan
@@ -602,20 +637,23 @@ Rodian Female	/	female_rodian	/	WizardMKBK
 Rosh Penin II	/	rosh_penin2	/	CommanderPeral
 Royal Guard	/	Royalguard	/	dog95
 Rugor Nass	/	bossnass	/	Lervish
+Ruusaan Delta Unhelmeted	/	ruusaan_head	/	Mandalore1st & Unknown
 Rune Haako	/	rune	/	Wytchking/Wector
 Rune Haako II	/	runeep3	/	Wytchking/Wector
-Ruusaan Delta	/	ruusaan	/	 Mhoker
+Ruusaan Delta	/	ruusaan	/	Mhoker
+Sabe Amidala	/	sabe_amidala	/	Mandalore1st & Unknown
 Sabine Wren	/	sabine	/	Hunter33
 Saesse Tiin	/	saesee_tiin	/	Tompa9
 Sand Trooper	/	sandtrooper	/	HapSlash
+Sariss	/	Sariss	/	LucasArts
 Saul Karath	/	saul_karath	/	Galactic Legacy
 Savage Opress	/	Savage_Opress	/	Tempust85
-Sariss	/	Sariss	/	LucasArts
-Scourge	/	scourge	/
+Scourge	/	scourge	/	Unknown
 Scout Trooper	/	biker_scout	/	Monsoontide
 Sebulba	/	sebulba	/	Duncan_10158
 Selkath	/	Selkath	/	DarthStiv
-Senate Commando	/	SenateCommando	/	 JAWSFreelao
+Senate Commando	/	SenateCommando	/	JAWSFreelao
+Senate Guard	/	senate_guard	/	Mandalore1st & Unknown
 Senator Aang	/	SenatorAang	/	Kualan
 Senator Ask	/	SenatorAsk	/	Kualan
 Senator Blount	/	SenatorBlount	/	Kualan
@@ -626,58 +664,60 @@ Senator Mothma	/	SenatorMothma	/	Kualan
 Senator Saam	/	SenatorSaam	/	Kualan
 Senator Tikkes	/	SenatorTikkes	/	Kualan
 Senator Tills	/	SenatorTills	/	Kualan
-Serra Keto	/	serraketo	/	Neomarz and Kurt Libengood
+Serra Keto	/	serraketo	/	Kurt Libengood & Neomarz
 Seventh Sister	/	7thsister	/	Jeff
 Shaak Ti	/	shaaktfu	/	Kualan
 Shaak Ti II	/	shaakti	/	Kualan
 Shaak Youngling	/	youngshak	/	neomarz1
 Shadow Trooper	/	shadowtrooper	/	Scerendo
-Shae Vizsla	/	shaevizsla	/
+Shae Vizsla	/	shaevizsla	/	Unknown
 Shatele Shan	/	Sateleshan	/	Jeff
 Sheev Palpatine	/	palpatine_ep3	/	Toshi
 Shock Trooper	/	mbmandyfem	/	Xin2121
-Shock Trooper	/	stshock	/	 Barricade24
+Shock Trooper	/	stshock	/	Barricade24
 Shore Trooper	/	Shoretrooper	/	Scerendo
-Shu Mai	/	shu_mai	/
+Shu Mai	/	shu_mai	/	Unknown
 Sidon Ithano	/	SidonIthano	/	Kualan
 Sith Commander	/	sithcommander	/	Galactic Legacy
 Sith Eradicator	/	sith_eradicator	/	The Unguided
-Sith Master	/	Sith_Master	/
+Sith Master	/	Sith_Master	/	Unknown
 Sith Officer	/	sithofficer	/	DarthStiv
 Sith Trooper	/	sithtrooper_tor	/	The Unguided
 Sith Trooper II	/	sithtrooper	/	DarthStiv
 Sith Warrior	/	sithwarrior	/	DarthStiv
 Snoke	/	snoke	/	PreFXDesigns
 Snoova	/	snoova	/	Major Clod
-Snow Trooper II	/	snowtrooper2	/
-Storm Elite Trooper	/	stblack	/	 Barricade24
-Storm Pilot	/	stormpilot	/
+Snow Trooper II	/	snowtrooper2	/	Unknown
+Storm Elite Trooper	/	stblack	/	Barricade24
+Storm Pilot	/	stormpilot	/	Unknown
 Storm Trooper FO	/	stormtrooper_tfa	/	Tempust85
 Storm Trooper II	/	stormtrooper2	/	CommanderPeral
 Stormie Han Solo	/	stormie_han	/	Rayce
 Stormie Han Solo	/	stormie_luke	/	Rayce
 Sugi	/	Sugi	/	Kualan
-Sullustan	/	sullustan	/	 Scerendo
+Sullustan	/	sullustan	/	Scerendo
 Super Battle Droid	/	sbd	/	Chairwalker
 Swoop Gang	/	Swoopgang	/	Nick Aikenhead (Kahn)
-SWTOR Sith	/	SWTOR_Sith	/
+SWTOR Sith	/	SWTOR_Sith	/	Unknown
 T3 H8	/	T3h8	/	DarthStiv
 T3 M4	/	T3m4	/	DarthStiv
-Tactical Droid	/	tactical_droid	/
+Tactical Droid	/	tactical_droid	/	Unknown
 Talia	/	Talia	/	DarthStiv
 Tank Trooper	/	shoretrooper/tank	/	Scerendo
 Tarados Gon	/	TaradosGon	/	St. Scoundrel
-Tavion II	/	tavion_new	/
-TC 14	/	tc14	/
+Tarfful	/	tarfful	/	Mandalore1st & Unknown
+Tavion II	/	tavion_new	/	Unknown
+TC 14	/	tc14	/	Unknown
 Temple Guard	/	JediTempleGuard	/	Kualan
 Terpfen	/	Terpfen	/	Moooa
 Thexan	/	Thexan	/	RevanKnight
 Tiplee	/	st_tiplee	/	Scerendo
-Tor Delta	/	tor	/	 Mhoker
-Tsui Choi	/	TsuiChoi	/
+Tor Delta	/	tor	/	Mhoker
+Tsui Choi	/	TsuiChoi	/	Unknown
 Tulak Hord	/	Tulak_Hord	/	Jeff
 Tusken II	/	tusken2	/	Major Clod
-Ulic Qeldroma	/	ulic_qeldroma	/	Spanki, HapSlash
+Twin Suns	/	twinsuns	/	Mandalore1st & Unknown
+Ulic Qeldroma	/	ulic_qeldroma	/	HapSlash & Spanki
 Vandar Tokare	/	Vandar	/	DarthStiv
 Vandar Tokare Ghost	/	Vandar_ghost	/	DarthStiv
 Vaylin	/	Vaylin	/	RevanKnight
@@ -685,37 +725,34 @@ Venku Delta	/	venku	/	Mhoker
 Visas Marr	/	visas	/	DarthStiv
 Vrook Lamar	/	Vrook	/	The Unguided
 Vrook Lamar	/	Vrook_kotor	/	The Unguided
-Walon Vau	/	walon_vau	/	 Mhoker
+Walon Vau	/	walon_vau	/	Mhoker
 Wat Tambor	/	wat_tambor	/	Kurtis 'KMan' Smith/Psyk0Sith
 Watto	/	watto	/	Hans Moleman
 Wookie	/	wookiee	/	Major Clod
 Wookie II	/	wookieev2	/	Major Clod
-Wullf Yularen	/	Wullf_Yularen	/
-Yarael Poof	/	yarael	/	Mars Marshall & PsykOSith & Nomad
+Wullf Yularen	/	Wullf_Yularen	/	Unknown
+Yarael Poof	/	yarael	/	Mars Marshall & Nomad & PsykOSith
 Yoda	/	yodavm	/	neomarz
+Yoda Exile Robes	/	yodaflee	/	Mandalore1st & Unknown
 Yoda II	/	T_Yoda_MP	/	Toshi
 Yun	/	Yun	/	LucasArts
-Yuthura	/	yuthura	/
+Yuthura	/	yuthura	/	Unknown
 Zaalbar	/	Zaalbar	/	Corel
 Zam Wesell	/	zam	/	neomarz1
 Zao	/	MasterZao	/	Kualan
 Zhar Lestin	/	zhar	/	The Unguided
 Zuckuss	/	zuckuss	/	Scouttrooper
-	/	UJP_human	/	DarthStiv
-	/	UJP_quara	/	DarthStiv
-	/	UJP_quarren	/	DarthStiv
-	/	UJP_twilek	/	DarthStiv
 
 D) ABILITIES
 ------------
 
 Ability	/	Author
 
-Health	/	Mandalore1st
+Agility	/	Mandalore1st
 Armor	/	Mandalore1st
+Health	/	Mandalore1st
 Power	/	Mandalore1st
 Resistance	/	Mandalore1st
-Agility	/	Mandalore1st
 Strength	/	Mandalore1st
 
 E) FORCE POWERS
@@ -723,49 +760,50 @@ E) FORCE POWERS
 
 Force Power	/	Author
 
-Jump	/	Raven Software & Mandalore1st
-Speed	/	Raven Software & Mandalore1st
-See	/	Raven Software & Mandalore1st
-Push	/	Raven Software & Mandalore1st
-Explode	/	 Mandalore1st
-Pull	/	Raven Software & Mandalore1st
-Implode	/	 Mandalore1st
-Heal	/	Raven Software & Mandalore1st
-Regeneration	/	 Mandalore1st
-Grip	/	Raven Software & Mandalore1st
-Grasp	/	 Mandalore1st
-Protect	/	Raven Software & Mandalore1st
-Dark Aura	/	 Mandalore1st
-Absorb	/	Raven Software & Mandalore1st
-Deadly Sight	/	 Mandalore1st
-Lightning	/	Raven Software & Mandalore1st
-Judgement	/	 Mandalore1st
-Drain	/	Raven Software & Mandalore1st
-Sever	/	 Mandalore1st
-Confusion	/	Raven Software & Mandalore1st
-Corruption	/	 Mandalore1st
-Stasis	/	 Mandalore1st
-Insanity	/	 Mandalore1st
-Rage	/	Raven Software & Mandalore1st
-Valor	/	 Mandalore1st
-Destruction	/	 Mandalore1st
-Blinding	/	 Mandalore1st
-Force Icons	/	 Angel Soul & Mandalore1st
+Absorb	/	Mandalore1st & Raven Software
+Blinding	/	Mandalore1st
+Confusion	/	Mandalore1st & Raven Software
+Corruption	/	Mandalore1st
+Dark Aura	/	Mandalore1st
+Deadly Sight	/	Mandalore1st
+Destruction	/	Mandalore1st
+Drain	/	Mandalore1st & Raven Software
+Explode	/	Mandalore1st
+Force Icons	/	Angel Soul & Mandalore1st
+Force Power Effects	/	Mandalore1st
+Grasp	/	Mandalore1st
+Grip	/	Mandalore1st & Raven Software
+Heal	/	Mandalore1st & Raven Software
+Implode	/	Mandalore1st
+Insanity	/	Mandalore1st
+Judgement	/	Mandalore1st
+Jump	/	Mandalore1st & Raven Software
+Lightning	/	Mandalore1st & Raven Software
+Protect	/	Mandalore1st & Raven Software
+Pull	/	Mandalore1st & Raven Software
+Push	/	Mandalore1st & Raven Software
+Rage	/	Mandalore1st & Raven Software
+Regeneration	/	Mandalore1st
+See	/	Mandalore1st & Raven Software
+Sever	/	Mandalore1st
+Speed	/	Mandalore1st & Raven Software
+Stasis	/	Mandalore1st
+Valor	/	Mandalore1st
 
 F) SABER SKILLS
 ---------------
 
 Saber Skills	/	Author
 
-Fast	/	Raven Software & OJP Team
-Medium	/	Raven Software & OJP Team
-Strong	/	Raven Software & OJP Team
+Defend	/	OJP Team & Raven Software
+Dual	/	OJP Team & Raven Software
+Fast	/	OJP Team & Raven Software
 Fast-Medium	/	OJP Team
+Medium	/	OJP Team & Raven Software
 Medium-Strong	/	OJP Team
-Dual	/	Raven Software & OJP Team
-Staff	/	Raven Software & OJP Team
-Defend	/	Raven Software & OJP Team
-Throw	/	Raven Software & OJP Team & Mandalore1st
+Staff	/	OJP Team & Raven Software
+Strong	/	OJP Team & Raven Software
+Throw	/	Mandalore1st & OJP Team & Raven Software
 
 G) LIGHTSABERS
 --------------
@@ -775,28 +813,28 @@ Lightsaber	/	Model	/	Author
 Aayla Secura	/	aayla_secura	/	Revan Dark
 Adi Gallia	/	saber_Common-Jedi	/	Revan Dark
 Ahsoka Tano	/	w_AhsokaADX	/	AshuraDX
-Ahsoka Tano Short	/	w_AhsokaADX	/	AshuraDX
 Ahsoka Tano Old	/	ahsoka	/	Rooxon
 Ahsoka Tano Old Short	/	ahsoka	/	Rooxon
+Ahsoka Tano Short	/	w_AhsokaADX	/	AshuraDX
 Anakin Skywalker Ep2	/	saber_anakinEp2	/	Revan Dark
 Anakin Skywalker Ep3	/	saber_anakinEp3	/	Revan Dark
 Asajj Ventress	/	saber_vosa	/	Revan Dark
 Asajj Ventress Staff	/	saber_asajj	/	Revan Dark
-Ashara Zavros	/	ashara	/
+Ashara Zavros	/	ashara	/	Unknown
 Axe	/	axe2	/	Rooxon
 Bastila Shan	/	Bastila	/	Khaliban
 Centurion	/	tor_sabers	/	Jose Carlos
-Clone Assasin	/	arc_shiv	/
+Clone Assasin	/	arc_shiv	/	Unknown
 Coleman Trebor	/	coleman	/	Revan Dark
 Commando Droid	/	vibrosword_BX	/	Rooxon
 Darksaber	/	MandDarkSaber	/	Jose Carlos
 Darth Bandon	/	Bandon	/	Khaliban
-Darth Bane	/	curbane	/
+Darth Bane	/	curbane	/	Unknown
 Darth Malak	/	Malak	/	Khaliban
 Darth Malgus	/	saber_malgus	/	Revan Dark
-Darth Maul Staff	/	saber_DarthMaul	/	Revan Dark
 Darth Maul Rebels	/	w_MaulRebs	/	Revan Dark
 Darth Maul Single	/	saber_DarthMaul_single	/	Revan Dark
+Darth Maul Staff	/	saber_DarthMaul	/	Revan Dark
 Darth Nihilus	/	nihilus	/	Jose Carlos
 Darth Revan	/	saber_revan	/	Rooxon
 Darth Sidious	/	saber_Darth-Sidious	/	Revan Dark
@@ -807,16 +845,16 @@ Desann	/	saber_desann	/	Raven Software
 Electrostaff	/	electrostaff	/	Darth Dizzy
 Even Piell	/	saber_evenpiell	/	Plasma
 Exar Kun	/	exkun	/	Rooxon
-Ezra Bridger S3	/	ezra2	/	Rooxon
 Ezra Bridger	/	ezra	/	Rooxon
+Ezra Bridger S3	/	ezra2	/	Rooxon
 Gaderffi	/	gaderffi	/	Laisum
 Gaderffi Staff	/	Gaffi_Staff	/	Laisum
 Galen Marek	/	GalenMarek_s	/	AshuraDX
 Gamorrean Axe	/	gamorreanaxe	/	Rooxon
 General Grievous Left	/	grievous4_sword_l	/	MLZ
 General Grievous Right	/	grievous4_sword_r	/	MLZ
-Inquisitor Staff	/	inquisitor	/	Rooxon
 Inquisitor	/	inquisitor	/	Rooxon
+Inquisitor Staff	/	inquisitor	/	Rooxon
 Jedi Temple Guard	/	templeguard	/	Rooxon
 Jolee Bindo	/	Jolee	/	Khaliban
 Juhani	/	Juhani	/	Khaliban
@@ -825,13 +863,14 @@ Ki Adi Mundi	/	saber_14	/	Revan Dark
 Kit Fisto Ep1	/	saber_fisto	/	Revan Dark
 Kit Fisto Ep2	/	saber_13	/	Revan Dark
 Kylo Ren	/	ren	/	Plasma
-Lord Kallig	/	kallig	/
-Lord Scourge	/	scourge	/
+Long Sword	/	sword	/	Rooxon
+Lord Kallig	/	kallig	/	Unknown
+Lord Scourge	/	scourge	/	Unknown
 Luke Skywalker Ep5	/	saber_anakinEp3	/	Revan Dark
 Luke Skywalker Ep6	/	saber_LukeSkywalkerEp6	/	Revan Dark
+Mace	/	mace1	/	Rooxon
 Mace Windu Ep1	/	Windu_Ep1	/	Revan Dark
 Mace Windu Ep2	/	saber_maceWindu	/	Revan Dark
-Mace	/	mace1	/	Rooxon
 Mara Jade	/	saber_mara	/	Omega1
 Obi Wan Kenobi Ep1	/	saber_ObiwanEp1	/	Revan Dark
 Obi Wan Kenobi Ep3	/	saber_ObiWanEp3	/	Revan Dark
@@ -849,229 +888,363 @@ Saessee Tiin	/	Prequel1	/	Revan Dark
 Satele Shan	/	tor_sabers	/	Jose Carlos
 Savage Opress	/	opress	/	Jose Carlos
 Shaak Ti	/	saber_Common-Jedi	/	Revan Dark
+Short Sword	/	sword	/	Rooxon
 Single Staff	/	singlestaff	/	[JFE]Cl-Ch-Nojac{L}
 Sith Soldier	/	saber_sithsoldier	/	Darth Shiftee
+Spear	/	spear3	/	Rooxon
 Starkiller	/	saber_st4lk3r	/	Darth Shiftee
+Sword Staff	/	sword	/	Rooxon
 Tulak Hord	/	thord	/	Rooxon
-Vandar	/	Vandar	/
-Vanguard Staff	/	tor_sabers	/	Jose Carlos
+Vandar	/	Vandar	/	Unknown
 Vanguard	/	tor_sabers	/	Jose Carlos
+Vanguard Staff	/	tor_sabers	/	Jose Carlos
+Vibro Blade	/	vibro	/	Rooxon
+Vibro Sword	/	vibro	/	Rooxon
+Vibro Sword Mandalorian	/	saber_cyberninja	/	Rooxon
+Vibro Sword Sith	/	vibro	/	Rooxon
+Vibro-Axe	/	spear2	/	Rooxon
+Wookiee Blade	/	wook_db	/	Rooxon
 Yarael Poof	/	saber_yarelpoof	/	Plasma
 Yoda	/	saber_YodaEp3	/	Revan Dark
 Zallow	/	tor_sabers	/	Jose Carlos
-Short Sword	/	sword	/	Rooxon
-Long Sword	/	sword	/	Rooxon
-Sword Staff	/	sword	/	Rooxon
-Vibro Sword	/	vibro	/	Rooxon
-Vibro Blade	/	vibro	/	Rooxon
-Vibro Sword Sith	/	vibro	/	Rooxon
-Vibro Sword Mandalorian	/	saber_cyberninja	/	Rooxon
-Vibro Blade	/	vibro	/	Rooxon
-Wookiee Blade	/	wook_db	/	Rooxon
-Spear	/	spear3	/	Rooxon
-Vibro-Axe	/	spear2	/	Rooxon
 
 H) WEAPONS
 ----------
 
 Weapon	/	Model	/	Author
 
-K-16 Blaster Pistol	/	briar_pistol	/	Raven Software & Kahn D'halaine
-S5-H Blaster Pistol	/	s5_heavy_pistol	/	MBII Team & Mandalore1st
-SC-10 Blaster Pistol	/	sc-10_holdout	/ 	MBII Team & Mandalore1st
+A280 Blaster Rifle	/	a280	/	Mandalore1st & MBII Team
+ACP Array Gun	/	ACP_ArrayGun	/	JKG Team & Mandalore1st
+Beam Carbine	/	beamRIFLE	/	Jose Carlos & Mandalore1st
 Blaster-Blaster Gauntlet	/	noweap	/	Mandalore1st
 Blaster-Ion Gauntlet	/	noweap	/	Mandalore1st
-Blaster-Rocket Gauntlet	/	concussion_new	/	MBII Team & Mandalore1st
-DL-44 Blaster Pistol	/	blaster_pistol	/	AshuraDX
-DH-17 Blaster Pistol	/	dh-17	/	MBII Team & Mandalore1st
-DC-17 Blaster Pistol	/	dc-17	/	MBII Team & Mandalore1st
-W-34 Blaster Pistol	/	westar_if	/	Iniry & Mandalore1st
-G-44 Blaster Pistol	/	Glie-44	/	Plasma & Mandalore1st
-SE-44C Blaster Pistol	/	SE-44C	/	Plasma & Mandalore1st
-E-11 Blaster Rifle	/	blaster_r	/	AshuraDX
-A280 Blaster Rifle	/	a280	/	MBII Team & Mandalore1st
-DC-15S Blaster Rifle	/	dc-15s	/	AshuraDX & Mandalore1st
-E-5B Blaster Rifle	/	sad_e5	/	KhorneSyrup & Mandalore1st
-EL-16	/	EL-16	/	Plasma & Mandalore1st
-F-11D	/	f11d_blaster	/	Tempust85 & Mandalore1st
-Bowcaster Carbine	/	bowcaster	/	Raven Software & Kahn D'halaine
-EE-3 Blaster Carbine	/	ee-3	/	MBII Team & Mandalore1st
-Bowcaster-W Carbine	/	wbowcaster	/	MBII Team & Mandalore1st
-CO Blaster Carbine	/	canderous_blaster	/	MBII Team & Mandalore1st
+Blaster-Rocket Gauntlet	/	concussion_new	/	Mandalore1st & MBII Team
+Bowcaster Carbine	/	bowcaster	/	Kahn D'halaine & Raven Software
 Bowcaster-M Carbine	/	Bowcaster_heavy	/	JKG Team & Mandalore1st
-ST-C Blaster Carbine	/	STCompRifle	/	Triplex & Mandalore1st
-DEMP2 Ion Carbine	/	demp2	/	Raven Software & Kahn D'halaine
-Beam Carbine	/	beamRIFLE	/	Jose Carlos & Mandalore1st
-DC-17P Ion Carbine	/	DC-17P	/	MBII Team & Mandalore1st
-CR-24 Flame Carbine	/	CR-24_flamerifle	/	MBII Team & Mandalore1st
-CR-25 Dioxis Carbine	/	CR-25_icerifle	/	MBII Team & Mandalore1st
+Bowcaster-W Carbine	/	wbowcaster	/	Mandalore1st & MBII Team
+CO Blaster Carbine	/	canderous_blaster	/	Mandalore1st & MBII Team
+CR-1 Shotgun	/	CR-1_cannon	/	Mandalore1st & MBII Team
+CR-24 Flame Carbine	/	CR-24_flamerifle	/	Mandalore1st & MBII Team
+CR-25 Dioxis Carbine	/	CR-25_icerifle	/	Mandalore1st & MBII Team
 CX-50 Ice Carbine	/	CarboniteRifle	/	JKG Team & Mandalore1st
-Stun Baton	/	stun_baton	/	Raven Software
-DXR-6 Disruptor Rifle	/	disruptor	/	Raven Software & Kahn D'halaine
-DLT-20A Laser Rifle	/	DLT20a	/	MBII Team & Mandalore1st
-DC-15X Laser Rifle	/	clone_disruptor	/	MBII Team & Mandalore1st
-E-5S Disruptor Rifle	/	proj_rifle	/	MBII Team & Mandalore1st
-Cycler Projectile Rifle	/	tusken_rifle	/	MBII Team & Mandalore1st
-PSG Disruptor Rifle	/	psg	/	MBII Team & Mandalore1st
-TL-50 Repeater Rifle	/	heavy_repeater	/	Raven Software
-DLT-18 Repeater Rifle	/	dlt-18_repeater	/	MBII Team & Mandalore1st
-DC-15A Repeater Rifle	/	dc-15a	/	MBII Team & Mandalore1st
-T-21 Repeater Rifle	/	t-21	/	Monsoontide & Mandalore1st
-DC-17M Repeater Rifle	/	dc-17m	/	MBII Team & Mandalore1st
-FWMB-10 Repeater Rifle	/	FWMB-10	/	Plasma & Mandalore1st
-FC-1 Shotgun	/	golan_arms	/	Raven Software & Kahn D'halaine
-K-16S	/	Bryar_Rifle	/	JKG Team & Mandalore1st
+Cycler Projectile Rifle	/	tusken_rifle	/	Mandalore1st & MBII Team
 DBA Array Gun	/	DoubleBarrel_ArrayGun	/	JKG Team & Mandalore1st
-ACP Array Gun	/	ACP_ArrayGun	/	JKG Team & Mandalore1st
-CR-1 Shotgun	/	CR-1_cannon	/	MBII Team & Mandalore1st
-S-22 Shotgun	/	junglerifle	/	MBII Team & Mandalore1st
-Stouker Concussion Cannon	/	stouker	/	Raven Software & Kahn D'halaine
-LJ-70 Concussion Cannon	/	LJ-70_ConcRifle	/	JKG Team & Mandalore1st
-Pulse Cannon	/	PulseCannon	/	JKG Team & Mandalore1st
-Sonic Cannon	/	geonosian	/	MBII Team & Mandalore1st
-Z-6 Rotary Cannon	/	z6_rotary	/	MBII Team & Mandalore1st
-Z-12 Rotary Cannon	/	minigun	/	MBII Team & Mandalore1st
-PLX-2M Rocket Launcher	/	merr_sonn	/	Raven Software & Kahn D'halaine
-MML Rocket Launcher	/	MiniMag_launcher	/	MBII Team & Mandalore1st
-PLX1 Rocket Launcher	/	cw_launcher	/	MBII Team & Mandalore1st
-E60R Rocket Launcher	/	e60r_launcher	/	MBII Team & Mandalore1st
-MG-T Grenade Launcher	/	Packered_MortarGun	/	JKG Team & Mandalore1st
-MG-F Grenade Launcher	/	Packered_MortarGun	/	JKG Team & Mandalore1st
-Thermal Detonator	/	thermal	/	Raven Software & Kahn D'halaine
-Flame Detonator	/	plasma	/	MBII Team & Mandalore1st
-Dioxis Detonator	/	sonic_detonator	/	MBII Team & Mandalore1st
-Ion Detonator	/	V-59_Concussion	/	MBII Team & Mandalore1st
-Sonic Detonator	/	Stormi_TD	/	MBII Team & Mandalore1st
-Flash Detonator	/	fraggrenade	/	MBII Team & Mandalore1st
-Thermal Mine	/	trip_mine	/	Raven Software
-Flame Mine	/	trip_mine	/	Mandalore1st
-Dioxis Mine	/	trip_mine	/	Mandalore1st
-Ion Mine	/	trip_mine	/	Mandalore1st
-Sonic Mine	/	trip_mine	/	Mandalore1st
-Flash Mine	/	trip_mine	/	Mandalore1st
-Thermal Bomb	/	detpack	/	Raven Software
-Flame Bomb	/	detpack	/	Mandalore1st
+DC-15A Repeater Rifle	/	dc-15a	/	Mandalore1st & MBII Team
+DC-15S Blaster Rifle	/	dc-15s	/	AshuraDX & Mandalore1st
+DC-15X Laser Rifle	/	clone_disruptor	/	Mandalore1st & MBII Team
+DC-17 Blaster Pistol	/	dc-17	/	Mandalore1st & MBII Team
+DC-17M Repeater Rifle	/	dc-17m	/	Mandalore1st & MBII Team
+DC-17P Ion Carbine	/	DC-17P	/	Mandalore1st & MBII Team
+DEMP2 Ion Carbine	/	demp2	/	Kahn D'halaine & Raven Software
+DH-17 Blaster Pistol	/	dh-17	/	Mandalore1st & MBII Team
 Dioxis Bomb	/	detpack	/	Mandalore1st
-Ion Bomb	/	detpack	/	Mandalore1st
-Sonic Bomb	/	detpack	/	Mandalore1st
+Dioxis Detonator	/	sonic_detonator	/	Mandalore1st & MBII Team
+Dioxis Mine	/	trip_mine	/	Mandalore1st
+DL-44 Blaster Pistol	/	blaster_pistol	/	AshuraDX
+DLT-18 Repeater Rifle	/	dlt-18_repeater	/	Mandalore1st & MBII Team
+DLT-20A Laser Rifle	/	DLT20a	/	Mandalore1st & MBII Team
+DXR-6 Disruptor Rifle	/	disruptor	/	Kahn D'halaine & Raven Software
+E-11 Blaster Rifle	/	blaster_r	/	AshuraDX
+E-5B Blaster Rifle	/	sad_e5	/	KhorneSyrup & Mandalore1st
+E-5S Disruptor Rifle	/	proj_rifle	/	Mandalore1st & MBII Team
+E60R Rocket Launcher	/	e60r_launcher	/	Mandalore1st & MBII Team
+EE-3 Blaster Carbine	/	ee-3	/	Mandalore1st & MBII Team
+EL-16	/	EL-16	/	Mandalore1st & Plasma
+F-11D	/	f11d_blaster	/	Mandalore1st & Tempust85
+FC-1 Shotgun	/	golan_arms	/	Kahn D'halaine & Raven Software
+Flame Bomb	/	detpack	/	Mandalore1st
+Flame Detonator	/	plasma	/	Mandalore1st & MBII Team
+Flame Mine	/	trip_mine	/	Mandalore1st
 Flash Bomb	/	detpack	/	Mandalore1st
+Flash Detonator	/	fraggrenade	/	Mandalore1st & MBII Team
+Flash Mine	/	trip_mine	/	Mandalore1st
+FWMB-10 Repeater Rifle	/	FWMB-10	/	Mandalore1st & Plasma
+G-44 Blaster Pistol	/	Glie-44	/	Mandalore1st & Plasma
+Ion Bomb	/	detpack	/	Mandalore1st
+Ion Detonator	/	V-59_Concussion	/	Mandalore1st & MBII Team
+Ion Mine	/	trip_mine	/	Mandalore1st
+K-16 Blaster Pistol	/	briar_pistol	/	Kahn D'halaine & Raven Software
+K-16S	/	Bryar_Rifle	/	JKG Team & Mandalore1st
+LJ-70 Concussion Cannon	/	LJ-70_ConcRifle	/	JKG Team & Mandalore1st
+MG-F Grenade Launcher	/	Packered_MortarGun	/	JKG Team & Mandalore1st
+MG-T Grenade Launcher	/	Packered_MortarGun	/	JKG Team & Mandalore1st
+MML Rocket Launcher	/	MiniMag_launcher	/	Mandalore1st & MBII Team
+PLX-2M Rocket Launcher	/	merr_sonn	/	Kahn D'halaine & Raven Software
+PLX1 Rocket Launcher	/	cw_launcher	/	Mandalore1st & MBII Team
+PSG Disruptor Rifle	/	psg	/	Mandalore1st & MBII Team
+Pulse Cannon	/	PulseCannon	/	JKG Team & Mandalore1st
+S-22 Shotgun	/	junglerifle	/	Mandalore1st & MBII Team
+S5-H Blaster Pistol	/	s5_heavy_pistol	/	Mandalore1st & MBII Team
+SC-10 Blaster Pistol	/	sc-10_holdout	/	Mandalore1st & MBII Team
+SE-44C Blaster Pistol	/	SE-44C	/	Mandalore1st & Plasma
+Sniper Scopes	/	gfx/obp_r212	/	Mandalore1st
+Sonic Bomb	/	detpack	/	Mandalore1st
+Sonic Cannon	/	geonosian	/	Mandalore1st & MBII Team
+Sonic Detonator	/	Stormi_TD	/	Mandalore1st & MBII Team
+Sonic Mine	/	trip_mine	/	Mandalore1st
+ST-C Blaster Carbine	/	STCompRifle	/	Mandalore1st & Triplex
+Stouker Concussion Cannon	/	stouker	/	Kahn D'halaine & Raven Software
+Stun Baton	/	stun_baton	/	Raven Software
+T-21 Repeater Rifle	/	t-21	/	Mandalore1st & Monsoontide
+Thermal Bomb	/	detpack	/	Raven Software
+Thermal Detonator	/	thermal	/	Kahn D'halaine & Raven Software
+Thermal Mine	/	trip_mine	/	Raven Software
+TL-50 Repeater Rifle	/	heavy_repeater	/	Raven Software
+W-34 Blaster Pistol	/	westar_if	/	Iniry & Mandalore1st
+Weapon Effects	/	Shared weapon resources	/	Mandalore1st
+Weapon Skills & Firing Modes	/	Native gameplay code	/	Mandalore1st
+Z-12 Rotary Cannon	/	minigun	/	Mandalore1st & MBII Team
+Z-6 Rotary Cannon	/	z6_rotary	/	Mandalore1st & MBII Team
 
 I) ITEMS
 --------
 
 Item	/	Author
 
-Bacta Canister	/	Raven Software & Mandalore1st
-Shield Booster	/	Mandalore1st
-TD2.3 Electrobinoculars	/	Raven Software & Mandalore1st
-Grapple Hook	/	Raven Software & Mandalore1st
-Force Field Projector	/	Raven Software & Mandalore1st
-Training Remote	/	Raven Software & Mandalore1st
-Sentry Turret	/	Raven Software & Mandalore1st
-E-Web Blaster Cannon	/	Raven Software & Mandalore1st
-Flamethrower	/	OJP Team & Mandalore1st
-Dioxisthrower	/	Mandalore1st
-Icethrower	/	Mandalore1st
-Electroshocker	/	Mandalore1st
-Beam Projector	/	Mandalore1st
-Orbital Strike	/	Mandalore1st
-Cloak Generator	/	Raven Software & Mandalore1st
-Shield Generator	/	Mandalore1st
-Overload	/	Mandalore1st
-Z-6 Metal Jetpack	/	Raven Software & OJP Team
-Z-6 Blue Jetpack	/	Raven Software & OJP Team & Mandalore1st
-RT Spacepack	/	Raven Software & Mandalore1st
-JT-12 Metal Jetpack	/	JKG Team & Mandalore1st
-JT-12 White Jetpack	/	Mandalore1st
-Rocketboots	/	Mandalore1st
 Backpack Rocket	/	Mandalore1st
-Rebellion Squad Team	/	Mandalore1st
-Empire Squad Team	/	Mandalore1st
-Mercenaries Squad Team	/	Mandalore1st
+Backpack Rocket (Concussion)	/	Mandalore1st
+Backpack Rocket (Flame)	/	Mandalore1st
+Backpack Rocket (Thermal)	/	Mandalore1st
+Backpack Sand Jetpack	/	Mandalore1st & Unknown
+Backpack White Jetpack	/	Mandalore1st & Unknown
+Bacta Canister	/	Mandalore1st & Raven Software
+Beam Projector	/	Mandalore1st
+Bounty Hunters Squad Team	/	Mandalore1st
+Civilians Squad Team	/	Mandalore1st
+Cloak Generator	/	Mandalore1st & Raven Software
+Clone Single Sand Jetpack	/	Mandalore1st & NeoMarz1
+Clone Single White Jetpack	/	Mandalore1st & NeoMarz1
+Clone Trooper Metal Jetpack	/	Mandalore1st & Unknown
+Clone Trooper White Jetpack	/	Mandalore1st & Unknown
 Confederacy Squad Team	/	Mandalore1st
-Republic Squad Team	/	Mandalore1st
+Dark Trooper Metal Jetpack	/	Mandalore1st & Unknown
+Dark Trooper White Jetpack	/	Mandalore1st & Unknown
+Dioxisthrower	/	Mandalore1st
+E-Web Blaster Cannon	/	Mandalore1st & Raven Software
+Electroshocker	/	Mandalore1st
+Empire Squad Team	/	Mandalore1st
+First Order Squad Team	/	Mandalore1st
+Flamethrower	/	Mandalore1st & OJP Team
+Force Field Projector	/	Mandalore1st & Raven Software
+Grapple Hook	/	Mandalore1st & Raven Software
+Icethrower	/	Mandalore1st
+Item Effects & Icons	/	Mandalore1st
+JT-12 Blue Jetpack	/	JKG Team & Mandalore1st
+JT-12 Metal Jetpack	/	JKG Team & Mandalore1st
 Mandalorian Squad Team	/	Mandalore1st
+Mercenaries Squad Team	/	Mandalore1st
+Old Republic Squad Team	/	Mandalore1st
+Orbital Strike	/	Mandalore1st
+Overload	/	Mandalore1st
+Pirates Squad Team	/	Mandalore1st
+Rebellion Squad Team	/	Mandalore1st
+Republic Squad Team	/	Mandalore1st
+Resistance Squad Team	/	Mandalore1st
+Rocketboots Blue	/	Mandalore1st
+Rocketboots Orange	/	Mandalore1st
+RT Spacepack	/	Mandalore1st & Raven Software
+Sentry Turret	/	Mandalore1st & Raven Software
+Shield Booster	/	Mandalore1st
+Shield Generator	/	Mandalore1st
+Sith Empire Squad Team	/	Mandalore1st
+Spacejet Metal Jetpack	/	Mandalore1st & Raven Software
+Spacejet Olive Jetpack	/	Mandalore1st & Raven Software
+SWTOR Single Metal Jetpack	/	Mandalore1st
+SWTOR Single Olive Jetpack	/	Mandalore1st
+TD2.3 Electrobinoculars	/	Mandalore1st & Raven Software
+Team-Coloured Item Effects	/	Mandalore1st & Raven Software
+Thrower Effects	/	Mandalore1st
+Training Remote	/	Mandalore1st & Raven Software
 Vehicle Mount	/	Mandalore1st
+Z-6 Blue Jetpack	/	Mandalore1st & OJP Team & Raven Software
+Z-6 Metal Jetpack	/	Mandalore1st & OJP Team & Raven Software
 
 J) VEHICLES
 -----------
 
 Vehicle	/	Model	/	Author
 
-AAT Tank	/	aat_hat	/
-Acklay	/	acklay_mst	/
-Anakin Skywalker Astromech	/	ani-droid	/	 Zymotico
+A-Wing Starfighter	/	a-wing	/	Astromash & Manquesa
+A5 Juggernaut	/	a5juggernaut	/	kubli? & Mandalore1st
+A6 Juggernaut	/	a6juggernaut	/	Mandalore1st
+AAC-1 Speeder Tank	/	aac1	/	Mandalore1st
+AAT Tank	/	aat_hat	/	Unknown
+Acklay	/	acklay_mst	/	Unknown
+Anakin Skywalker Astromech	/	ani-droid	/	Zymotico
 Anakin Skywalker Podracer	/	anakins_pod	/	jack - sith lord
 Anakin Skywalker Speeder	/	aspeedervm	/	neomarz1
 ARC-170 Starfighter	/	arc-170	/	minilogoguy18
+Arrow-23 Landspeeder	/	arrow23	/	kubli? & Mandalore1st
+AT-AA Walker	/	ataa	/	Mandalore1st
+AT-AP Walker	/	atap	/	Mandalore1st
 AT-AT Walker	/	atat	/	Circa
+AT-DP Walker	/	atdp	/	Mandalore1st
 AT-PT Walker	/	atpt	/	Light Ninja
+AT-RT Walker	/	atrt	/	Mandalore1st
+AT-ST Walker	/	atst	/	Mandalore1st & Unknown
 AT-TE Walker	/	atte	/	Psyk0Sith
 AT-TE Walker II	/	attevm	/	Psyk0Sith
-A-Wing Starfighter	/	a-wing	/	Astromash and Manquesa
+B-Wing Starfighter	/	b-wing	/	Hatrus & Manquesa
 Bantha	/	bantha	/	Mars Marshall
+BARC Speeder	/	barc	/	Mandalore1st
+Basilisk War Droid	/	basilisk	/	Codeuser? & EvilleJedi? & Mandalore1st & Warb Null?
 Boba Fett Firespray-31	/	slave1-beta	/	Manquesa
-B-Wing Starfighter	/	b-wing	/	Hatrus and Manquesa
+Canderous Assault Tank	/	canderous_tank	/	Mandalore1st
 Cargo Skiff	/	skiff_veh	/	AshuraDX
-Delta-7 Jedi Starfighter	/	jsfighter	/
-Dewback	/	dewback	/
+Dark Eye (DRK-1 Sith Probe Droid)	/	sith_probe	/	Keith Greene (ScienceofSpock) & Mandalore1st
+Davaab Starfighter	/	obp_davaab	/	Mandalore1st & Warb Null
+Delta-7 Jedi Starfighter	/	jsfighter	/	Unknown
+Dewback	/	dewback	/	Unknown
 Droid Tri-Fighter	/	droidtf	/	Inyri Forge
 Droideka Destroyer Droid	/	droideka	/	OJP Team
+Droideka II	/	droideka_mk2	/	LucasArts & Mandalore1st & OJP Team & Petroglyph
+Dwarf Spider Droid	/	dwarfspider	/	Mandalore1st
 Eopie	/	eopie	/	OJP Team
 Eta-2 Jedi Starfighter II	/	manq-jsf	/	Zymotico
+Fang Fighter	/	fangfighter	/	Mandalore1st
+GAT-12 Skipray Blastboat	/	skipray	/	Mandalore1st & Ramikad?
+Gauntlet Fighter	/	gauntlet_jka	/	Mandalore1st
+Ghoul2 Export Tools	/	Blender Jedi Academy Tools	/	mrwonko
+Gladiator Starfighter	/	obp_gladiator	/	Mandalore1st
 Glider	/	glider	/	Helena Revan
+Grievous	/	grievous	/	Mandalore1st & Unknown
 Hailfire Droid	/	hailfire_droid	/	Duncan_10158
+HH-87 Starhopper	/	hh87_starhopper	/	Mandalore1st
+Hutt Medium Bomber	/	hutt_medium_bomber	/	Mandalore1st
+Hyena Bomber	/	hyenabomber	/	Mandalore1st
 Hyena Droid Bomber	/	droidfighter	/	PR-0927/Majin Revan
 Hyena Droid Bomber	/	droidfighter2	/	PR-0927/Majin Revan
 Imperial Speeder	/	speeder_bike_dun	/	Monsoontide
 Jango Fett Firespray-31	/	slave1_jango	/	Maxleof
+K-Wing	/	kwing	/	Mandalore1st
+Khetanna Sail Barge	/	khetanna	/	Mandalore1st
+Kyr Galaar	/	kyr_galaar	/	Mandalore1st
+Lambda Shuttle	/	lambdashuttle	/	Mandalore1st & Unknown
+Laser Turret I	/	laserturret1	/	Mandalore1st & Unknown
+Laser Turret II	/	laserturret2	/	Mandalore1st & Unknown
 Low Altitude Assault Transport	/	gunshipvm	/	Mars Marshall
 Low Altitude Assault Transport II	/	gunshipyoda	/	Mars Marshall
 Luke Skywalker Speeder	/	lukespeeder	/	neomarz1
-Mace Windu Astromech	/	windu-droid	/	 Zymotico
+Mace Windu Astromech	/	windu-droid	/	Zymotico
+MAL-40 Mobile Artillery	/	mal40	/	LucasArts & Mandalore1st & Petroglyph
 Mandalorian Shuttle	/	NH	/	Zander Nao
 Mark I Assault Droid	/	mark1	/	Averus Retruthan
+Millennium Falcon	/	falconvm	/	Mandalore1st & Mars Marshall / NeoMarz1 & Raven Software
+Multi-Troop Transport	/	mtt	/	Mandalore1st
+Mutant Rancor	/	mutant_rancor	/	Mandalore1st & Unknown
+MZ-8 Mobile Pulse Cannon	/	mz8	/	Mandalore1st
 N1 Starfighter	/	n1_mst	/	Monsoontide
-Obiwan Kenobi Astromech	/	obi-droid	/	 Zymotico
-Obiwan Kenobi Astromech II	/	r4	/
+NTB-630 Bomber	/	ntb630	/	Mandalore1st
+Obiwan Kenobi Astromech	/	obi-droid	/	Zymotico
+Obiwan Kenobi Astromech II	/	r4	/	Unknown
+OG-9 Homing Spider Droid	/	og9	/	Mandalore1st
+Outrider (YT-2400)	/	outrider	/	Mandalore1st
+Punishing One	/	punishing_one	/	Mandalore1st
+Punishing One	/	punishing_one_v7	/	Mandalore1st
+Punishing One (Ion V7)	/	punishing_one_v7	/	Mandalore1st
+Punishing One (Ion)	/	punishing_one_v7	/	Mandalore1st
+Punishing One (V7)	/	punishing_one_v7	/	Mandalore1st
+Pursuer	/	pursuer	/	Mandalore1st
+R-41 Starchaser	/	r41_if	/	Inyri Forge? & Mandalore1st
+Rancor	/	rancor	/	Mandalore1st & Unknown
 Ravensclaw	/	ravensclawvm	/	Mars Marshall
-Republic Shuttle	/	republicshuttle	/
+Razor Crest	/	razor_crest_26	/	Cradle of the Cube & Mandalore1st & Pra Viilon?
+Republic BTL-B Y-Wing	/	rep_ywing	/	Mandalore1st
+Republic Shuttle	/	republicshuttle	/	Unknown
+Rey's Speeder	/	reys_speeder_tfa	/	L0rd Trĭlоbyte & Mandalore1st & Pra Viilon
+Royal Naboo Starship	/	royalnaboo	/	Mandalore1st
+Sandcrawler	/	sandcrawler	/	Mandalore1st
+Scimitar (Sith Infiltrator)	/	scimitar	/	Mandalore1st
 Sebulba Podracer	/	sebulba_pod	/	Duncan_10158
+Sentinel Landing Craft	/	sentinel	/	Mandalore1st
+Sentry Droid	/	sentry	/	Mandalore1st & Raven Software
 Sith Speeder	/	sithspeeder_mst	/	Monsoontide
 STAP Speeder	/	stap_mst	/	OJP Team
-Swoop	/	swoop	/	Raven Software, MagSul
+StarViper	/	star_viper	/	Mandalore1st & minilogoguy18
+StarViper II	/	star_viper	/	Mandalore1st & minilogoguy18
+Swoop	/	swoop	/	MagSul & Raven Software
 T-47 Snowspeeder	/	snow-speeder-tfp	/	Darth Alex
-Tie Advanced X1	/	tie-advanced	/	Raven Software, NeoMarz1 and Manquesa
+T1-B Tank	/	t1b	/	Mandalore1st
+T3-B Tank	/	t3b	/	Mandalore1st
+T4-B Tank	/	t4b	/	Mandalore1st
+Tauntaun	/	tauntaun	/	Mandalore1st & Unknown
+Theta T-2c Shuttle	/	theta_t2c	/	Mandalore1st
+Tie Advanced X1	/	tie-advanced	/	Manquesa & NeoMarz1 & Raven Software
+TIE Bomber	/	tie_bomber	/	Mandalore1st & Unknown
 Tie Defender	/	tie-defender	/	Lord Hatrus
-Tie Incerceptor	/	tie_interceptor	/	7IM and Michael 'Chang Khan' Gummelt
-Trade Federation Shuttle	/	tfshuttle	/
+TIE Fighter	/	tie_fighter	/	Mandalore1st & Unknown
+Tie Incerceptor	/	tie_interceptor	/	7IM & Michael 'Chang Khan' Gummelt
+TIE Reaper	/	tie_reaper	/	Capital Games? & EA? & Mandalore1st & Teancum?
+TIE Scimitar	/	tie_scimitar	/	Avenger85 & Mandalore1st
+Trade Federation Droid Bomber	/	trade_fed_bomber	/	LucasArts & Mandalore1st
+Trade Federation MAF	/	trade_fed_maf	/	Mandalore1st & Syth
+Trade Federation Shuttle	/	tfshuttle	/	Unknown
+Trident Assault Craft	/	trident	/	Mandalore1st
+Turbolaser Tower	/	turbolaser_tower	/	Mandalore1st & Unknown
 Twin Pod Cloud Car	/	twin_pod	/	Monsoontide
+TX-130 Tank	/	tx130	/	Mandalore1st
+U-Wing	/	uwing_r10	/	Mandalore1st
 V-19 Starfighter	/	v-19	/	Zymotico
-Vulture Droid Fighter	/	droid_fighter	/	Hatrus
 V-Wing Starfighter	/	v-wing	/	minilogoguy18
-YT-1300 Cargo Freighter	/	YT-1300	/	Raven Software and Manquesa
-Y-Wing Starbomber	/	y-wing	/	Manquesa and Andy 867
+Vehicle Army Selection & Vehicle Effects	/	Shared vehicle data and code	/	Mandalore1st
+Viper Probe Droid	/	probe	/	Mandalore1st & Raven Software
+Vulture Droid Fighter	/	droid_fighter	/	Hatrus
+Wampa	/	wampa	/	Mandalore1st & Unknown
+WLO-5 Pirate Speeder Tank	/	wlo5	/	Mandalore1st & Warb Null
+X-Wing	/	x-wing	/	Mandalore1st & Unknown
+Y-Wing Starbomber	/	y-wing	/	Andy 867 & Manquesa
+YT-1300 Cargo Freighter	/	YT-1300	/	Manquesa & Raven Software
+YV-929 Freighter	/	yv929	/	Mandalore1st
+Z-95 Headhunter	/	z-95	/	Mandalore1st & Unknown
 Zam Wesell Speeder	/	zamspeeder	/	Mars Marshall
+Zeta Shuttle	/	zeta_shuttle	/	Mandalore1st
 
 K) MENUS
 --------
 
-Outer Game Menus	/	OJP Team
-Inner Game Menus	/	OJP Team & Mandalore1st
-Hud	/	OJP Team & Mandalore1st
+Hud	/	Mandalore1st & OJP Team
+Inner Game Menus	/	Mandalore1st & OJP Team
+Loading Screens	/	Mandalore1st & OJP Team
+Outer Game Menus	/	Mandalore1st & OJP Team
+Typography	/	Mandalore1st & OJP Team
 
 L) BOTS, NPCS & SIEGE CLASSES
 -----------------------------
 
+Bot Army Presets & Factions	/	Mandalore1st
 Bots	/	Mandalore1st
-NPCs	/	Raven Software & Mandalore1st
-Siege Classes	/	Raven Software & Mandalore1st
+NPCs	/	Mandalore1st & Raven Software
+Siege Classes	/	Mandalore1st & Raven Software
 
 M) TEXTURES
 -----------
 
+Asset Optimisation & Texture Effects	/	Mandalore1st
 Missing Map Textures	/	OJP Team
 Texture Overhaul	/	Mr.Zz
+
+N) ENGINE AND TOOLS
+-------------------
+
+OBP Engine	/	Mandalore1st & OJP Team
+
+O) SOUND, MUSIC AND VISUAL EFFECTS
+----------------------------------
+
+OBP Audio & Visual Effects	/	Mandalore1st
+
+============================================================================================================================================
+ASSET LICENCES
+============================================================================================================================================
+
+Dark Eye (DRK-1): Keith Greene (ScienceofSpock) & Mandalore1st.
+Original: https://kg3d.co/wp-content/uploads/2024/05/KG3D.co-Sith_Probe_Droid.zip
+Adapted for OBP under CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+Full credits, adaptation details and licence: docs/obp_dark_eye/CREDITS.txt and ORIGINAL_MODEL_LICENSE.txt.
+
+Droideka II: source credits are included in docs/obp_droideka_ii/CREDITS.txt.
+
+Original asset licences and redistribution conditions remain applicable.
 
 ============================================================================================================================================
 COMMUNITY ACKNOWLEDGEMENTS
@@ -1080,3 +1253,9 @@ COMMUNITY ACKNOWLEDGEMENTS
 THANK YOU VERY MUCH TO THE CURRENT AND OLD MEMBERS OF THE JK COMMUNITY, OJP, KOTF, MB2, OpenJK, AND JKG TEAMS.
 WITHOUT YOU, STAR WARS OPEN BATTLEFRONT PROJECT WOULD NOT BE A REALITY.
 ALL OF YOU CAN CONSIDER YOURSELVES TO BE COAUTHORS OF STAR WARS OPEN BATTLEFRONT PROJECT.
+
+============================================================================================================================================
+LEGAL NOTICE
+============================================================================================================================================
+
+THIS MODIFICATION IS NOT MADE, DISTRIBUTED, OR SUPPORTED BY ACTIVISION, RAVEN, OR LUCASARTS ENTERTAINMENT COMPANY LLC. ELEMENTS TM & © LUCASARTS ENTERTAINMENT COMPANY LLC AND/OR ITS LICENSORS.

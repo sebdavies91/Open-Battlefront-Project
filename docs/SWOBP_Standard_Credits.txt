@@ -15,7 +15,9 @@ File Name: SWOBP_Standard_Credits.txt
 GENERAL DESCRIPTION
 ============================================================================================================================================
 
-This document preserves the credits and attributions for the Standard release of SW Open Battlefront Project.
+Credits for the Standard edition of SW Open Battlefront Project.
+
+Mandalore1st
 
 ============================================================================================================================================
 CREDITS
@@ -26,24 +28,26 @@ A) GAMETYPES
 
 Gametype	/	Author
 
-Cooperative/Single Player	/	OJP Team & Mandalore1st
-Free for All	/	Raven Software & OJP Team & Mandalore1st
-Jedi Master	/	OJP Team & Mandalore1st
-Holocron Free for All	/	OJP Team & Mandalore1st
-Duel	/	Raven Software & OJP Team & Mandalore1st
-Power Duel	/	Raven Software & OJP Team & Mandalore1st
-Team Free for All	/	Raven Software & OJP Team & Mandalore1st
-Capture the Flag	/	Raven Software & OJP Team & Mandalore1st
-Capture the Ysalamiri	/	OJP Team & Mandalore1st
-Siege	/	Raven Software & OJP Team & Mandalore1st
+Capture the Flag	/	Mandalore1st & OJP Team & Raven Software
+Capture the Ysalamiri	/	Mandalore1st & OJP Team
+Cooperative	/	Mandalore1st & OJP Team
+Duel	/	Mandalore1st & OJP Team & Raven Software
+Free for All	/	Mandalore1st & OJP Team & Raven Software
+Holocron Free for All	/	Mandalore1st & OJP Team
+Jedi Master	/	Mandalore1st & OJP Team
+Power Duel	/	Mandalore1st & OJP Team & Raven Software
+Siege	/	Mandalore1st & OJP Team & Raven Software
+Singleplayer	/	Mandalore1st & OJP Team
+Team Free for All	/	Mandalore1st & OJP Team & Raven Software
 
 B) MAPS
 -------
 
 Map	/	Model	/	Author
 
-Tatooine Crash Investigation	/	t2_CoT	/	zahar
+Map Routes, Arenas, Levelshots & Siege Data	/	Mandalore1st
 Okofo Capture Remnant Officer	/	t2_Port	/	zahar
+Tatooine Crash Investigation	/	t2_CoT	/	zahar
 
 C) SKINS
 --------
@@ -51,22 +55,45 @@ C) SKINS
 Skin	/	Model	/	Author
 
 Battle Droid	/	battledroid	/	Master_Ibonek
+Bounty Hunter	/	bounty_hunter	/	Noodle
 Clone Trooper P1	/	cloneclassic	/	neomarz1
-Mandalorian	/	ini	/	Mhoker
+Clone Trooper P2	/	cloneultima	/	neomarz1
+Death Trooper	/	Death_Trooper	/	Scerendo
+Droideka (player)	/	droideka_pl	/	OJP Team & Unknown
+First Order Shadow Trooper	/	st7_shadow	/	Barricade24 & DT85
+Gamorrean	/	gamorrean	/	HapSlash
+Heavy Mandalorian	/	mandalorian_heavy	/	Zander_Nao
+IG 88	/	IG88_shiny	/	Last_Wish
+Jedi (Gwethenea)	/	jedi_gweth	/	HapSlash & Infinity Blade & Jessica Gweth & Mandalore1st
+Magnaguard	/	magnaguard	/	Mars Marshall
+Meetra Surik	/	meetra_surik	/	LucasArts & Obsidian Entertainment & Unknown
+Neocrusader Scout	/	manda_et	/	AshuraDX
+New Republic Vanguard	/	NewRepGuard	/	Jeff
+Old Republic Soldier	/	Oldrepsold	/	DarthStiv
 Old Republic Trooper	/	republictrooper	/	Jeff
+Praetorian Guard	/	praetorian_guard	/	PreFXDesigns
+Rebel Commando	/	rebel_commando	/	DT85? & Mat Gaunt/Mandalorian? & NumberWan? & OlgO? & Scerendo? & The Unguided?
+Reborn II	/	reborn2	/	CommanderPeral
+Resistance Trooper	/	resistance	/	LucasArts? & Mat Gaunt? & OCD2? & Pandemic? & Scerendo? & The Unguided?
+Shock Trooper	/	mbmandyfem	/	Xin2121
+Sith Eradicator	/	sith_eradicator	/	The Unguided
 Sith Trooper	/	sithtrooper_tor	/	The Unguided
+Sith Trooper II	/	sithtrooper	/	DarthStiv
+Snoova	/	snoova	/	Major Clod
+Storm Trooper FO	/	stormtrooper_tfa	/	Tempust85
 Super Battle Droid	/	sbd	/	Chairwalker
+Temple Guard	/	JediTempleGuard	/	Kualan
 
 D) ABILITIES
 ------------
 
 Ability	/	Author
 
-Health	/	Mandalore1st
+Agility	/	Mandalore1st
 Armor	/	Mandalore1st
+Health	/	Mandalore1st
 Power	/	Mandalore1st
 Resistance	/	Mandalore1st
-Agility	/	Mandalore1st
 Strength	/	Mandalore1st
 
 E) FORCE POWERS
@@ -74,49 +101,50 @@ E) FORCE POWERS
 
 Force Power	/	Author
 
-Jump	/	Raven Software & Mandalore1st
-Speed	/	Raven Software & Mandalore1st
-See	/	Raven Software & Mandalore1st
-Push	/	Raven Software & Mandalore1st
-Explode	/	 Mandalore1st
-Pull	/	Raven Software & Mandalore1st
-Implode	/	 Mandalore1st
-Heal	/	Raven Software & Mandalore1st
-Regeneration	/	 Mandalore1st
-Grip	/	Raven Software & Mandalore1st
-Grasp	/	 Mandalore1st
-Protect	/	Raven Software & Mandalore1st
-Dark Aura	/	 Mandalore1st
-Absorb	/	Raven Software & Mandalore1st
-Deadly Sight	/	 Mandalore1st
-Lightning	/	Raven Software & Mandalore1st
-Judgement	/	 Mandalore1st
-Drain	/	Raven Software & Mandalore1st
-Sever	/	 Mandalore1st
-Confusion	/	Raven Software & Mandalore1st
-Corruption	/	 Mandalore1st
-Stasis	/	 Mandalore1st
-Insanity	/	 Mandalore1st
-Rage	/	Raven Software & Mandalore1st
-Valor	/	 Mandalore1st
-Destruction	/	 Mandalore1st
-Blinding	/	 Mandalore1st
-Force Icons	/	 Angel Soul & Mandalore1st
+Absorb	/	Mandalore1st & Raven Software
+Blinding	/	Mandalore1st
+Confusion	/	Mandalore1st & Raven Software
+Corruption	/	Mandalore1st
+Dark Aura	/	Mandalore1st
+Deadly Sight	/	Mandalore1st
+Destruction	/	Mandalore1st
+Drain	/	Mandalore1st & Raven Software
+Explode	/	Mandalore1st
+Force Icons	/	Angel Soul & Mandalore1st
+Force Power Effects	/	Mandalore1st
+Grasp	/	Mandalore1st
+Grip	/	Mandalore1st & Raven Software
+Heal	/	Mandalore1st & Raven Software
+Implode	/	Mandalore1st
+Insanity	/	Mandalore1st
+Judgement	/	Mandalore1st
+Jump	/	Mandalore1st & Raven Software
+Lightning	/	Mandalore1st & Raven Software
+Protect	/	Mandalore1st & Raven Software
+Pull	/	Mandalore1st & Raven Software
+Push	/	Mandalore1st & Raven Software
+Rage	/	Mandalore1st & Raven Software
+Regeneration	/	Mandalore1st
+See	/	Mandalore1st & Raven Software
+Sever	/	Mandalore1st
+Speed	/	Mandalore1st & Raven Software
+Stasis	/	Mandalore1st
+Valor	/	Mandalore1st
 
 F) SABER SKILLS
 ---------------
 
 Saber Skills	/	Author
 
-Fast	/	Raven Software & OJP Team
-Medium	/	Raven Software & OJP Team
-Strong	/	Raven Software & OJP Team
+Defend	/	OJP Team & Raven Software
+Dual	/	OJP Team & Raven Software
+Fast	/	OJP Team & Raven Software
 Fast-Medium	/	OJP Team
+Medium	/	OJP Team & Raven Software
 Medium-Strong	/	OJP Team
-Dual	/	Raven Software & OJP Team
-Staff	/	Raven Software & OJP Team
-Defend	/	Raven Software & OJP Team
-Throw	/	Raven Software & OJP Team & Mandalore1st
+Staff	/	OJP Team & Raven Software
+Strong	/	OJP Team & Raven Software
+Throw	/	Mandalore1st & OJP Team & Raven Software
 
 G) LIGHTSABERS
 --------------
@@ -126,28 +154,28 @@ Lightsaber	/	Model	/	Author
 Aayla Secura	/	aayla_secura	/	Revan Dark
 Adi Gallia	/	saber_Common-Jedi	/	Revan Dark
 Ahsoka Tano	/	w_AhsokaADX	/	AshuraDX
-Ahsoka Tano Short	/	w_AhsokaADX	/	AshuraDX
 Ahsoka Tano Old	/	ahsoka	/	Rooxon
 Ahsoka Tano Old Short	/	ahsoka	/	Rooxon
+Ahsoka Tano Short	/	w_AhsokaADX	/	AshuraDX
 Anakin Skywalker Ep2	/	saber_anakinEp2	/	Revan Dark
 Anakin Skywalker Ep3	/	saber_anakinEp3	/	Revan Dark
 Asajj Ventress	/	saber_vosa	/	Revan Dark
 Asajj Ventress Staff	/	saber_asajj	/	Revan Dark
-Ashara Zavros	/	ashara	/
+Ashara Zavros	/	ashara	/	Unknown
 Axe	/	axe2	/	Rooxon
 Bastila Shan	/	Bastila	/	Khaliban
 Centurion	/	tor_sabers	/	Jose Carlos
-Clone Assasin	/	arc_shiv	/
+Clone Assasin	/	arc_shiv	/	Unknown
 Coleman Trebor	/	coleman	/	Revan Dark
 Commando Droid	/	vibrosword_BX	/	Rooxon
 Darksaber	/	MandDarkSaber	/	Jose Carlos
 Darth Bandon	/	Bandon	/	Khaliban
-Darth Bane	/	curbane	/
+Darth Bane	/	curbane	/	Unknown
 Darth Malak	/	Malak	/	Khaliban
 Darth Malgus	/	saber_malgus	/	Revan Dark
-Darth Maul Staff	/	saber_DarthMaul	/	Revan Dark
 Darth Maul Rebels	/	w_MaulRebs	/	Revan Dark
 Darth Maul Single	/	saber_DarthMaul_single	/	Revan Dark
+Darth Maul Staff	/	saber_DarthMaul	/	Revan Dark
 Darth Nihilus	/	nihilus	/	Jose Carlos
 Darth Revan	/	saber_revan	/	Rooxon
 Darth Sidious	/	saber_Darth-Sidious	/	Revan Dark
@@ -158,16 +186,16 @@ Desann	/	saber_desann	/	Raven Software
 Electrostaff	/	electrostaff	/	Darth Dizzy
 Even Piell	/	saber_evenpiell	/	Plasma
 Exar Kun	/	exkun	/	Rooxon
-Ezra Bridger S3	/	ezra2	/	Rooxon
 Ezra Bridger	/	ezra	/	Rooxon
+Ezra Bridger S3	/	ezra2	/	Rooxon
 Gaderffi	/	gaderffi	/	Laisum
 Gaderffi Staff	/	Gaffi_Staff	/	Laisum
 Galen Marek	/	GalenMarek_s	/	AshuraDX
 Gamorrean Axe	/	gamorreanaxe	/	Rooxon
 General Grievous Left	/	grievous4_sword_l	/	MLZ
 General Grievous Right	/	grievous4_sword_r	/	MLZ
-Inquisitor Staff	/	inquisitor	/	Rooxon
 Inquisitor	/	inquisitor	/	Rooxon
+Inquisitor Staff	/	inquisitor	/	Rooxon
 Jedi Temple Guard	/	templeguard	/	Rooxon
 Jolee Bindo	/	Jolee	/	Khaliban
 Juhani	/	Juhani	/	Khaliban
@@ -176,13 +204,14 @@ Ki Adi Mundi	/	saber_14	/	Revan Dark
 Kit Fisto Ep1	/	saber_fisto	/	Revan Dark
 Kit Fisto Ep2	/	saber_13	/	Revan Dark
 Kylo Ren	/	ren	/	Plasma
-Lord Kallig	/	kallig	/
-Lord Scourge	/	scourge	/
+Long Sword	/	sword	/	Rooxon
+Lord Kallig	/	kallig	/	Unknown
+Lord Scourge	/	scourge	/	Unknown
 Luke Skywalker Ep5	/	saber_anakinEp3	/	Revan Dark
 Luke Skywalker Ep6	/	saber_LukeSkywalkerEp6	/	Revan Dark
+Mace	/	mace1	/	Rooxon
 Mace Windu Ep1	/	Windu_Ep1	/	Revan Dark
 Mace Windu Ep2	/	saber_maceWindu	/	Revan Dark
-Mace	/	mace1	/	Rooxon
 Mara Jade	/	saber_mara	/	Omega1
 Obi Wan Kenobi Ep1	/	saber_ObiwanEp1	/	Revan Dark
 Obi Wan Kenobi Ep3	/	saber_ObiWanEp3	/	Revan Dark
@@ -200,230 +229,359 @@ Saessee Tiin	/	Prequel1	/	Revan Dark
 Satele Shan	/	tor_sabers	/	Jose Carlos
 Savage Opress	/	opress	/	Jose Carlos
 Shaak Ti	/	saber_Common-Jedi	/	Revan Dark
+Short Sword	/	sword	/	Rooxon
 Single Staff	/	singlestaff	/	[JFE]Cl-Ch-Nojac{L}
 Sith Soldier	/	saber_sithsoldier	/	Darth Shiftee
+Spear	/	spear3	/	Rooxon
 Starkiller	/	saber_st4lk3r	/	Darth Shiftee
+Sword Staff	/	sword	/	Rooxon
 Tulak Hord	/	thord	/	Rooxon
-Vandar	/	Vandar	/
-Vanguard Staff	/	tor_sabers	/	Jose Carlos
+Vandar	/	Vandar	/	Unknown
 Vanguard	/	tor_sabers	/	Jose Carlos
+Vanguard Staff	/	tor_sabers	/	Jose Carlos
+Vibro Blade	/	vibro	/	Rooxon
+Vibro Sword	/	vibro	/	Rooxon
+Vibro Sword Mandalorian	/	saber_cyberninja	/	Rooxon
+Vibro Sword Sith	/	vibro	/	Rooxon
+Vibro-Axe	/	spear2	/	Rooxon
+Wookiee Blade	/	wook_db	/	Rooxon
 Yarael Poof	/	saber_yarelpoof	/	Plasma
 Yoda	/	saber_YodaEp3	/	Revan Dark
 Zallow	/	tor_sabers	/	Jose Carlos
-Short Sword	/	sword	/	Rooxon
-Long Sword	/	sword	/	Rooxon
-Sword Staff	/	sword	/	Rooxon
-Vibro Sword	/	vibro	/	Rooxon
-Vibro Blade	/	vibro	/	Rooxon
-Vibro Sword Sith	/	vibro	/	Rooxon
-Vibro Sword Mandalorian	/	saber_cyberninja	/	Rooxon
-Vibro Blade	/	vibro	/	Rooxon
-Wookiee Blade	/	wook_db	/	Rooxon
-Spear	/	spear3	/	Rooxon
-Vibro-Axe	/	spear2	/	Rooxon
 
 H) WEAPONS
 ----------
 
 Weapon	/	Model	/	Author
 
-K-16 Blaster Pistol	/	briar_pistol	/	Raven Software & Kahn D'halaine
-S5-H Blaster Pistol	/	s5_heavy_pistol	/	MBII Team & Mandalore1st
-SC-10 Blaster Pistol	/	sc-10_holdout	/ 	MBII Team & Mandalore1st
+A280 Blaster Rifle	/	a280	/	Mandalore1st & MBII Team
+ACP Array Gun	/	ACP_ArrayGun	/	JKG Team & Mandalore1st
+Beam Carbine	/	beamRIFLE	/	Jose Carlos & Mandalore1st
 Blaster-Blaster Gauntlet	/	noweap	/	Mandalore1st
 Blaster-Ion Gauntlet	/	noweap	/	Mandalore1st
-Blaster-Rocket Gauntlet	/	concussion_new	/	MBII Team & Mandalore1st
-DL-44 Blaster Pistol	/	blaster_pistol	/	AshuraDX
-DH-17 Blaster Pistol	/	dh-17	/	MBII Team & Mandalore1st
-DC-17 Blaster Pistol	/	dc-17	/	MBII Team & Mandalore1st
-W-34 Blaster Pistol	/	westar_if	/	Iniry & Mandalore1st
-G-44 Blaster Pistol	/	Glie-44	/	Plasma & Mandalore1st
-SE-44C Blaster Pistol	/	SE-44C	/	Plasma & Mandalore1st
-E-11 Blaster Rifle	/	blaster_r	/	AshuraDX
-A280 Blaster Rifle	/	a280	/	MBII Team & Mandalore1st
-DC-15S Blaster Rifle	/	dc-15s	/	AshuraDX & Mandalore1st
-E-5B Blaster Rifle	/	sad_e5	/	KhorneSyrup & Mandalore1st
-EL-16	/	EL-16	/	Plasma & Mandalore1st
-F-11D	/	f11d_blaster	/	Tempust85 & Mandalore1st
-Bowcaster Carbine	/	bowcaster	/	Raven Software & Kahn D'halaine
-EE-3 Blaster Carbine	/	ee-3	/	MBII Team & Mandalore1st
-Bowcaster-W Carbine	/	wbowcaster	/	MBII Team & Mandalore1st
-CO Blaster Carbine	/	canderous_blaster	/	MBII Team & Mandalore1st
+Blaster-Rocket Gauntlet	/	concussion_new	/	Mandalore1st & MBII Team
+Bowcaster Carbine	/	bowcaster	/	Kahn D'halaine & Raven Software
 Bowcaster-M Carbine	/	Bowcaster_heavy	/	JKG Team & Mandalore1st
-ST-C Blaster Carbine	/	STCompRifle	/	Triplex & Mandalore1st
-DEMP2 Ion Carbine	/	demp2	/	Raven Software & Kahn D'halaine
-Beam Carbine	/	beamRIFLE	/	Jose Carlos & Mandalore1st
-DC-17P Ion Carbine	/	DC-17P	/	MBII Team & Mandalore1st
-CR-24 Flame Carbine	/	CR-24_flamerifle	/	MBII Team & Mandalore1st
-CR-25 Dioxis Carbine	/	CR-25_icerifle	/	MBII Team & Mandalore1st
+Bowcaster-W Carbine	/	wbowcaster	/	Mandalore1st & MBII Team
+CO Blaster Carbine	/	canderous_blaster	/	Mandalore1st & MBII Team
+CR-1 Shotgun	/	CR-1_cannon	/	Mandalore1st & MBII Team
+CR-24 Flame Carbine	/	CR-24_flamerifle	/	Mandalore1st & MBII Team
+CR-25 Dioxis Carbine	/	CR-25_icerifle	/	Mandalore1st & MBII Team
 CX-50 Ice Carbine	/	CarboniteRifle	/	JKG Team & Mandalore1st
-Stun Baton	/	stun_baton	/	Raven Software
-DXR-6 Disruptor Rifle	/	disruptor	/	Raven Software & Kahn D'halaine
-DLT-20A Laser Rifle	/	DLT20a	/	MBII Team & Mandalore1st
-DC-15X Laser Rifle	/	clone_disruptor	/	MBII Team & Mandalore1st
-E-5S Disruptor Rifle	/	proj_rifle	/	MBII Team & Mandalore1st
-Cycler Projectile Rifle	/	tusken_rifle	/	MBII Team & Mandalore1st
-PSG Disruptor Rifle	/	psg	/	MBII Team & Mandalore1st
-TL-50 Repeater Rifle	/	heavy_repeater	/	Raven Software
-DLT-18 Repeater Rifle	/	dlt-18_repeater	/	MBII Team & Mandalore1st
-DC-15A Repeater Rifle	/	dc-15a	/	MBII Team & Mandalore1st
-T-21 Repeater Rifle	/	t-21	/	Monsoontide & Mandalore1st
-DC-17M Repeater Rifle	/	dc-17m	/	MBII Team & Mandalore1st
-FWMB-10 Repeater Rifle	/	FWMB-10	/	Plasma & Mandalore1st
-FC-1 Shotgun	/	golan_arms	/	Raven Software & Kahn D'halaine
-K-16S	/	Bryar_Rifle	/	JKG Team & Mandalore1st
+Cycler Projectile Rifle	/	tusken_rifle	/	Mandalore1st & MBII Team
 DBA Array Gun	/	DoubleBarrel_ArrayGun	/	JKG Team & Mandalore1st
-ACP Array Gun	/	ACP_ArrayGun	/	JKG Team & Mandalore1st
-CR-1 Shotgun	/	CR-1_cannon	/	MBII Team & Mandalore1st
-S-22 Shotgun	/	junglerifle	/	MBII Team & Mandalore1st
-Stouker Concussion Cannon	/	stouker	/	Raven Software & Kahn D'halaine
-LJ-70 Concussion Cannon	/	LJ-70_ConcRifle	/	JKG Team & Mandalore1st
-Pulse Cannon	/	PulseCannon	/	JKG Team & Mandalore1st
-Sonic Cannon	/	geonosian	/	MBII Team & Mandalore1st
-Z-6 Rotary Cannon	/	z6_rotary	/	MBII Team & Mandalore1st
-Z-12 Rotary Cannon	/	minigun	/	MBII Team & Mandalore1st
-PLX-2M Rocket Launcher	/	merr_sonn	/	Raven Software & Kahn D'halaine
-MML Rocket Launcher	/	MiniMag_launcher	/	MBII Team & Mandalore1st
-PLX1 Rocket Launcher	/	cw_launcher	/	MBII Team & Mandalore1st
-E60R Rocket Launcher	/	e60r_launcher	/	MBII Team & Mandalore1st
-MG-T Grenade Launcher	/	Packered_MortarGun	/	JKG Team & Mandalore1st
-MG-F Grenade Launcher	/	Packered_MortarGun	/	JKG Team & Mandalore1st
-Thermal Detonator	/	thermal	/	Raven Software & Kahn D'halaine
-Flame Detonator	/	plasma	/	MBII Team & Mandalore1st
-Dioxis Detonator	/	sonic_detonator	/	MBII Team & Mandalore1st
-Ion Detonator	/	V-59_Concussion	/	MBII Team & Mandalore1st
-Sonic Detonator	/	Stormi_TD	/	MBII Team & Mandalore1st
-Flash Detonator	/	fraggrenade	/	MBII Team & Mandalore1st
-Thermal Mine	/	trip_mine	/	Raven Software
-Flame Mine	/	trip_mine	/	Mandalore1st
-Dioxis Mine	/	trip_mine	/	Mandalore1st
-Ion Mine	/	trip_mine	/	Mandalore1st
-Sonic Mine	/	trip_mine	/	Mandalore1st
-Flash Mine	/	trip_mine	/	Mandalore1st
-Thermal Bomb	/	detpack	/	Raven Software
-Flame Bomb	/	detpack	/	Mandalore1st
+DC-15A Repeater Rifle	/	dc-15a	/	Mandalore1st & MBII Team
+DC-15S Blaster Rifle	/	dc-15s	/	AshuraDX & Mandalore1st
+DC-15X Laser Rifle	/	clone_disruptor	/	Mandalore1st & MBII Team
+DC-17 Blaster Pistol	/	dc-17	/	Mandalore1st & MBII Team
+DC-17M Repeater Rifle	/	dc-17m	/	Mandalore1st & MBII Team
+DC-17P Ion Carbine	/	DC-17P	/	Mandalore1st & MBII Team
+DEMP2 Ion Carbine	/	demp2	/	Kahn D'halaine & Raven Software
+DH-17 Blaster Pistol	/	dh-17	/	Mandalore1st & MBII Team
 Dioxis Bomb	/	detpack	/	Mandalore1st
-Ion Bomb	/	detpack	/	Mandalore1st
-Sonic Bomb	/	detpack	/	Mandalore1st
+Dioxis Detonator	/	sonic_detonator	/	Mandalore1st & MBII Team
+Dioxis Mine	/	trip_mine	/	Mandalore1st
+DL-44 Blaster Pistol	/	blaster_pistol	/	AshuraDX
+DLT-18 Repeater Rifle	/	dlt-18_repeater	/	Mandalore1st & MBII Team
+DLT-20A Laser Rifle	/	DLT20a	/	Mandalore1st & MBII Team
+DXR-6 Disruptor Rifle	/	disruptor	/	Kahn D'halaine & Raven Software
+E-11 Blaster Rifle	/	blaster_r	/	AshuraDX
+E-5B Blaster Rifle	/	sad_e5	/	KhorneSyrup & Mandalore1st
+E-5S Disruptor Rifle	/	proj_rifle	/	Mandalore1st & MBII Team
+E60R Rocket Launcher	/	e60r_launcher	/	Mandalore1st & MBII Team
+EE-3 Blaster Carbine	/	ee-3	/	Mandalore1st & MBII Team
+EL-16	/	EL-16	/	Mandalore1st & Plasma
+F-11D	/	f11d_blaster	/	Mandalore1st & Tempust85
+FC-1 Shotgun	/	golan_arms	/	Kahn D'halaine & Raven Software
+Flame Bomb	/	detpack	/	Mandalore1st
+Flame Detonator	/	plasma	/	Mandalore1st & MBII Team
+Flame Mine	/	trip_mine	/	Mandalore1st
 Flash Bomb	/	detpack	/	Mandalore1st
+Flash Detonator	/	fraggrenade	/	Mandalore1st & MBII Team
+Flash Mine	/	trip_mine	/	Mandalore1st
+FWMB-10 Repeater Rifle	/	FWMB-10	/	Mandalore1st & Plasma
+G-44 Blaster Pistol	/	Glie-44	/	Mandalore1st & Plasma
+Ion Bomb	/	detpack	/	Mandalore1st
+Ion Detonator	/	V-59_Concussion	/	Mandalore1st & MBII Team
+Ion Mine	/	trip_mine	/	Mandalore1st
+K-16 Blaster Pistol	/	briar_pistol	/	Kahn D'halaine & Raven Software
+K-16S	/	Bryar_Rifle	/	JKG Team & Mandalore1st
+LJ-70 Concussion Cannon	/	LJ-70_ConcRifle	/	JKG Team & Mandalore1st
+MG-F Grenade Launcher	/	Packered_MortarGun	/	JKG Team & Mandalore1st
+MG-T Grenade Launcher	/	Packered_MortarGun	/	JKG Team & Mandalore1st
+MML Rocket Launcher	/	MiniMag_launcher	/	Mandalore1st & MBII Team
+PLX-2M Rocket Launcher	/	merr_sonn	/	Kahn D'halaine & Raven Software
+PLX1 Rocket Launcher	/	cw_launcher	/	Mandalore1st & MBII Team
+PSG Disruptor Rifle	/	psg	/	Mandalore1st & MBII Team
+Pulse Cannon	/	PulseCannon	/	JKG Team & Mandalore1st
+S-22 Shotgun	/	junglerifle	/	Mandalore1st & MBII Team
+S5-H Blaster Pistol	/	s5_heavy_pistol	/	Mandalore1st & MBII Team
+SC-10 Blaster Pistol	/	sc-10_holdout	/	Mandalore1st & MBII Team
+SE-44C Blaster Pistol	/	SE-44C	/	Mandalore1st & Plasma
+Sniper Scopes	/	gfx/obp_r212	/	Mandalore1st
+Sonic Bomb	/	detpack	/	Mandalore1st
+Sonic Cannon	/	geonosian	/	Mandalore1st & MBII Team
+Sonic Detonator	/	Stormi_TD	/	Mandalore1st & MBII Team
+Sonic Mine	/	trip_mine	/	Mandalore1st
+ST-C Blaster Carbine	/	STCompRifle	/	Mandalore1st & Triplex
+Stouker Concussion Cannon	/	stouker	/	Kahn D'halaine & Raven Software
+Stun Baton	/	stun_baton	/	Raven Software
+T-21 Repeater Rifle	/	t-21	/	Mandalore1st & Monsoontide
+Thermal Bomb	/	detpack	/	Raven Software
+Thermal Detonator	/	thermal	/	Kahn D'halaine & Raven Software
+Thermal Mine	/	trip_mine	/	Raven Software
+TL-50 Repeater Rifle	/	heavy_repeater	/	Raven Software
+W-34 Blaster Pistol	/	westar_if	/	Iniry & Mandalore1st
+Weapon Effects	/	Shared weapon resources	/	Mandalore1st
+Weapon Skills & Firing Modes	/	Native gameplay code	/	Mandalore1st
+Z-12 Rotary Cannon	/	minigun	/	Mandalore1st & MBII Team
+Z-6 Rotary Cannon	/	z6_rotary	/	Mandalore1st & MBII Team
 
 I) ITEMS
 --------
 
 Item	/	Author
 
-Bacta Canister	/	Raven Software & Mandalore1st
-Shield Booster	/	Mandalore1st
-TD2.3 Electrobinoculars	/	Raven Software & Mandalore1st
-Grapple Hook	/	Raven Software & Mandalore1st
-Force Field Projector	/	Raven Software & Mandalore1st
-Training Remote	/	Raven Software & Mandalore1st
-Sentry Turret	/	Raven Software & Mandalore1st
-E-Web Blaster Cannon	/	Raven Software & Mandalore1st
-Flamethrower	/	OJP Team & Mandalore1st
-Dioxisthrower	/	Mandalore1st
-Icethrower	/	Mandalore1st
-Electroshocker	/	Mandalore1st
-Beam Projector	/	Mandalore1st
-Orbital Strike	/	Mandalore1st
-Cloak Generator	/	Raven Software & Mandalore1st
-Shield Generator	/	Mandalore1st
-Overload	/	Mandalore1st
-Z-6 Metal Jetpack	/	Raven Software & OJP Team
-Z-6 Blue Jetpack	/	Raven Software & OJP Team & Mandalore1st
-RT Spacepack	/	Raven Software & Mandalore1st
-JT-12 Metal Jetpack	/	JKG Team & Mandalore1st
-JT-12 White Jetpack	/	Mandalore1st
-Rocketboots	/	Mandalore1st
 Backpack Rocket	/	Mandalore1st
-Rebellion Squad Team	/	Mandalore1st
-Empire Squad Team	/	Mandalore1st
-Mercenaries Squad Team	/	Mandalore1st
+Backpack Rocket (Concussion)	/	Mandalore1st
+Backpack Rocket (Flame)	/	Mandalore1st
+Backpack Rocket (Thermal)	/	Mandalore1st
+Backpack Sand Jetpack	/	Mandalore1st & Unknown
+Backpack White Jetpack	/	Mandalore1st & Unknown
+Bacta Canister	/	Mandalore1st & Raven Software
+Beam Projector	/	Mandalore1st
+Bounty Hunters Squad Team	/	Mandalore1st
+Civilians Squad Team	/	Mandalore1st
+Cloak Generator	/	Mandalore1st & Raven Software
+Clone Single Sand Jetpack	/	Mandalore1st & NeoMarz1
+Clone Single White Jetpack	/	Mandalore1st & NeoMarz1
+Clone Trooper Metal Jetpack	/	Mandalore1st & Unknown
+Clone Trooper White Jetpack	/	Mandalore1st & Unknown
 Confederacy Squad Team	/	Mandalore1st
-Republic Squad Team	/	Mandalore1st
+Dark Trooper Metal Jetpack	/	Mandalore1st & Unknown
+Dark Trooper White Jetpack	/	Mandalore1st & Unknown
+Dioxisthrower	/	Mandalore1st
+E-Web Blaster Cannon	/	Mandalore1st & Raven Software
+Electroshocker	/	Mandalore1st
+Empire Squad Team	/	Mandalore1st
+First Order Squad Team	/	Mandalore1st
+Flamethrower	/	Mandalore1st & OJP Team
+Force Field Projector	/	Mandalore1st & Raven Software
+Grapple Hook	/	Mandalore1st & Raven Software
+Icethrower	/	Mandalore1st
+Item Effects & Icons	/	Mandalore1st
+JT-12 Blue Jetpack	/	JKG Team & Mandalore1st
+JT-12 Metal Jetpack	/	JKG Team & Mandalore1st
 Mandalorian Squad Team	/	Mandalore1st
+Mercenaries Squad Team	/	Mandalore1st
+Old Republic Squad Team	/	Mandalore1st
+Orbital Strike	/	Mandalore1st
+Overload	/	Mandalore1st
+Pirates Squad Team	/	Mandalore1st
+Rebellion Squad Team	/	Mandalore1st
+Republic Squad Team	/	Mandalore1st
+Resistance Squad Team	/	Mandalore1st
+Rocketboots Blue	/	Mandalore1st
+Rocketboots Orange	/	Mandalore1st
+RT Spacepack	/	Mandalore1st & Raven Software
+Sentry Turret	/	Mandalore1st & Raven Software
+Shield Booster	/	Mandalore1st
+Shield Generator	/	Mandalore1st
+Sith Empire Squad Team	/	Mandalore1st
+Spacejet Metal Jetpack	/	Mandalore1st & Raven Software
+Spacejet Olive Jetpack	/	Mandalore1st & Raven Software
+SWTOR Single Metal Jetpack	/	Mandalore1st
+SWTOR Single Olive Jetpack	/	Mandalore1st
+TD2.3 Electrobinoculars	/	Mandalore1st & Raven Software
+Team-Coloured Item Effects	/	Mandalore1st & Raven Software
+Thrower Effects	/	Mandalore1st
+Training Remote	/	Mandalore1st & Raven Software
 Vehicle Mount	/	Mandalore1st
+Z-6 Blue Jetpack	/	Mandalore1st & OJP Team & Raven Software
+Z-6 Metal Jetpack	/	Mandalore1st & OJP Team & Raven Software
 
 J) VEHICLES
 -----------
 
 Vehicle	/	Model	/	Author
 
-AAT Tank	/	aat_hat	/
-Acklay	/	acklay_mst	/
-Anakin Skywalker Astromech	/	ani-droid	/	 Zymotico
+A-Wing Starfighter	/	a-wing	/	Astromash & Manquesa
+A5 Juggernaut	/	a5juggernaut	/	kubli? & Mandalore1st
+A6 Juggernaut	/	a6juggernaut	/	Mandalore1st
+AAC-1 Speeder Tank	/	aac1	/	Mandalore1st
+AAT Tank	/	aat_hat	/	Unknown
+Acklay	/	acklay_mst	/	Unknown
+Anakin Skywalker Astromech	/	ani-droid	/	Zymotico
 Anakin Skywalker Podracer	/	anakins_pod	/	jack - sith lord
 Anakin Skywalker Speeder	/	aspeedervm	/	neomarz1
 ARC-170 Starfighter	/	arc-170	/	minilogoguy18
+Arrow-23 Landspeeder	/	arrow23	/	kubli? & Mandalore1st
+AT-AA Walker	/	ataa	/	Mandalore1st
+AT-AP Walker	/	atap	/	Mandalore1st
 AT-AT Walker	/	atat	/	Circa
+AT-DP Walker	/	atdp	/	Mandalore1st
 AT-PT Walker	/	atpt	/	Light Ninja
+AT-RT Walker	/	atrt	/	Mandalore1st
+AT-ST Walker	/	atst	/	Mandalore1st & Unknown
 AT-TE Walker	/	atte	/	Psyk0Sith
 AT-TE Walker II	/	attevm	/	Psyk0Sith
-A-Wing Starfighter	/	a-wing	/	Astromash and Manquesa
+B-Wing Starfighter	/	b-wing	/	Hatrus & Manquesa
 Bantha	/	bantha	/	Mars Marshall
+BARC Speeder	/	barc	/	Mandalore1st
+Basilisk War Droid	/	basilisk	/	Codeuser? & EvilleJedi? & Mandalore1st & Warb Null?
 Boba Fett Firespray-31	/	slave1-beta	/	Manquesa
-B-Wing Starfighter	/	b-wing	/	Hatrus and Manquesa
+Canderous Assault Tank	/	canderous_tank	/	Mandalore1st
 Cargo Skiff	/	skiff_veh	/	AshuraDX
-Delta-7 Jedi Starfighter	/	jsfighter	/
-Dewback	/	dewback	/
+Dark Eye (DRK-1 Sith Probe Droid)	/	sith_probe	/	Keith Greene (ScienceofSpock) & Mandalore1st
+Davaab Starfighter	/	obp_davaab	/	Mandalore1st & Warb Null
+Delta-7 Jedi Starfighter	/	jsfighter	/	Unknown
+Dewback	/	dewback	/	Unknown
 Droid Tri-Fighter	/	droidtf	/	Inyri Forge
 Droideka Destroyer Droid	/	droideka	/	OJP Team
+Droideka II	/	droideka_mk2	/	LucasArts & Mandalore1st & OJP Team & Petroglyph
+Dwarf Spider Droid	/	dwarfspider	/	Mandalore1st
 Eopie	/	eopie	/	OJP Team
 Eta-2 Jedi Starfighter II	/	manq-jsf	/	Zymotico
+Fang Fighter	/	fangfighter	/	Mandalore1st
+GAT-12 Skipray Blastboat	/	skipray	/	Mandalore1st & Ramikad?
+Gauntlet Fighter	/	gauntlet_jka	/	Mandalore1st
+Ghoul2 Export Tools	/	Blender Jedi Academy Tools	/	mrwonko
+Gladiator Starfighter	/	obp_gladiator	/	Mandalore1st
 Glider	/	glider	/	Helena Revan
+Grievous	/	grievous	/	Mandalore1st & Unknown
 Hailfire Droid	/	hailfire_droid	/	Duncan_10158
+HH-87 Starhopper	/	hh87_starhopper	/	Mandalore1st
+Hutt Medium Bomber	/	hutt_medium_bomber	/	Mandalore1st
+Hyena Bomber	/	hyenabomber	/	Mandalore1st
 Hyena Droid Bomber	/	droidfighter	/	PR-0927/Majin Revan
 Hyena Droid Bomber	/	droidfighter2	/	PR-0927/Majin Revan
 Imperial Speeder	/	speeder_bike_dun	/	Monsoontide
 Jango Fett Firespray-31	/	slave1_jango	/	Maxleof
+K-Wing	/	kwing	/	Mandalore1st
+Khetanna Sail Barge	/	khetanna	/	Mandalore1st
+Kyr Galaar	/	kyr_galaar	/	Mandalore1st
+Lambda Shuttle	/	lambdashuttle	/	Mandalore1st & Unknown
+Laser Turret I	/	laserturret1	/	Mandalore1st & Unknown
+Laser Turret II	/	laserturret2	/	Mandalore1st & Unknown
 Low Altitude Assault Transport	/	gunshipvm	/	Mars Marshall
 Low Altitude Assault Transport II	/	gunshipyoda	/	Mars Marshall
 Luke Skywalker Speeder	/	lukespeeder	/	neomarz1
-Mace Windu Astromech	/	windu-droid	/	 Zymotico
+Mace Windu Astromech	/	windu-droid	/	Zymotico
+MAL-40 Mobile Artillery	/	mal40	/	LucasArts & Mandalore1st & Petroglyph
 Mandalorian Shuttle	/	NH	/	Zander Nao
 Mark I Assault Droid	/	mark1	/	Averus Retruthan
+Millennium Falcon	/	falconvm	/	Mandalore1st & Mars Marshall / NeoMarz1 & Raven Software
+Multi-Troop Transport	/	mtt	/	Mandalore1st
+Mutant Rancor	/	mutant_rancor	/	Mandalore1st & Unknown
+MZ-8 Mobile Pulse Cannon	/	mz8	/	Mandalore1st
 N1 Starfighter	/	n1_mst	/	Monsoontide
-Obiwan Kenobi Astromech	/	obi-droid	/	 Zymotico
-Obiwan Kenobi Astromech II	/	r4	/
+NTB-630 Bomber	/	ntb630	/	Mandalore1st
+Obiwan Kenobi Astromech	/	obi-droid	/	Zymotico
+Obiwan Kenobi Astromech II	/	r4	/	Unknown
+OG-9 Homing Spider Droid	/	og9	/	Mandalore1st
+Outrider (YT-2400)	/	outrider	/	Mandalore1st
+Punishing One	/	punishing_one	/	Mandalore1st
+Punishing One	/	punishing_one_v7	/	Mandalore1st
+Punishing One (Ion V7)	/	punishing_one_v7	/	Mandalore1st
+Punishing One (Ion)	/	punishing_one_v7	/	Mandalore1st
+Punishing One (V7)	/	punishing_one_v7	/	Mandalore1st
+Pursuer	/	pursuer	/	Mandalore1st
+R-41 Starchaser	/	r41_if	/	Inyri Forge? & Mandalore1st
+Rancor	/	rancor	/	Mandalore1st & Unknown
 Ravensclaw	/	ravensclawvm	/	Mars Marshall
-Republic Shuttle	/	republicshuttle	/
+Razor Crest	/	razor_crest_26	/	Cradle of the Cube & Mandalore1st & Pra Viilon?
+Republic BTL-B Y-Wing	/	rep_ywing	/	Mandalore1st
+Republic Shuttle	/	republicshuttle	/	Unknown
+Rey's Speeder	/	reys_speeder_tfa	/	L0rd Trĭlоbyte & Mandalore1st & Pra Viilon
+Royal Naboo Starship	/	royalnaboo	/	Mandalore1st
+Sandcrawler	/	sandcrawler	/	Mandalore1st
+Scimitar (Sith Infiltrator)	/	scimitar	/	Mandalore1st
 Sebulba Podracer	/	sebulba_pod	/	Duncan_10158
+Sentinel Landing Craft	/	sentinel	/	Mandalore1st
+Sentry Droid	/	sentry	/	Mandalore1st & Raven Software
 Sith Speeder	/	sithspeeder_mst	/	Monsoontide
 STAP Speeder	/	stap_mst	/	OJP Team
-Swoop	/	swoop	/	Raven Software, MagSul
+StarViper	/	star_viper	/	Mandalore1st & minilogoguy18
+StarViper II	/	star_viper	/	Mandalore1st & minilogoguy18
+Swoop	/	swoop	/	MagSul & Raven Software
 T-47 Snowspeeder	/	snow-speeder-tfp	/	Darth Alex
-Tie Advanced X1	/	tie-advanced	/	Raven Software, NeoMarz1 and Manquesa
+T1-B Tank	/	t1b	/	Mandalore1st
+T3-B Tank	/	t3b	/	Mandalore1st
+T4-B Tank	/	t4b	/	Mandalore1st
+Tauntaun	/	tauntaun	/	Mandalore1st & Unknown
+Theta T-2c Shuttle	/	theta_t2c	/	Mandalore1st
+Tie Advanced X1	/	tie-advanced	/	Manquesa & NeoMarz1 & Raven Software
+TIE Bomber	/	tie_bomber	/	Mandalore1st & Unknown
 Tie Defender	/	tie-defender	/	Lord Hatrus
-Tie Incerceptor	/	tie_interceptor	/	7IM and Michael 'Chang Khan' Gummelt
-Trade Federation Shuttle	/	tfshuttle	/
+TIE Fighter	/	tie_fighter	/	Mandalore1st & Unknown
+Tie Incerceptor	/	tie_interceptor	/	7IM & Michael 'Chang Khan' Gummelt
+TIE Reaper	/	tie_reaper	/	Capital Games? & EA? & Mandalore1st & Teancum?
+TIE Scimitar	/	tie_scimitar	/	Avenger85 & Mandalore1st
+Trade Federation Droid Bomber	/	trade_fed_bomber	/	LucasArts & Mandalore1st
+Trade Federation MAF	/	trade_fed_maf	/	Mandalore1st & Syth
+Trade Federation Shuttle	/	tfshuttle	/	Unknown
+Trident Assault Craft	/	trident	/	Mandalore1st
+Turbolaser Tower	/	turbolaser_tower	/	Mandalore1st & Unknown
 Twin Pod Cloud Car	/	twin_pod	/	Monsoontide
+TX-130 Tank	/	tx130	/	Mandalore1st
+U-Wing	/	uwing_r10	/	Mandalore1st
 V-19 Starfighter	/	v-19	/	Zymotico
-Vulture Droid Fighter	/	droid_fighter	/	Hatrus
 V-Wing Starfighter	/	v-wing	/	minilogoguy18
-YT-1300 Cargo Freighter	/	YT-1300	/	Raven Software and Manquesa
-Y-Wing Starbomber	/	y-wing	/	Manquesa and Andy 867
+Vehicle Army Selection & Vehicle Effects	/	Shared vehicle data and code	/	Mandalore1st
+Viper Probe Droid	/	probe	/	Mandalore1st & Raven Software
+Vulture Droid Fighter	/	droid_fighter	/	Hatrus
+Wampa	/	wampa	/	Mandalore1st & Unknown
+WLO-5 Pirate Speeder Tank	/	wlo5	/	Mandalore1st & Warb Null
+X-Wing	/	x-wing	/	Mandalore1st & Unknown
+Y-Wing Starbomber	/	y-wing	/	Andy 867 & Manquesa
+YT-1300 Cargo Freighter	/	YT-1300	/	Manquesa & Raven Software
+YV-929 Freighter	/	yv929	/	Mandalore1st
+Z-95 Headhunter	/	z-95	/	Mandalore1st & Unknown
 Zam Wesell Speeder	/	zamspeeder	/	Mars Marshall
+Zeta Shuttle	/	zeta_shuttle	/	Mandalore1st
 
 K) MENUS
 --------
 
-Outer Game Menus	/	OJP Team
-Inner Game Menus	/	OJP Team & Mandalore1st
-Hud	/	OJP Team & Mandalore1st
+Hud	/	Mandalore1st & OJP Team
+Inner Game Menus	/	Mandalore1st & OJP Team
+Loading Screens	/	Mandalore1st & OJP Team
+Outer Game Menus	/	Mandalore1st & OJP Team
+Typography	/	Mandalore1st & OJP Team
 
 L) BOTS, NPCS & SIEGE CLASSES
 -----------------------------
 
+Bot Army Presets & Factions	/	Mandalore1st
 Bots	/	Mandalore1st
-NPCs	/	Raven Software & Mandalore1st
-Siege Classes	/	Raven Software & Mandalore1st
+NPCs	/	Mandalore1st & Raven Software
+Siege Classes	/	Mandalore1st & Raven Software
 
 M) TEXTURES
 -----------
 
+Asset Optimisation & Texture Effects	/	Mandalore1st
 Missing Map Textures	/	OJP Team
 Texture Overhaul	/	Mr.Zz
 
+N) ENGINE AND TOOLS
+-------------------
+
+OBP Engine	/	Mandalore1st & OJP Team
+
+O) SOUND, MUSIC AND VISUAL EFFECTS
+----------------------------------
+
+OBP Audio & Visual Effects	/	Mandalore1st
+
+============================================================================================================================================
+ASSET LICENCES
+============================================================================================================================================
+
+Adapted for OBP under CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+Full credits, adaptation details and licence: docs/obp_dark_eye/CREDITS.txt and ORIGINAL_MODEL_LICENSE.txt.
+
+Original asset licences and redistribution conditions remain applicable.
 
 ============================================================================================================================================
 COMMUNITY ACKNOWLEDGEMENTS

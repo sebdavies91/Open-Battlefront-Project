@@ -15,7 +15,7 @@ File Name: SWOBP_Expanded_Contents.txt
 GENERAL DESCRIPTION
 ============================================================================================================================================
 
-This document lists the gameplay contents included in the Expanded release of SW Open Battlefront Project.
+This document lists the gameplay contents included in the Expanded release of SW Open Battlefront Project. Expanded uses the native 64-bit engine and the fundamental assets as well as additional community skins and maps.
 
 ============================================================================================================================================
 CONTENTS
@@ -24,8 +24,10 @@ CONTENTS
 A) SPECIAL CHARACTERS
 ---------------------
 
-Mark I Assault Droid.
-Droideka Destroyer Droid.
+Confederacy Special Characters (Dark Eye, Droideka I, Droideka II).
+Empire Special Characters (Sentry Droid, Viper Probe Droid, Mark I Assault Droid).
+
+Special characters use their own bodies, attacks and upgrade skills.
 
 B) ABILITIES
 ------------
@@ -36,6 +38,8 @@ Power.
 Resistance.
 Agility.
 Strength.
+
+Radar.
 
 C) FORCE POWERS
 ---------------
@@ -54,6 +58,8 @@ Energy Powers (Lightning, Judgement, Drain, Sever).
 Influence Powers (Confusion, Corruption, Stasis, Insanity).
 Other Status & Energy Powers (Rage, Valor, Destruction, Blinding).
 
+Charge-on-hold and cast-on-release Force Destruction and Force Blinding.
+
 E) LIGHTSABERS
 --------------
 
@@ -68,8 +74,10 @@ Other Pistols/Gauntlets (K-16, S5-H, SC-10, B-B, B-I, B-R).
 Blaster Pistols (DL-44, DH-17, DC-17, W-34, G-44, SE-44C).
 Blaster Rifles (E-11, A280, DC-15S, E-5B, EL-16, F-11D).
 Blaster Carbines (BC, EE-3, BC-W, CO, BC-M, ST-C).
-Ion/Flame/Ice Carbines (DEMP2, DC-24, DC-17P, CR-25).
+Ion/Flame/Ice Carbines (DEMP2, Beam, DC-17P, CR-24, CR-25, CX-50).
 Batons/Other Melee (Baton).
+
+Revised firing modes and level-dependent balance apply throughout the weapon families.
 
 G) HEAVY WEAPONS
 ----------------
@@ -79,6 +87,8 @@ Repeater Rifles (TL-50, DLT-18, DC-15A, T-21, DC-17M, FWMB-10).
 Shot/Array Guns (FC-1, K-16S, DBA, ACP, CR-1, S-22).
 Conc/Rotary Cannons (Stouker, LJ-70, Pulse, Sonic, Z-6, Z-12).
 Rocket/Grenade Launchers (PLX-2M, MML, PLX-1, E-60R, MG-T, MG-F).
+
+Six individual sniper optics; distinct automatic, sequential, charged, spread, projectile, guided and lock-on behaviours depending on the weapon and skill level.
 
 H) EXPLOSIVES
 -------------
@@ -95,17 +105,40 @@ Advanced Items (Force Field Projector, Training Remote, Sentry Turret, E-Web Bla
 Standard & Advanced Throwers (Flame, Dioxis, Ice, Electro, Beam, Orbital).
 Status Change Items (Cloak Generator, Shield Generator, Overload).
 
+Nine quick item slots, active Force power/item display, status feedback and team-sensitive effects for Force Field, Training Remote, Sentry and E-Web.
+
 J) OTHER ITEMS
 --------------
 
-Jetpacks (Z-6M, Z-6B, Back, JT-12M, JT-12W, CT-20, RT-SB, RT-SW, RB).
+Jetpacks (18 selections, six skill groups): Z-6 Metal, Z-6 Blue, JT-12 Metal, JT-12 Blue, Backpack White, Backpack Sand, SWTOR Single Metal, SWTOR Single Olive, Clone Single White, Clone Single Sand, Clone Trooper White, Clone Trooper Metal, Dark Trooper White, Dark Trooper Metal, Spacejet Metal, Spacejet Olive, Rocketboots Orange, Rocketboots Blue.
 Backpack Rockets (Thermal, Flame, Concussion).
-Squad Teams (Empire, Rebellion, Mercenaries, Confederacy, Republic, Mandalorian, Sith Empire, Old Republic, Civilians).
+SquadTeams (36 variants, three per faction): Old Republic, Sith Empire, Mandalorians, Republic, Confederacy, Bounty Hunters, Rebellion, Empire, Pirates, Resistance, First Order, Civilians.
 
 K) VEHICLES
 -----------
 
+Vehicle Mount: Ground and Space vehicle army selectors. Six vehicle army groups per selector, with three rows of three selections per group.
+
+Ground vehicle armies:
+Empire: Dewback, TIE Reaper, Turret; Imperial Speeder Bike, AT-PT, AT-ST; AT-DP, AT-AA, AT-AT.
+Rebellion: Tauntaun, T-47 Snowspeeder, Turret; Rey Speeder, AAC-1, T1-B; T3-B, T4-B, Rebel Armored Tank.
+Confederacy: Sith Speeder, Trade Federation MAF, Turret; STAP, Dwarf Spider Droid, AAT; Hailfire, OG-9, MTT.
+Republic: Eopie, LAAT, Turret; BARC, AT-RT, TX-130; AT-AP, AT-TE, A5 Juggernaut.
+Bounty Hunters / Pirates: Rancor, T-16, Turret; Swoop, Landspeeder, Skiff; WLO-5, Khetanna, Sandcrawler.
+Mandalorians: Bantha, Cloud Car, Turret; Blue Swoop, Arrow-23, Basilisk; MAL-40, Canderous Tank, MZ-8.
+
+Space vehicle armies:
+Empire: TIE Fighter, TIE Interceptor, TIE Defender; TIE Bomber, TIE Scimitar, TIE Advanced; Lambda Shuttle, Zeta Shuttle, Raider.
+Rebellion: X-Wing, A-Wing, B-Wing; Y-Wing, K-Wing, Ravensclaw; U-Wing, YT-1300, CR90.
+Confederacy: Vulture, Tri-Fighter, Belbullab; Hyena, Droid Bomber, Scimitar; Sheathipede, Trident, Diamond.
+Republic: ARC-170, V-Wing, N-1; BTL-B, NTB-630, Anakin Starfighter; Theta, J-Type, Consular.
+Bounty Hunters / Pirates: HH-87, R-41, StarViper; Hutt Bomber, Punishing One, Skipray; YV-929, YT-2400, C-ROC.
+Mandalorians: Davaab, Fang Fighter, Gladiator; Firespray, Pursuer, Kyr Galaar; Razor Crest, KOM-RK, Crusader.
+
+Other / legacy vehicle resources:
 Vehicle Mount (74-Z, Tauntaun, Swoop-MP, AT-ST, Landspeeder, Rancor, AT-AT, Snowspeeder, Skiff, TIE Fighter, X-Wing, TIE Interceptor, TIE Bomber, Y-Wing, A-Wing, T-4A, YT-1300, Firespray-31, STAP, Eopie, FC-20, AAT, AT-PT, Bantha, Hailfire, AT-TE, N-1, Vulture, ARC-170, Tri-Fighter, 24SB, LAAT, V-Wing, STHPD, Ravensclaw, NHS).
+Additional vehicle variants and special-body definitions include A6 Juggernaut, Sentinel, Punishing One weapon variants and special droids.
+142 vehicle definition files and 141 vehicle weapon definition files are supplied; alternate variants may share models.
 
 L) BOTS
 -------
@@ -114,10 +147,17 @@ Classes setup including Assault, Support, Officer, Specialist, Aerial, Gunner, I
 
 Bot Types setup including Battlefront (Gunner Behavior), Force Unleashed (Duelist Behavior), and Jedi Academy (Default Behavior).
 
+1752 selectable bot profiles covering 1445 distinct model/skin paths in the Expanded botlist.
+Factions (12): Old Republic, Sith Empire, Mandalorians, Republic, Confederacy, Bounty Hunters, Rebellion, Empire, Pirates, Resistance, First Order, Civilians.
+60 army presets: 12 faction matchups, each with 10, 20, 30, 40 or 50 bots per side. One-click army loading and faction/class filters.
+711 JKB personalities included in each edition.
+
 M) NPCS
 -------
 
-Inspired from single-player for the cooperative gametype.
+Original campaign NPCs, scripted actors and objectives for Singleplayer and Cooperative.
+36 faction SquadTeam definitions, three for each of the 12 factions.
+Improved AI, crowd navigation, elevator handling and large-battle targeting.
 
 N) CLASSES
 ----------
@@ -127,7 +167,8 @@ Fully customizable free class in all gametypes except in the Holocron Free for A
 O) GAMETYPES
 ------------
 
-Cooperative/Single Player.
+Singleplayer.
+Cooperative.
 Free for All.
 Jedi Master.
 Holocron.
@@ -138,15 +179,32 @@ Capture the Flag.
 Capture the Ysalamiri.
 Siege.
 
+Singleplayer: New Game, campaign mission selection, native saves, automatic checkpoints, mission restart and cinematics.
+Cooperative: multiplayer campaign missions, teams/bots, spectator and respawn flow.
+Multiplayer: Solo, Create, Join and Demo.
+
 P) MAPS
 -------
 
-All JK2 and JKA maps.
+Original Jedi Outcast and Jedi Academy maps, campaign missions and additional community maps shipped with the Expanded distribution.
+110 compiled maps in the shared audited map data; Expanded has its additional community map packages.
+145 bot-route path entries (including JK2-compatible aliases); updated loading images, arena and Siege data.
+54 shared campaign arena entries support Singleplayer and Cooperative.
 
 Q) TEXTURES
 -----------
 
 Higher definition textures.
+
+Updated materials, missing-texture fallbacks, re-encoded existing textures, projectile and item visual effects, vehicle audio and visual resources.
+
+R) ENGINE AND INTERFACE
+-----------------------
+
+Native 64-bit Windows client, dedicated server and native gameplay modules; Vanilla and Rend2 renderer libraries.
+Large-battle support for up to 128 client slots and 384 additional NPCs, subject to system capacity and mission resources.
+Reorganised outer game menus, redesigned loading screen and Battlefront-style HUD, faction and vehicle selectors, improved localisation and scoreboard.
+Dedicated server configuration and local server launch/connect scripts.
 
 ============================================================================================================================================
 COMMUNITY ACKNOWLEDGEMENTS
