@@ -1,0 +1,11 @@
+VERSION "1"
+CONFIG "W:\bin\stringed.cfg"
+FILENOTES "OBP loading screen: keep asset filenames untranslated."
+
+REFERENCE ASSETS
+LANG_ENGLISH "Loading assets"
+
+REFERENCE UNKNOWN_MAP
+LANG_ENGLISH "Unknown map"
+
+ENDMARKER

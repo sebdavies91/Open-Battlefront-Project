@@ -284,8 +284,8 @@ public:
 	int				mNodeB;			// DO NOT REMOVE THIS: Handles are full ints because upper bits are used
 	float			mDistance;		// DO NOT REMOVE THIS: It's a serious runtime optimization for A*
 
-	unsigned short	mOwnerNum;		// Converted to short.  Largest entity number is 1024
-	unsigned short	mEntityNum;		// Converted to short.  Largest entity number is 1024
+	unsigned short	mOwnerNum;		// Converted to short.  Supports the shared expanded entity range
+	unsigned short	mEntityNum;		// Converted to short.  Supports the shared expanded entity range
 	enum EWayEdgeFlags
 	{
 		WE_NONE = 0,

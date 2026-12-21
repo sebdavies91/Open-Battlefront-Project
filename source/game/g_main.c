@@ -1,8 +1,10 @@
-﻿// Copyright (C) 1999-2000 Id Software, Inc.
+// Copyright (C) 1999-2000 Id Software, Inc.
 //
 
 #include "g_local.h"
+#include "../game/obp_localization.h"
 #include "g_ICARUScb.h"
+#include "g_savegame.h"
 #include "g_nav.h"
 #include "bg_saga.h"
 //[dynamicMusic]
@@ -59,6 +61,22 @@ vmCvar_t	g_forceBasedTeams;
 vmCvar_t	g_privateDuel;
 
 vmCvar_t	g_allowNPC;
+vmCvar_t	g_navPlayerWaypointMsec;
+vmCvar_t	g_aiNpcIdleThinkMsec;
+vmCvar_t	g_aiNpcSolidCheckMsec;
+vmCvar_t	g_aiTelemetry;
+
+unsigned int obp_aiNavWaypointQueries = 0;
+unsigned int obp_aiNavWaypointSkips = 0;
+unsigned int obp_aiNavWaypointForced = 0;
+unsigned int obp_aiNavWaypointPeakPerFrame = 0;
+
+static int obp_navScheduleStartTime = -1;
+static int obp_navNextUpdate[MAX_CLIENTS];
+static qboolean obp_navInitialized[MAX_CLIENTS];
+static vec3_t obp_navLastOrigin[MAX_CLIENTS];
+static int obp_navStatsFrameTime = -1;
+static unsigned int obp_navQueriesThisFrame = 0;
 
 //[ROQFILES]
 vmCvar_t	g_allowROQ;
@@ -451,10 +469,10 @@ static cvarTable_t		gameCvarTable[] = {
 	{ NULL, "sv_mapname", "", CVAR_SERVERINFO | CVAR_ROM, 0, qfalse  },
 
 	// latched vars
-	{ &g_gametype, "g_gametype", "0", CVAR_SERVERINFO | CVAR_LATCH, 0, qfalse  },
+	{ &g_gametype, "g_gametype", "1", CVAR_SERVERINFO | CVAR_LATCH, 0, qfalse  },
 	{ &g_MaxHolocronCarry, "g_MaxHolocronCarry", "10", CVAR_SERVERINFO | CVAR_LATCH, 0, qfalse  },
 
-	{ &g_maxclients, "sv_maxclients", "8", CVAR_SERVERINFO | CVAR_LATCH | CVAR_ARCHIVE, 0, qfalse  },
+	{ &g_maxclients, "sv_maxclients", OBP_MAX_CLIENTS_STRING, CVAR_SERVERINFO | CVAR_LATCH | CVAR_ARCHIVE, 0, qfalse  },
 	{ &g_maxGameClients, "g_maxGameClients", "0", CVAR_SERVERINFO | CVAR_LATCH | CVAR_ARCHIVE, 0, qfalse  },
 
 	{ &g_trueJedi, "g_jediVmerc", "0", CVAR_SERVERINFO | CVAR_LATCH | CVAR_ARCHIVE, 0, qtrue },
@@ -475,9 +493,15 @@ static cvarTable_t		gameCvarTable[] = {
 	{ &g_privateDuel, "g_privateDuel", "1", CVAR_SERVERINFO | CVAR_ARCHIVE, 0, qtrue  },
 
 	{ &g_allowNPC, "g_allowNPC", "1", CVAR_SERVERINFO | CVAR_CHEAT, 0, qtrue  },
+	/* R213: opt-in inventory warmup; read at map initialization. */
+	{ NULL, "g_inventoryPrecache", "0", CVAR_ARCHIVE, 0, qfalse },
+	{ &g_navPlayerWaypointMsec, "g_navPlayerWaypointMsec", "100", CVAR_ARCHIVE, 0, qtrue  },
+	{ &g_aiNpcIdleThinkMsec, "g_aiNpcIdleThinkMsec", "150", CVAR_ARCHIVE, 0, qtrue  },
+	{ &g_aiNpcSolidCheckMsec, "g_aiNpcSolidCheckMsec", "250", CVAR_ARCHIVE, 0, qtrue  },
+	{ &g_aiTelemetry, "g_aiTelemetry", "1", CVAR_ARCHIVE, 0, qtrue  },
 	
 	//[ROQFILES]
-	{ &g_allowROQ, "g_allowROQ", "0", 0, 0, qtrue  },
+	{ &g_allowROQ, "g_allowROQ", "1", 0, 0, qtrue  },
 	//[/ROQFILES]
 
 	//[LastManStanding]
@@ -534,7 +558,7 @@ static cvarTable_t		gameCvarTable[] = {
 	{ &g_slowmoDuelEnd, "g_slowmoDuelEnd", "0", CVAR_ARCHIVE, 0, qtrue  },
 
 	//[VARIOUSSERVERTWEAKS]
-	{ &g_saberDamageScale, "g_saberDamageScale", "1", CVAR_SERVERINFO | CVAR_ARCHIVE, 0, qtrue  },
+	{ &g_saberDamageScale, "g_saberDamageScale", "1", CVAR_ARCHIVE, 0, qtrue  },
 	//{ &g_saberDamageScale, "g_saberDamageScale", "1", CVAR_ARCHIVE, 0, qtrue  },
 	//[/VARIOUSSERVERTWEAKS]
 
@@ -566,7 +590,7 @@ static cvarTable_t		gameCvarTable[] = {
 	//[/FatigueSys]
 
 	//[DodgeSys]
-	{ &g_dodgeRegenTime, "g_dodgeRegenTime", "100", CVAR_SERVERINFO | CVAR_ARCHIVE, 0, qtrue  },
+	{ &g_dodgeRegenTime, "g_dodgeRegenTime", "100", CVAR_ARCHIVE, 0, qtrue  },
 	//[/DodgeSys]
 
 	//[SaberSys]
@@ -585,10 +609,10 @@ static cvarTable_t		gameCvarTable[] = {
 
 	{ &g_fraglimitVoteCorrection, "g_fraglimitVoteCorrection", "1", CVAR_ARCHIVE, 0, qtrue },
 
-	{ &g_fraglimit, "fraglimit", "20", CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },
+	{ &g_fraglimit, "fraglimit", "50", CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },
 	{ &g_duel_fraglimit, "duel_fraglimit", "10", CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },
-	{ &g_timelimit, "timelimit", "0", CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },
-	{ &g_capturelimit, "capturelimit", "8", CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },
+	{ &g_timelimit, "timelimit", "30", CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },
+	{ &g_capturelimit, "capturelimit", "10", CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },
 
 	{ &g_synchronousClients, "g_synchronousClients", "0", CVAR_SYSTEMINFO, 0, qfalse  },
 
@@ -649,7 +673,7 @@ static cvarTable_t		gameCvarTable[] = {
 	{ &g_adaptRespawn, "g_adaptrespawn", "1", 0, 0, qtrue  },		// Make weapons respawn faster with a lot of players.
 	{ &g_forcerespawn, "g_forcerespawn", "60", 0, 0, qtrue },		// One minute force respawn.  Give a player enough time to reallocate force.
 	{ &g_siegeRespawn, "g_siegeRespawn", "20", CVAR_SERVERINFO | CVAR_ARCHIVE, 0, qtrue }, // legacy siege respawn wave time
-	{ &g_siegeRespawnWaveTime, "g_siegeRespawnWaveTime", "0", CVAR_SERVERINFO | CVAR_ARCHIVE, 0, qtrue }, // optional override; 0 uses g_siegeRespawn
+	{ &g_siegeRespawnWaveTime, "g_siegeRespawnWaveTime", "0", CVAR_ARCHIVE, 0, qtrue }, // optional override; 0 uses g_siegeRespawn
 	{ &g_inactivity, "g_inactivity", "0", 0, 0, qtrue },
 	{ &g_debugMove, "g_debugMove", "0", 0, 0, qfalse },
 #ifndef FINAL_BUILD
@@ -744,7 +768,7 @@ static cvarTable_t		gameCvarTable[] = {
 	// Multiplayer dismemberment (server-side):
 	// 0 = off, 1-99 = percent chance, 100 = always.
 	// This drives whether the server spawns G2_MODEL_PART limb entities.
-	{ &g_dismember, "g_dismember", "100", CVAR_ARCHIVE|CVAR_SERVERINFO },
+	{ &g_dismember, "g_dismember", "100", CVAR_ARCHIVE },
 	{ &g_forceDodge, "g_forceDodge", "1", 0, 0, qtrue  },
 
 	{ &g_timeouttospec, "g_timeouttospec", "70", CVAR_ARCHIVE, 0, qfalse },
@@ -872,11 +896,11 @@ static cvarTable_t		gameCvarTable[] = {
 	//[BotTweaks]
 	// MJN
 	// Min Humans Allowed on server before removal of Bot:
-	{ &g_minHumans, "g_minHumans", "2", CVAR_SERVERINFO | CVAR_ARCHIVE, 0, qfalse },
+	{ &g_minHumans, "g_minHumans", "2", CVAR_ARCHIVE, 0, qfalse },
 	// Max Bots Allowed on server before removal of Bot and addition of Human:
-	{ &g_maxBots, "g_maxBots", "1", CVAR_SERVERINFO | CVAR_ARCHIVE, 0, qfalse },
+	{ &g_maxBots, "g_maxBots", "1", CVAR_ARCHIVE, 0, qfalse },
 	// Enable/Disable Allow Bot Limit:
-	{ &g_allowBotLimit, "g_allowBotLimit", "0", CVAR_SERVERINFO | CVAR_ARCHIVE, 0, qtrue },
+	{ &g_allowBotLimit, "g_allowBotLimit", "0", CVAR_ARCHIVE, 0, qtrue },
 	//[/BotTweaks]
 
 	//[mapURLs]
@@ -884,7 +908,7 @@ static cvarTable_t		gameCvarTable[] = {
 	//[/mapURLs]
 
 	//[CoOp]
-	{ &obp_skipcutscenes, "obp_skipcutscenes", "0", CVAR_SERVERINFO|CVAR_ARCHIVE, 0, qtrue },
+	{ &obp_skipcutscenes, "obp_skipcutscenes", "0", CVAR_ARCHIVE, 0, qtrue },
 	{ &obp_spmodel, "obp_spmodel", "jan", CVAR_ARCHIVE, 0, qtrue },
 	{ &obp_spmodelrgb, "obp_spmodelrgb", "255 255 255", CVAR_ARCHIVE, 0, qtrue },
 	//[/CoOp]
@@ -913,7 +937,7 @@ static cvarTable_t		gameCvarTable[] = {
 	//[DodgeSys]
 	//toggles the use of Body Dodges, which are matrix-like moves that make the players 
 	//evade damage in exchange for DP.
-	{ &obp_allowBodyDodge, "obp_allowBodyDodge", "1", CVAR_SERVERINFO|CVAR_ARCHIVE, 0, qtrue },
+	{ &obp_allowBodyDodge, "obp_allowBodyDodge", "1", CVAR_ARCHIVE, 0, qtrue },
 	//[/DodgeSys]
 	//[FFARespawnTimer]
 	{ &obp_ffaRespawnTimer, "obp_ffaRespawnTimer","0",CVAR_ARCHIVE,0,qtrue},
@@ -921,8 +945,8 @@ static cvarTable_t		gameCvarTable[] = {
 	{ &obp_truebalance, "obp_trueBalance","0",CVAR_ARCHIVE|CVAR_LATCH,0,qtrue},  //[TrueBalance]
 
 	{ &obp_modelscaleEnabled, "obp_modelscaleenabled","1", CVAR_ARCHIVE ,0,qtrue},//[ModelScale]
-	{ &m_nerf, "nerf", "0", CVAR_INTERNAL | CVAR_SERVERINFO, 0 , qtrue },
-	{ &m_grapple, "grapple", "0", CVAR_INTERNAL | CVAR_SERVERINFO, 0 , qtrue },
+	{ &m_nerf, "m_nerf", "0", CVAR_INTERNAL | CVAR_SERVERINFO, 0 , qtrue },
+	{ &m_grapple, "m_grapple", "0", CVAR_INTERNAL | CVAR_SERVERINFO, 0 , qtrue },
 	
 	{ &m_grapple_shoot_speed, "grapple_shootspeed", "900", CVAR_ARCHIVE, 0 , qtrue }, //// grapple speed 
 	{ &m_enable_grapple, "enable_grapple", "1", CVAR_ARCHIVE, 0, qtrue },
@@ -965,8 +989,21 @@ This is the only way control passes into the module.
 This must be the very first function compiled into the .q3vm file
 ================
 */
+
+/*
+ * Native module ABI/capacity signature checked by the OBP engine before the
+ * module is allowed to initialise. This prevents stale DLLs from an older
+ * executable or OBPS_Engine.pk3 from corrupting shared state.
+ */
+Q_EXPORT const char *QDECL OBP_GetModuleCompatibility( void )
+{
+	return OBP_MODULE_COMPATIBILITY_SIGNATURE;
+}
+
 Q_EXPORT intptr_t vmMain( int command, intptr_t arg0, intptr_t arg1, intptr_t arg2, intptr_t arg3, intptr_t arg4, intptr_t arg5, intptr_t arg6, intptr_t arg7, intptr_t arg8, intptr_t arg9, intptr_t arg10, intptr_t arg11  ) {
 	switch ( command ) {
+	case GAME_OBP_SAVEGAME:
+		return G_SaveGame((int)arg0);
 	case GAME_INIT:
 		//[CrashLog]
 		//EnableStackTrace();
@@ -1278,8 +1315,8 @@ void G_RegisterCvars( void ) {
 
 	// check some things
 	if ( g_gametype.integer < 0 || g_gametype.integer >= GT_MAX_GAME_TYPE ) {
-		G_Printf( "g_gametype %i is out of range, defaulting to 0\n", g_gametype.integer );
-		trap_Cvar_Set( "g_gametype", "0" );
+		G_Printf( "g_gametype %i is out of range, defaulting to FFA (%i)\n", g_gametype.integer, GT_FFA );
+		trap_Cvar_Set( "g_gametype", va("%i", GT_FFA) );
 	}
 
 	level.warmupModificationCount = g_warmup.modificationCount;
@@ -1303,7 +1340,7 @@ void G_UpdateCvars( void ) {
 				cv->modificationCount = cv->vmCvar->modificationCount;
 
 				if ( cv->trackChange ) {
-					trap_SendServerCommand( -1, va("print \"Server: %s changed to %s\n\"", 
+					trap_SendServerCommand( -1, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_SERVER_S_CHANGED_TO_S_5ABE1E02FD", "Server: %s changed to %s\n", "print \"Server: %s changed to %s\n\""), 
 						cv->cvarName, cv->vmCvar->string ) );
 				}
 
@@ -1358,6 +1395,7 @@ void SP_light( gentity_t *self );//[Experimental]
 
 
 extern void BG_ResetAlloc(void);
+extern void G_PrimeCampaignTrainOrigins(void);
 void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	int					i;
 	vmCvar_t	mapname;
@@ -1374,6 +1412,8 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	//Clean up any client-server ghoul2 instance attachments that may still exist exe-side
 	trap_G2API_CleanEntAttachments();
 	BG_ResetAlloc();   // REQUIRED
+	G_ResetEntityPools();
+	NPC_ResetPoolPointers();
 	BG_InitAnimsets(); //clear it out
 
 	B_InitAlloc(); //make sure everything is clean
@@ -1402,6 +1442,13 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	memset( &level, 0, sizeof( level ) );
 	level.time = levelTime;
 	level.startTime = levelTime;
+	/* R95 map-cycle safety: raw .nav rebuild scratch is process-static. */
+	navCalcPathTime = 0;
+	NAV_ClearStoredWaypoints();
+	OBP_ResetEntityLifecycleStats();
+	OBP_ResetEntityAllocatorState();
+	G_ResetConfigstringIndexCache();
+	OBP_ResetAISchedulingStats();
 
 	level.snd_fry = G_SoundIndex("sound/player/fry.wav");	// FIXME standing in lava / slime
 
@@ -1442,6 +1489,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 
 	// initialize all entities for this game
 	memset( g_entities, 0, MAX_GENTITIES * sizeof(g_entities[0]) );
+	G_AIOrdnanceReset( NULL );
 	level.gentities = g_entities;
 
 	// initialize all clients for this game
@@ -1491,6 +1539,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	//initialize the spawn values used to override the defaults used by spawns
 	//for ICARUS scripts
 	InitSpawnScriptValues();
+	G_CampaignInit();
 	//[/CoOp]
 
 	ClearRegisteredItems();
@@ -1508,12 +1557,14 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 
 	// parse the key/value pairs and spawn gentities
 	G_SpawnEntitiesFromString(qfalse);
+	if (BG_IsCooperativeGametype(g_gametype.integer))
+		G_PrimeCampaignTrainOrigins();
 
 	// general initialization
 	G_FindTeams();
 
 	// make sure we have flags for CTF, etc
-	if( g_gametype.integer >= GT_TEAM ) {
+	if( BG_IsTeamGametype(g_gametype.integer) ) {
 		G_CheckTeamItems();
 	}
 	else if ( g_gametype.integer == GT_JEDIMASTER )
@@ -1537,7 +1588,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 
 	//G_Printf ("-----------------------------------\n");
 
-	if( g_gametype.integer == GT_SINGLE_PLAYER || trap_Cvar_VariableIntegerValue( "com_buildScript" ) ) {
+	if( BG_IsCooperativeGametype(g_gametype.integer) || trap_Cvar_VariableIntegerValue( "com_buildScript" ) ) {
 		G_ModelIndex( SP_PODIUM_MODEL );
 		G_SoundIndex( "sound/player/gurp1.wav" );
 		G_SoundIndex( "sound/player/gurp2.wav" );
@@ -1609,7 +1660,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	//[/HolocronFiles]
 
 	//[CoOpEditor]
-	if (g_gametype.integer == GT_SINGLE_PLAYER)
+	if (BG_IsCooperativeGametype(g_gametype.integer))
 	{//load in all the manually added savepoints
 		Load_Autosaves();
 	}
@@ -1695,6 +1746,7 @@ void BG_VehicleUnloadParms( void );
 void G_ShutdownGame( int restart ) {
 	int i = 0;
 	gentity_t *ent;
+	G_CampaignStopCinematicSkip();
 
 //	G_Printf ("==== ShutdownGame ====\n");
 
@@ -1702,6 +1754,7 @@ void G_ShutdownGame( int restart ) {
 	G_SaveBanIP();
 	//[/AdminCommands]
 
+	G_FlushG2KillQueue();
 	G_CleanAllFakeClients(); //get rid of dynamically allocated fake client structs.
 
 	BG_ClearAnimsets(); //free all dynamic allocations made through the engine
@@ -1715,8 +1768,9 @@ void G_ShutdownGame( int restart ) {
 	{ //clean up all the ghoul2 instances
 		ent = &g_entities[i];
 
-		if (ent->ghoul2 && trap_G2_HaveWeGhoul2Models(ent->ghoul2))
+		if (ent->ghoul2)
 		{
+			// An empty Ghoul2 wrapper still owns heap memory and must be deleted.
 			trap_G2API_CleanGhoul2Models(&ent->ghoul2);
 			ent->ghoul2 = NULL;
 		}
@@ -1726,7 +1780,7 @@ void G_ShutdownGame( int restart ) {
 
 			while (j < MAX_SABERS)
 			{
-				if (ent->client->weaponGhoul2[j] && trap_G2_HaveWeGhoul2Models(ent->client->weaponGhoul2[j]))
+				if (ent->client->weaponGhoul2[j])
 				{
 					trap_G2API_CleanGhoul2Models(&ent->client->weaponGhoul2[j]);
 				}
@@ -1735,16 +1789,24 @@ void G_ShutdownGame( int restart ) {
 		}
 		i++;
 	}
-	if (g2SaberInstance && trap_G2_HaveWeGhoul2Models(g2SaberInstance))
+	if (g2SaberInstance)
 	{
 		trap_G2API_CleanGhoul2Models(&g2SaberInstance);
 		g2SaberInstance = NULL;
 	}
-	if (precachedKyle && trap_G2_HaveWeGhoul2Models(precachedKyle))
+	if (precachedKyle)
 	{
 		trap_G2API_CleanGhoul2Models(&precachedKyle);
 		precachedKyle = NULL;
 	}
+	/* Release the R188 E-Web spawn template with all other Ghoul2 assets. */
+	{
+		extern void EWebClearPrecache(void);
+		EWebClearPrecache();
+	}
+
+	G_ResetEntityPools();
+	NPC_ResetPoolPointers();
 
 //	Com_Printf ("... ICARUS_Shutdown\n");
 	trap_ICARUS_Shutdown ();	//Shut ICARUS down
@@ -1768,6 +1830,15 @@ void G_ShutdownGame( int restart ) {
 	if ( trap_Cvar_VariableIntegerValue( "bot_enable" ) ) {
 		BotAIShutdown( restart );
 	}
+
+	/*
+	 * Explicitly release navigation state while this map still owns it.
+	 * The engine also frees navigator data when unbinding/restarting game,
+	 * so NAV_Shutdown() is intentionally safe to call twice.
+	 */
+	navCalcPathTime = 0;
+	NAV_ClearStoredWaypoints();
+	NAV_Shutdown();
 
 	B_CleanupAlloc(); //clean up all allocations made with B_Alloc
 }
@@ -2564,7 +2635,7 @@ void CalculateRanks( void ) {
 		sizeof(level.sortedClients[0]), SortRanks );
 
 	// set the rank value for all clients that are connected and not spectators
-	if ( g_gametype.integer >= GT_TEAM ) {
+	if ( BG_IsTeamGametype(g_gametype.integer) ) {
 		// in team games, rank is just the order of the teams, 0=red, 1=blue, 2=tied
 		for ( i = 0;  i < level.numConnectedClients; i++ ) {
 			cl = &level.clients[ level.sortedClients[i] ];
@@ -2592,14 +2663,14 @@ void CalculateRanks( void ) {
 				level.clients[ level.sortedClients[i] ].ps.persistant[PERS_RANK] = rank | RANK_TIED_FLAG;
 			}
 			score = newScore;
-			if ( g_gametype.integer == GT_SINGLE_PLAYER && level.numPlayingClients == 1 ) {
+			if ( BG_IsCooperativeGametype(g_gametype.integer) && level.numPlayingClients == 1 ) {
 				level.clients[ level.sortedClients[i] ].ps.persistant[PERS_RANK] = rank | RANK_TIED_FLAG;
 			}
 		}
 	}
 
 	// set the CS_SCORES1/2 configstrings, which will be visible to everyone
-	if ( g_gametype.integer >= GT_TEAM ) {
+	if ( BG_IsTeamGametype(g_gametype.integer) ) {
 		trap_SetConfigstring( CS_SCORES1, va("%i", level.teamScores[TEAM_RED] ) );
 		trap_SetConfigstring( CS_SCORES2, va("%i", level.teamScores[TEAM_BLUE] ) );
 	} else {
@@ -2693,6 +2764,10 @@ void MoveClientToIntermission( gentity_t *ent ) {
 		StopFollowing( ent );
 	}
 
+	/* Intermission is the end of active combat. Remove seeker/squadteam, sentry
+	 * and shield support before moving the owner so no deployable can keep
+	 * firing during the map-end scoreboard/transition. */
+	G_CleanupOwnedSupportEntities(ent);
 
 	// move to the spot
 	VectorCopy( level.intermission_origin, ent->s.origin );
@@ -2903,6 +2978,8 @@ void ExitLevel (void) {
 	int		i;
 	gclient_t *cl;
 
+	if (G_CampaignExitIntermission()) return;
+
 	// if we are running a tournement map, kick the loser to spectator status,
 	// which will automatically grab the next spectator and restart
 	if ( g_gametype.integer == GT_DUEL || g_gametype.integer == GT_POWERDUEL ) {
@@ -3032,13 +3109,13 @@ void QDECL G_LogExit( const char *string ) {
 	// that will get cut off when the queued intermission starts
 	trap_SetConfigstring( CS_INTERMISSION, "1" );
 
-	// don't send more than 32 scores (FIXME?)
+	// Log every supported client slot.
 	numSorted = level.numConnectedClients;
-	if ( numSorted > 32 ) {
-		numSorted = 32;
+	if ( numSorted > MAX_CLIENTS ) {
+		numSorted = MAX_CLIENTS;
 	}
 
-	if ( g_gametype.integer >= GT_TEAM ) {
+	if ( BG_IsTeamGametype(g_gametype.integer) ) {
 		G_LogPrintf( "red:%i  blue:%i\n",
 			level.teamScores[TEAM_RED], level.teamScores[TEAM_BLUE] );
 	}
@@ -3092,12 +3169,12 @@ void CheckIntermissionExit( void ) {
 	int			ready, notReady;
 	int			i;
 	gclient_t	*cl;
-	int			readyMask;
+	int readyMask[OBP_CLIENT_BITSET_WORDS] = { 0 };
 
 	// see which players are ready
 	ready = 0;
 	notReady = 0;
-	readyMask = 0;
+
 	for (i=0 ; i< g_maxclients.integer ; i++) {
 		cl = level.clients + i;
 		if ( cl->pers.connected != CON_CONNECTED ) {
@@ -3114,9 +3191,7 @@ void CheckIntermissionExit( void ) {
 
 		if ( cl->readyToExit ) {
 			ready++;
-			if ( i < 16 ) {
-				readyMask |= 1 << i;
-			}
+			OBP_ClientMaskSet(readyMask, i);
 		} else {
 			notReady++;
 		}
@@ -3281,7 +3356,7 @@ void CheckIntermissionExit( void ) {
 			{
 				continue;
 			}
-			cl->ps.stats[STAT_CLIENTS_READY] = 0;
+			memset(cl->ps.readyClients, 0, sizeof(cl->ps.readyClients));
 		}
 		return;
 	}
@@ -3293,7 +3368,7 @@ void CheckIntermissionExit( void ) {
 		if ( cl->pers.connected != CON_CONNECTED ) {
 			continue;
 		}
-		cl->ps.stats[STAT_CLIENTS_READY] = readyMask;
+		memcpy(cl->ps.readyClients, readyMask, sizeof(readyMask));
 	}
 
 	// never exit in less than five seconds
@@ -3346,7 +3421,7 @@ qboolean ScoreIsTied( void ) {
 		return qfalse;
 	}
 	
-	if ( g_gametype.integer >= GT_TEAM ) {
+	if ( BG_IsTeamGametype(g_gametype.integer) ) {
 		return level.teamScores[TEAM_RED] == level.teamScores[TEAM_BLUE];
 	}
 
@@ -3383,7 +3458,7 @@ void CheckLMS()
 			}
 		}
 
-		if(g_gametype.integer >= GT_TEAM)
+		if(BG_IsTeamGametype(g_gametype.integer))
 		{//either team must have no players
 			if(counts[TEAM_RED] <= 0 || counts[TEAM_BLUE] <= 0)
 			{//only one side has players left
@@ -3429,7 +3504,7 @@ void CheckLMS()
 
 		if(winner)
 		{
-			if(g_gametype.integer < GT_TEAM)
+			if(!BG_IsTeamGametype(g_gametype.integer))
 			{
 				trap_SendServerCommand(-1, va("cp \"%s" S_COLOR_YELLOW " was the last man standing!\n\"", winner->client->pers.netname));
 			}
@@ -3502,13 +3577,15 @@ void CheckExitRules( void ) {
 		if (gEscapeTime < level.time)
 		{
 			gEscaping = qfalse;
-			G_LogExit( "Escape time ended." );
+			if (BG_IsCooperativeGametype(g_gametype.integer)) G_CampaignMissionFailed();
+			else G_LogExit( "Escape time ended." );
 			return;
 		}
 		if (!numLiveClients)
 		{
 			gEscaping = qfalse;
-			G_LogExit( "Everyone failed to escape." );
+			if (BG_IsCooperativeGametype(g_gametype.integer)) G_CampaignMissionFailed();
+			else G_LogExit( "Everyone failed to escape." );
 			return;
 		}
 	}
@@ -3520,6 +3597,12 @@ void CheckExitRules( void ) {
 			level.intermissionQueued = 0;
 			BeginIntermission();
 		}
+		return;
+	}
+
+	// Singleplayer exits through mission scripts, escape failure or intermission,
+	// never through multiplayer match limits. Keep saved multiplayer cvars intact.
+	if (g_gametype.integer == GT_SINGLEPLAYER) {
 		return;
 	}
 
@@ -3574,7 +3657,7 @@ void CheckExitRules( void ) {
 
 	//[CoOp]
 	//coop mode never exits unless level over trigger or timelimit hit.
-	if(g_gametype.integer == GT_SINGLE_PLAYER)
+	if(BG_IsCooperativeGametype(g_gametype.integer))
 	{//don't check for fraglimit hit.
 		return;
 	}
@@ -3720,7 +3803,7 @@ void CheckExitRules( void ) {
 	{//RACC - check for fraglimit.
 		if ( level.teamScores[TEAM_RED] >= g_fraglimit.integer ) 
 		{
-			trap_SendServerCommand( -1, va("print \"Red %s\n\"", G_GetStringEdString("MP_SVGAME", "HIT_THE_KILL_LIMIT")) );
+			trap_SendServerCommand( -1, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_RED_S_591CC2A2D4", "Red %s\n", "print \"Red %s\n\""), G_GetStringEdString("MP_SVGAME", "HIT_THE_KILL_LIMIT")) );
 			if (d_powerDuelPrint.integer)
 			{
 				Com_Printf("POWERDUEL WIN CONDITION: Kill limit (1)\n");
@@ -3730,7 +3813,7 @@ void CheckExitRules( void ) {
 		}
 
 		if ( level.teamScores[TEAM_BLUE] >= g_fraglimit.integer ) {
-			trap_SendServerCommand( -1, va("print \"Blue %s\n\"", G_GetStringEdString("MP_SVGAME", "HIT_THE_KILL_LIMIT")) );
+			trap_SendServerCommand( -1, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_BLUE_S_B2A048D18A", "Blue %s\n", "print \"Blue %s\n\""), G_GetStringEdString("MP_SVGAME", "HIT_THE_KILL_LIMIT")) );
 			if (d_powerDuelPrint.integer)
 			{
 				Com_Printf("POWERDUEL WIN CONDITION: Kill limit (2)\n");
@@ -3836,6 +3919,15 @@ Once a frame, check for changes in tournement player state
 */
 int g_duelPrintTimer = 0;
 void CheckTournament( void ) {
+	// Singleplayer has one participant and must not wait for another player.
+	if (g_gametype.integer == GT_SINGLEPLAYER) {
+		if (level.warmupTime) {
+			level.warmupTime = 0;
+			trap_SetConfigstring(CS_WARMUP, "0");
+		}
+		return;
+	}
+
 	// check because we run 3 game frames before calling Connect and/or ClientBegin
 	// for clients on a map_restart
 //	if ( level.numPlayingClients == 0 && (g_gametype.integer != GT_POWERDUEL) ) {
@@ -4397,6 +4489,153 @@ void ICARUS_SoundCheck(gentity_t *ent)
 //[/CoOp]
 
 /*
+=============================
+OBP_ResetAISchedulingStats
+
+Resets V24/V28 AI/navigation telemetry, optimization caches and the
+per-client waypoint schedule.  Called at map initialization and by "obp_aistats reset".
+=============================
+*/
+void OBP_ResetAISchedulingStats(void)
+{
+	obp_aiBotThinkCalls = 0;
+	obp_aiBotThinkPeakPerFrame = 0;
+	obp_aiNpcThinkCalls = 0;
+	obp_aiNpcBStateCalls = 0;
+	obp_aiNavWaypointQueries = 0;
+	obp_aiNavWaypointSkips = 0;
+	obp_aiNavWaypointForced = 0;
+	obp_aiNavWaypointPeakPerFrame = 0;
+	obp_aiNpcCombatPointSearches = 0;
+	obp_aiNpcCombatPointCandidates = 0;
+	obp_aiNpcCombatPointLOSChecks = 0;
+	obp_aiNpcCombatPointRouteChecks = 0;
+	obp_aiNpcCombatPointSolidChecks = 0;
+	NPC_OBPResetCombatExecutionStats();
+	NPC_OBPResetSpecializedCombatStats();
+
+	BotAI_ResetOptimizationStats();
+	NPC_OBPResetOptimizationStats();
+	NAVNEW_OBPResetRouteCache();
+
+	memset(obp_navNextUpdate, 0, sizeof(obp_navNextUpdate));
+	memset(obp_navInitialized, 0, sizeof(obp_navInitialized));
+	memset(obp_navLastOrigin, 0, sizeof(obp_navLastOrigin));
+	obp_navScheduleStartTime = level.startTime;
+	obp_navStatsFrameTime = -1;
+	obp_navQueriesThisFrame = 0;
+}
+
+/*
+=============================
+OBP_UpdatePlayerWaypoint
+
+The original MP code performed an AAS nearest-node query for every connected
+client on every server frame whenever NPC support was enabled.  With 64
+clients that can mean thousands of route queries per second.  V24 keeps the
+waypoint current at a configurable cadence, staggers clients across the
+interval and refreshes immediately after a teleport/large displacement.
+=============================
+*/
+static void OBP_UpdatePlayerWaypoint(int clientNum)
+{
+	gentity_t *ent;
+	int interval;
+	int maxClients;
+	int firstDelay;
+	qboolean forced = qfalse;
+
+	if (clientNum < 0 || clientNum >= MAX_CLIENTS)
+	{
+		return;
+	}
+
+	if (obp_navScheduleStartTime != level.startTime)
+	{
+		OBP_ResetAISchedulingStats();
+	}
+
+	ent = &g_entities[clientNum];
+	if (!ent->inuse || !ent->client || ent->client->pers.connected != CON_CONNECTED ||
+		ent->client->sess.sessionTeam == TEAM_SPECTATOR)
+	{
+		obp_navInitialized[clientNum] = qfalse;
+		return;
+	}
+
+	if (obp_navStatsFrameTime != level.time)
+	{
+		obp_navStatsFrameTime = level.time;
+		obp_navQueriesThisFrame = 0;
+	}
+
+	interval = g_navPlayerWaypointMsec.integer;
+	if (interval < 0)
+	{
+		interval = 0;
+	}
+	else if (interval > 1000)
+	{
+		interval = 1000;
+	}
+
+	if (obp_navInitialized[clientNum])
+	{
+		vec3_t delta;
+		VectorSubtract(ent->r.currentOrigin, obp_navLastOrigin[clientNum], delta);
+		if (VectorLengthSquared(delta) > (128.0f * 128.0f))
+		{
+			forced = qtrue;
+		}
+	}
+
+	if (interval > 0 && obp_navInitialized[clientNum] && !forced &&
+		level.time < obp_navNextUpdate[clientNum])
+	{
+		obp_aiNavWaypointSkips++;
+		return;
+	}
+
+	NAV_FindPlayerWaypoint(clientNum);
+	VectorCopy(ent->r.currentOrigin, obp_navLastOrigin[clientNum]);
+	obp_aiNavWaypointQueries++;
+	obp_navQueriesThisFrame++;
+	if (obp_navQueriesThisFrame > obp_aiNavWaypointPeakPerFrame)
+	{
+		obp_aiNavWaypointPeakPerFrame = obp_navQueriesThisFrame;
+	}
+	if (forced)
+	{
+		obp_aiNavWaypointForced++;
+	}
+
+	if (interval <= 0)
+	{
+		obp_navNextUpdate[clientNum] = level.time;
+	}
+	else if (!obp_navInitialized[clientNum])
+	{
+		maxClients = g_maxclients.integer;
+		if (maxClients < 1 || maxClients > MAX_CLIENTS)
+		{
+			maxClients = MAX_CLIENTS;
+		}
+		firstDelay = ((clientNum + 1) * interval) / maxClients;
+		if (firstDelay < 1)
+		{
+			firstDelay = 1;
+		}
+		obp_navNextUpdate[clientNum] = level.time + firstDelay;
+	}
+	else
+	{
+		obp_navNextUpdate[clientNum] = level.time + interval;
+	}
+
+	obp_navInitialized[clientNum] = qtrue;
+}
+
+/*
 =============
 G_RunThink
 
@@ -4405,6 +4644,9 @@ Runs thinking code for this frame if necessary
 */
 void G_RunThink (gentity_t *ent) {
 	float	thinktime;
+	// Only construction that needs the chosen player profile waits for Join.
+	// Ordinary NPC decisions, world callbacks and existing scripts remain live.
+	if (G_CampaignDeferPlayerSetupThink(ent)) return;
 
 	thinktime = ent->nextthink;
 	if (thinktime <= 0) {
@@ -4426,7 +4668,7 @@ runicarus:
 	{
 		//[CoOp]
 		//total hack to let ICARUS know that dowaits on sound files have ended
-		ICARUS_SoundCheck(ent);
+		Q3_CheckTasksCompleted(ent);
 		//[/CoOp]
 		trap_ICARUS_MaintainTaskManager(ent->s.number);
 	}
@@ -4553,6 +4795,7 @@ void NAV_CheckCalcPaths( void )
 
 		//Calculate all paths
 		//[RawMapName]
+		G_Printf( "OBP NAV: rebuilding navigation for %s...\n", level.rawmapname );
 		NAV_CalculatePaths( level.rawmapname, ckSum.integer );
 		//NAV_CalculatePaths( mapname.string, ckSum.integer );
 		//[/RawMapName]
@@ -4576,7 +4819,10 @@ void NAV_CheckCalcPaths( void )
 			//Com_Printf("Unable to save navigations data for map \"%s\" (checksum:%d)\n", mapname.string, ckSum.integer );
 			//[/RawMapName]
 		}
+		/* The raw waypoint table is build scratch; never carry it to another map. */
+		NAV_ClearStoredWaypoints();
 		navCalcPathTime = 0;
+		G_Printf( "OBP NAV: navigation rebuild finished for %s\n", level.rawmapname );
 	}
 }
 
@@ -4670,10 +4916,79 @@ int G_SiegeRespawnWaveMarkerTime(void)
 void SetMoverState( gentity_t *ent, moverState_t moverState, int time );
 //[/AREAPORTALFIX]
 
+extern void ShieldThink(gentity_t *self);
+extern void ShieldGoSolid(gentity_t *self);
+extern void pas_think(gentity_t *self);
+
+/*
+ * Describe live deployed equipment, including equipment outside its owner's
+ * PVS. Inventory ownership and the old seeker/sentry gameplay flags cannot
+ * provide this information: seekers are NPCs and multiple sentries are legal.
+ * Rebuild once after world processing, before any spectator copies a player's
+ * snapshot. One entity pass serves every client, and no gameplay state changes.
+ */
+static void G_UpdateDeployedItemHud(void)
+{
+	qboolean liveOwner[MAX_CLIENTS];
+	int i, clientCount = level.maxclients, entityCount = level.num_entities;
+
+	if (clientCount < 0) clientCount = 0;
+	if (clientCount > MAX_CLIENTS) clientCount = MAX_CLIENTS;
+	if (entityCount > MAX_GENTITIES) entityCount = MAX_GENTITIES;
+	for (i = 0; i < MAX_CLIENTS; ++i)
+	{
+		gentity_t *owner = &g_entities[i];
+		g_clients[i].ps.stats[STAT_HUD_DEPLOYED_ITEMS] = 0;
+		if (owner->client) owner->client->ps.stats[STAT_HUD_DEPLOYED_ITEMS] = 0;
+		liveOwner[i] = i < clientCount && owner->inuse && owner->client &&
+			owner->client->pers.connected == CON_CONNECTED && owner->health > 0 &&
+			owner->client->ps.stats[STAT_HEALTH] > 0 &&
+			!(owner->client->ps.eFlags & EF_DEAD) && owner->client->ps.pm_type != PM_DEAD &&
+			owner->client->sess.sessionTeam != TEAM_SPECTATOR &&
+			owner->client->tempSpectate <= level.time;
+	}
+	if (level.intermissiontime) return;
+
+	for (i = MAX_CLIENTS; i < entityCount; ++i)
+	{
+		gentity_t *device = &g_entities[i], *owner;
+		int ownerNum, bit = 0;
+		if (!device->inuse || device->health <= 0 || (device->s.eFlags & EF_DEAD)) continue;
+		ownerNum = device->s.owner;
+		if (ownerNum < 0 || ownerNum >= clientCount || !liveOwner[ownerNum]) continue;
+		owner = &g_entities[ownerNum];
+
+		if (device->s.eType == ET_NPC && device->client &&
+			device->client->NPC_class == CLASS_SEEKER &&
+			owner->client->remote == device && device->originalactivator == owner)
+		{
+			bit = OBP_HUD_DEPLOYED_SEEKER;
+		}
+		else if (device->s.eType == ET_SPECIAL && device->s.modelindex == HI_SHIELD &&
+			device->classname && !strcmp(device->classname, "item_shield") &&
+			device->parent == owner &&
+			(device->think == ShieldThink || device->think == ShieldGoSolid))
+		{
+			/* The short friendly-pass opening is still a deployed shield.
+			 * A shield waiting to deploy or scheduled for removal is not. */
+			bit = OBP_HUD_DEPLOYED_SHIELD;
+		}
+		else if (device->s.eType == ET_GENERAL && device->classname &&
+			!strcmp(device->classname, "sentryGun") && device->parent == owner &&
+			device->genericValue3 == ownerNum &&
+			device->genericValue2 == owner->client->sess.sessionTeam && device->think == pas_think)
+		{
+			bit = OBP_HUD_DEPLOYED_SENTRY;
+		}
+		owner->client->ps.stats[STAT_HUD_DEPLOYED_ITEMS] |= bit;
+	}
+}
+
 void G_RunFrame( int levelTime ) {
 	int			i;
 	gentity_t	*ent;
 	int			msec;
+	qboolean	checkpointWorld;
 #ifdef _G_FRAME_PERFANAL
 	int			iTimer_ItemRun = 0;
 	int			iTimer_ROFF = 0;
@@ -4686,6 +5001,15 @@ void G_RunFrame( int levelTime ) {
 	void		*timer_GameChecks;
 	void		*timer_Queues;
 #endif
+
+	// A restore transaction must finish replacing the world before it runs.
+	// Profile selection itself is a live spectator overlay, not a world pause.
+	if (BG_IsCooperativeGametype(g_gametype.integer) &&
+		trap_Cvar_VariableIntegerValue("g_campaignLoading")) {
+		G_UpdateCvars();
+		return;
+	}
+	if (G_CampaignVideoPaused(levelTime)) return;
 
 	//[ROQFILES]
 	if(inGameCinematic)
@@ -4819,14 +5143,22 @@ void G_RunFrame( int levelTime ) {
 	level.time = levelTime;
 	msec = level.time - level.previousTime;
 
-	if (g_allowNPC.integer)
+	// Preparation may defer the player's profile-dependent construction, but
+	// every ordinary entity uses the normal world frame while the menu is open.
+	G_UpdateCvars();
+	checkpointWorld = G_CampaignBeginCheckpointWorld();
+	if (G_CampaignWaitingForPlayer()) G_CampaignPrepareFrame();
+	G_CampaignFrame();
+	Rail_Update();
+
+	if ((g_allowNPC.integer || BG_IsCooperativeGametype(g_gametype.integer)))
 	{
 		NAV_CheckCalcPaths();
 	}
 
 	AI_UpdateGroups();
 
-	if (g_allowNPC.integer)
+	if ((g_allowNPC.integer || BG_IsCooperativeGametype(g_gametype.integer)))
 	{
 		if ( d_altRoutes.integer )
 		{
@@ -4860,11 +5192,6 @@ void G_RunFrame( int levelTime ) {
 
 	g_TimeSinceLastFrame = (level.time - g_LastFrameTime);
 
-	// get any cvar changes
-	G_UpdateCvars();
-
-
-
 #ifdef _G_FRAME_PERFANAL
 	trap_PrecisionTimer_Start(&timer_ItemRun);
 #endif
@@ -4873,6 +5200,9 @@ void G_RunFrame( int levelTime ) {
 	//
 	ent = &g_entities[0];
 	for (i=0 ; i<level.num_entities ; i++, ent++) {
+		// A script can start a movie while this loop is already running. Stop
+		// other actors/triggers in this frame as well as subsequent frames.
+		if (G_CampaignVideoActive()) break;
 		if ( !ent->inuse ) {
 			continue;
 		}
@@ -4889,13 +5219,14 @@ void G_RunFrame( int levelTime ) {
 				}
 			}
 			if ( ent->freeAfterEvent ) {
-				// tempEntities or dropped items completely go away after their event
+				// tempEntities or dropped items completely go away after their event.
+				// Tracked sounds become persistent only while their owner still references them.
 				if (ent->s.eFlags & EF_SOUNDTRACKER)
-				{ //don't trigger the event again..
-					ent->s.event = 0;
-					ent->s.eventParm = 0;
-					ent->s.eType = 0;
-					ent->eventTime = 0;
+				{
+					if (!G_FinishSoundTrackerEvent(ent))
+					{
+						continue;
+					}
 				}
 				else
 				{
@@ -4916,6 +5247,15 @@ void G_RunFrame( int levelTime ) {
 		//[ROFF]
 		G_Roff(ent);
 		//[/ROFF]
+
+		// Existing checkpoint scripts use the saved player transform while the
+		// menu's free camera stays separate. Only scripted world tasks run for
+		// this private actor; joining is still required for player gameplay.
+		if (G_CampaignPrivateCheckpointPlayer(ent)) {
+			Q3_CheckTasksCompleted(ent);
+			trap_ICARUS_MaintainTaskManager(ent->s.number);
+			continue;
+		}
 
 		//[CoOp]
 		if( !ent->client )
@@ -5300,16 +5640,14 @@ void G_RunFrame( int levelTime ) {
 				WP_SaberStartMissileBlockCheck(ent, &ent->client->pers.cmd);
 			}
 
-			if (g_allowNPC.integer)
+			if ((g_allowNPC.integer || BG_IsCooperativeGametype(g_gametype.integer)))
 			{
-				//This was originally intended to only be done for client 0.
-				//Make sure it doesn't slow things down too much with lots of clients in game.
-				NAV_FindPlayerWaypoint(i);
+				OBP_UpdatePlayerWaypoint(i);
 			}
 
 			//[CoOp]
 			//total hack to let ICARUS know that dowaits on sound files have ended
-			ICARUS_SoundCheck(ent);
+			Q3_CheckTasksCompleted(ent);
 			//[/CoOp]
 			trap_ICARUS_MaintainTaskManager(ent->s.number);
 
@@ -5333,7 +5671,7 @@ void G_RunFrame( int levelTime ) {
 
 		G_RunThink( ent );
 
-		if (g_allowNPC.integer)
+		if ((g_allowNPC.integer || BG_IsCooperativeGametype(g_gametype.integer)))
 		{
 			ClearNPCGlobals();
 		}
@@ -5341,6 +5679,12 @@ void G_RunFrame( int levelTime ) {
 #ifdef _G_FRAME_PERFANAL
 	iTimer_ItemRun = trap_PrecisionTimer_End(timer_ItemRun);
 #endif
+	if (G_CampaignVideoActive())
+	{
+		if (checkpointWorld) G_CampaignEndCheckpointWorld();
+		G_LinkPendingMissiles();
+		return;
+	}
 
 	SiegeCheckTimers();
 	//[CoOp]
@@ -5373,7 +5717,9 @@ void G_RunFrame( int levelTime ) {
 #ifdef _G_FRAME_PERFANAL
 	trap_PrecisionTimer_Start(&timer_ClientEndframe);
 #endif
+	if (checkpointWorld) G_CampaignEndCheckpointWorld();
 	// perform final fixups on the players
+	G_UpdateDeployedItemHud();
 	ent = &g_entities[0];
 	for (i=0 ; i < level.maxclients ; i++, ent++ ) {
 		if ( ent->inuse ) {
@@ -5463,6 +5809,10 @@ void G_RunFrame( int levelTime ) {
 		iTimer_Queues);
 #endif
 
+	/* Finish birth visibility after weapon setup, without another physics tick.
+	 * Save the same linked state that the outgoing snapshot will observe. */
+	G_LinkPendingMissiles();
+	G_CampaignAutosaveFrame();
 	g_LastFrameTime = level.time;
 }
 
@@ -5489,4 +5839,10 @@ qboolean G_UsingSPMapProgression( void )
 	return level.spMapProgression;
 }
 
-
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_main
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_main
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

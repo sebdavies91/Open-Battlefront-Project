@@ -343,8 +343,8 @@ extern int NPC_GetEntsNearBolt( int *radiusEnts, float radius, int boltIndex, ve
 extern float NPC_EntRangeFromBolt( gentity_t *targEnt, int boltIndex );
 static void Howler_Howl( void )
 {
-	//gentity_t	*radiusEnts[ 128 ];
-	int			radiusEntsNums[128];
+	//gentity_t	*radiusEnts[ OBP_MAX_SPATIAL_QUERY_ENTITIES ];
+	int			radiusEntsNums[OBP_MAX_SPATIAL_QUERY_ENTITIES];
 	gentity_t	*ent;
 	int			numEnts;
 	const float	radius = (NPC->spawnflags&1)?256:128;
@@ -1097,3 +1097,11 @@ void NPC_BSHowler_Default( void )
 	NPC_UpdateAngles( qtrue, qtrue );
 }
 */
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_AI_Howler
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_AI_Howler
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

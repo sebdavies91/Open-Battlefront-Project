@@ -1,0 +1,432 @@
+// OBP R176: left column, original Vehicles font and size, compact faction spacing.
+// Special Character profile submenu (ingame character 3).
+// Uses the same overlay dimensions and backdrop as ingame_player2.
+{
+    menuDef
+    {
+        name                "ingame_player3"
+        visible             0
+        fullscreen          0
+        rect                125 45 515 400
+        focusColor          1 1 1 1
+        style               1
+        border              1
+        descX               320
+        descY               421
+        descScale           0.75
+        descColor           1 1 1 1
+        descAlignment       ITEM_ALIGN_CENTER
+        onOpen
+        {
+            hide obp_word_hover ;
+            uiScript updateForceStatus ;
+            uiScript updateSpecialCharacter ;
+        }
+        onClose
+        {
+            hide obp_word_hover ;
+            uiScript setForce "none" ;
+            uiScript updateForceStatus ;
+        }
+        onEsc
+        {
+            close ingame_player3 ;
+        }
+
+        // Identical content backdrop to the Custom Character overlay.
+        itemDef
+        {
+            name            player3backdrop
+            style           WINDOW_STYLE_FILLED
+            rect            3 8 510 390
+            backcolor       0.1 0.1 0.1 0.95
+            forecolor       1 1 1 1
+            border          0
+            visible         1
+            decoration
+        }
+        itemDef
+        {
+            name            charactertitle
+            style           WINDOW_STYLE_FILLED
+            text            "@OBP_UI_CHOOSE_YOUR_SPECIAL_CHARACTER_8BE39BFBAD"
+            rect            2 6 516 21
+            textalign       ITEM_ALIGN_CENTER
+            textalignx      255
+            textaligny      -2
+            backcolor       0.1 0.1 0.1 0.5
+            font            4
+            textscale       1.25
+            forecolor       1 1 1 1
+            border          0
+            visible         1
+            decoration
+        }
+        itemDef
+        {
+            name            descbackground
+            style           0
+            rect            -120 390 520 20
+            backcolor       0.1 0.1 0.1 0.5
+            forecolor       1 1 1 1
+            border          0
+            visible         1
+            decoration
+        }
+        itemDef
+        {
+            name            siderank
+            group           playersettingforcegroup
+            style           WINDOW_STYLE_EMPTY
+            text            "@OBP_UI_POINTS_REMAINING_0290BF4E21"
+            ownerdraw       UI_FORCE_POINTS
+            rect            175 45 0 0
+            textalign       ITEM_ALIGN_RIGHT
+            textalignx      0
+            textaligny      0
+            font            4
+            textscale       1.0
+            forecolor       1 1 1 1
+            visible         1
+            decoration
+        }
+        itemDef
+        {
+            name            forceranktitle
+            text            "@OBP_UI_SPECIAL_CHARACTERS_0354BE5A52"
+            rect            175 75 110 15
+            textalign       ITEM_ALIGN_RIGHT
+            textalignx      0
+            textaligny      0
+            font            4
+            textscale       1.0
+            forecolor       1 1 1 1
+            visible         1
+            decoration
+        }
+        itemDef
+        {
+            name            forceranktitle2
+            text            " 1     2     3"
+            rect            125 75 0 0
+            textalign       ITEM_ALIGN_RIGHT
+            textalignx      115
+            textaligny      0
+            font            4
+            textscale       1.0
+            forecolor       1 1 1 1
+            visible         1
+            decoration
+        }
+
+        itemDef
+        {
+            name            setsk_specialcharacter
+            group           specialCharacterUpgrade
+            text            "@OBP_UI_SPECIAL_CHARACTER_A5AE1D3DFD"
+            rect            175 90 110 15
+            textalign       ITEM_ALIGN_RIGHT
+            textalignx      0
+            textaligny      0
+            font            4
+            textscale       1.0
+            forecolor       0.8 0.8 0.8 1
+            visible         1
+            decoration
+        }
+        itemDef
+        {
+            name            setsk_specialcharacter
+            group           specialCharacterUpgrade
+            style           WINDOW_STYLE_EMPTY
+            type            ITEM_TYPE_BUTTON
+            ownerdraw       UI_FORCE_RANK_SPECIALCHARACTER
+            rect            75 90 175 15
+            textalign       ITEM_ALIGN_RIGHT
+            textalignx      115
+            textaligny      -5
+            textscale       0.25
+            forecolor       1 1 1 1
+            descText        @OBP_MENUS_SPECIAL_UPGRADE_DESC
+            visible         1
+            mouseEnter
+            {
+                hide obp_word_hover ;
+                play "sound/interface/button2.wav" ;
+                show obp_word_specialcharacter ;
+            }
+            mouseExit
+            {
+                hide obp_word_hover ;
+            }
+            action
+            {
+                play "sound/interface/button1.mp3" ;
+            }
+        }
+        itemDef
+        {
+            name            obp_word_specialcharacter
+            group           obp_word_hover
+            type            ITEM_TYPE_TEXT
+            style           WINDOW_STYLE_EMPTY
+            text            "@OBP_UI_SPECIAL_CHARACTER_A5AE1D3DFD"
+            rect            175 90 110 15
+            textalign       ITEM_ALIGN_RIGHT
+            textalignx      0
+            textaligny      0
+            font            4
+            textscale       1.0
+            textstyle       ITEM_TEXTSTYLE_BLINK
+            forecolor       1 1 1 1
+            visible         0
+            decoration
+        }
+
+        itemDef
+        {
+            name            confederacytitle
+            group           specialCharacterHeadings
+            style           WINDOW_STYLE_EMPTY
+            text            "@OBP_UI_CONFEDERACY_3618C7A330"
+            rect            175 120 110 15
+            textalign       ITEM_ALIGN_RIGHT
+            textalignx      0
+            textaligny      0
+            font            4
+            textscale       1.0
+            forecolor       1 1 1 1
+            visible         1
+            decoration
+        }
+        itemDef
+        {
+            name            confederacyranks
+            group           specialCharacterHeadings
+            style           WINDOW_STYLE_EMPTY
+            text            " 1     2     3"
+            rect            125 120 0 0
+            textalign       ITEM_ALIGN_RIGHT
+            textalignx      115
+            textaligny      0
+            font            4
+            textscale       1.0
+            forecolor       1 1 1 1
+            visible         1
+            decoration
+        }
+
+        itemDef
+        {
+            name            setsk_specialcharactera
+            group           specialCharacterSkills
+            text            "@OBP_UI_DARK_EYE_DROIDEKA_I_DROIDEKA_II_AAEB31421A"
+            rect            175 135 110 15
+            textalign       ITEM_ALIGN_RIGHT
+            textalignx      0
+            textaligny      0
+            font            4
+            textscale       1.0
+            forecolor       0.8 0.8 0.8 1
+            visible         1
+            decoration
+        }
+        itemDef
+        {
+            name            setsk_specialcharactera
+            group           specialCharacterSkills
+            style           WINDOW_STYLE_EMPTY
+            type            ITEM_TYPE_BUTTON
+            ownerdraw       UI_FORCE_RANK_SPECIALCHARACTERA
+            rect            75 135 175 15
+            textalign       ITEM_ALIGN_RIGHT
+            textalignx      115
+            textaligny      -5
+            textscale       0.25
+            forecolor       1 1 1 1
+            descText        @OBP_MENUS_SPECIAL_A_DESC
+            visible         1
+            mouseEnter
+            {
+                hide obp_word_hover ;
+                play "sound/interface/button2.wav" ;
+                show obp_word_specialcharactera ;
+            }
+            mouseExit
+            {
+                hide obp_word_hover ;
+            }
+            action
+            {
+                play "sound/interface/button1.mp3" ;
+            }
+        }
+        itemDef
+        {
+            name            obp_word_specialcharactera
+            group           obp_word_hover
+            type            ITEM_TYPE_TEXT
+            style           WINDOW_STYLE_EMPTY
+            text            "@OBP_UI_DARK_EYE_DROIDEKA_I_DROIDEKA_II_AAEB31421A"
+            rect            175 135 110 15
+            textalign       ITEM_ALIGN_RIGHT
+            textalignx      0
+            textaligny      0
+            font            4
+            textscale       1.0
+            textstyle       ITEM_TEXTSTYLE_BLINK
+            forecolor       1 1 1 1
+            visible         0
+            decoration
+        }
+
+        itemDef
+        {
+            name            empiretitle
+            group           specialCharacterHeadings
+            style           WINDOW_STYLE_EMPTY
+            text            "@OBP_UI_EMPIRE_BB577D43FB"
+            rect            175 165 110 15
+            textalign       ITEM_ALIGN_RIGHT
+            textalignx      0
+            textaligny      0
+            font            4
+            textscale       1.0
+            forecolor       1 1 1 1
+            visible         1
+            decoration
+        }
+        itemDef
+        {
+            name            empireranks
+            group           specialCharacterHeadings
+            style           WINDOW_STYLE_EMPTY
+            text            " 1     2     3"
+            rect            125 165 0 0
+            textalign       ITEM_ALIGN_RIGHT
+            textalignx      115
+            textaligny      0
+            font            4
+            textscale       1.0
+            forecolor       1 1 1 1
+            visible         1
+            decoration
+        }
+
+        itemDef
+        {
+            name            setsk_specialcharacterb
+            group           specialCharacterSkills
+            text            "@OBP_UI_SENTRY_VIPER_DROID_MKI_E895BF3E2A"
+            rect            175 180 110 15
+            textalign       ITEM_ALIGN_RIGHT
+            textalignx      0
+            textaligny      0
+            font            4
+            textscale       1.0
+            forecolor       0.8 0.8 0.8 1
+            visible         1
+            decoration
+        }
+        itemDef
+        {
+            name            setsk_specialcharacterb
+            group           specialCharacterSkills
+            style           WINDOW_STYLE_EMPTY
+            type            ITEM_TYPE_BUTTON
+            ownerdraw       UI_FORCE_RANK_SPECIALCHARACTERB
+            rect            75 180 175 15
+            textalign       ITEM_ALIGN_RIGHT
+            textalignx      115
+            textaligny      -5
+            textscale       0.25
+            forecolor       1 1 1 1
+            descText        @OBP_MENUS_SPECIAL_B_DESC
+            visible         1
+            mouseEnter
+            {
+                hide obp_word_hover ;
+                play "sound/interface/button2.wav" ;
+                show obp_word_specialcharacterb ;
+            }
+            mouseExit
+            {
+                hide obp_word_hover ;
+            }
+            action
+            {
+                play "sound/interface/button1.mp3" ;
+            }
+        }
+        itemDef
+        {
+            name            obp_word_specialcharacterb
+            group           obp_word_hover
+            type            ITEM_TYPE_TEXT
+            style           WINDOW_STYLE_EMPTY
+            text            "@OBP_UI_SENTRY_VIPER_DROID_MKI_E895BF3E2A"
+            rect            175 180 110 15
+            textalign       ITEM_ALIGN_RIGHT
+            textalignx      0
+            textaligny      0
+            font            4
+            textscale       1.0
+            textstyle       ITEM_TEXTSTYLE_BLINK
+            forecolor       1 1 1 1
+            visible         0
+            decoration
+        }
+
+        itemDef
+        {
+            textaligny      0
+            name            backtocharacter
+            text            "@OBP_UI_CHARACTER_1405A63E8A"
+            descText        @OBP_MENUS_SPECIAL_BACK_DESC
+            type            ITEM_TYPE_BUTTON
+            style           WINDOW_STYLE_EMPTY
+            rect            370 342 130 18
+            font            4
+            textscale       1.0
+            textalign       ITEM_ALIGN_CENTER
+            textalignx       65
+            textstyle       3
+            forecolor       0.8 0.8 0.8 1
+            visible         1
+            mouseEnter
+            {
+                hide obp_word_hover ;
+                play "sound/interface/button2.wav" ;
+                show obp_word_back ;
+            }
+            mouseExit
+            {
+                hide obp_word_hover ;
+            }
+            action
+            {
+                hide obp_word_hover ;
+                play "sound/interface/button1.mp3" ;
+                close ingame_player3 ;
+            }
+        }
+        itemDef
+        {
+            textaligny      0
+            name            obp_word_back
+            group           obp_word_hover
+            type            ITEM_TYPE_TEXT
+            style           WINDOW_STYLE_EMPTY
+            text            "@OBP_UI_CHARACTER_1405A63E8A"
+            rect            370 342 130 18
+            font            4
+            textscale       1.0
+            textalign       ITEM_ALIGN_CENTER
+            textalignx       65
+            textstyle       ITEM_TEXTSTYLE_BLINK
+            forecolor       1 1 1 1
+            visible         0
+            decoration
+        }
+    }
+}

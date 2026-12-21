@@ -1,4 +1,5 @@
 ﻿#include "g_local.h"
+#include "g_ICARUScb.h"
 #include "bg_local.h"
 #include "w_saber.h"
 #include "ai_main.h"
@@ -353,7 +354,7 @@ qboolean G_CanBeEnemy(gentity_t *self, gentity_t *enemy)
 		return qfalse;
 	}
 
-	if (g_gametype.integer < GT_TEAM)
+	if (!BG_IsTeamGametype(g_gametype.integer))
 	{ //ok, sure
 		return qtrue;
 	}
@@ -1023,6 +1024,11 @@ GAME_INLINE void G_G2NPCAngles(gentity_t *ent, vec3_t legs[3], vec3_t angles)
 		{
 			vec3_t	trailingLegsAngles;
 
+			/* The original SP renderer fills this through CG_ATSTLegsYaw().  The MP
+			 * server port has that call commented out, so initialize the fallback to
+			 * the current walker facing before it is used for legs/head transforms. */
+			VectorSet( trailingLegsAngles, 0.0f, ent->client->ps.viewangles[YAW], 0.0f );
+
 			if (ent->s.eType == ET_NPC &&
 				ent->s.m_iVehicleNum &&
 				ent->s.NPC_class != CLASS_VEHICLE )
@@ -1191,9 +1197,14 @@ GAME_INLINE void G_G2PlayerAngles( gentity_t *ent, vec3_t legs[3], vec3_t legsAn
 		{
 			clEnt = &g_entities[i];
 
+			// OBP R54: bots never render server Ghoul2 poses, so do not spend a
+			// PVS query on them or keep an NPC's visual pose work alive only for
+			// a bot viewer. Human clients retain the original visibility test.
 			if (clEnt && clEnt->inuse && clEnt->client &&
+				clEnt->client->pers.connected == CON_CONNECTED &&
+				!(clEnt->r.svFlags & SVF_BOT) &&
 				trap_InPVS(clEnt->client->ps.origin, ent->client->ps.origin))
-			{ //this client can see him
+			{ //a real rendering client can see him
 				break;
 			}
 
@@ -1306,7 +1317,17 @@ GAME_INLINE void G_G2PlayerAngles( gentity_t *ent, vec3_t legs[3], vec3_t legsAn
 		VectorCopy(ent->client->ps.viewangles, lookAngles);
 		lookAngles[YAW] = lookAngles[ROLL] = 0;
 
-		BG_G2ATSTAngles( ent->ghoul2, level.time, lookAngles );
+		/*
+		 * OBP R124 AT-DP: WalkerNPC still supplies the normal VH_WALKER
+		 * locomotion and BOTH_WALK/BOTH_RUN animations.  Only the AT-ST-specific
+		 * upper-body 'thoracic' pitch override is skipped for the AT-DP.
+		 */
+		if ( !ent->m_pVehicle->m_pVehicleInfo->name
+			|| (Q_stricmp(ent->m_pVehicle->m_pVehicleInfo->name, "atdp")
+				&& Q_stricmp(ent->m_pVehicle->m_pVehicleInfo->name, "atdp_vehicle")) )
+		{
+			BG_G2ATSTAngles( ent->ghoul2, level.time, lookAngles );
+		}
 	}
 	else if (ent->NPC)
 	{ //an NPC not using a humanoid skeleton, do special angle stuff.
@@ -2835,6 +2856,14 @@ static int WP_SaberStyleViewLockTime(int saberStyle, int baseTime)
 	}
 }
 
+/* Hit windows are authored in milliseconds of the original animation.
+ * Convert the faster countdown back to that timeline before comparing it. */
+static float G_OverloadAnimTime(const playerState_t *ps, int anim, int remaining)
+{
+	return remaining * BG_OverloadAttackAnimRate(ps->powerups[PW_OVERLOADED],
+		ps->eFlags2, ps->weapon, anim);
+}
+
 //For strong attacks, we ramp damage based on the point in the attack animation
 GAME_INLINE int G_GetAttackDamage(gentity_t *self, int minDmg, int maxDmg, float multPoint)
 {
@@ -2858,7 +2887,7 @@ GAME_INLINE int G_GetAttackDamage(gentity_t *self, int minDmg, int maxDmg, float
 	peakPoint -= attackAnimLength*multPoint;
 
 	//we treat torsoTimer as the point in the animation (closer it is to attackAnimLength, closer it is to beginning)
-	currentPoint = self->client->ps.torsoTimer;
+	currentPoint = G_OverloadAnimTime(&self->client->ps, self->client->ps.torsoAnim, self->client->ps.torsoTimer);
 
 
 	damageFactor = (float)((currentPoint/peakPoint));
@@ -2899,7 +2928,7 @@ GAME_INLINE float G_GetAnimPoint(gentity_t *self)
 	speedDif = attackAnimLength - (attackAnimLength * animSpeedFactor);
 	attackAnimLength += speedDif;
 
-	currentPoint = self->client->ps.torsoTimer;
+	currentPoint = G_OverloadAnimTime(&self->client->ps, self->client->ps.torsoAnim, self->client->ps.torsoTimer);
 
 	animPercentage = currentPoint/attackAnimLength;
 
@@ -3636,23 +3665,23 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 		{
 			if(attacker->activator->s.weapon == WP_BRYAR_PISTOL)
 			{
-				if (attacker->activator->s.eFlags & EF_WP_OPTION_2 && attacker->activator->s.eFlags & EF_WP_OPTION_4)	
+				if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_6)	
 				{
 					saberBlockCost= DODGE_BOLTBLOCK;
 				}
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_2 && attacker->activator->s.eFlags & EF_WP_OPTION_3)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_5)	
 				{
 					saberBlockCost= DODGE_BOLTBLOCK;
 				}
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_4)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_4)	
 				{
 					saberBlockCost= DODGE_BOLTBLOCK;
 				}
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_3)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_3)	
 				{
 					saberBlockCost= DODGE_BOLTBLOCK;
 				}
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_2)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_2)	
 				{
 					saberBlockCost= DODGE_BOLTBLOCK;
 				}
@@ -3664,23 +3693,23 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 			}
 			else if(attacker->activator->s.weapon == WP_BLASTER)
 			{
-				if (attacker->activator->s.eFlags & EF_WP_OPTION_2 && attacker->activator->s.eFlags & EF_WP_OPTION_4)	
+				if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_6)	
 				{
 					saberBlockCost= DODGE_BOLTBLOCK;
 				}
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_2 && attacker->activator->s.eFlags & EF_WP_OPTION_3)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_5)	
 				{
 					saberBlockCost= DODGE_BOLTBLOCK;
 				}
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_4)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_4)	
 				{
 					saberBlockCost= DODGE_BOLTBLOCK;
 				}
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_3)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_3)	
 				{
 					saberBlockCost= DODGE_BOLTBLOCK;
 				}
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_2)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_2)	
 				{
 					saberBlockCost= DODGE_BOLTBLOCK;
 				}	
@@ -3692,7 +3721,7 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 			}			
 			else if(attacker->activator->s.weapon == WP_DISRUPTOR)
 			{
-				if (attacker->activator->s.eFlags & EF_WP_OPTION_2 && attacker->activator->s.eFlags & EF_WP_OPTION_4)	
+				if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_6)	
 				{
 				switch(attacker->s.generic1)
 				{
@@ -3711,7 +3740,7 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 					break;
 				}
 				}	
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_2 && attacker->activator->s.eFlags & EF_WP_OPTION_3)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_5)	
 				{
 				switch(attacker->s.generic1)
 				{
@@ -3730,7 +3759,7 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 					break;
 				}
 				}	
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_4)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_4)	
 				{
 				switch(attacker->s.generic1)
 				{
@@ -3749,7 +3778,7 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 					break;
 				}
 				}		
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_3)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_3)	
 				{
 				switch(attacker->s.generic1)
 				{
@@ -3768,7 +3797,7 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 					break;
 				}
 				}	
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_2)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_2)	
 				{
 				switch(attacker->s.generic1)
 				{
@@ -3809,7 +3838,7 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 			}	
 			else if(attacker->activator->s.weapon == WP_BOWCASTER)
 			{
-				if (attacker->activator->s.eFlags & EF_WP_OPTION_2 && attacker->activator->s.eFlags & EF_WP_OPTION_4)	
+				if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_6)	
 				{
 				switch(attacker->s.generic1)
 				{
@@ -3828,7 +3857,7 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 					break;
 				}
 				}	
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_2 && attacker->activator->s.eFlags & EF_WP_OPTION_3)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_5)	
 				{
 				switch(attacker->s.generic1)
 				{
@@ -3847,7 +3876,7 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 					break;
 				}
 				}	
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_4)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_4)	
 				{
 				switch(attacker->s.generic1)
 				{
@@ -3866,7 +3895,7 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 					break;
 				}
 				}	
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_3)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_3)	
 				{
 				switch(attacker->s.generic1)
 				{
@@ -3885,7 +3914,7 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 					break;
 				}
 				}
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_2)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_2)	
 				{
 				switch(attacker->s.generic1)
 				{
@@ -3926,7 +3955,7 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 			}
 			else if(attacker->activator->s.weapon == WP_REPEATER)
 			{
-				if (attacker->activator->s.eFlags & EF_WP_OPTION_2 && attacker->activator->s.eFlags & EF_WP_OPTION_4)	
+				if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_6)	
 				{
 				float distance = VectorDistance(attacker->activator->r.currentOrigin,defender->r.currentOrigin);
 				if(distance <= 125.0f)
@@ -3936,7 +3965,7 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 				else
 					saberBlockCost = DODGE_BOLTBLOCK/2;
 				}	
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_2 && attacker->activator->s.eFlags & EF_WP_OPTION_3)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_5)	
 				{
 				float distance = VectorDistance(attacker->activator->r.currentOrigin,defender->r.currentOrigin);
 				if(distance <= 125.0f)
@@ -3946,7 +3975,7 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 				else
 					saberBlockCost = DODGE_BOLTBLOCK/2;
 				}	
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_4)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_4)	
 				{
 				float distance = VectorDistance(attacker->activator->r.currentOrigin,defender->r.currentOrigin);
 				if(distance <= 125.0f)
@@ -3956,7 +3985,7 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 				else
 					saberBlockCost = DODGE_BOLTBLOCK/2;
 				}	
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_3)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_3)	
 				{
 				float distance = VectorDistance(attacker->activator->r.currentOrigin,defender->r.currentOrigin);
 				if(distance <= 125.0f)
@@ -3966,7 +3995,7 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 				else
 					saberBlockCost = DODGE_BOLTBLOCK/2;
 				}
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_2)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_2)	
 				{
 				float distance = VectorDistance(attacker->activator->r.currentOrigin,defender->r.currentOrigin);
 				if(distance <= 125.0f)
@@ -3989,7 +4018,7 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 			}
 			if(attacker->activator->s.weapon == WP_DEMP2)
 			{
-				if (attacker->activator->s.eFlags & EF_WP_OPTION_2 && attacker->activator->s.eFlags & EF_WP_OPTION_4)	
+				if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_6)	
 				{
 				float distance = VectorDistance(attacker->activator->r.currentOrigin,defender->r.currentOrigin);
 				if(distance <= 125.0f)
@@ -3999,11 +4028,11 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 				else
 					saberBlockCost = DODGE_BOLTBLOCK;
 				}
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_2 && attacker->activator->s.eFlags & EF_WP_OPTION_3)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_5)	
 				{
 					saberBlockCost= DODGE_BOLTBLOCK;
 				}
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_4)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_4)	
 				{
 				float distance = VectorDistance(attacker->activator->r.currentOrigin,defender->r.currentOrigin);
 				if(distance <= 125.0f)
@@ -4013,11 +4042,11 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 				else
 					saberBlockCost = DODGE_BOLTBLOCK;
 				}	
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_3)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_3)	
 				{
 					saberBlockCost= DODGE_BOLTBLOCK;
 				}
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_2)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_2)	
 				{
 				float distance = VectorDistance(attacker->activator->r.currentOrigin,defender->r.currentOrigin);
 				if(distance <= 125.0f)
@@ -4034,35 +4063,35 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 			}
 			else if(attacker->activator->s.weapon == WP_FLECHETTE)
 			{
-				if (attacker->activator->s.eFlags & EF_WP_OPTION_2 && attacker->activator->s.eFlags & EF_WP_OPTION_4)	
+				if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_6)	
 				{
 				if(WalkCheck(defender))
 					saberBlockCost= DODGE_BOLTBLOCK/2;
 				else
 					saberBlockCost= DODGE_BOLTBLOCK;
 				}	
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_2 && attacker->activator->s.eFlags & EF_WP_OPTION_3)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_5)	
 				{
 				if(WalkCheck(defender))
 					saberBlockCost= DODGE_BOLTBLOCK/2;
 				else
 					saberBlockCost= DODGE_BOLTBLOCK;
 				}	
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_4)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_4)	
 				{
 				if(WalkCheck(defender))
 					saberBlockCost= DODGE_BOLTBLOCK/2;
 				else
 					saberBlockCost= DODGE_BOLTBLOCK;
 				}	
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_3)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_3)	
 				{
 				if(WalkCheck(defender))
 					saberBlockCost= DODGE_BOLTBLOCK/2;
 				else
 					saberBlockCost= DODGE_BOLTBLOCK;
 				}
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_2)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_2)	
 				{
 				if(WalkCheck(defender))
 					saberBlockCost= DODGE_BOLTBLOCK/2;
@@ -4079,7 +4108,7 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 			}
 			else if(attacker->activator->s.weapon == WP_CONCUSSION)
 			{
-				if (attacker->activator->s.eFlags & EF_WP_OPTION_2 && attacker->activator->s.eFlags & EF_WP_OPTION_4)	
+				if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_6)	
 				{
 				float distance = VectorDistance(attacker->activator->r.currentOrigin,defender->r.currentOrigin);
 				if(distance <= 125.0f)
@@ -4089,7 +4118,7 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 				else
 					saberBlockCost = DODGE_BOLTBLOCK/2;
 				}	
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_2 && attacker->activator->s.eFlags & EF_WP_OPTION_3)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_5)	
 				{
 				float distance = VectorDistance(attacker->activator->r.currentOrigin,defender->r.currentOrigin);
 				if(distance <= 125.0f)
@@ -4099,15 +4128,15 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 				else
 					saberBlockCost = DODGE_BOLTBLOCK/2;
 				}	
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_4)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_4)	
 				{
 					saberBlockCost=20*DODGE_BOLTBLOCK;
 				}	
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_3)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_3)	
 				{
 					saberBlockCost=20*DODGE_BOLTBLOCK;
 				}
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_2)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_2)	
 				{
 					saberBlockCost=20*DODGE_BOLTBLOCK;
 				}				
@@ -4118,23 +4147,23 @@ int OBP_SaberBlockCost(gentity_t *defender, gentity_t *attacker, vec3_t hitLoc)
 			}
 			else if(attacker->activator->s.weapon == WP_BRYAR_OLD)
 			{
-				if (attacker->activator->s.eFlags & EF_WP_OPTION_2 && attacker->activator->s.eFlags & EF_WP_OPTION_4)	
+				if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_6)	
 				{
 					saberBlockCost= DODGE_BOLTBLOCK;
 				}
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_2 && attacker->activator->s.eFlags & EF_WP_OPTION_3)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_5)	
 				{
 					saberBlockCost= DODGE_BOLTBLOCK;
 				}
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_4)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_4)	
 				{
 					saberBlockCost= DODGE_BOLTBLOCK;
 				}
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_3)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_3)	
 				{
 					saberBlockCost= DODGE_BOLTBLOCK;
 				}
-				else if (attacker->activator->s.eFlags & EF_WP_OPTION_2)	
+				else if (attacker->activator->s.eFlags2 & EF2_WP_OPTION_2)	
 				{
 					saberBlockCost= DODGE_BOLTBLOCK;
 				}
@@ -5057,7 +5086,7 @@ GAME_INLINE int G_PowerLevelForSaberAnim( gentity_t *ent, int saberNum, qboolean
 	else
 	{
 		int anim = ent->client->ps.torsoAnim;
-		int	animTimer = ent->client->ps.torsoTimer;
+		int	animTimer = (int)G_OverloadAnimTime(&ent->client->ps, anim, ent->client->ps.torsoTimer);
 		int	animTimeElapsed = BG_AnimLength( ent->localAnimIndex, (animNumber_t)anim ) - animTimer;
 		saberInfo_t *saber = &ent->client->saber[saberNum];
 		if ( anim >= BOTH_A1_T__B_ && anim <= BOTH_D1_B____ )
@@ -5856,7 +5885,7 @@ void WP_SaberRadiusDamage( gentity_t *ent, vec3_t point, float radius, int damag
 	else
 	{
 		vec3_t		mins, maxs, entDir;
-		int			radiusEnts[128];
+		int			radiusEnts[OBP_MAX_SPATIAL_QUERY_ENTITIES];
 		gentity_t	*radiusEnt = NULL;
 		int			numEnts, i;
 		float		dist;
@@ -5869,7 +5898,7 @@ void WP_SaberRadiusDamage( gentity_t *ent, vec3_t point, float radius, int damag
 		}
 
 		//Get the number of entities in a given space
-		numEnts = trap_EntitiesInBox( mins, maxs, radiusEnts, 128 );
+		numEnts = trap_EntitiesInBox( mins, maxs, radiusEnts, OBP_MAX_SPATIAL_QUERY_ENTITIES );
 
 		for ( i = 0; i < numEnts; i++ )
 		{
@@ -6077,7 +6106,7 @@ GAME_INLINE void G_SetViewLock( gentity_t *self, vec3_t impactPos, vec3_t impact
 	//Since this is the only function that sets/unsets these flags.  We need to clear them
 	//all before messing with them.  Otherwise we end up with all the flags piling up until
 	//they are cleared.
-	self->client->ps.userInt1 = 0;
+	self->client->ps.userInt1 &= ~LOCK_ALL_MASK;
 
 	if( VectorCompare( impactNormal, vec3_origin ) 
 		|| self->client->ps.saberInFlight )
@@ -6418,7 +6447,9 @@ qboolean G_DoDodge( gentity_t *self, gentity_t *shooter, vec3_t dmgOrigin, int h
 	// same DP cost model while defending with melee, blasters, or any other
 	// weapon equipped.  This keeps bolt/saber defense consistent with saber
 	// dodge/block costs instead of falling back to the generic body-dodge table.
-	if (self && self->client)
+	// The base table still determines eligibility: acid, crushing and other
+	// explicitly undodgeable damage must retain its -1 sentinel.
+	if (dpcost != -1)
 	{
 		int jediDefenseCost = OBP_SaberBlockCost(self, shooter, dmgOrigin);
 
@@ -7854,7 +7885,7 @@ void G_SPSaberDamageTraceLerped( gentity_t *self, int saberNum, int bladeNum, ve
 qboolean BG_SaberInTransitionAny( int move );
 
 qboolean WP_ForcePowerUsable( gentity_t *self, forcePowers_t forcePower );
-qboolean InFOV3( vec3_t spot, vec3_t from, vec3_t fromAngles, int hFOV, int vFOV );
+qboolean InFOV3( const vec3_t spot, const vec3_t from, const vec3_t fromAngles, int hFOV, int vFOV );
 qboolean Jedi_WaitingAmbush( gentity_t *self );
 void Jedi_Ambush( gentity_t *self );
 evasionType_t Jedi_SaberBlockGo( gentity_t *self, usercmd_t *cmd, vec3_t pHitloc, vec3_t phitDir, gentity_t *incoming, float dist );
@@ -7885,6 +7916,8 @@ void WP_SaberStartMissileBlockCheck( gentity_t *self, usercmd_t *ucmd  )
 	float		lookTDist = -1;
 	gentity_t	*lookT = NULL;
 	qboolean	doFullRoutine = qtrue;
+	qboolean	obpHadLookTarget = self->client->ps.hasLookTarget;
+	int			obpPreviousLookTarget = self->client->ps.lookTarget;
 
 	//keep this updated even if we don't get below
 	if ( !(self->client->ps.eFlags2&EF2_HELD_BY_MONSTER) )
@@ -7982,6 +8015,38 @@ void WP_SaberStartMissileBlockCheck( gentity_t *self, usercmd_t *ucmd  )
 		doFullRoutine = qfalse;
 	}
 
+	/*
+	 * OBP R50: non-saber players use this routine only to maintain the cosmetic
+	 * lookTarget.  Running a 256-unit EntitiesInBox plus LOS traces for every
+	 * gun user on every server frame scales badly at 64 clients, especially
+	 * while projectile counts are high.  Phase those cosmetic scans across two
+	 * server frames.  Saber/Boba defensive logic is completely unchanged.
+	 *
+	 * Preserve the previous look target on the skipped frame.  Earlier returns
+	 * (dead, busy, knocked down, etc.) still clear it exactly as before.
+	 */
+	if ( self->s.eType == ET_PLAYER
+		&& self->s.number >= 0 && self->s.number < MAX_CLIENTS
+		&& self->client->ps.weapon != WP_SABER
+		&& self->client->NPC_class != CLASS_BOBAFETT
+		&& ((level.framenum + self->s.number) & 1) )
+	{
+		if ( !(self->client->ps.eFlags2&EF2_HELD_BY_MONSTER) )
+		{
+			self->client->ps.hasLookTarget = obpHadLookTarget;
+			self->client->ps.lookTarget = obpPreviousLookTarget;
+		}
+		return;
+	}
+
+	/* Gun-wielding NPCs cannot use the defensive part of this routine and
+	 * only players scan nearby actors for a cosmetic look target. Preserve
+	 * the NPC lookTarget update below without querying every nearby missile. */
+	if ( !doFullRoutine && self->s.eType != ET_PLAYER )
+	{
+		goto updateLookTarget;
+	}
+
 	fwdangles[1] = self->client->ps.viewangles[1];
 	AngleVectors( fwdangles, forward, NULL, NULL );
 
@@ -8039,15 +8104,13 @@ void WP_SaberStartMissileBlockCheck( gentity_t *self, usercmd_t *ucmd  )
 			}
 		}
 
-		//[DodgeSys]
-		//moved down so the player will take defensive action even they they can't pre-block
-		/*
+		/* The optional explosive pre-dodge block below is disabled. A player
+		 * without active saber defense only needs the look target above; skip
+		 * owner checks and vector normalization for every bolt in the box. */
 		if (!doFullRoutine)
-		{ //don't care about the rest then
+		{
 			continue;
 		}
-		*/
-		//[/DodgeSys]
 
 		if (ent->r.ownerNum == self->s.number)
 			continue;
@@ -8285,10 +8348,6 @@ void WP_SaberStartMissileBlockCheck( gentity_t *self, usercmd_t *ucmd  )
 		}
 		*/
 		
-		if (!doFullRoutine)
-		{ //don't care about the rest then
-			continue;
-		}
 		//[/DodgeSys]
 
 		if ( ent->s.weapon != WP_SABER )
@@ -8358,6 +8417,7 @@ void WP_SaberStartMissileBlockCheck( gentity_t *self, usercmd_t *ucmd  )
 		}
 	}
 
+updateLookTarget:
 	if (self->s.eType == ET_NPC && self->localAnimIndex <= 1)
 	{ //humanoid NPCs don't set angles based on server angles for looking, unlike other NPCs
 		if (self->client && self->client->renderInfo.lookTarget < ENTITYNUM_WORLD)
@@ -9384,6 +9444,79 @@ void WP_SaberRemoveG2Model( gentity_t *saberent )
 	}
 }
 
+static gentity_t *WP_CheckpointSaberEntity(const gentity_t *owner, int index)
+{
+	gentity_t *saberent;
+	if (index < MAX_CLIENTS || index >= ENTITYNUM_WORLD || index >= level.num_entities) return NULL;
+	saberent = &g_entities[index];
+	if (!saberent->inuse || !saberent->neverFree || saberent->client ||
+		saberent->s.number != index || saberent->r.ownerNum != owner->s.number ||
+		!saberent->classname || Q_stricmp(saberent->classname, "lightsaber")) return NULL;
+	return saberent;
+}
+
+qboolean WP_ResetSaberForCheckpointProfile(gentity_t *ent)
+{
+	gclient_t *client;
+	gentity_t *saberent;
+	int i, limit;
+	qboolean sharedModel;
+	if (!ent || !ent->inuse || !ent->client || ent->s.number < 0 ||
+		ent->s.number >= level.maxclients || ent != &g_entities[ent->s.number]) return qfalse;
+	client = ent->client;
+	// Every normal player owns an unthrown hidden saber entity, whose weapon
+	// field can still be WP_NONE. Leave that entity and its references intact.
+	if (!client->ps.saberInFlight && !client->ps.saberEntityState) return qtrue;
+	saberent = WP_CheckpointSaberEntity(ent, client->ps.saberEntityNum);
+	if (!saberent) saberent = WP_CheckpointSaberEntity(ent, client->saberStoredIndex);
+	if (!saberent) {
+		// A stale saved index must never select another actor's model. Recover
+		// only an existing, provably owned personal saber; do not allocate here.
+		limit = level.num_entities < ENTITYNUM_WORLD ? level.num_entities : ENTITYNUM_WORLD;
+		for (i = MAX_CLIENTS; i < limit; ++i) {
+			saberent = WP_CheckpointSaberEntity(ent, i);
+			if (saberent) break;
+		}
+	}
+	client->ps.saberInFlight = ent->s.saberInFlight = qfalse;
+	client->ps.saberEntityState = 0;
+	client->ps.saberCanThrow = qfalse;
+	client->ps.saberThrowDelay = level.time + 300;
+	client->saberKnockedTime = 0;
+	if (client->ps.forceHandExtend == HANDEXTEND_SABERPULL) {
+		client->ps.forceHandExtend = HANDEXTEND_NONE;
+		client->ps.forceHandExtendTime = level.time;
+	}
+	if (!saberent) {
+		// The caller may recreate missing personal equipment after applying the
+		// new profile. Clearing bad references prevents a later unsafe lookup.
+		client->ps.saberEntityNum = client->saberStoredIndex = 0;
+		return qfalse;
+	}
+	client->ps.saberEntityNum = client->saberStoredIndex = saberent->s.number;
+	// Same owned-entity transition as catching a saber, without running its
+	// flight think, collision traces, cosmetic spawns, or any script callback.
+	saberent->touch = SaberGotHit;
+	saberent->think = SaberUpdateSelf;
+	saberent->genericValue5 = 0;
+	saberent->nextthink = level.time + 50;
+	saberent->r.svFlags |= SVF_NOCLIENT;
+	saberent->s.eFlags = (saberent->s.eFlags & ~EF_MISSILE_STICK) | EF_NODRAW;
+	saberent->r.contents = saberent->clipmask = 0;
+	saberent->s.solid = 0;
+	saberent->s.saberInFlight = qfalse;
+	saberent->s.loopSound = 0;
+	saberent->s.loopIsSoundset = qfalse;
+	// Normal thrown models have their own instance. If a stale save aliases a
+	// player/template instance, detach the bad reference without freeing it.
+	sharedModel = saberent->ghoul2 && saberent->ghoul2 == ent->ghoul2;
+	for (i = 0; i < MAX_SABERS; ++i)
+		if (saberent->ghoul2 && saberent->ghoul2 == client->weaponGhoul2[i]) sharedModel = qtrue;
+	if (sharedModel) saberent->ghoul2 = NULL;
+	else WP_SaberRemoveG2Model(saberent);
+	return qtrue;
+}
+
 void WP_SaberAddG2Model( gentity_t *saberent, const char *saberModel, qhandle_t saberSkin )
 {
 	WP_SaberRemoveG2Model( saberent );
@@ -9459,7 +9592,7 @@ qboolean saberKnockOutOfHand(gentity_t *saberent, gentity_t *saberOwner, vec3_t 
 	VectorSet( saberent->r.mins, -24.0f, -24.0f, -8.0f );
 	VectorSet( saberent->r.maxs, 24.0f, 24.0f, 8.0f );
 
-	saberent->s.genericenemyindex = saberOwner->s.number+1024;
+	saberent->s.genericenemyindex = saberOwner->s.number+MAX_GENTITIES;
 	saberent->s.weapon = WP_SABER;
 
 	saberent->genericValue5 = 0;
@@ -10376,6 +10509,9 @@ void UpdateClientRenderBolts(gentity_t *self, vec3_t renderOrigin, vec3_t render
 	self->client->renderInfo.boltValidityTime = level.time;
 }
 
+extern void Rancor_SetBolts( gentity_t *self );
+extern void Wampa_SetBolts( gentity_t *self );
+
 void UpdateClientRenderinfo(gentity_t *self, vec3_t renderOrigin, vec3_t renderAngles)
 {
 	renderInfo_t *ri = &self->client->renderInfo;
@@ -10410,7 +10546,18 @@ void UpdateClientRenderinfo(gentity_t *self, vec3_t renderOrigin, vec3_t renderA
 			//rwwFIXMEFIXME: Base on skeleton used? Assuming humanoid currently.
 			ri->lastG2 = self->ghoul2;
 
-			if (self->localAnimIndex <= 1)
+			/*
+			 * OBP R124 AT-DP: a custom mechanical vehicle may use a low
+			 * localAnimIndex without being a humanoid.  Do not request the
+			 * humanoid hand/pelvis/thoracic bolt set from the AT-DP.
+			 */
+			const qboolean obpAtdpVehicle =
+				(self->s.NPC_class == CLASS_VEHICLE && self->m_pVehicle
+				 && self->m_pVehicle->m_pVehicleInfo
+				 && (!Q_stricmp(self->m_pVehicle->m_pVehicleInfo->name, "atdp")
+				     || !Q_stricmp(self->m_pVehicle->m_pVehicleInfo->name, "atdp_vehicle")));
+
+			if (self->localAnimIndex <= 1 && !obpAtdpVehicle)
 			{
 				ri->headBolt = trap_G2API_AddBolt(self->ghoul2, 0, "*head_eyes");
 				ri->handRBolt = trap_G2API_AddBolt(self->ghoul2, 0, "*r_hand");
@@ -10431,6 +10578,20 @@ void UpdateClientRenderinfo(gentity_t *self, vec3_t renderOrigin, vec3_t renderA
 				ri->footRBolt = -1;
 				ri->footLBolt = -1;
 				ri->motionBolt = -1;
+			}
+
+			// These creatures use their own skeletons for gameplay contacts.
+			// The generic non-humanoid reset above must not discard the hand
+			// and mouth bolts installed at spawn. Rebuild them for this model
+			// instance, including after a scripted model replacement.
+			if (self->client->NPC_class == CLASS_RANCOR ||
+				self->client->NPC_class == CLASS_SAND_CREATURE)
+			{
+				Rancor_SetBolts(self);
+			}
+			else if (self->client->NPC_class == CLASS_WAMPA)
+			{
+				Wampa_SetBolts(self);
 			}
 
 			ri->lastG2 = self->ghoul2;
@@ -11041,8 +11202,8 @@ static void G_KickSomeMofos(gentity_t *ent)
 
 	vec3_t	kickDir, kickEnd, fwdAngs;
 	float animLength = BG_AnimLength( ent->localAnimIndex, (animNumber_t)ent->client->ps.legsAnim );
-	float elapsedTime = (float)(animLength-ent->client->ps.legsTimer);
-	float remainingTime = (animLength-elapsedTime);
+	float remainingTime = G_OverloadAnimTime(&ent->client->ps, ent->client->ps.legsAnim, ent->client->ps.legsTimer);
+	float elapsedTime = animLength - remainingTime;
 	float kickDist = (ent->r.maxs[0]*1.5f)+STAFF_KICK_RANGE+8.0f;//fudge factor of 8
 	int	  kickDamage = MELEE_KICK_DAMAGE;
 	int	  kickPush = flrand( 50.0f, 100.0f );
@@ -11597,7 +11758,7 @@ void WP_SaberPositionUpdate( gentity_t *self, usercmd_t *ucmd )
 
 //[SaberSys]
 #ifndef FINAL_BUILD
-	viewlock = self->client->ps.userInt1;
+	viewlock = self->client->ps.userInt1 & LOCK_ALL_MASK;
 #endif
 
 	//[/SnapThrow]
@@ -11618,12 +11779,14 @@ if (ucmd->buttons & BUTTON_THERMALTHROW)
 		&& self->client->ps.ammo[AMMO_THERMAL] > 0 )//have a thermal
 	{//throw!
 		const int savedEFlags  = self->client->ps.eFlags;
+		const int savedEFlags2 = self->client->ps.eFlags2;
 		const int savedSWeapon = self->s.weapon;
 
 		self->s.weapon = WP_THERMAL;  //temp switch weapons so we can toss it.
 
 		// Clear current weapon's option state; thermals will apply their own options for this throw.
-		self->client->ps.eFlags &= ~(EF_DUAL_WEAPONS|EF_WP_OPTION_2|EF_WP_OPTION_3|EF_WP_OPTION_4);
+		self->client->ps.eFlags &= ~EF_DUAL_WEAPONS;
+		self->client->ps.eFlags2 &= ~EF2_WP_OPTION_MASK;
 
 		// Apply thermal option flags based on THERMALA + THERMALB (multiple bits may be set simultaneously)
 		
@@ -11632,23 +11795,23 @@ if (ucmd->buttons & BUTTON_THERMALTHROW)
 			// THERMALA
 			if (self->client->skillLevel[SK_THERMALA] == FORCE_LEVEL_2)
 			{
-				self->client->ps.eFlags |= EF_WP_OPTION_2;
+				self->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 			}
 			else if (self->client->skillLevel[SK_THERMALA] == FORCE_LEVEL_3)
 			{
-				self->client->ps.eFlags |= EF_WP_OPTION_3;
+				self->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 			}
 			else if (self->client->skillLevel[SK_THERMALB] == FORCE_LEVEL_1)
 			{
-				self->client->ps.eFlags |= EF_WP_OPTION_4;
+				self->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 			}
 			else if (self->client->skillLevel[SK_THERMALB] == FORCE_LEVEL_2)
 			{
-				self->client->ps.eFlags |= (EF_WP_OPTION_2|EF_WP_OPTION_3);
+				self->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 			}
 			else if (self->client->skillLevel[SK_THERMALB] == FORCE_LEVEL_3)
 			{
-				self->client->ps.eFlags |= (EF_WP_OPTION_2|EF_WP_OPTION_4);
+				self->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 			}
 
 
@@ -11660,8 +11823,10 @@ if (ucmd->buttons & BUTTON_THERMALTHROW)
 		// Restore weapon and original option state:
 		// clear any thermal option bits first, then restore saved flags.
 		self->s.weapon = savedSWeapon;
-		self->client->ps.eFlags &= ~(EF_DUAL_WEAPONS|EF_WP_OPTION_2|EF_WP_OPTION_3|EF_WP_OPTION_4);
-		self->client->ps.eFlags |= (savedEFlags & (EF_DUAL_WEAPONS|EF_WP_OPTION_2|EF_WP_OPTION_3|EF_WP_OPTION_4));
+		self->client->ps.eFlags &= ~EF_DUAL_WEAPONS;
+		self->client->ps.eFlags |= (savedEFlags & EF_DUAL_WEAPONS);
+		self->client->ps.eFlags2 &= ~EF2_WP_OPTION_MASK;
+		self->client->ps.eFlags2 |= (savedEFlags2 & EF2_WP_OPTION_MASK);
 		// (Alternatively, if you want to restore *all* eFlags exactly, use: self->client->ps.eFlags = savedEFlags;
 		//  but the mask-restore above is safer if other code may have touched unrelated bits during FireWeapon.)
 
@@ -12371,7 +12536,7 @@ nextStep:
 				VectorSet( saberent->r.mins, SABERMINS_X, SABERMINS_Y, SABERMINS_Z );
 				VectorSet( saberent->r.maxs, SABERMAXS_X, SABERMAXS_Y, SABERMAXS_Z );
 
-				saberent->s.genericenemyindex = self->s.number+1024;
+				saberent->s.genericenemyindex = self->s.number+MAX_GENTITIES;
 
 				saberent->touch = thrownSaberTouch;
 
@@ -12946,16 +13111,16 @@ finalUpdate:
 	self->client->prevviewtime = level.time;
 	
 #ifndef FINAL_BUILD
-	if (viewlock != self->client->ps.userInt1 && g_debugviewlock.integer)
+	if (viewlock != (self->client->ps.userInt1 & LOCK_ALL_MASK) && g_debugviewlock.integer)
 	{//view lock changed.  Report
-		G_Printf("View/Move Lock changed from %i to %i\n", viewlock, self->client->ps.userInt1);
+		G_Printf("View/Move Lock changed from %i to %i\n", viewlock, self->client->ps.userInt1 & LOCK_ALL_MASK);
 	}
 #endif
 
 	//debounce viewlock
 	if(self->client->viewLockTime < level.time)
 	{
-		self->client->ps.userInt1 = 0;
+		self->client->ps.userInt1 &= ~LOCK_ALL_MASK;
 	}
 	//[/SaberSys]
 
@@ -13542,6 +13707,7 @@ qboolean G_BlockIsParry( gentity_t *self, gentity_t *attacker, vec3_t hitLoc )
 	vec3_t hitFlat; //flatten 2D version of the hitPos.
 	float blockDot; //the dot product of our desired parry direction
 					//vs the actual attack location.
+	bot_state_t *selfBot = BotAI_GetState(self->s.number);
 	qboolean inFront = InFront(attacker->client->ps.origin, self->client->ps.origin, self->client->ps.viewangles, 0.0f);
 
 	if(!inFront)
@@ -13600,9 +13766,9 @@ qboolean G_BlockIsParry( gentity_t *self, gentity_t *attacker, vec3_t hitLoc )
 	{//player didn't parry in the correct direction, do the minimal parry bonus.
 		//SABERSYSRAFIXME - this is a hack, please try to fix this since it's not really
 		//fair to players.
-		if(self->r.svFlags & SVF_BOT )
+		if((self->r.svFlags & SVF_BOT) && selfBot)
 		{//bots just randomly parry to make up for them not intelligently parrying.
-			if(BOT_PARRYRATE * botstates[self->s.number]->settings.skill > Q_irand(0,999))
+			if(BOT_PARRYRATE * selfBot->settings.skill > Q_irand(0,999))
 			{
 				//G_Printf("%i: %i: Bot cheat parried\n", level.time, self->s.number);
 				return qtrue;
@@ -13623,6 +13789,7 @@ qboolean G_BlockIsQuickParry( gentity_t *self, gentity_t *attacker, vec3_t hitLo
 	vec3_t hitFlat; //flatten 2D version of the hitPos.
 	float blockDot; //the dot product of our desired parry direction
 					//vs the actual attack location.
+	bot_state_t *selfBot = BotAI_GetState(self->s.number);
 	qboolean inFront = InFront(attacker->client->ps.origin, self->client->ps.origin, self->client->ps.viewangles, 0.0f);
     
 	if(!(self->client->pers.cmd.buttons & BUTTON_15))
@@ -13687,9 +13854,9 @@ qboolean G_BlockIsQuickParry( gentity_t *self, gentity_t *attacker, vec3_t hitLo
 		//SABERSYSRAFIXME - this is a hack, please try to fix this since it's not really
 		//fair to players.
 		//self->client->ps.MISHAP_VARIABLE += 3;
-		if(self->r.svFlags & SVF_BOT)
+		if((self->r.svFlags & SVF_BOT) && selfBot)
 		{//bots just randomly parry to make up for them not intelligently parrying.
-			if(BOT_PARRYRATE * botstates[self->s.number]->settings.skill > Q_irand(0,999))
+			if(BOT_PARRYRATE * selfBot->settings.skill > Q_irand(0,999))
 			{
 				//G_Printf("%i: %i: Bot cheat parried\n", level.time, self->s.number);
 				return qtrue;
@@ -14010,6 +14177,7 @@ qboolean OBP_SaberIsOff( gentity_t *self, int saberNum )
 qboolean OBP_BladeIsOff(gentity_t *self, int saberNum, int bladeNum)
 {//checks to see if a given saber blade is supposed to be off.  This function does not check to see if the 
 	//saber or saber blade actually exists.
+	if (Q3_ScriptBladeOff(self, saberNum, bladeNum)) return qtrue;
 
 	//We have this function to account for the special cases with dual sabers where one saber has been dropped.
 
@@ -14060,3 +14228,10 @@ qboolean OBP_UsingDualSaberAsPrimary(playerState_t *ps)
 	return qfalse;
 }
 
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_w_saber
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_w_saber
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

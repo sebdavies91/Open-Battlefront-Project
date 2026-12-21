@@ -1,711 +1,255 @@
-//[ROFF]
-// leave this line at the top for all g_xxxx.cpp files...
-#include "g_headers.h"
-
-
+// ROFF campaign movement, derived from Raven/OpenJK (GPL-2.0-or-later).
 #include "g_local.h"
 #include "g_roff.h"
-#include "g_ICARUScb.h"
-// The list of precached ROFFs
-roff_list_t	roffs[MAX_ROFFS];
-int			num_roffs = 0;
+#include <float.h>
 
-qboolean g_bCollidableRoffs = qfalse;
+roff_list_t roffs[MAX_ROFFS];
+int num_roffs;
+qboolean g_bCollidableRoffs;
 
-extern void	Q3_TaskIDComplete( gentity_t *ent, taskID_t taskType );
-
-/*
-static void G_RoffNotetrackCallback( gentity_t *cent, const char *notetrack)
+// Disk integers are always 32 bits. sizeof(long), alignment and byte order
+// differ across builds, so never cast the file to a native header struct.
+static unsigned int RoffUInt(const unsigned char *p)
 {
-	int i = 0, r = 0, r2 = 0, objectID = 0, anglesGathered = 0, posoffsetGathered = 0;
-	char type[256];
-	char argument[512];
-	char addlArg[512];
-	char errMsg[256];
-	char t[64];
-	char teststr[256];
-	int addlArgs = 0;
-	vec3_t parsedAngles, parsedOffset, useAngles, useOrigin, forward, right, up;
-
-	if (!cent || !notetrack)
+	return (unsigned int)p[0] | ((unsigned int)p[1] << 8) |
+		((unsigned int)p[2] << 16) | ((unsigned int)p[3] << 24);
+}
+static float RoffFloat(const unsigned char *p)
+{
+	unsigned int bits = RoffUInt(p);
+	float value;
+	memcpy(&value, &bits, sizeof(value));
+	return value;
+}
+void G_RoffInit(void)
+{
+	// Cached data belongs to the allocator reset by G_InitGame.
+	memset(roffs, 0, sizeof(roffs));
+	num_roffs = 0;
+	g_bCollidableRoffs = qfalse;
+}
+static qboolean RoffName(const char *name, char *path, int size)
+{
+	char base[MAX_QPATH];
+	const char *p;
+	if (!name || !*name || strlen(name) >= sizeof(base) - 12) return qfalse;
+	if (!Q_stricmpn(name, "scripts/", 8)) name += 8;
+	Q_strncpyz(base, name, sizeof(base));
+	if (strlen(base) > 4 && !Q_stricmp(base + strlen(base) - 4, ".rof")) base[strlen(base) - 4] = 0;
+	if (!base[0] || base[0] == '/' || strstr(base, "..") || strstr(base, "//")) return qfalse;
+	for (p = base; *p; ++p)
+		if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') ||
+			(*p >= '0' && *p <= '9') || *p == '_' || *p == '-' || *p == '/')) return qfalse;
+	Com_sprintf(path, size, "%s/%s.rof", Q3_SCRIPT_DIR, base);
+	return qtrue;
+}
+int G_LoadRoff(const char *fileName)
+{
+	char file[MAX_QPATH];
+	fileHandle_t handle = 0;
+	unsigned char *bytes;
+	int len, version, count, frameTime, notes, headerSize, stride, offset, i, j;
+	int noteOffsets[MAXNOTETRACKS];
+	roff_list_t *roff;
+	if (!RoffName(fileName, file, sizeof(file))) return 0;
+	for (i = 0; i < num_roffs; ++i)
+		if (!Q_stricmp(file, roffs[i].fileName)) return i + 1;
+	if (num_roffs >= MAX_ROFFS) { G_Printf("ROFF cache full: %s\n", file); return 0; }
+	len = trap_FS_FOpenFile(file, &handle, FS_READ);
+	if (!handle || len < 12 || len > ROFF_INFO_SIZE)
 	{
-		return;
+		if (handle) trap_FS_FCloseFile(handle);
+		G_Printf("ROFF missing or invalid size: %s\n", file);
+		return 0;
 	}
-
-	//notetrack = "effect effects/explosion1.efx 0+0+64 0-0-1";
-
-	while (notetrack[i] && notetrack[i] != ' ')
+	bytes = (unsigned char *)BG_TempAlloc(len);
+	trap_FS_Read(bytes, len, handle);
+	trap_FS_FCloseFile(handle);
+	if (memcmp(bytes, "ROFF", 4)) goto invalid;
+	version = (int)RoffUInt(bytes + 4);
+	if (version == ROFF_VERSION)
 	{
-		type[i] = notetrack[i];
-		i++;
+		float frames = RoffFloat(bytes + 8);
+		if (!(frames >= 1 && frames <= MAXNUMDATA)) goto invalid;
+		count = (int)frames;
+		if (frames != count) goto invalid;
+		headerSize = 12; stride = 24; frameTime = 100; notes = 0;
 	}
-
-	type[i] = '\0';
-
-	if (notetrack[i] != ' ')
-	{ //didn't pass in a valid notetrack type, or forgot the argument for it
-		return;
-	}
-
-	i++;
-
-	while (notetrack[i] && notetrack[i] != ' ')
+	else if (version == ROFF_VERSION2 && len >= 20)
 	{
-		if (notetrack[i] != '\n' && notetrack[i] != '\r')
-		{ //don't read line ends for an argument
-			argument[r] = notetrack[i];
-			r++;
-		}
-		i++;
+		count = (int)RoffUInt(bytes + 8);
+		frameTime = (int)RoffUInt(bytes + 12);
+		notes = (int)RoffUInt(bytes + 16);
+		headerSize = 20; stride = 32;
 	}
-	argument[r] = '\0';
-
-	if (!r)
+	else goto invalid;
+	if (count < 1 || count > MAXNUMDATA || frameTime < 1 || frameTime > 60000 ||
+		notes < 0 || notes > MAXNOTETRACKS || count > (len - headerSize) / stride) goto invalid;
+	for (i = 0; i < count; ++i)
 	{
-		return;
-	}
-
-	if (notetrack[i] == ' ')
-	{ //additional arguments...
-		addlArgs = 1;
-
-		i++;
-		r = 0;
-		while (notetrack[i])
+		const unsigned char *row = bytes + headerSize + i * stride;
+		for (j = 0; j < 6; ++j)
 		{
-			addlArg[r] = notetrack[i];
-			r++;
-			i++;
+			float f = RoffFloat(row + j * 4);
+			if (!(f >= -FLT_MAX && f <= FLT_MAX)) goto invalid;
 		}
-		addlArg[r] = '\0';
+		if (version == ROFF_VERSION2)
+		{
+			int first = (int)RoffUInt(row + 24), number = (int)RoffUInt(row + 28);
+			if (number < 0 || number > notes || (number && (first < 0 || first > notes - number))) goto invalid;
+		}
 	}
-
-	if (strcmp(type, "effect") == 0)
+	offset = headerSize + count * stride;
+	for (i = 0; i < notes; ++i)
 	{
-		if (!addlArgs)
+		int start = offset;
+		while (offset < len && bytes[offset] && offset - start < NOTETRACKSSIZE) ++offset;
+		if (offset >= len || bytes[offset] || offset - start >= NOTETRACKSSIZE) goto invalid;
+		noteOffsets[i] = start;
+		++offset;
+	}
+	// Allocate only after every sample, length and note reference is validated.
+	roff = &roffs[num_roffs];
+	roff->fileName = G_NewString(file);
+	roff->type = version;
+	roff->frames = roff->NumData = count;
+	roff->mFrameTime = frameTime;
+	roff->mLerp = 1000.0f / frameTime;
+	roff->mNumNoteTracks = notes;
+	roff->data = (move_rotate2_t *)G_Alloc(count * sizeof(*roff->data));
+	for (i = 0; i < count; ++i)
+	{
+		const unsigned char *row = bytes + headerSize + i * stride;
+		for (j = 0; j < 3; ++j)
 		{
-			VectorClear(parsedOffset);
-			goto defaultoffsetposition;
+			roff->data[i].origin_delta[j] = RoffFloat(row + j * 4);
+			roff->data[i].rotate_delta[j] = RoffFloat(row + 12 + j * 4);
 		}
-
-		i = 0;
-
-		while (posoffsetGathered < 3)
+		roff->data[i].mStartNote = version == 2 ? (int)RoffUInt(row + 24) : -1;
+		roff->data[i].mNumNotes = version == 2 ? (int)RoffUInt(row + 28) : 0;
+	}
+	if (notes)
+	{
+		roff->mNoteTrackIndexes = (char **)G_Alloc(notes * sizeof(*roff->mNoteTrackIndexes));
+		for (i = 0; i < notes; ++i) roff->mNoteTrackIndexes[i] = G_NewString((char *)bytes + noteOffsets[i]);
+	}
+	BG_TempFree(len);
+	return ++num_roffs;
+invalid:
+	G_Printf("Invalid ROFF data: %s\n", file);
+	BG_TempFree(len);
+	return 0;
+}
+void G_RoffStop(gentity_t *ent)
+{
+	ent->next_roff_time = 0;
+	VectorClear(ent->s.pos.trDelta);
+	VectorClear(ent->s.apos.trDelta);
+	ent->s.pos.trType = ent->s.apos.trType = TR_STATIONARY;
+	VectorCopy(ent->r.currentOrigin, ent->s.pos.trBase);
+	VectorCopy(ent->r.currentAngles, ent->s.apos.trBase);
+	trap_ICARUS_TaskIDComplete(ent, TID_MOVE_NAV);
+}
+static int RoffNote(gentity_t *ent, const char *note)
+{
+	char kind[32], arg[MAX_QPATH], rest[NOTETRACKSSIZE];
+	const char *cursor = note;
+	Q_strncpyz(kind, COM_Parse(&cursor), sizeof(kind));
+	Q_strncpyz(arg, COM_Parse(&cursor), sizeof(arg));
+	Q_strncpyz(rest, cursor ? cursor : "", sizeof(rest));
+	if (!Q_stricmp(kind, "sound")) G_EntitySound(ent, CHAN_BODY, G_SoundIndex(arg));
+	else if (!Q_stricmp(kind, "USE")) trap_ICARUS_RunScript(ent, arg);
+	else if (!Q_stricmp(kind, "effect"))
+	{
+		vec3_t org, angles, offset = {0, 0, 0}, rotation = {0, 0, 0}, forward, right, up;
+		char *p;
+		for (p = rest; *p; ++p) if (*p == '+') *p = ' ';
+		sscanf(rest, "%f %f %f %f %f %f", &offset[0], &offset[1], &offset[2], &rotation[0], &rotation[1], &rotation[2]);
+		VectorAdd(ent->r.currentAngles, rotation, angles);
+		AngleVectors(ent->r.currentAngles, forward, right, up);
+		VectorCopy(ent->r.currentOrigin, org);
+		VectorMA(org, offset[0], forward, org); VectorMA(org, offset[1], right, org); VectorMA(org, offset[2], up, org);
+		AngleVectors(angles, forward, NULL, NULL);
+		G_PlayEffectID(G_EffectIndex(arg), org, forward);
+	}
+	else if (!Q_stricmp(kind, "loop"))
+	{
+		Q_strncpyz(rest, COM_Parse(&cursor), sizeof(rest));
+		if (!Q_stricmp(arg, "sfx")) ent->s.loopSound = !Q_stricmp(rest, "kill") ? 0 : G_SoundIndex(rest);
+		else if (!Q_stricmp(arg, "rof"))
 		{
-			r = 0;
-			while (addlArg[i] && addlArg[i] != '+' && addlArg[i] != ' ')
-			{
-				t[r] = addlArg[i];
-				r++;
-				i++;
-			}
-			t[r] = '\0';
-			i++;
-			if (!r)
-			{ //failure..
-				VectorClear(parsedOffset);
-				i = 0;
-				goto defaultoffsetposition;
-			}
-			parsedOffset[posoffsetGathered] = atof(t);
-			posoffsetGathered++;
-		}
-
-		if (posoffsetGathered < 3)
-		{
-			Q_strncpyz(errMsg, "Offset position argument for 'effect' type is invalid.", sizeof(errMsg));
-			goto functionend;
-		}
-
-		i--;
-
-		if (addlArg[i] != ' ')
-		{
-			addlArgs = 0;
-		}
-
-defaultoffsetposition:
-
-		r = 0;
-		if (argument[r] == '/')
-		{
-			r++;
-		}
-		while (argument[r] && argument[r] != '/')
-		{
-			teststr[r2] = argument[r];
-			r2++;
-			r++;
-		}
-		teststr[r2] = '\0';
-
-		if (r2 && strstr(teststr, "effects"))
-		{ //get rid of the leading "effects" since it's auto-inserted
-			r++;
-			r2 = 0;
-
-			while (argument[r])
-			{
-				teststr[r2] = argument[r];
-				r2++;
-				r++;
-			}
-			teststr[r2] = '\0';
-
-			Q_strncpyz( argument, teststr, sizeof(argument) );		}
-
-		objectID = G_EffectIndex(argument);
-		r = 0;
-
-		if (objectID)
-		{
-			if (addlArgs)
-			{ //if there is an additional argument for an effect it is expected to be XANGLE-YANGLE-ZANGLE
-				i++;
-				while (anglesGathered < 3)
-				{
-					r = 0;
-					while (addlArg[i] && addlArg[i] != '-')
-					{
-						t[r] = addlArg[i];
-						r++;
-						i++;
-					}
-					t[r] = '\0';
-					i++;
-
-					if (!r)
-					{ //failed to get a new part of the vector
-						anglesGathered = 0;
-						break;
-					}
-
-					parsedAngles[anglesGathered] = atof(t);
-					anglesGathered++;
-				}
-
-				if (anglesGathered)
-				{
-					VectorCopy(parsedAngles, useAngles);
-				}
-				else
-				{ //failed to parse angles from the extra argument provided..
-					VectorCopy(cent->s.apos.trBase, useAngles);
-				}
-			}
-			else
-			{ //if no constant angles, play in direction entity is facing
-				VectorCopy(cent->s.apos.trBase, useAngles);
-			}
-
-			AngleVectors(useAngles, forward, right, up);
-
-			VectorCopy(cent->s.pos.trBase, useOrigin);
-
-			//forward
-			useOrigin[0] += forward[0]*parsedOffset[0];
-			useOrigin[1] += forward[1]*parsedOffset[0];
-			useOrigin[2] += forward[2]*parsedOffset[0];
-
-			//right
-			useOrigin[0] += right[0]*parsedOffset[1];
-			useOrigin[1] += right[1]*parsedOffset[1];
-			useOrigin[2] += right[2]*parsedOffset[1];
-
-			//up
-			useOrigin[0] += up[0]*parsedOffset[2];
-			useOrigin[1] += up[1]*parsedOffset[2];
-			useOrigin[2] += up[2]*parsedOffset[2];
-
-			G_PlayEffect(objectID, useOrigin, useAngles);
+			if (!Q_stricmp(rest, "absolute")) return 2;
+			if (!Q_stricmp(rest, "relative")) return 1;
 		}
 	}
-	else if (strcmp(type, "sound") == 0)
+	return 0;
+}
+void G_Roff(gentity_t *ent)
+{
+	int id, budget = MAXNUMDATA;
+	roff_list_t *roff;
+	const char *playingName;
+	int generation;
+	if (!ent || !ent->inuse || !ent->next_roff_time || ent->next_roff_time > level.time) return;
+	id = G_LoadRoff(ent->roffname);
+	if (!id) { G_RoffStop(ent); return; }
+	roff = &roffs[id - 1];
+	playingName = ent->roffname; generation = ent->s.userInt2;
+	// Catch up using the original sample timeline, including cinematic skips.
+	while (ent->next_roff_time <= level.time && budget-- > 0)
 	{
-		objectID = G_SoundIndex(argument);
-		cgi_S_StartSound(cent->s.pos.trBase, cent->s.number, CHAN_BODY, objectID);
-	}
-	//else if ...
-	else
-	{
-		if (type[0])
+		move_rotate2_t *sample;
+		int when = ent->next_roff_time, i, loop = 0;
+		if (ent->roff_ctr < 0 || ent->roff_ctr >= roff->frames)
 		{
-			Com_Printf("Warning: \"%s\" is an invalid ROFF notetrack function\n", type);
+			VectorCopy(ent->pos1, ent->r.currentOrigin);
+			VectorCopy(ent->pos2, ent->r.currentAngles);
+			G_RoffStop(ent); trap_LinkEntity(ent); return;
+		}
+		sample = &roff->data[ent->roff_ctr];
+		VectorCopy(ent->pos1, ent->s.pos.trBase);
+		VectorCopy(ent->pos2, ent->s.apos.trBase);
+		VectorScale(sample->origin_delta, roff->mLerp, ent->s.pos.trDelta);
+		VectorScale(sample->rotate_delta, roff->mLerp, ent->s.apos.trDelta);
+		VectorAdd(ent->pos1, sample->origin_delta, ent->pos1);
+		VectorAdd(ent->pos2, sample->rotate_delta, ent->pos2);
+		ent->s.pos.trTime = ent->s.apos.trTime = when;
+		ent->s.pos.trDuration = ent->s.apos.trDuration = roff->mFrameTime;
+		ent->s.pos.trType = ent->s.apos.trType = TR_LINEAR_STOP;
+		if (ent->client)
+		{
+			VectorCopy(ent->pos1, ent->client->ps.origin);
+			SetClientViewAngle(ent, ent->pos2);
+			VectorCopy(ent->pos1, ent->r.currentOrigin);
+			VectorCopy(ent->pos2, ent->r.currentAngles);
+			if (ent->NPC) ent->NPC->desiredYaw = ent->pos2[YAW];
 		}
 		else
 		{
-			Com_Printf("Warning: Notetrack is missing function and/or arguments\n");
+			BG_EvaluateTrajectory(&ent->s.pos, level.time, ent->r.currentOrigin);
+			BG_EvaluateTrajectory(&ent->s.apos, level.time, ent->r.currentAngles);
 		}
-	}
-
-	return;
-
-functionend:
-	Com_Printf("Type-specific notetrack error: %s\n", errMsg);
-	return;
-}
-*/
-
-static qboolean G_ValidRoff( roff_hdr2_t *header )
-{
-	if ( !strncmp( header->mHeader, "ROFF", 4 ))
-	{
-		if ( header->mCount > 0 && header->mVersion == ROFF_VERSION2 )
+		++ent->roff_ctr;
+		ent->next_roff_time += roff->mFrameTime;
+		for (i = 0; i < sample->mNumNotes && ent->inuse; ++i)
 		{
-			return qtrue;
+			int action = RoffNote(ent, roff->mNoteTrackIndexes[sample->mStartNote + i]);
+			if (action) loop = action;
 		}
-		else if ( header->mVersion == ROFF_VERSION && ((roff_hdr_t*)header)->mCount > 0.0f )
-		{ // version 1 defines the count as a float, so we best do the count check as a float or we'll get bogus results
-			return qtrue;
-		}
-	}
-
-	return qfalse;
-}
-
-/* roff array is static in MP
-static void G_FreeRoff(int index)
-{
-	if(roffs[index].mNumNoteTracks) {
-		delete [] roffs[index].mNoteTrackIndexes[0];
-		delete [] roffs[index].mNoteTrackIndexes;
-	}
-}
-*/
-
-
-static qboolean G_InitRoff( char *file, unsigned char *data )
-{
-	roff_hdr_t *header = (roff_hdr_t *)data;
-	int	count = (int)header->mCount;
-
-	if(count >= MAXNUMDATA)
-	{//have more frames than data slots. give an error.
-		Com_Printf(S_COLOR_RED"ROFF file: %s has more frames than currently supported.\nAsk Razor Ace to up the limit.\n", file);
-	}
-	
-	//set filename
-	roffs[num_roffs].fileName = G_NewString( file );
-
-	if ( header->mVersion == ROFF_VERSION )
-	{
-		// We are Old School(tm)
-		roffs[num_roffs].type = 1;
-
-		//roffs[num_roffs].data = (void *) G_Alloc( count * sizeof( move_rotate_t ) );
-		//mem	= (move_rotate_t *)roffs[num_roffs].data;
-
-		roffs[num_roffs].mFrameTime = 100; // old school ones have a hard-coded frame time
-		roffs[num_roffs].mLerp = 10;
-		roffs[num_roffs].mNumNoteTracks = 0;
-		//roffs[num_roffs].mNoteTrackIndexes = NULL;
-		roffs[num_roffs].NumData = 0;
-
-		//if ( mem )
+		if (!ent->inuse || ent->s.userInt2 != generation || ent->roffname != playingName || !ent->next_roff_time) return;
+		if (loop)
 		{
-			// Step past the header to get to the goods
-			move_rotate_t *roff_data = ( move_rotate_t *)&header[1];
-
-			int i;
-			// The allocation worked, so stash this stuff off so we can reference the data later if needed
-			roffs[num_roffs].frames		= count;
-
-			// Copy all of the goods into our ROFF cache
-			for ( i = 0; i < count; i++, roff_data++ )
-			{
-				// Copy just the delta position and orientation which can be applied to anything at a later point
-				VectorCopy( roff_data->origin_delta, roffs[num_roffs].data[i].origin_delta );
-				VectorCopy( roff_data->rotate_delta, roffs[num_roffs].data[i].rotate_delta );
-				roffs[num_roffs].NumData++;
-			}
-			return qtrue;
+			ent->roff_ctr = 0;
+			if (loop == 2) { VectorClear(ent->pos1); VectorClear(ent->pos2); }
 		}
+		trap_LinkEntity(ent);
 	}
-	else if ( header->mVersion == ROFF_VERSION2 )
-	{
-		// Version 2.0, heck yeah!
-		roff_hdr2_t *hdr = (roff_hdr2_t *)data;
-		count = hdr->mCount;
-
-		roffs[num_roffs].frames	= count;
-		roffs[num_roffs].NumData = 0;
-		//roffs[num_roffs].data	= (void *) G_Alloc( count * sizeof( move_rotate2_t ));		
-
-		//if ( mem )
-		{
-			move_rotate2_t *roff_data;
-			int i;
-
-			roffs[num_roffs].mFrameTime			= hdr->mFrameRate;
-			roffs[num_roffs].mLerp				= 1000 / hdr->mFrameRate;
-			roffs[num_roffs].mNumNoteTracks		= hdr->mNumNotes;
-			roffs[num_roffs].NumData			= 0;
-
-			if (roffs[num_roffs].mFrameTime < 50)
-			{
-				Com_Printf(S_COLOR_RED"Error: \"%s\" has an invalid ROFF framerate (%d < 50)\n", file, roffs[num_roffs].mFrameTime);
-			}
-			assert( roffs[num_roffs].mFrameTime >= 50 );//HAS to be at least 50 to be reliable
-
-			 // Step past the header to get to the goods
-			roff_data = ( move_rotate2_t *)&hdr[1];
-
-			roffs[num_roffs].type = 2; //rww - any reason this wasn't being set already?
-
-			// Copy all of the goods into our ROFF cache
-			for ( i = 0; i < count; i++ )
-			{
-				VectorCopy( roff_data[i].origin_delta, roffs[num_roffs].data[i].origin_delta );
-				VectorCopy( roff_data[i].rotate_delta, roffs[num_roffs].data[i].rotate_delta );
-
-				roffs[num_roffs].data[i].mStartNote = roff_data[i].mStartNote;
-				roffs[num_roffs].data[i].mNumNotes = roff_data[i].mNumNotes;
-				roffs[num_roffs].NumData++;
-			}
-
-			if ( hdr->mNumNotes )
-			{
-				Com_Printf(S_COLOR_RED"NoteTracks for ROFFs not implimented.  Ask Razor Ace if you need it.\n");
-				/*
-				int		size;
-				char	*ptr, *start;
-
-				ptr = start = (char *)&roff_data[i];
-				size = 0;
-
-				int		size;
-				char	*ptr, *start;
-
-				ptr = start = (char *)&roff_data[i];
-				size = 0;
-
-				for( i = 0; i < hdr->mNumNotes; i++ )
-				{
-					size += strlen(ptr) + 1;
-					ptr += strlen(ptr) + 1;
-				}
-
-				// ? Get rid of dynamic memory ?
-				//roffs[num_roffs].mNoteTrackIndexes = new char *[hdr->mNumNotes];
-				//ptr = roffs[num_roffs].mNoteTrackIndexes[0] = new char[size];
-				memcpy(roffs[num_roffs].mNoteTrackIndexes[0], start, size);
-
-				for( i = 1; i < hdr->mNumNotes; i++ )
-				{
-					ptr += strlen(ptr) + 1;
-					memcpy(roffs[num_roffs].mNoteTrackIndexes[i], start, size);
-					//roffs[num_roffs].mNoteTrackIndexes[i] = ptr;
-				}
-				*/
-			}
-			return qtrue;
-		}
-	}
-
-	return qfalse;
 }
 
-
-
-//-------------------------------------------------------
-// G_LoadRoff
-//
-// Does the fun work of loading and caching a roff file
-//	If the file is already cached, it just returns an
-//	ID to the cached file.
-//-------------------------------------------------------
-
-int G_LoadRoff(const char* fileName)
-{
-    char file[MAX_QPATH];
-    fileHandle_t f;
-    roff_hdr2_t* header;
-    int len, i, roff_id = 0;
-
-    // Use BG_TempAlloc instead of BG_Alloc
-    char* data = (char*)BG_TempAlloc(ROFF_INFO_SIZE); // Replaced BG_Alloc with BG_TempAlloc
-    if (!data)
-    {
-        Com_Printf(S_COLOR_RED "Failed to allocate memory for ROFF data\n");
-        return 0;
-    }
-
-    // Before even bothering with all of this, make sure we have a place to store it.
-    if (num_roffs >= MAX_ROFFS)
-    {
-        Com_Printf(S_COLOR_RED "MAX_ROFFS count exceeded.  Skipping load of .ROF '%s'\n", fileName);
-        BG_TempFree(ROFF_INFO_SIZE); // Replaced memset with BG_TempFree
-        return roff_id;
-    }
-
-    // The actual path
-    Com_sprintf(file, sizeof(file), "%s/%s.rof", Q3_SCRIPT_DIR, fileName);
-
-    // See if I'm already precached
-    for (i = 0; i < num_roffs; i++)
-    {
-        if (Q_stricmp(file, roffs[i].fileName) == 0)
-        {
-            BG_TempFree(ROFF_INFO_SIZE); // Replaced memset with BG_TempFree
-            return i + 1;
-        }
-    }
-
-    // Read the file in one fell swoop
-    len = trap_FS_FOpenFile(file, &f, FS_READ);
-
-    if (len <= 0)
-    {
-        Com_Printf(S_COLOR_RED "Could not open .ROF file '%s'\n", fileName);
-        BG_TempFree(ROFF_INFO_SIZE); // Replaced memset with BG_TempFree
-        return roff_id;
-    }
-
-    if (len >= ROFF_INFO_SIZE)
-    {
-        Com_Printf(S_COLOR_RED ".ROF file '%s': Too large for file buffer.\n", fileName);
-        trap_FS_FCloseFile(f);
-        BG_TempFree(ROFF_INFO_SIZE); // Replaced memset with BG_TempFree
-        return roff_id;
-    }
-
-    trap_FS_Read(data, len, f);  // read data in buffer
-    trap_FS_FCloseFile(f);       // close file
-
-    // Now let's check the header info...
-    header = (roff_hdr2_t*)data;
-
-    // ..and make sure it's reasonably valid
-    if (!G_ValidRoff(header))
-    {
-        Com_Printf(S_COLOR_RED "Invalid roff format '%s'\n", fileName);
-        BG_TempFree(ROFF_INFO_SIZE); // Replaced memset with BG_TempFree
-    }
-    else
-    {
-        G_InitRoff(file, (unsigned char*)data);
-
-        // Done loading this roff, so save off an id to it..increment first to avoid zero index
-        roff_id = ++num_roffs;
-
-        // Note: If G_InitRoff stores/uses 'data' after return, don't clear here.
-        // Otherwise, clear it:
-        BG_TempFree(ROFF_INFO_SIZE); // Replaced memset with BG_TempFree
-    }
-
-    return roff_id;
-}
-
-
-
-
-/*
-void G_FreeRoffs(void)
-{
-	while(num_roffs) {
-		G_FreeRoff(num_roffs - 1);
-		num_roffs--;
-	}
-}
-*/
-
-
-//-------------------------------------------------------
-// G_Roff
-//
-// Handles applying the roff data to the specified ent
-//-------------------------------------------------------
-
-void G_Roff( gentity_t *ent )
-{//updates roff scripting for this entity.
-	int roff_id;
-	vec3_t	org, ang;
-	const roff_list_t *  roff;
-	
-
-	if ( !ent->next_roff_time )
-	{
-		return;
-	}
-	
-	if ( ent->next_roff_time > level.time )
-	{// either I don't think or it's just not time to have me think yet
-		return;
-	}
-
-	roff_id = G_LoadRoff( ent->roffname );
-
-	if ( !roff_id )
-	{	// Couldn't cache this rof
-		return;
-	}
-
-	// The ID is one higher than the array index
-	roff	= &roffs[ roff_id - 1 ];
-	
-
-	if ( roff->type == 2 )
-	{
-		move_rotate2_t	*data	= &roffs[ roff_id - 1 ].data[ ent->roff_ctr ];
-		VectorCopy( data->origin_delta, org );
-		VectorCopy( data->rotate_delta, ang );
-		if (data->mStartNote != -1 || data->mNumNotes)
-		{
-			//RAFIXME - impliment this.
-			//G_RoffNotetrackCallback(ent, roffs[roff_id - 1].mNoteTrackIndexes[data->mStartNote]);
-		}
-	}
-	else
-	{
-		move_rotate2_t	*data	= &roffs[ roff_id - 1 ].data[ ent->roff_ctr ];
-		VectorCopy( data->origin_delta, org );
-		VectorCopy( data->rotate_delta, ang );
-	}
-
-#ifdef _DEBUG
-	if ( g_developer.integer )
-	{
-		Com_Printf( S_COLOR_GREEN"ROFF dat: num: %d o:<%.2f %.2f %.2f> a:<%.2f %.2f %.2f>\n", 
-					ent->roff_ctr,
-					org[0], org[1], org[2],
-					ang[0], ang[1], ang[2] );
-	}
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_roff
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_roff
 #endif
-
-	if ( ent->client )
-	{
-		// Set up the angle interpolation
-		//-------------------------------------
-		VectorAdd( ent->s.apos.trBase, ang, ent->s.apos.trBase );
-		ent->s.apos.trTime = level.time;
-		ent->s.apos.trType = TR_INTERPOLATE;
-
-		// Store what the next apos->trBase should be
-		VectorCopy( ent->s.apos.trBase, ent->client->ps.viewangles );
-		VectorCopy( ent->s.apos.trBase, ent->r.currentAngles );
-		VectorCopy( ent->s.apos.trBase, ent->s.angles );
-		if ( ent->NPC )
-		{
-			//ent->NPC->desiredPitch = ent->s.apos.trBase[PITCH];
-			ent->NPC->desiredYaw = ent->s.apos.trBase[YAW];
-		}
-
-		// Set up the origin interpolation
-		//-------------------------------------
-		VectorAdd( ent->s.pos.trBase, org, ent->s.pos.trBase );
-		ent->s.pos.trTime = level.time;
-		ent->s.pos.trType = TR_INTERPOLATE;
-
-		// Store what the next pos->trBase should be
-		VectorCopy( ent->s.pos.trBase, ent->client->ps.origin );
-		VectorCopy( ent->s.pos.trBase, ent->r.currentOrigin );
-		//VectorCopy( ent->s.pos.trBase, ent->s.origin );
-	}
-	else
-	{
-		// Set up the angle interpolation
-		//-------------------------------------
-		VectorScale( ang, roff->mLerp, ent->s.apos.trDelta );
-		VectorCopy( ent->pos2, ent->s.apos.trBase );
-		ent->s.apos.trTime = level.time;
-		ent->s.apos.trType = TR_LINEAR;
-
-		// Store what the next apos->trBase should be
-		VectorAdd( ent->pos2, ang, ent->pos2 );
-
-		// Set up the origin interpolation
-		//-------------------------------------
-		VectorScale( org, roff->mLerp, ent->s.pos.trDelta );
-		VectorCopy( ent->pos1, ent->s.pos.trBase );
-		ent->s.pos.trTime = level.time;
-		ent->s.pos.trType = TR_LINEAR;
-
-		// Store what the next apos->trBase should be
-		VectorAdd( ent->pos1, org, ent->pos1 );
-
-		//make it true linear... FIXME: sticks around after ROFF is done, but do we really care?
-		ent->alt_fire = qtrue;
-
-		//RAFIXME - impliment tiefighter thinks.
-		if ( /*ent->e_ThinkFunc == thinkF_TieFighterThink || ent->e_ThinkFunc == thinkF_TieBomberThink ||*/
-			( !ent->think
-			&& ent->s.eType != ET_MISSILE
-			&& ent->s.eType != ET_ITEM
-			&& ent->s.eType != ET_MOVER ) )
-		{//will never set currentAngles & currentOrigin itself ( why do we limit which one's get set?, just set all the time? )
-			BG_EvaluateTrajectory( &ent->s.apos, level.time, ent->r.currentAngles );
-			BG_EvaluateTrajectory( &ent->s.pos, level.time, ent->r.currentOrigin );
-		}
-	}
-
-	// Link just in case.
-	trap_LinkEntity( ent );
-
-	// See if the ROFF playback is done
-	//-------------------------------------
-	if ( ++ent->roff_ctr >= roff->frames )
-	{
-		// We are done, so let me think no more, then tell the task that we're done.
-		ent->next_roff_time = 0;
-
-		// Stop any rotation or movement.
-		VectorClear( ent->s.pos.trDelta );
-		VectorClear( ent->s.apos.trDelta );
-
-		trap_ICARUS_TaskIDComplete( ent, TID_MOVE_NAV );
-
-		return;
-	}
-
-	ent->next_roff_time = level.time + roff->mFrameTime;
-}
-
-/* RAFIXME - impliment save game stuff?
-//-------------------------------------------------------
-// G_SaveCachedRoffs
-//
-// Really fun savegame stuff
-//-------------------------------------------------------
-
-void G_SaveCachedRoffs()
-{
-	int i, len;
-
-	// Write out the number of cached ROFFs
-	gi.AppendToSaveGame( 'ROFF', (void *)&num_roffs, sizeof(num_roffs) );
-
-	// Now dump out the cached ROFF file names in order so they can be loaded on the other end
-	for ( i = 0; i < num_roffs; i++ )
-	{
-		// Dump out the string length to make things a bit easier on the other end...heh heh.
-		len = strlen( roffs[i].fileName ) + 1;
-		gi.AppendToSaveGame( 'SLEN', (void *)&len, sizeof(len) );
-		gi.AppendToSaveGame( 'RSTR', (void *)(*roffs[i].fileName), len );
-	}
-}
-
-
-//-------------------------------------------------------
-// G_LoadCachedRoffs
-//
-// Really fun loadgame stuff
-//-------------------------------------------------------
-
-void G_LoadCachedRoffs()
-{
-	int		i, count, len;
-	char	buffer[MAX_QPATH];
-
-	// Get the count of goodies we need to revive
-	gi.ReadFromSaveGame( 'ROFF', (void *)&count, sizeof(count) );
-
-	// Now bring 'em back to life
-	for ( i = 0; i < count; i++ )
-	{
-		gi.ReadFromSaveGame( 'SLEN', (void *)&len, sizeof(len) );
-		gi.ReadFromSaveGame( 'RSTR', (void *)(buffer), len );
-		G_LoadRoff( buffer );
-	}
-}
-*/
-//[/ROFF]
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

@@ -1,0 +1,2124 @@
+//----------------------------------------------------------------------------------------------
+//	RULES
+//----------------------------------------------------------------------------------------------
+{
+	menuDef 
+	{
+		name					"rulesMenu_weapons"
+		fullScreen				MENU_TRUE				
+		rect					0 0 640 480							// Size and position of the menu
+		visible					0					
+		focusColor			1 1 1 1
+		descX					320
+		descY					421
+		descScale				0.75
+		descColor				1 1 1 1
+		descAlignment			ITEM_ALIGN_CENTER		
+
+		onOpen 
+		{
+				hide obp_word_hover ;
+				hide			gamedesc ;
+			show			stun_desc ;
+
+			setitemcolor		weapon_submenu	forecolor 1 1 1 1 ;
+			setitemcolor		stunmenubutton	forecolor 1 1 1 1 ;
+			}								
+
+		onESC 
+		{
+				hide obp_word_hover ;
+				close			all ; 
+				open			rulesMenu
+			}
+
+		//----------------------------------------------------------------------------------------------
+		//
+		//	MENU BACKGROUND
+		//
+		//----------------------------------------------------------------------------------------------
+		itemDef 
+		{
+			name				really_background
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				156 154 320 240
+			background			"gfx/menus/main_centerblue"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				background_text
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				0 0 160 480
+			background			"gfx/menus/menu_side_text"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				background_text_b
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				480 0 160 480
+			background			"gfx/menus/menu_side_text_right"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}	
+	
+		itemDef 
+		{
+			name				background
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				0 0 640 480
+			background			"gfx/menus/main_background"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				starwars
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				107 8 428 112
+			background			"gfx/menus/jediacademy"	
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				left_frame
+			group				lf_fr
+			style				WINDOW_STYLE_SHADER
+			rect				0 50 320 160
+			background			"gfx/menus/menu_boxes_left"	
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				right_frame
+			group				rt_fr
+			style				WINDOW_STYLE_SHADER
+			rect				320 50 320 160
+			background			"gfx/menus/menu_boxes_right"	
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		
+		
+		//----------------------------------------------------------------------------------------------
+		//
+		//	TOP MENU BUTTONS
+
+
+		
+
+		itemDef 
+		{
+			name				newgamebutton
+			group				toprow
+			text				"@OBP_UI_PLAY_436E61016E"
+			descText			@MENUS_START_PLAYING_NOW
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect			4 100 124 24
+			font				4
+			textscale			1.0
+			textaligny			0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			0
+			textalignx			62
+			backcolor			0 0 0 0
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_9 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+				defer			VideoSetup	videowarningMenu
+				close			all ;
+				open			playMenu
+			}
+		}
+
+
+		
+
+		itemDef 
+		{
+			name				profilebutton
+			group				toprow
+			text				"@OBP_UI_PROFILE_D696A35BDD"
+			descText			@MENUS_PROFILE_DESC
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect			131 100 124 24
+			font				4
+			textscale			1.0
+			textaligny			0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			0
+			textalignx			62
+			backcolor			0 0 0 0
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_11 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+				defer			VideoSetup	videowarningMenu
+				close			all ;
+				open			profilemenu
+			}
+		}
+
+
+		
+
+		itemDef 
+		{
+			name				controlsbutton
+			group				toprow
+			text				"@OBP_UI_CONTROLS_799C269135"
+			descText			@MENUS_CONFIGURE_GAME_CONTROLS
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect			258 100 124 24
+			font				4
+			textscale			1.0
+			textaligny			0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			0
+			textalignx			62
+			backcolor			0 0 0 0
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_13 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+				defer			VideoSetup	videowarningMenu
+				close			all ;
+				open			controlsMenu
+			}
+		}
+
+
+		
+
+		itemDef 
+		{
+			name				setupbutton
+			group				toprow
+			text				"@OBP_UI_SETUP_7013AF4C42"
+			descText			@MENUS_CONFIGURE_GAME_SETTINGS
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect			385 100 124 24
+			font				4
+			textscale			1.0
+			textaligny			0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			0
+			textalignx			62
+			backcolor			0 0 0 0
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_15 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+				defer			VideoSetup	videowarningMenu
+				close			all ;
+				open			setup_menu
+			}
+		}
+
+
+		
+
+		itemDef 
+		{
+			name				musicbutton
+			group				toprow
+			text				"@OBP_UI_MUSIC_6EB00B4B26"
+			descText			"@OBP_DESC_OPEN_THE_MUSIC_MENU_10D1ED54AF"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect			512 100 124 24
+			font				4
+			textscale			1.0
+			textaligny			0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			0
+			textalignx			62
+			backcolor			0 0 0 0
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_17 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+				defer			VideoSetup	videowarningMenu
+				close			all ;
+				open			musicMenu
+			}
+		}
+
+
+//	OTHER MAIN MENU BUTTONS
+		//
+		//----------------------------------------------------------------------------------------------
+		// Credits hidden button
+		itemDef 
+		{
+			name				creditsbutton
+			group				othermain
+//			text				@CREDITS
+			descText			@MENUS_SHOW_GAME_CREDITS
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				200 144 256 256
+			font				2
+			textscale			1
+			textaligny			0
+			textalign			ITEM_ALIGN_CENTER
+			textalignx			46
+			backcolor			0 0 0 0
+			forecolor			1 1 1 1
+			visible				0
+
+			mouseEnter
+			{
+				
+				
+				play "sound/interface/button2.wav" ;
+			}		
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}		
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+				close			all ; 
+				open			creditsMenu
+			}
+		}
+
+		// BACK button 
+		
+
+		itemDef 
+		{
+			name				backbutton
+			group				fade_buttons
+			text				"@OBP_UI_BACK_76900F1BFD"
+			descText			@MENUS_BACKTORULES
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect			4 449 124 28
+			font				4
+			textscale			1.0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			3
+			textalignx			62
+			textaligny			0
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_20 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	
+			  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+				close			all ; 
+				open			rulesMenu
+			}
+
+		}
+		
+		// EXIT button in lower left corner
+		
+
+		itemDef 
+		{
+			name				exitgamebutton
+			group				othermain
+			text				"@OBP_UI_EXIT_D17D84A604"
+			descText			@MENUS_LEAVE_JEDI_KNIGHT_II
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect			512 449 124 28
+			font				4
+			textscale			1.0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			0
+			textalignx			62
+			textaligny			0
+			forecolor			0.8 0.8 0.8 1
+			visible			1
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_22 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+				 
+				close			all ; 
+				open			quitMenu
+			}
+		}
+
+		//----------------------------------------------------------------------------------------------
+		//
+		//	SECOND ROW MENU BUTTONS
+		//
+		//----------------------------------------------------------------------------------------------
+		itemDef 
+		{
+			name				rules_title
+			group				none
+			style				WINDOW_STYLE_SHADER
+			background			"gfx/menus/menu_blendbox"
+			text				"@OBP_UI_WEAPON_RULES_B9079C6506"
+      			rect				100 164 440 16
+			font				4
+			textscale			1.25
+			textalign			ITEM_ALIGN_CENTER		
+			textalignx			225
+			textaligny			-1	
+			forecolor			1 1 1 1
+      			visible				1
+      			decoration 
+		}
+
+		itemDef 
+		{
+			name				setup_background
+			group				none
+			style				WINDOW_STYLE_FILLED
+			rect				225 183 370 230
+			backcolor			0 0 .6 .5
+			forecolor			1 1 1 1
+			border				1
+			bordercolor 0.38 0.41 0.46 1
+			visible				1
+			decoration
+		}
+
+		// Main small highlights
+		itemDef 
+		{
+			group				smallhighlight
+			name				smallhighlight1
+			style				WINDOW_STYLE_SHADER
+			rect				40 185 170 15
+			background			"gfx/menus/menu_blendbox2"			// Frame around button
+			forecolor			1 1 1 1
+			visible				0
+			decoration
+		}
+
+		itemDef 
+		{
+			group				smallhighlight
+			name				smallhighlight2
+			style				WINDOW_STYLE_SHADER
+			rect				40 200 170 15
+			background			"gfx/menus/menu_blendbox2"			// Frame around button
+			forecolor			1 1 1 1
+			visible				0
+			decoration
+		}
+
+		itemDef 
+		{
+			group				smallhighlight
+			name				smallhighlight3
+			style				WINDOW_STYLE_SHADER
+			rect				40 215 170 15
+			background			"gfx/menus/menu_blendbox2"			// Frame around button
+			forecolor			1 1 1 1
+			visible				0
+			decoration
+		}
+
+		itemDef 
+		{
+			group				smallhighlight
+			name				smallhighlight4
+			style				WINDOW_STYLE_SHADER
+			rect				40 230 170 15
+			background			"gfx/menus/menu_blendbox2"			// Frame around button
+			forecolor			1 1 1 1
+			visible				0
+			decoration
+		}
+
+		itemDef 
+		{
+			group				smallhighlight
+			name				smallhighlight5
+			style				WINDOW_STYLE_SHADER
+			rect				40 245 170 15
+			background			"gfx/menus/menu_blendbox2"			// Frame around button
+			forecolor			1 1 1 1
+			visible				0
+			decoration
+		}
+
+		itemDef 
+		{
+			group				smallhighlight
+			name				smallhighlight6
+			style				WINDOW_STYLE_EMPTY
+			rect				40 260 170 15
+						// Frame around button
+			forecolor			1 1 1 1
+			visible				0
+			decoration
+		}
+
+		itemDef 
+		{
+			group				smallhighlight
+			name				smallhighlight7
+			style				WINDOW_STYLE_SHADER
+			rect				40 275 170 15
+			background			"gfx/menus/menu_blendbox2"			// Frame around button
+			forecolor			1 1 1 1
+			visible				0
+			decoration
+		}
+
+		itemDef 
+		{
+			group				smallhighlight
+			name				smallhighlight8
+			style				WINDOW_STYLE_SHADER
+			rect				40 290 170 15
+			background			"gfx/menus/menu_blendbox2"			// Frame around button
+			forecolor			1 1 1 1
+			visible				0
+			decoration
+		}
+
+		itemDef 
+		{
+			group				smallhighlight
+			name				smallhighlight9
+			style				WINDOW_STYLE_SHADER
+			rect				40 305 170 15
+			background			"gfx/menus/menu_blendbox2"			// Frame around button
+			forecolor			1 1 1 1
+			visible				0
+			decoration
+		}
+
+		itemDef 
+		{
+			group				smallhighlight
+			name				smallhighlight10
+			style				WINDOW_STYLE_SHADER
+			rect				40 320 170 15
+			background			"gfx/menus/menu_blendbox2"			// Frame around button
+			forecolor			1 1 1 1
+			visible				0
+			decoration
+		}
+
+		itemDef 
+		{
+			group				smallhighlight
+			name				smallhighlight11
+			style				WINDOW_STYLE_SHADER
+			rect				40 335 170 15
+			background			"gfx/menus/menu_blendbox2"			// Frame around button
+			forecolor			1 1 1 1
+			visible				0
+			decoration
+		}
+
+		itemDef 
+		{
+			group				smallhighlight
+			name				smallhighlight12
+			style				WINDOW_STYLE_SHADER
+			rect				40 350 170 15
+			background			"gfx/menus/menu_blendbox2"			// Frame around button
+			forecolor			1 1 1 1
+			visible				0
+			decoration
+		}
+
+		itemDef 
+		{
+			group				smallhighlight
+			name				smallhighlight13
+			style				WINDOW_STYLE_SHADER
+			rect				40 365 170 15
+			background			"gfx/menus/menu_blendbox2"			// Frame around button
+			forecolor			1 1 1 1
+			visible				0
+			decoration
+		}
+
+		itemDef 
+		{
+			group				smallhighlight
+			name				smallhighlight14
+			style				WINDOW_STYLE_SHADER
+			rect				40 380 170 15
+			background			"gfx/menus/menu_blendbox2"			// Frame around button
+			forecolor			1 1 1 1
+			visible				0
+			decoration
+		}
+
+		itemDef 
+		{
+			group				smallhighlight
+			name				smallhighlight15
+			style				WINDOW_STYLE_SHADER
+			rect				40 395 170 15
+			background			"gfx/menus/menu_blendbox2"			// Frame around button
+			forecolor			1 1 1 1
+			visible				0
+			decoration
+		}
+
+//----------------------------------------------------------------------------------------------
+//
+//	WEAPON RULES
+//
+//----------------------------------------------------------------------------------------------
+
+		// LIGHT SABER FORCE DESC
+
+		itemDef 
+		{
+			name				sabermenubutton
+			group				weapon_submenu
+			text				"@OBP_UI_LIGHTSABER_987A817DE9"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				40 185 170 15
+			font				4
+			textscale			1.0
+			textalignx			170
+			textaligny			-5
+			textstyle			3
+			textalign			ITEM_ALIGN_RIGHT
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			descText			@MENUS_DESCRIPTION_OF_A_WEAPON
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_40 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+
+				setitemcolor		weapon_submenu	forecolor 1 1 1 1 ;
+				setitemcolor		sabermenubutton	forecolor 1 1 1 1 ;
+
+				hide			gamedesc ;
+				show			saber_desc ;
+			}
+		}
+
+		itemDef 
+		{
+			name				saber_desc
+			group				gamedesc
+			style				WINDOW_STYLE_SHADER
+			rect				382 185 56 56
+			background			"gfx/hud/w_icon_lightsaber"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			group				gamedesc
+			name				saber_desc
+			text 				@MENUS_AN_ELEGANT_WEAPON_FOR
+			type				ITEM_TYPE_TEXTSCROLL
+			style				WINDOW_STYLE_EMPTY
+			visible				0
+			rect				235 254 360 148
+			font				4
+			textscale			0.75
+			textalign			ITEM_ALIGN_LEFT	
+			textaligny			12
+			backcolor			0 0 1 0
+			forecolor			1 1 1 1
+			lineHeight			15
+			maxLineChars			45
+		}	
+
+		// BLASTER PISTOL
+
+		itemDef 
+		{
+			name				pistolmenubutton
+			group				weapon_submenu
+			text				"@OBP_UI_BLASTER_PISTOL_38DCC06542"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				40 200 170 15
+			font				4
+			textscale			1.0
+			textalignx			170
+			textaligny			-5
+			textstyle			3
+			textalign			ITEM_ALIGN_RIGHT
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			descText			@MENUS_DESCRIPTION_OF_A_WEAPON
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_43 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+
+				setitemcolor		weapon_submenu	forecolor 1 1 1 1 ;
+				setitemcolor		pistolmenubutton	forecolor 1 1 1 1 ;
+
+				hide			gamedesc ;
+				show			pistol_desc ;
+			}
+		}
+
+		itemDef 
+		{
+			name				pistol_desc
+			group				gamedesc
+			style				WINDOW_STYLE_SHADER
+			rect				382 185 56 56
+			background			"gfx/hud/w_icon_blaster_pistol"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			group				gamedesc
+			name				pistol_desc
+			text 				@MENUS_BLASTER_PISTOL_DESC
+			type				ITEM_TYPE_TEXTSCROLL
+			style				WINDOW_STYLE_EMPTY
+			visible				0
+			rect				235 254 360 148
+			font				4
+			textscale			0.75
+			textalign			ITEM_ALIGN_LEFT	
+			textaligny			12
+			backcolor			0 0 1 0
+			forecolor			1 1 1 1
+			lineHeight			15
+			maxLineChars			45
+		}	
+
+		// BLASTER RIFLE DESC
+
+		itemDef 
+		{
+			name				briflemenubutton
+			group				weapon_submenu
+			text				"@OBP_UI_BLASTER_RIFLE_FB78A988CB"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				40 215 170 15
+			font				4
+			textscale			1.0
+			textalignx			170
+			textaligny			-5
+			textstyle			3
+			textalign			ITEM_ALIGN_RIGHT
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			descText			@MENUS_DESCRIPTION_OF_A_WEAPON
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_46 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+
+				setitemcolor		weapon_submenu	forecolor 1 1 1 1 ;
+				setitemcolor		briflemenubutton	forecolor 1 1 1 1 ;
+
+				hide			gamedesc ;
+				show			brifle_desc ;
+			}
+		}
+
+		itemDef 
+		{
+			name				brifle_desc
+			group				gamedesc
+			style				WINDOW_STYLE_SHADER
+			rect				382 185 56 56
+			background			"gfx/hud/w_icon_blaster"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			group				gamedesc
+			name				brifle_desc
+			text 				@MENUS_THE_PRIMARY_WEAPON_OF
+			type				ITEM_TYPE_TEXTSCROLL
+			style				WINDOW_STYLE_EMPTY
+			visible				0
+			rect				235 254 360 148
+			font				4
+			textscale			0.75
+			textalign			ITEM_ALIGN_LEFT	
+			textaligny			12
+			backcolor			0 0 1 0
+			forecolor			1 1 1 1
+
+			lineHeight			15
+			maxLineChars		45
+		}	
+
+		// DISTRUPTER RIFLE DESC
+
+		itemDef 
+		{
+			name				driflemenubutton
+			group				weapon_submenu
+			text				"@OBP_UI_SNIPER_RIFLE_3B33696EE1"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				40 230 170 15
+			font				4
+			textscale			1.0
+			textalignx			170
+			textaligny			-5
+			textstyle			3
+			textalign			ITEM_ALIGN_RIGHT
+			forecolor			0.8 0.8 0.8 1
+			descText			@MENUS_DESCRIPTION_OF_A_WEAPON
+			visible				1
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_49 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+
+				setitemcolor		weapon_submenu	forecolor 1 1 1 1 ;
+				setitemcolor		driflemenubutton	forecolor 1 1 1 1 ;
+
+				hide			gamedesc ;
+				show			drifle_desc ;
+			}
+		}
+
+		itemDef 
+		{
+			name				drifle_desc
+			group				gamedesc
+			style				WINDOW_STYLE_SHADER
+			rect				382 185 56 56
+			background			"gfx/hud/w_icon_disruptor"
+			forecolor			1 1 1 1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				drifle_desc
+			group				gamedesc
+			text				@MENUS_THIS_NEFARIOUS_WEAPON
+			type				ITEM_TYPE_TEXTSCROLL
+			style				WINDOW_STYLE_EMPTY
+			rect				235 254 360 148
+			font				4
+			textscale			0.75
+			textalign			ITEM_ALIGN_LEFT
+			textaligny			12
+			backcolor			0 0 1 0
+			forecolor			1 1 1 1
+
+			lineHeight			15
+			maxLineChars		45
+		}
+
+		// BOW CASTER DESC
+
+		itemDef 
+		{
+			name				bowcastmenubutton
+			group				weapon_submenu
+			text				"@OBP_UI_BOWCASTER_E2B6FDAC63"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				40 245 170 15
+			font				4
+			textscale			1.0
+			textalignx			170
+			textaligny			-5
+			textstyle			3
+			textalign			ITEM_ALIGN_RIGHT
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			descText			@MENUS_DESCRIPTION_OF_A_WEAPON
+			visible				1
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_52 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+
+				setitemcolor		weapon_submenu	forecolor 1 1 1 1 ;
+				setitemcolor		bowcastmenubutton	forecolor 1 1 1 1 ;
+
+				hide			gamedesc ;
+				show			bowcast_desc ;
+			}
+		}
+
+		itemDef 
+		{
+			name				bowcast_desc
+			group				gamedesc
+			style				WINDOW_STYLE_SHADER
+			rect				382 185 56 56
+			background			"gfx/hud/w_icon_bowcaster"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			group				gamedesc
+			name				bowcast_desc
+			text 				@MENUS_THIS_ARCHAIC_LOOKING
+			type				ITEM_TYPE_TEXTSCROLL
+			style				WINDOW_STYLE_EMPTY
+			visible				0
+			rect				235 254 360 148
+			font				4
+			textscale			0.75
+			textalign			ITEM_ALIGN_LEFT	
+			textaligny			12
+			backcolor			0 0 1 0
+			forecolor			1 1 1 1
+
+			lineHeight			15
+			maxLineChars		45
+		}	
+
+		// REPEATER
+
+		itemDef 
+		{
+			name				repeatermenubutton
+			group				weapon_submenu
+			text				"@OBP_UI_REPEATER_RIFLE_5711FCD2FC"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				40 260 170 15
+			font				4
+			textscale			1.0
+			textalignx			170
+			textaligny			-5
+			textstyle			3
+			textalign			ITEM_ALIGN_RIGHT
+			forecolor			0.8 0.8 0.8 1
+			visible				0
+			descText			@MENUS_DESCRIPTION_OF_A_WEAPON
+			visible				1
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				show			smallhighlight6
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_55 ;
+			}
+			mouseExit 
+			{
+				hide			smallhighlight6
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+
+				setitemcolor		weapon_submenu	forecolor 1 1 1 1 ;
+				setitemcolor		repeatermenubutton	forecolor 1 1 1 1 ;
+
+				hide			gamedesc ;
+				show			repeater_desc ;
+			}
+		}
+
+		itemDef 
+		{
+			name				repeater_desc
+			group				gamedesc
+			style				WINDOW_STYLE_SHADER
+			rect				382 185 56 56
+			background			"gfx/hud/w_icon_repeater"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			group				gamedesc
+			name				repeater_desc
+			text 				@MENUS_THIS_DESTRUCTIVE_PROJECTILE
+			type				ITEM_TYPE_TEXTSCROLL
+			style				WINDOW_STYLE_EMPTY
+			visible				0
+			rect				235 254 360 148
+			font				4
+			textscale			0.75
+			textalign			ITEM_ALIGN_LEFT	
+			textaligny			12
+			backcolor			0 0 1 0
+			forecolor			1 1 1 1
+
+			lineHeight			15
+			maxLineChars		45
+		}	
+
+		// DEMP 2
+
+		itemDef 
+		{
+			name				demp2menubutton
+			group				weapon_submenu
+			text				"@OBP_UI_ION_FLAME_ICE_CARBINE_14E827D6EE"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				40 275 170 15
+			font				4
+			textscale			1.0
+			textalignx			170
+			textaligny			-5
+			textstyle			3
+			textalign			ITEM_ALIGN_RIGHT
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			descText			@MENUS_DESCRIPTION_OF_A_WEAPON
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_58 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+
+				setitemcolor		weapon_submenu	forecolor 1 1 1 1 ;
+				setitemcolor		demp2menubutton	forecolor 1 1 1 1 ;
+
+				hide			gamedesc ;
+				show			demp2_desc ;
+			}
+		}
+
+		itemDef 
+		{
+			name				demp2_desc
+			group				gamedesc
+			style				WINDOW_STYLE_SHADER
+			rect				382 185 56 56
+			background			"gfx/hud/w_icon_demp2"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			group				gamedesc
+			name				demp2_desc
+			text 				@MENUS_COMMONLY_REFERRED_TO
+			type				ITEM_TYPE_TEXTSCROLL
+			style				WINDOW_STYLE_EMPTY
+			visible				0
+			rect				235 254 360 148
+			font				4
+			textscale			0.75
+			textalign			ITEM_ALIGN_LEFT	
+			textaligny			12
+			backcolor			0 0 1 0
+			forecolor			1 1 1 1
+
+			lineHeight			15
+			maxLineChars		45
+		}	
+
+		// Flechette
+
+		itemDef 
+		{
+			name				flechmenubutton
+			group				weapon_submenu
+			text				"@OBP_UI_SHOT_ARRAY_GUN_826621ECE2"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				40 290 170 15
+			font				4
+			textscale			1.0
+			textalignx			170
+			textaligny			-5
+			textstyle			3
+			textalign			ITEM_ALIGN_RIGHT
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			descText			@MENUS_DESCRIPTION_OF_A_WEAPON
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_61 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+
+				setitemcolor		weapon_submenu	forecolor 1 1 1 1 ;
+				setitemcolor		flechmenubutton	forecolor 1 1 1 1 ;
+
+				hide			gamedesc ;
+				show			flechette_desc ;
+			}
+		}
+
+		itemDef 
+		{
+			name				flechette_desc
+			group				gamedesc
+			style				WINDOW_STYLE_SHADER
+			rect				382 185 56 56
+			background			"gfx/hud/w_icon_flechette"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			group				gamedesc
+			name				flechette_desc
+			text 				@MENUS_WIDELY_USED_BY_THE_CORPORATE
+			type				ITEM_TYPE_TEXTSCROLL
+			style				WINDOW_STYLE_EMPTY
+			visible				0
+			rect				235 254 360 148
+			font				4
+			textscale			0.75
+			textalign			ITEM_ALIGN_LEFT	
+			textaligny			12
+			backcolor			0 0 1 0
+			forecolor			1 1 1 1
+
+			lineHeight			15
+			maxLineChars		45
+		}
+		
+		// Concussion Rifle
+
+		itemDef 
+		{
+			name				concmenubutton
+			group				weapon_submenu
+			text				"@OBP_UI_CONC_ROTARY_CANNON_2661809FAB"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				40 305 170 15
+			font				4
+			textscale			1.0
+			textalignx			170
+			textaligny			-5
+			textstyle			3
+			textalign			ITEM_ALIGN_RIGHT
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			descText			@MENUS_DESCRIPTION_OF_A_WEAPON
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_64 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+
+				setitemcolor		weapon_submenu	forecolor 1 1 1 1 ;
+				setitemcolor		concmenubutton	forecolor 1 1 1 1 ;
+
+				hide			gamedesc ;
+				show			conc_desc ;
+			}
+		}
+
+		itemDef 
+		{
+			name				conc_desc
+			group				gamedesc
+			style				WINDOW_STYLE_SHADER
+			rect				382 185 56 56
+			background			"gfx/hud/w_icon_c_rifle"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			group				gamedesc
+			name				conc_desc
+			text 				@MENUS_CONC_RIFLE_DESC
+			type				ITEM_TYPE_TEXTSCROLL
+			style				WINDOW_STYLE_EMPTY
+			visible				0
+			rect				235 254 360 148
+			font				4
+			textscale			0.75
+			textalign			ITEM_ALIGN_LEFT	
+			textaligny			12
+			backcolor			0 0 1 0
+			forecolor			1 1 1 1
+
+			lineHeight			15
+			maxLineChars			45
+		}	
+
+		// MERRSONN
+
+		itemDef 
+		{
+			name				merrmenubutton
+			group				weapon_submenu
+			text				"@OBP_UI_ROCKET_GRENADE_1257A82CD5"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				40 320 170 15
+			font				4
+			textscale			1.0
+			textalignx			170
+			textaligny			-5
+			textstyle			3
+			textalign			ITEM_ALIGN_RIGHT
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			descText			@MENUS_DESCRIPTION_OF_A_WEAPON
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_67 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+
+				setitemcolor		weapon_submenu	forecolor 1 1 1 1 ;
+				setitemcolor		merrmenubutton	forecolor 1 1 1 1 ;
+
+				hide			gamedesc ;
+				show			merr_desc ;
+			}
+		}
+
+		itemDef 
+		{
+			name				merr_desc
+			group				gamedesc
+			style				WINDOW_STYLE_SHADER
+			rect				382 185 56 56
+			background			"gfx/hud/w_icon_merrsonn"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			group				gamedesc
+			name				merr_desc
+			text 				@MENUS_THE_PLX_2M_IS_AN_EXTREMELY
+			type				ITEM_TYPE_TEXTSCROLL
+			style				WINDOW_STYLE_EMPTY
+			visible				0
+			rect				235 254 360 148
+			font				4
+			textscale			0.75
+			textalign			ITEM_ALIGN_LEFT	
+			textaligny			12
+			backcolor			0 0 1 0
+			forecolor			1 1 1 1
+
+			lineHeight			15
+			maxLineChars		45
+		}	
+
+		// THERMAL
+
+		itemDef 
+		{
+			name				thermmenubutton
+			group				weapon_submenu
+			text				"@OBP_UI_GRENADE_74723F182A"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				40 335 170 15
+			font				4
+			textscale			1.0
+			textalignx			170
+			textaligny			-5
+			textstyle			3
+			textalign			ITEM_ALIGN_RIGHT
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			descText			@MENUS_DESCRIPTION_OF_A_WEAPON
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_70 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+
+				setitemcolor		weapon_submenu	forecolor 1 1 1 1 ;
+				setitemcolor		thermmenubutton	forecolor 1 1 1 1 ;
+
+				hide			gamedesc ;
+				show			therm_desc ;
+			}
+		}
+
+		itemDef 
+		{
+			name				therm_desc
+			group				gamedesc
+			style				WINDOW_STYLE_SHADER
+			rect				382 185 56 56
+			background			"gfx/hud/w_icon_thermal"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			group				gamedesc
+			name				therm_desc
+			text 				@MENUS_THE_THERMAL_DETONATOR
+			type				ITEM_TYPE_TEXTSCROLL
+			style				WINDOW_STYLE_EMPTY
+			visible				0
+			rect				235 254 360 148
+			font				4
+			textscale			0.75
+			textalign			ITEM_ALIGN_LEFT	
+			textaligny			12			
+			backcolor			0 0 1 0
+			forecolor			1 1 1 1
+
+			lineHeight			15
+			maxLineChars		45
+		}	
+
+		// TRIP MINE
+
+		itemDef 
+		{
+			name				tripmenubutton
+			group				weapon_submenu
+			text				"@OBP_UI_MINE_F57AFB7D27"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				40 350 170 15
+			font				4
+			textscale			1.0
+			textalignx			170
+			textaligny			-5
+			textstyle			3
+			textalign			ITEM_ALIGN_RIGHT
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			descText			@MENUS_DESCRIPTION_OF_A_WEAPON
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_73 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+
+				setitemcolor		weapon_submenu	forecolor 1 1 1 1 ;
+				setitemcolor		tripmenubutton	forecolor 1 1 1 1 ;
+
+				hide			gamedesc ;
+				show			trip_desc ;
+			}
+		}
+
+		itemDef 
+		{
+			name				trip_desc
+			group				gamedesc
+			style				WINDOW_STYLE_SHADER
+			rect				382 185 56 56
+			background			"gfx/hud/w_icon_tripmine"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			group				gamedesc
+			name				trip_desc
+			text 				@MENUS_TRIP_MINES_CONSIST_OF
+			type				ITEM_TYPE_TEXTSCROLL
+			style				WINDOW_STYLE_EMPTY
+			visible				0
+			rect				235 254 360 148
+			font				4
+			textscale			0.75
+			textalign			ITEM_ALIGN_LEFT	
+			textaligny			12
+			backcolor			0 0 1 0
+			forecolor			1 1 1 1
+
+			lineHeight			15
+			maxLineChars		45
+		}	
+
+		// DETPACK
+
+		itemDef 
+		{
+			name				detpackmenubutton
+			group				weapon_submenu
+			text				"@OBP_UI_DETPACK_1D6BE3D2DC"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				40 365 170 15
+			font				4
+			textscale			1.0
+			textalignx			170
+			textaligny			-5
+			textstyle			3
+			textalign			ITEM_ALIGN_RIGHT
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			descText			@MENUS_DESCRIPTION_OF_A_WEAPON
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_76 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+
+				setitemcolor		weapon_submenu	forecolor 1 1 1 1 ;
+				setitemcolor		detpackmenubutton	forecolor 1 1 1 1 ;
+
+				hide			gamedesc ;
+				show			detpack_desc ;
+			}
+		}
+
+		itemDef 
+		{
+			name				detpack_desc
+			group				gamedesc
+			style				WINDOW_STYLE_SHADER
+			rect				382 185 56 56
+			background			"gfx/hud/w_icon_detpack"
+			forecolor			1 1 1 1
+			visible				0
+			decoration
+		}
+
+		itemDef
+		{
+			group				gamedesc
+			name				detpack_desc
+			text 				@MENUS_A_DETONATION_PACK_IS
+			type				ITEM_TYPE_TEXTSCROLL
+			style				WINDOW_STYLE_EMPTY
+			visible				0
+			rect				235 254 360 148
+			font				4
+			textscale			0.75
+			textalign			ITEM_ALIGN_LEFT	
+			textaligny			12
+			backcolor			0 0 1 0
+			forecolor			1 1 1 1
+
+			lineHeight			15
+			maxLineChars		45
+		}	
+	
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+			name obp_word_9
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 100 124 24
+			text "@OBP_UI_PLAY_436E61016E"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_11
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 131 100 124 24
+			text "@OBP_UI_PROFILE_D696A35BDD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_13
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 258 100 124 24
+			text "@OBP_UI_CONTROLS_799C269135"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_15
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 385 100 124 24
+			text "@OBP_UI_SETUP_7013AF4C42"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_17
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 512 100 124 24
+			text "@OBP_UI_MUSIC_6EB00B4B26"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_20
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 449 124 28
+			text "@OBP_UI_BACK_76900F1BFD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_22
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 512 449 124 28
+			text "@OBP_UI_EXIT_D17D84A604"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_40
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 40 185 170 15
+			text "@OBP_UI_LIGHTSABER_987A817DE9"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 170
+			textaligny -5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_43
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 40 200 170 15
+			text "@OBP_UI_BLASTER_PISTOL_38DCC06542"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 170
+			textaligny -5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_46
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 40 215 170 15
+			text "@OBP_UI_BLASTER_RIFLE_FB78A988CB"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 170
+			textaligny -5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_49
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 40 230 170 15
+			text "@OBP_UI_SNIPER_RIFLE_3B33696EE1"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 170
+			textaligny -5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_52
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 40 245 170 15
+			text "@OBP_UI_BOWCASTER_E2B6FDAC63"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 170
+			textaligny -5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_55
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 40 260 170 15
+			text "@OBP_UI_REPEATER_RIFLE_5711FCD2FC"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 170
+			textaligny -5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_58
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 40 275 170 15
+			text "@OBP_UI_ION_FLAME_ICE_CARBINE_14E827D6EE"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 170
+			textaligny -5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_61
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 40 290 170 15
+			text "@OBP_UI_SHOT_ARRAY_GUN_826621ECE2"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 170
+			textaligny -5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_64
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 40 305 170 15
+			text "@OBP_UI_CONC_ROTARY_CANNON_2661809FAB"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 170
+			textaligny -5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_67
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 40 320 170 15
+			text "@OBP_UI_ROCKET_GRENADE_1257A82CD5"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 170
+			textaligny -5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_70
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 40 335 170 15
+			text "@OBP_UI_GRENADE_74723F182A"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 170
+			textaligny -5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_73
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 40 350 170 15
+			text "@OBP_UI_MINE_F57AFB7D27"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 170
+			textaligny -5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_76
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 40 365 170 15
+			text "@OBP_UI_DETPACK_1D6BE3D2DC"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 170
+			textaligny -5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+	}
+}

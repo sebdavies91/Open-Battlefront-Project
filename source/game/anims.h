@@ -1801,10 +1801,17 @@ typedef enum //# animNumber_e
 	BOTH_P1_S1_B_,		//[backblock]
 	BOTH_P6_S1_B_,		//[backblock]
 	BOTH_P7_S1_B_,		//[backblock]
+	// Explicit Outcast cinematic library; never reuse normal gameplay/vehicle IDs.
+#define OBP_JK2_ANIM(name) OBP_JK2_##name,
+#include "obp_cinematic_anims.inc"
+#undef OBP_JK2_ANIM
 	//# #eol
 	MAX_ANIMATIONS,
 	MAX_TOTALANIMATIONS,
 } animNumber_t;
+
+#define OBP_JK2_FIRST_ANIM OBP_JK2_BOTH_A2__R__L
+#define OBP_JK2_ANIM_COUNT (MAX_ANIMATIONS - OBP_JK2_FIRST_ANIM)
 
 #define SABER_ANIM_GROUP_SIZE (BOTH_A2_T__B_ - BOTH_A1_T__B_)
 

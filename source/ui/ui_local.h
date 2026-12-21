@@ -336,6 +336,7 @@ typedef struct
 } uiRank_t;
 
 extern uiRank_t uiRank[NUM_TOTAL_SKILLS];
+int UI_ForceRankIndexForOwnerDraw(int rank);
 qboolean IsForceRank(int rank);
 
 //
@@ -586,10 +587,21 @@ typedef struct {
 #define MAX_MAPS 1024
 #define MAX_SPMAPS 256
 // Number of bot slots shown per team in the create server UI.
-// The engine supports up to 16 per side (32 clients), and our UI ownerDraw IDs
-// cover UI_BLUETEAM1..16 / UI_REDTEAM1..16.
-#define PLAYERS_PER_TEAM 16
+// The create-game roster has a slot for every client.
+#define PLAYERS_PER_TEAM (MAX_CLIENTS / 2)
 #define MAX_PINGREQUESTS		32
+#ifdef MAX_ADDRESSLENGTH
+#undef MAX_ADDRESSLENGTH
+#endif
+#ifdef MAX_HOSTNAMELENGTH
+#undef MAX_HOSTNAMELENGTH
+#endif
+#ifdef MAX_MAPNAMELENGTH
+#undef MAX_MAPNAMELENGTH
+#endif
+#ifdef MAX_STATUSLENGTH
+#undef MAX_STATUSLENGTH
+#endif
 #define MAX_ADDRESSLENGTH		64
 #define MAX_HOSTNAMELENGTH		22
 #define MAX_MAPNAMELENGTH		64
@@ -597,10 +609,10 @@ typedef struct {
 #define MAX_LISTBOXWIDTH		59
 #define UI_FONT_THRESHOLD		0.1
 #define MAX_DISPLAY_SERVERS		2048
-#define MAX_SERVERSTATUS_LINES	128
-#define MAX_SERVERSTATUS_TEXT	1024
+#define MAX_SERVERSTATUS_LINES	(MAX_CLIENTS + 128)
+#define MAX_SERVERSTATUS_TEXT	BIG_INFO_STRING
 #define MAX_FOUNDPLAYER_SERVERS	16
-#define TEAM_MEMBERS 16
+#define TEAM_MEMBERS MAX_CLIENTS
 #define GAMES_ALL			0
 #define GAMES_FFA			1
 #define GAMES_HOLOCRON		2
@@ -730,7 +742,7 @@ typedef struct {
 	char address[MAX_ADDRESSLENGTH];
 	char *lines[MAX_SERVERSTATUS_LINES][4];
 	char text[MAX_SERVERSTATUS_TEXT];
-	char pings[MAX_CLIENTS * 3];
+	char pings[MAX_CLIENTS][4];
 	int numLines;
 } serverStatusInfo_t;
 
@@ -900,6 +912,7 @@ extern void			UI_PopMenu (void);
 extern void			UI_ForceMenuOff (void);
 extern char			*UI_Argv( int arg );
 extern char			*UI_Cvar_VariableString( const char *var_name );
+extern const char	*UI_GetCurrentGameTypeName( void );
 extern void			UI_Refresh( int time );
 extern void			UI_KeyEvent( int key );
 extern void			UI_StartDemoLoop( void );

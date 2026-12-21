@@ -671,6 +671,13 @@ void misc_model_breakable_init( gentity_t *ent )
 	}
 	//Main model
 	ent->s.modelindex = ent->sound2to1 = G_ModelIndex( ent->model );
+	// Static breakable MD3s, including Kyle's Raven's Claw, are not player
+	// models and do not inherit character colours. Default to opaque white.
+	if (!ent->s.customRGBA[0] && !ent->s.customRGBA[1] &&
+		!ent->s.customRGBA[2] && !ent->s.customRGBA[3])
+	{
+		ent->s.customRGBA[0] = ent->s.customRGBA[1] = ent->s.customRGBA[2] = ent->s.customRGBA[3] = 255;
+	}
 
 	if ( ent->spawnflags & 1 )
 	{//Blocks movement
@@ -1119,3 +1126,10 @@ void SP_misc_model_breakable( gentity_t *ent )
 }
 //[/CoOp]
 
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_breakable
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_breakable
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

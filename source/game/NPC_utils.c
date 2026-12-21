@@ -926,6 +926,32 @@ static int NPC_RunResolvedScript( gentity_t *self, const char *scriptName )
 	char altName[MAX_QPATH];
 	int result;
 
+	if ( BG_IsCooperativeGametype( g_gametype.integer ) )
+	{
+		const char *fallback = NULL;
+		/* These two shipped spawn fields omit/misname their own map directory.
+		 * The other Hoth troopers in the same activation already use this
+		 * exact navigation script. Stamp's local script keeps its cinematic
+		 * cannon-fodder actor from chasing enemies before the authored cue.
+		 * Never override a valid custom script or guess by filename alone. */
+		NPC_BuildScriptIBIName( scriptName, altName, sizeof( altName ) );
+		if ( !Q_stricmp( level.rawmapname, "hoth2" ) &&
+			!Q_stricmp( altName, "scripts/common/nav_goto_lowvis.ibi" ) )
+		{
+			fallback = "scripts/hoth2/nav_goto_lowvis";
+		}
+		else if ( !Q_stricmp( level.rawmapname, "t3_stamp" ) &&
+			!Q_stricmp( altName, "scripts/no_react.ibi" ) )
+		{
+			fallback = "scripts/t3_stamp/no_react";
+		}
+		if ( fallback && !NPC_ScriptIBIExists( scriptName ) &&
+			NPC_ScriptIBIExists( fallback ) )
+		{
+			return trap_ICARUS_RunScript( self, fallback );
+		}
+	}
+
 	/*
 	 * A few stock SP entity lumps contain the typo "invisibleNotSolid" while the
 	 * shipped compiled IBI is named "invisiblenonsolid".  Resolve that class of
@@ -953,7 +979,7 @@ static int NPC_RunResolvedScript( gentity_t *self, const char *scriptName )
 
 qboolean G_ActivateBehavior (gentity_t *self, int bset )
 {
-	bState_t	bSID = (bState_t)-1;
+	int		bSID = -1;
 	char *bs_name = NULL;
 
 	if ( !self )
@@ -967,16 +993,19 @@ qboolean G_ActivateBehavior (gentity_t *self, int bset )
 	{
 		return qfalse;
 	}
+	// Automatic setup targets may call a behavior directly rather than use a
+	// target_scriptrunner. They obey the same initial-actor readiness gate.
+	if (G_CampaignDeferBehavior(self, bset)) return qtrue;
 
 	if ( self->NPC )
 	{
-		bSID = (bState_t)(GetIDForString( BSTable, bs_name ));
+		bSID = GetIDForString( BSTable, bs_name );
 	}
 
 	if(bSID > -1)
 	{
 		self->NPC->tempBehavior = BS_DEFAULT;
-		self->NPC->behaviorState = bSID;
+		self->NPC->behaviorState = (bState_t)bSID;
 	}
 	else
 	{
@@ -1025,6 +1054,7 @@ void NPC_SetBoneAngles(gentity_t *ent, char *bone, vec3_t angles)
 	int i = 0;
 	int boneIndex = G_BoneIndex(bone);
 	int flags, up, right, forward;
+	int blendTime = 100;
 	vec3_t *boneVector = &ent->s.boneAngles1;
 	vec3_t *freeBoneVec = NULL;
 
@@ -1098,10 +1128,35 @@ void NPC_SetBoneAngles(gentity_t *ent, char *bone, vec3_t angles)
 	right = NEGATIVE_Y;
 	forward = NEGATIVE_Z;
 
+	/*
+	 * Open Battlefront Project R104: pilot-controlled articulated vehicle
+	 * turrets must not use the generic 100 ms NPC bone blend.  Re-applying a
+	 * moving pitch target every frame with that blend can leave the cannon
+	 * perpetually chasing the view angle; changing vehicle yaw then appears to
+	 * "unstick" pitch because the Ghoul2 pose is dirtied by another transform.
+	 * Keep normal NPC/vehicle smoothing untouched and only make bones belonging
+	 * to a negative-passenger (pilot-controlled) turret immediate.
+	 */
+	if ( ent->s.NPC_class == CLASS_VEHICLE && ent->m_pVehicle && ent->m_pVehicle->m_pVehicleInfo )
+	{
+		int turretNum;
+		for ( turretNum = 0; turretNum < MAX_VEHICLE_TURRETS; turretNum++ )
+		{
+			turretStats_t *turretStats = &ent->m_pVehicle->m_pVehicleInfo->turret[turretNum];
+			if ( turretStats->passengerNum < 0
+				&& ((turretStats->yawBone && !Q_stricmp(bone, turretStats->yawBone))
+					|| (turretStats->pitchBone && !Q_stricmp(bone, turretStats->pitchBone))) )
+			{
+				blendTime = 0;
+				break;
+			}
+		}
+	}
+
 	//first 3 bits is forward, second 3 bits is right, third 3 bits is up
 	ent->s.boneOrient = ((forward)|(right<<3)|(up<<6));
 
-	trap_G2API_SetBoneAngles(ent->ghoul2, 0, bone, angles, flags, up, right, forward, NULL, 100, level.time);
+	trap_G2API_SetBoneAngles(ent->ghoul2, 0, bone, angles, flags, up, right, forward, NULL, blendTime, level.time);
 }
 
 //rww - and another method of automatically managing surface status for the client and server at once
@@ -1188,6 +1243,66 @@ qboolean NPC_ClearLOS4( gentity_t *ent )
 {
 	return G_ClearLOS4( NPC, ent );
 }
+
+/*
+ * OBP R85: PVS-first visibility helper for specialized ranged NPC combat.
+ *
+ * This helper never caches or delays a positive visibility result.  Targets
+ * outside the current PVS are rejected before the expensive LOS trace; targets
+ * inside PVS still execute the original live NPC_ClearLOS4 trace immediately.
+ */
+unsigned int obp_aiNpcSpecializedLOSChecks = 0;
+unsigned int obp_aiNpcSpecializedPVSSkips = 0;
+unsigned int obp_aiNpcJediLOSChecks = 0;
+unsigned int obp_aiNpcJediPVSSkips = 0;
+
+qboolean NPC_OBPSpecializedClearLOS4( gentity_t *ent )
+{
+	if ( !NPC || !ent || !ent->inuse )
+	{
+		return qfalse;
+	}
+
+	if ( !trap_InPVS( NPC->r.currentOrigin, ent->r.currentOrigin ) )
+	{
+		obp_aiNpcSpecializedPVSSkips++;
+		return qfalse;
+	}
+
+	obp_aiNpcSpecializedLOSChecks++;
+	return NPC_ClearLOS4( ent );
+}
+
+void NPC_OBPResetSpecializedCombatStats( void )
+{
+	obp_aiNpcSpecializedLOSChecks = 0;
+	obp_aiNpcSpecializedPVSSkips = 0;
+	obp_aiNpcJediLOSChecks = 0;
+	obp_aiNpcJediPVSSkips = 0;
+}
+
+/*
+ * OBP R86: Jedi/Sith PVS-first LOS helper.  This is intentionally not a
+ * visibility cache: a candidate in PVS still performs the original live LOS
+ * trace immediately, preserving saber/Force reaction timing.
+ */
+qboolean NPC_OBPJediClearLOS4( gentity_t *ent )
+{
+	if ( !NPC || !ent || !ent->inuse )
+	{
+		return qfalse;
+	}
+
+	if ( !trap_InPVS( NPC->r.currentOrigin, ent->r.currentOrigin ) )
+	{
+		obp_aiNpcJediPVSSkips++;
+		return qfalse;
+	}
+
+	obp_aiNpcJediLOSChecks++;
+	return NPC_ClearLOS4( ent );
+}
+
 qboolean NPC_ClearLOS3( const vec3_t start, gentity_t *ent )
 {
 	return G_ClearLOS3( NPC, start, ent );
@@ -1353,8 +1468,36 @@ NPC_FindNearestEnemy
 -------------------------
 */
 
-#define	MAX_RADIUS_ENTS			256	//NOTE: This can cause entities to be lost
+#define	MAX_RADIUS_ENTS			OBP_MAX_SPATIAL_QUERY_ENTITIES	// OBP R79: shared 512-entry crowded-area query capacity
 #define NEAR_DEFAULT_RADIUS		256
+
+/* OBP R80: short-lived spatial enemy-query cache/budget.  This prevents
+ * dozens of enemy-less NPCs from all running a 512-entity PVS/LOS search in the
+ * same server frame.  Alert reactions and explicit G_SetEnemy paths bypass it. */
+#define OBP_NPC_NEAREST_SCANS_PER_FRAME 16
+#define OBP_NPC_NEAREST_SUCCESS_MS 120
+#define OBP_NPC_NEAREST_FAIL_MS 220
+
+typedef struct obpNpcNearestCache_s
+{
+    qboolean valid;
+    int nextSearchTime;
+    int resultEntNum;
+} obpNpcNearestCache_t;
+
+static obpNpcNearestCache_t obp_npcNearestCache[MAX_GENTITIES];
+static int obp_npcNearestScanFrameTime = -1;
+static int obp_npcNearestScansThisFrame = 0;
+
+static qboolean OBP_NPC_NearestCachedTargetValid( int entNum )
+{
+    gentity_t *target;
+    if ( entNum < 0 || entNum >= level.num_entities )
+        return qfalse;
+    target = &g_entities[entNum];
+    return ( target->inuse && target->health > 0 && !(target->flags & FL_NOTARGET) &&
+             NPC_ValidEnemy( target ) );
+}
 
 int NPC_FindNearestEnemy( gentity_t *ent )
 {
@@ -1365,7 +1508,37 @@ int NPC_FindNearestEnemy( gentity_t *ent )
 	float		nearestDist = (float)WORLD_SIZE*(float)WORLD_SIZE;
 	float		distance;
 	int			numEnts, numChecks = 0;
+	qboolean fullQuery;
 	int			i;
+	int			npcNum = ent ? ent->s.number : -1;
+	obpNpcNearestCache_t *obpCache = NULL;
+
+	if ( npcNum >= 0 && npcNum < MAX_GENTITIES )
+	{
+		obpCache = &obp_npcNearestCache[npcNum];
+		if ( obpCache->valid && level.time < obpCache->nextSearchTime )
+		{
+			if ( OBP_NPC_NearestCachedTargetValid( obpCache->resultEntNum ) )
+				return obpCache->resultEntNum;
+			if ( obpCache->resultEntNum == ENTITYNUM_NONE )
+				return -1;
+			obpCache->valid = qfalse;
+		}
+
+		if ( obp_npcNearestScanFrameTime != level.time )
+		{
+			obp_npcNearestScanFrameTime = level.time;
+			obp_npcNearestScansThisFrame = 0;
+		}
+		if ( obp_npcNearestScansThisFrame >= OBP_NPC_NEAREST_SCANS_PER_FRAME )
+		{
+			obpCache->valid = qtrue;
+			obpCache->resultEntNum = ENTITYNUM_NONE;
+			obpCache->nextSearchTime = level.time + 40 + ((npcNum * 11) & 63);
+			return -1;
+		}
+		obp_npcNearestScansThisFrame++;
+	}
 
 	//Setup the bbox to search in
 	for ( i = 0; i < 3; i++ )
@@ -1377,9 +1550,19 @@ int NPC_FindNearestEnemy( gentity_t *ent )
 	//Get a number of entities in a given space
 	numEnts = trap_EntitiesInBox( mins, maxs, iradiusEnts, MAX_RADIUS_ENTS );
 
+	// Missiles and impact events can fill the area query in a concentrated firefight.
+	// Retry using linked entities and the same box when its result may be incomplete.
+	fullQuery = (numEnts == MAX_RADIUS_ENTS) ? qtrue : qfalse;
+	if (fullQuery)
+		numEnts = level.num_entities;
 	for ( i = 0; i < numEnts; i++ )
 	{
-		radEnt = &g_entities[iradiusEnts[i]];
+		radEnt = &g_entities[fullQuery ? i : iradiusEnts[i]];
+		if (fullQuery && (!radEnt->r.linked || !radEnt->inuse ||
+			radEnt->r.absmin[0] > maxs[0] || radEnt->r.absmax[0] < mins[0] ||
+			radEnt->r.absmin[1] > maxs[1] || radEnt->r.absmax[1] < mins[1] ||
+			radEnt->r.absmin[2] > maxs[2] || radEnt->r.absmax[2] < mins[2]))
+			continue;
 		//Don't consider self
 		if ( radEnt == ent )
 			continue;
@@ -1389,20 +1572,32 @@ int NPC_FindNearestEnemy( gentity_t *ent )
 			continue;
 
 		numChecks++;
-		//Must be visible
-		if ( NPC_TargetVisible( radEnt ) == qfalse )
+
+		/* OBP R80: cheap tests first, PVS next, LOS trace last.  Also never
+		 * trace a candidate that cannot beat the nearest one already found. */
+		distance = DistanceSquared( ent->r.currentOrigin, radEnt->r.currentOrigin );
+		if ( distance >= nearestDist )
+			continue;
+		if ( distance > (NPCInfo->stats.visrange * NPCInfo->stats.visrange) )
+			continue;
+		if ( InFOV( radEnt, ent, NPCInfo->stats.hfov, NPCInfo->stats.vfov ) == qfalse )
+			continue;
+		if ( !trap_InPVS( ent->r.currentOrigin, radEnt->r.currentOrigin ) )
+			continue;
+		if ( NPC_ClearLOS4( radEnt ) == qfalse )
 			continue;
 
-		distance = DistanceSquared( ent->r.currentOrigin, radEnt->r.currentOrigin );
-
-		//Found one closer to us
-		if ( distance < nearestDist )
-		{
-			nearestEntID = radEnt->s.number;
-			nearestDist = distance;
-		}
+		nearestEntID = radEnt->s.number;
+		nearestDist = distance;
 	}
 
+	if ( obpCache )
+	{
+		obpCache->valid = qtrue;
+		obpCache->resultEntNum = (nearestEntID >= 0) ? nearestEntID : ENTITYNUM_NONE;
+		obpCache->nextSearchTime = level.time + ((nearestEntID >= 0) ? OBP_NPC_NEAREST_SUCCESS_MS : OBP_NPC_NEAREST_FAIL_MS)
+		                         + ((npcNum * 19) & 31);
+	}
 	return nearestEntID;
 }
 
@@ -1502,6 +1697,9 @@ qboolean NPC_FindPlayer( void )
 			continue;
 		}
 
+		/* OBP R80: cheap PVS gate before NPC_TargetVisible's LOS trace. */
+		if ( !trap_InPVS( NPC->r.currentOrigin, player->r.currentOrigin ) )
+			continue;
 		if ( NPC_TargetVisible( player ) )
 		{
 			return qtrue;
@@ -1517,8 +1715,20 @@ NPC_CheckPlayerDistance
 -------------------------
 */
 
+/* OBP R80: proactive closer-player retargeting is useful but does not need a
+ * 64-client scan every NPC think. Damage/explicit enemy assignment remains immediate. */
+static int obp_npcNextPlayerDistanceCheck[MAX_GENTITIES];
+
 static qboolean NPC_CheckPlayerDistance( void )
-{//racc - check for a closer player to the NPC than it's current enemy.
+{
+	int obpNpcNum = NPC ? NPC->s.number : -1;
+	if ( obpNpcNum >= 0 && obpNpcNum < MAX_GENTITIES )
+	{
+		if ( level.time < obp_npcNextPlayerDistanceCheck[obpNpcNum] )
+			return qfalse;
+		obp_npcNextPlayerDistanceCheck[obpNpcNum] = level.time + 180 + ((obpNpcNum * 23) & 63);
+	}
+//racc - check for a closer player to the NPC than it's current enemy.
 	//qtrue = changed to closer player
 	//qfalse = no change.
 
@@ -1563,17 +1773,18 @@ static qboolean NPC_CheckPlayerDistance( void )
 			continue;
 		}
 
-		//Must be within our FOV
-		if ( InFOV( player, NPC, NPCInfo->stats.hfov, NPCInfo->stats.vfov ) == qfalse )
+		/* OBP R92: only a player closer than the current best can replace the
+		 * enemy.  Reject farther clients with cheap squared distance before the
+		 * per-client FOV angle work.  Selection semantics are unchanged. */
+		distance = DistanceSquared( NPC->r.currentOrigin, player->r.currentOrigin );
+		if ( distance >= ClosestDistance )
 			continue;
 
-		distance = DistanceSquared( NPC->r.currentOrigin, player->r.currentOrigin );
+		if ( !G_ValidEnemy(NPC, player) || InFOV( player, NPC, NPCInfo->stats.hfov, NPCInfo->stats.vfov ) == qfalse )
+			continue;
 
-		if( distance < ClosestDistance )
-		{//we're closer than the current closest
-			ClosestDistance = distance;
-			ClosestPlayer = player->s.number;
-		}
+		ClosestDistance = distance;
+		ClosestPlayer = player->s.number;
 	}
 
 	if(ClosestPlayer != -1)
@@ -1943,7 +2154,7 @@ void G_CheckCharmed( gentity_t *self )
 		self->client->leader = NULL;
 		self->NPC->charmedTime = 0;
 		self->corruptionactivator=NULL;	
-		if(self->client->NPC_class == CLASS_SQUADTEAM || self->client->NPC_class == CLASS_SEEKER)
+		if(G_IsSquadTeamClass(self->client->NPC_class) || self->client->NPC_class == CLASS_SEEKER)
 		{
 		self->client->leader=self->originalactivator;
 		}
@@ -1990,10 +2201,10 @@ void G_GetBoltPosition( gentity_t *self, int boltIndex, vec3_t pos, int modelInd
 	mdxaBone_t	boltMatrix;
 	vec3_t		result, angles;
 	
-	if (!self || !self->inuse)
-	{
-		return;
-	}
+	if (pos) VectorClear(pos);
+	if (!self || !self->inuse) return;
+	if (pos) VectorCopy(self->r.currentOrigin,pos);
+	if (boltIndex<0) return;
 
 	if (self->client)
 	{ //clients don't actually even keep r.currentAngles maintained
@@ -2009,10 +2220,10 @@ void G_GetBoltPosition( gentity_t *self, int boltIndex, vec3_t pos, int modelInd
 		return;
 	}
 
-	trap_G2API_GetBoltMatrix( self->ghoul2, modelIndex, 
+	if (!trap_G2API_GetBoltMatrix( self->ghoul2, modelIndex,
 				boltIndex,
 				&boltMatrix, angles, self->r.currentOrigin, level.time,
-				NULL, self->modelScale );
+				NULL, self->modelScale )) return;
 	if ( pos )
 	{
 		BG_GiveMeVectorFromMatrix( &boltMatrix, ORIGIN, result );
@@ -2044,10 +2255,15 @@ int NPC_GetEntsNearBolt( int *radiusEnts, float radius, int boltIndex, vec3_t bo
 	vec3_t		mins, maxs;
 	int			i;
 
-	//get my handRBolt's position
-	vec3_t	org;
-
-	G_GetBoltPosition( NPC, boltIndex, org, 0 );
+	// A missing bolt must not turn uninitialized stack data into a hit query.
+	vec3_t org,angles;
+	mdxaBone_t mat;
+	VectorClear(boltOrg);
+	if (NPC) VectorCopy(NPC->r.currentOrigin,boltOrg);
+	if (!NPC || !NPC->client || !NPC->ghoul2 || boltIndex<0) return 0;
+	VectorSet(angles,0,NPC->client->ps.viewangles[YAW],0);
+	if (!trap_G2API_GetBoltMatrix(NPC->ghoul2,0,boltIndex,&mat,angles,NPC->r.currentOrigin,level.time,NULL,NPC->modelScale)) return 0;
+	BG_GiveMeVectorFromMatrix(&mat,ORIGIN,org);
 
 	VectorCopy( org, boltOrg );
 
@@ -2059,7 +2275,7 @@ int NPC_GetEntsNearBolt( int *radiusEnts, float radius, int boltIndex, vec3_t bo
 	}
 
 	//Get the number of entities in a given space
-	return (trap_EntitiesInBox( mins, maxs, radiusEnts, 128 ));
+	return (trap_EntitiesInBox( mins, maxs, radiusEnts, OBP_MAX_SPATIAL_QUERY_ENTITIES ));
 }
 
 
@@ -2089,6 +2305,10 @@ qboolean InPlayersPVS(vec3_t point)
 }
 //[/CoOp]
 
-
-
-
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_utils
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_utils
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

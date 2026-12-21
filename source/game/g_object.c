@@ -74,6 +74,8 @@ void G_RunObject( gentity_t *ent )
 	vec3_t		origin, oldOrg;
 	trace_t		tr;
 	gentity_t	*traceEnt = NULL;
+	const int	generation = ent->s.userInt2;
+	void ( *const objectThink )( gentity_t * ) = ent->think;
 
 	//FIXME: floaters need to stop floating up after a while, even if gravity stays negative?
 	if ( ent->s.pos.trType == TR_STATIONARY )//g_gravity.value <= 0 && 
@@ -131,6 +133,12 @@ void G_RunObject( gentity_t *ent )
 	}
 
 	G_MoverTouchPushTriggers( ent, oldOrg );
+	/* Trigger callbacks can retire/reuse this slot or hand it to another
+	 * controller. The previous movement trace no longer belongs to it. */
+	if ( !ent->inuse || ent->s.userInt2 != generation || ent->think != objectThink )
+	{
+		return;
+	}
 	/*
 	if ( !(ent->s.eFlags & EF_TELEPORT_BIT) && !(ent->svFlags & SVF_NO_TELEPORT) )
 	{
@@ -198,8 +206,9 @@ void G_RunObject( gentity_t *ent )
 		}
 	}
 
-	if ( !ent || (ent->takedamage&&ent->health <= 0) )
-	{//been destroyed by impact
+	if ( !ent->inuse || ent->s.userInt2 != generation || ent->think != objectThink ||
+		(ent->takedamage && ent->health <= 0) )
+	{//destroyed, replaced, or handed to an explosion/controller by impact
 		//chunks?
 //		G_Sound( ent, G_SoundIndex( "sound/movers/objects/objectBreak.wav" ) );
 		return;
@@ -251,8 +260,12 @@ void G_RunObject( gentity_t *ent )
 		VectorCopy( ent->r.currentAngles, ent->s.apos.trBase );
 	}
 
-	//call touch func
-	ent->touch( ent, &g_entities[tr.entityNum], &tr );
+	/* Contact is optional for general physics objects. Deployable controllers
+	 * restore their own moving contact handler before entering this function. */
+	if ( ent->touch )
+	{
+		ent->touch( ent, &g_entities[tr.entityNum], &tr );
+	}
 }
 
 
@@ -300,3 +313,11 @@ void G_StartObjectMoving( gentity_t *object, vec3_t dir, float speed, trType_t t
 	{//You're responsible for calling RunObject
 	}
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_object
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_object
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

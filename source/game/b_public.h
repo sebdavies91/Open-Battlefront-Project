@@ -64,6 +64,7 @@
 //[CoOp]
 #define SCF_IGNORE_ENEMIES	0x02000000	//will ignore all enemies.
 #define SCF_NAV_CAN_JUMP	0x04000000	//Can attempt to jump when blocked
+#define SCF_FIRE_WEAPON_NO_ANIM 0x40000000 // Authored cinematic fire without a shooting animation
 
 #define	SCF_SAFE_REMOVE		0x80000000	//Remove NPC when it's safe (when player isn't looking)
 //[/CoOp]
@@ -246,6 +247,9 @@ typedef struct
 	int			jumpBackupTime;				// If Active, Then The Guy Should Backup Before Jumping
 	int			jumpNextCheckTime;			// The Minimal Next Time To Check For A Jump
 	
+	// Walker muzzles belong to this model instance, independently of humanoid renderInfo tags.
+	void        *atstBoltModel;
+	int         atstMuzzles[4];
 	short		genericBolt1;		// For bolts special to an entity
 	short		genericBolt2;
 	//[/CoOp]

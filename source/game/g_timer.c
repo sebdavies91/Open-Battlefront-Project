@@ -298,3 +298,39 @@ qboolean TIMER_Start( gentity_t *self, const char *identifier, int duration )
 	}
 	return qfalse;
 }
+
+// Campaign timers use names and absolute game time, never linked-list pointers.
+#include "g_savegame.h"
+void G_SaveTimers(qboolean reading)
+{
+    int entNum, count, i, when;
+    gtimer_t *timer;
+    if (reading) TIMER_Clear();
+    for (entNum=0; entNum<MAX_GENTITIES; ++entNum) {
+        count=0;
+        if (!reading) for(timer=g_timers[entNum];timer;timer=timer->next) ++count;
+        G_SaveBlock(reading,OBP_SAVE_TAG('T','C','N','T'),&count,sizeof(count));
+        if(count<0 || count>MAX_GTIMERS) { trap_Error("Invalid campaign timer count"); return; }
+        timer=g_timers[entNum];
+        for(i=0;i<count;++i) {
+            char *name=reading ? NULL : (char *)timer->name;
+            when=reading ? 0 : timer->time;
+            G_SaveString(reading,&name);
+            G_SaveBlock(reading,OBP_SAVE_TAG('T','T','I','M'),&when,sizeof(when));
+            if(!name || !*name || strlen(name)>=1024) { trap_Error("Invalid campaign timer name"); return; }
+            if(reading) {
+                gtimer_t *entry=TIMER_GetNew(entNum,name);
+                if(!entry) { trap_Error("Too many campaign timers"); return; }
+                entry->name=name; entry->time=when;
+            } else timer=timer->next;
+        }
+    }
+}
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_timer
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_timer
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

@@ -149,33 +149,59 @@ void UI_DrawForceStars(rectDef_t *rect, float scale, vec4_t color, int textStyle
 void UI_UpdateClientForcePowers(const char *teamArg)
 {
 	//[ExpSys]
-	char newForceString[MAX_INFO_STRING];
+	char newForceString[MAX_FORCE_PROFILE_STRING];
+	char saber1[MAX_QPATH];
+	char saber2[MAX_QPATH];
 	int i;
 	//Q_strcat
 	strncpy(newForceString,va("%i-%i-",uiForceRank, uiForceSide),sizeof(newForceString));
 
-	for(i =0;i<NUM_TOTAL_SKILLS;i++)
+	for(i = 0; i < NUM_TOTAL_SKILLS; i++)
 	{
-		Q_strcat(newForceString,sizeof(newForceString),va("%i",uiRank[i].uiForcePowersRank));
+		int rank = uiRank[i].uiForcePowersRank;
+
+		if (rank < FORCE_LEVEL_0)
+		{
+			rank = FORCE_LEVEL_0;
+		}
+		else if (rank > FORCE_LEVEL_3)
+		{
+			rank = FORCE_LEVEL_3;
+		}
+
+		Q_strcat(newForceString, sizeof(newForceString), va("%i", rank));
 	}
+
+	/* R96: mirror vanilla JKA's authoritative local profile write.  The OBP
+	 * extended-skill version had dropped this Cvar_Set and only sent forcechanged
+	 * to an already-running server.  Selections made before starting a map were
+	 * therefore not archived/userinfo and the new map could receive the engine
+	 * fallback profile instead. */
+	trap_Cvar_Set("forcepowers", newForceString);
+
+	/* R97: copy the hilt cvars into stable local buffers and send them in the
+	 * same forcechanged command. CVAR_USERINFO propagation can arrive one packet
+	 * after the team command; carrying them explicitly guarantees ClientSpawn
+	 * sees the selected hilts on spawn 1. */
+	Q_strncpyz(saber1, UI_Cvar_VariableString("ui_saber"), sizeof(saber1));
+	Q_strncpyz(saber2, UI_Cvar_VariableString("ui_saber2"), sizeof(saber2));
+	trap_Cvar_Set("saber1", saber1);
+	trap_Cvar_Set("saber2", saber2);
 
 	if (gTouchedForce)
 	{
 		if (teamArg && teamArg[0])
 		{
-			//[ExpSys]
-			trap_Cmd_ExecuteText( EXEC_APPEND, va("forcechanged \"%s\" %s\n", teamArg, newForceString ) );
-			//trap_Cmd_ExecuteText( EXEC_APPEND, va("forcechanged \"%s\"\n", teamArg) );
-			//[/ExpSys]
+			trap_Cmd_ExecuteText(EXEC_APPEND,
+				va("forcechanged \"%s\" %s \"%s\" \"%s\"\n",
+					teamArg, newForceString, saber1, saber2));
 		}
 		else
 		{
-			//[ExpSys]
-			trap_Cmd_ExecuteText( EXEC_APPEND, va("forcechanged x %s\n", newForceString) );
-			//trap_Cmd_ExecuteText( EXEC_APPEND, "forcechanged\n" );
-			//[/ExpSys]
+			trap_Cmd_ExecuteText(EXEC_APPEND,
+				va("forcechanged x %s \"%s\" \"%s\"\n",
+					newForceString, saber1, saber2));
 		}
-
 	}
 
 	gTouchedForce = qfalse;
@@ -247,7 +273,7 @@ int UI_TranslateFCFIndex(int index)
 void UI_SaveForceTemplate()
 {
 	char *selectedName = UI_Cvar_VariableString("ui_SaveFCF");
-	char fcfString[1024];
+	char fcfString[MAX_FORCE_PROFILE_STRING];
 	char forceStringValue[4];
 	fileHandle_t f;
 	int strPlace = 0;
@@ -321,7 +347,27 @@ void UI_SaveForceTemplate()
 	}
 }
 
-uiRank_t prevRank[42];
+/* The main skill unlocks one of the two character selector rows. */
+static void UI_UpdateSpecialCharacterVisibility(void)
+{
+    menuDef_t *menu = Menus_FindByName("ingame_player3");
+    const qboolean unlocked =
+        (uiRank[NUM_FORCE_POWERS+SK_SPECIALCHARACTER].uiForcePowersRank >= FORCE_LEVEL_1);
+
+    if (menu)
+    {
+        Menu_ShowItemByName(menu, "specialCharacterSkills", unlocked);
+        Menu_ShowItemByName(menu, "specialChooseHint", unlocked);
+        Menu_ShowItemByName(menu, "specialUnlockHint", !unlocked);
+        if (!unlocked)
+        {
+            Menu_ShowItemByName(menu, "obp_word_specialcharactera", qfalse);
+            Menu_ShowItemByName(menu, "obp_word_specialcharacterb", qfalse);
+        }
+    }
+}
+
+uiRank_t prevRank[NUM_TOTAL_SKILLS];
 // 
 extern qboolean UI_TrueJediEnabled( void );
 void UpdateForceUsed()
@@ -337,6 +383,23 @@ void UpdateForceUsed()
 	uiForceAvailable = uiMaxRank;
 	//uiForceAvailable = forceMasteryPoints[uiForceRank];
 	//[/ExpSys]
+
+	/*
+	 * R95 profile-state safety: every serialized Force/skill rank is a single
+	 * 0..3 digit.  Never let stale UI state index bgForcePowerCost outside that
+	 * range while a rank-update/profile round trip is in progress.
+	 */
+	for (i = 0; i < NUM_TOTAL_SKILLS; i++)
+	{
+		if (uiRank[i].uiForcePowersRank < FORCE_LEVEL_0)
+		{
+			uiRank[i].uiForcePowersRank = FORCE_LEVEL_0;
+		}
+		else if (uiRank[i].uiForcePowersRank > FORCE_LEVEL_3)
+		{
+			uiRank[i].uiForcePowersRank = FORCE_LEVEL_3;
+		}
+	}
 
 	//[ExpSys]
 	/* don't automatically give Force jump
@@ -417,10 +480,11 @@ void UpdateForceUsed()
 	char info[MAX_INFO_VALUE];
 	int wDisable = 0;
 	int	gametype = 0;
-	
-	gametype = atoi(Info_ValueForKey(info, "g_gametype"));	
-	
+
+	/* Serverinfo must be populated before Info_ValueForKey reads it. */
+	info[0] = '\0';
 	trap_GetConfigString( CS_SERVERINFO, info, sizeof(info) );
+	gametype = atoi(Info_ValueForKey(info, "g_gametype"));
 
 	if (gametype == GT_DUEL || gametype == GT_POWERDUEL)
 	{
@@ -1452,6 +1516,19 @@ void UpdateForceUsed()
 
 	if(uiRank[NUM_FORCE_POWERS+SK_JETPACK].uiForcePowersRank < 1)
 	{
+		// The base Jetpack skill controls all six variant rows.
+		// Clear the highlighted text before hiding the hovered row: hiding
+		// the ownerdraw can suppress mouseexit and leave stale glow visible.
+		menu = Menus_FindByName("ingame_playergadgets2");
+		if (menu)
+		{
+			Menu_ShowItemByName(menu, "obp_word_8", qfalse);
+			Menu_ShowItemByName(menu, "obp_word_10", qfalse);
+			Menu_ShowItemByName(menu, "obp_word_12", qfalse);
+			Menu_ShowItemByName(menu, "obp_word_48", qfalse);
+			Menu_ShowItemByName(menu, "obp_word_50", qfalse);
+			Menu_ShowItemByName(menu, "obp_word_52", qfalse);
+		}
 		uiRank[NUM_FORCE_POWERS+SK_JETPACKA].uiForcePowersRank = 0;
 		menu = Menus_FindByName("ingame_playergadgets2");
 		if(menu)
@@ -1493,51 +1570,75 @@ void UpdateForceUsed()
 		Menu_ShowItemByName(menu, "setsk_jetpackc", qtrue);
 	}	
 	
-	
-	
-	if(uiRank[NUM_FORCE_POWERS+SK_SQUADTEAM].uiForcePowersRank < 1)
+	if(uiRank[NUM_FORCE_POWERS+SK_JETPACK].uiForcePowersRank < 1)
 	{
-		uiRank[NUM_FORCE_POWERS+SK_SQUADTEAMA].uiForcePowersRank = 0;
+		uiRank[NUM_FORCE_POWERS+SK_JETPACKD].uiForcePowersRank = 0;
 		menu = Menus_FindByName("ingame_playergadgets2");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_squadteama", qfalse);
+		if(menu) Menu_ShowItemByName(menu, "setsk_jetpackd", qfalse);
 	}
 	else
 	{
 		menu = Menus_FindByName("ingame_playergadgets2");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_squadteama", qtrue);
+		if(menu) Menu_ShowItemByName(menu, "setsk_jetpackd", qtrue);
 	}
-	
-	if(uiRank[NUM_FORCE_POWERS+SK_SQUADTEAM].uiForcePowersRank < 1)
+	if(uiRank[NUM_FORCE_POWERS+SK_JETPACK].uiForcePowersRank < 1)
 	{
-		uiRank[NUM_FORCE_POWERS+SK_SQUADTEAMB].uiForcePowersRank = 0;
+		uiRank[NUM_FORCE_POWERS+SK_JETPACKE].uiForcePowersRank = 0;
 		menu = Menus_FindByName("ingame_playergadgets2");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_squadteamb", qfalse);
+		if(menu) Menu_ShowItemByName(menu, "setsk_jetpacke", qfalse);
 	}
 	else
 	{
 		menu = Menus_FindByName("ingame_playergadgets2");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_squadteamb", qtrue);
-	}	
-	
-	
-	if(uiRank[NUM_FORCE_POWERS+SK_SQUADTEAM].uiForcePowersRank < 1)
+		if(menu) Menu_ShowItemByName(menu, "setsk_jetpacke", qtrue);
+	}
+	if(uiRank[NUM_FORCE_POWERS+SK_JETPACK].uiForcePowersRank < 1)
 	{
-		uiRank[NUM_FORCE_POWERS+SK_SQUADTEAMC].uiForcePowersRank = 0;
+		uiRank[NUM_FORCE_POWERS+SK_JETPACKF].uiForcePowersRank = 0;
 		menu = Menus_FindByName("ingame_playergadgets2");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_squadteamc", qfalse);
+		if(menu) Menu_ShowItemByName(menu, "setsk_jetpackf", qfalse);
 	}
 	else
 	{
 		menu = Menus_FindByName("ingame_playergadgets2");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_squadteamc", qtrue);
-	}	
+		if(menu) Menu_ShowItemByName(menu, "setsk_jetpackf", qtrue);
+	}
+
 	
+	
+	{
+		static const int squadFactionSkills[] =
+		{
+			SK_SQUADTEAMA, SK_SQUADTEAMB, SK_SQUADTEAMC,
+			SK_SQUADTEAMD, SK_SQUADTEAME, SK_SQUADTEAMF,
+			SK_SQUADTEAMG, SK_SQUADTEAMH, SK_SQUADTEAMI,
+			SK_SQUADTEAMJ, SK_SQUADTEAMK, SK_SQUADTEAML
+		};
+		static const char *squadFactionItems[] =
+		{
+			"setsk_squadteama", "setsk_squadteamb", "setsk_squadteamc",
+			"setsk_squadteamd", "setsk_squadteame", "setsk_squadteamf",
+			"setsk_squadteamg", "setsk_squadteamh", "setsk_squadteami",
+			"setsk_squadteamj", "setsk_squadteamk", "setsk_squadteaml"
+		};
+		const qboolean showSquadFactions =
+			(uiRank[NUM_FORCE_POWERS+SK_SQUADTEAM].uiForcePowersRank >= FORCE_LEVEL_1);
+		int squadIndex;
+
+		menu = Menus_FindByName("ingame_playergadgets2");
+		for (squadIndex = 0; squadIndex < 12; squadIndex++)
+		{
+			if (!showSquadFactions)
+			{
+				uiRank[NUM_FORCE_POWERS+squadFactionSkills[squadIndex]].uiForcePowersRank = FORCE_LEVEL_0;
+			}
+			if (menu)
+			{
+				Menu_ShowItemByName(menu, squadFactionItems[squadIndex], showSquadFactions);
+			}
+		}
+	}
+
 	
 	
 	
@@ -1561,216 +1662,59 @@ void UpdateForceUsed()
 	
 	
 	
-	if(uiRank[NUM_FORCE_POWERS+SK_VEHICLEMOUNT].uiForcePowersRank < 1)
+    /* A and B choose a single controlled character, independent of upgrade rank. */
+    if (uiRank[NUM_FORCE_POWERS+SK_SPECIALCHARACTER].uiForcePowersRank < FORCE_LEVEL_1)
+    {
+        uiRank[NUM_FORCE_POWERS+SK_SPECIALCHARACTERA].uiForcePowersRank = FORCE_LEVEL_0;
+        uiRank[NUM_FORCE_POWERS+SK_SPECIALCHARACTERB].uiForcePowersRank = FORCE_LEVEL_0;
+    }
+    else if (uiRank[NUM_FORCE_POWERS+SK_SPECIALCHARACTERA].uiForcePowersRank > FORCE_LEVEL_0 &&
+             uiRank[NUM_FORCE_POWERS+SK_SPECIALCHARACTERB].uiForcePowersRank > FORCE_LEVEL_0)
+    {
+        /* Normalize edited profiles deterministically; UI clicks explicitly switch rows. */
+        uiRank[NUM_FORCE_POWERS+SK_SPECIALCHARACTERB].uiForcePowersRank = FORCE_LEVEL_0;
+    }
+
+	/*
+	 * Faction vehicle skills retain the original Vehicle Mount prerequisite.
+	 * A/B are the recycled legacy rows; C-F are appended faction rows.
+	 */
+	if (uiRank[NUM_FORCE_POWERS+SK_VEHICLEMOUNT].uiForcePowersRank < FORCE_LEVEL_1)
 	{
-		uiRank[NUM_FORCE_POWERS+SK_LIGHTVEHICLEA].uiForcePowersRank = 0;
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_lightvehiclea", qfalse);
+		for (i = SK_LIGHTVEHICLEA; i <= SK_TRANSPORTSHIPB; i++)
+		{
+			uiRank[NUM_FORCE_POWERS+i].uiForcePowersRank = FORCE_LEVEL_0;
+		}
+		for (i = SK_LIGHTVEHICLEC; i <= SK_TRANSPORTSHIPF; i++)
+		{
+			uiRank[NUM_FORCE_POWERS+i].uiForcePowersRank = FORCE_LEVEL_0;
+		}
+
+		menu = Menus_FindByName("ingame_playervehicles1");
+		if (menu)
+		{
+			Menu_ShowItemByName(menu, "vehicleSkills", qfalse);
+		}
+		menu = Menus_FindByName("ingame_playervehicles2");
+		if (menu)
+		{
+			Menu_ShowItemByName(menu, "vehicleSkills", qfalse);
+		}
 	}
 	else
 	{
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_lightvehiclea", qtrue);
-	}	
-
-
-	if(uiRank[NUM_FORCE_POWERS+SK_VEHICLEMOUNT].uiForcePowersRank < 1)
-	{
-		uiRank[NUM_FORCE_POWERS+SK_LIGHTVEHICLEB].uiForcePowersRank = 0;
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_lightvehicleb", qfalse);
+		menu = Menus_FindByName("ingame_playervehicles1");
+		if (menu)
+		{
+			Menu_ShowItemByName(menu, "vehicleSkills", qtrue);
+		}
+		menu = Menus_FindByName("ingame_playervehicles2");
+		if (menu)
+		{
+			Menu_ShowItemByName(menu, "vehicleSkills", qtrue);
+		}
 	}
-	else
-	{
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_lightvehicleb", qtrue);
-	}		
-	
-	
-	
-	
-	if(uiRank[NUM_FORCE_POWERS+SK_VEHICLEMOUNT].uiForcePowersRank < 1)
-	{
-		uiRank[NUM_FORCE_POWERS+SK_MEDIUMVEHICLEA].uiForcePowersRank = 0;
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_mediumvehiclea", qfalse);
-	}
-	else
-	{
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_mediumvehiclea", qtrue);
-	}	
 
-
-	if(uiRank[NUM_FORCE_POWERS+SK_VEHICLEMOUNT].uiForcePowersRank < 1)
-	{
-		uiRank[NUM_FORCE_POWERS+SK_MEDIUMVEHICLEB].uiForcePowersRank = 0;
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_mediumvehicleb", qfalse);
-	}
-	else
-	{
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_mediumvehicleb", qtrue);
-	}	
-	
-	
-	
-	
-	
-	if(uiRank[NUM_FORCE_POWERS+SK_VEHICLEMOUNT].uiForcePowersRank < 1)
-	{
-		uiRank[NUM_FORCE_POWERS+SK_HEAVYVEHICLEA].uiForcePowersRank = 0;
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_heavyvehiclea", qfalse);
-	}
-	else
-	{
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_heavyvehiclea", qtrue);
-	}	
-
-
-	if(uiRank[NUM_FORCE_POWERS+SK_VEHICLEMOUNT].uiForcePowersRank < 1)
-	{
-		uiRank[NUM_FORCE_POWERS+SK_HEAVYVEHICLEB].uiForcePowersRank = 0;
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_heavyvehicleb", qfalse);
-	}
-	else
-	{
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_heavyvehicleb", qtrue);
-	}	
-	
-	
-	
-	
-	
-	
-	if(uiRank[NUM_FORCE_POWERS+SK_VEHICLEMOUNT].uiForcePowersRank < 1)
-	{
-		uiRank[NUM_FORCE_POWERS+SK_FIGHTERSHIPA].uiForcePowersRank = 0;
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_fightershipa", qfalse);
-	}
-	else
-	{
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_fightershipa", qtrue);
-	}	
-
-
-	if(uiRank[NUM_FORCE_POWERS+SK_VEHICLEMOUNT].uiForcePowersRank < 1)
-	{
-		uiRank[NUM_FORCE_POWERS+SK_FIGHTERSHIPB].uiForcePowersRank = 0;
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_fightershipb", qfalse);
-	}
-	else
-	{
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_fightershipb", qtrue);
-	}	
-	
-	
-	
-	
-	
-	
-	if(uiRank[NUM_FORCE_POWERS+SK_VEHICLEMOUNT].uiForcePowersRank < 1)
-	{
-		uiRank[NUM_FORCE_POWERS+SK_BOMBERSHIPA].uiForcePowersRank = 0;
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_bombershipa", qfalse);
-	}
-	else
-	{
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_bombershipa", qtrue);
-	}	
-
-
-	if(uiRank[NUM_FORCE_POWERS+SK_VEHICLEMOUNT].uiForcePowersRank < 1)
-	{
-		uiRank[NUM_FORCE_POWERS+SK_BOMBERSHIPB].uiForcePowersRank = 0;
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_bombershipb", qfalse);
-	}
-	else
-	{
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_bombershipb", qtrue);
-	}	
-	
-	
-	
-	
-	
-	if(uiRank[NUM_FORCE_POWERS+SK_VEHICLEMOUNT].uiForcePowersRank < 1)
-	{
-		uiRank[NUM_FORCE_POWERS+SK_TRANSPORTSHIPA].uiForcePowersRank = 0;
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_transportshipa", qfalse);
-	}
-	else
-	{
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_transportshipa", qtrue);
-	}	
-
-
-	if(uiRank[NUM_FORCE_POWERS+SK_VEHICLEMOUNT].uiForcePowersRank < 1)
-	{
-		uiRank[NUM_FORCE_POWERS+SK_TRANSPORTSHIPB].uiForcePowersRank = 0;
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_transportshipb", qfalse);
-	}
-	else
-	{
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_transportshipb", qtrue);
-	}	
-	
-	
-
-
-
-		
-
-
-
-
-
-
-
-
-
-	
 
 	if ( wDisable == WP_MELEESABERS || wDisable == WP_SABERSONLY || wDisable == WP_MELEEONLY  || wDisable == WP_ALLDISABLED)
 	{
@@ -2278,38 +2222,58 @@ void UpdateForceUsed()
 	}
 	else if (iDisable == HI_NOVEHICLES)
 	{
+		int vehicleSkill;
+
 		uiRank[NUM_FORCE_POWERS+SK_VEHICLEMOUNT].uiForcePowersRank = 0;
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_vehiclemount", qfalse);	
+		for (vehicleSkill = SK_LIGHTVEHICLEA; vehicleSkill <= SK_TRANSPORTSHIPB; vehicleSkill++)
+		{
+			uiRank[NUM_FORCE_POWERS+vehicleSkill].uiForcePowersRank = 0;
+		}
+		for (vehicleSkill = SK_LIGHTVEHICLEC; vehicleSkill <= SK_TRANSPORTSHIPF; vehicleSkill++)
+		{
+			uiRank[NUM_FORCE_POWERS+vehicleSkill].uiForcePowersRank = 0;
+		}
 
-
-
-
-		menu = Menus_FindByName("ingame_playervehicles");
+		menu = Menus_FindByName("ingame_playervehicles1");
 		if(menu)
 		{
-		Menu_ShowItemByName(menu, "forceranktitle", qfalse);
-		Menu_ShowItemByName(menu, "forceranktitle2", qfalse);
-		}	
+			Menu_ShowItemByName(menu, "setsk_vehiclemount", qfalse);
+			Menu_ShowItemByName(menu, "vehicleSkills", qfalse);
+		}
+		menu = Menus_FindByName("ingame_playervehicles2");
+		if(menu)
+		{
+			Menu_ShowItemByName(menu, "setsk_vehiclemount", qfalse);
+			Menu_ShowItemByName(menu, "vehicleSkills", qfalse);
+		}
 	}
 	
 	if( iDisable == HI_GRAPPLEHOOKJETPACKS || iDisable == HI_ALLDISABLED)
 	{
+		int vehicleSkill;
+
 		uiRank[NUM_FORCE_POWERS+SK_VEHICLEMOUNT].uiForcePowersRank = 0;
-		menu = Menus_FindByName("ingame_playervehicles");
-		if(menu)
-		Menu_ShowItemByName(menu, "setsk_vehiclemount", qfalse);		
+		for (vehicleSkill = SK_LIGHTVEHICLEA; vehicleSkill <= SK_TRANSPORTSHIPB; vehicleSkill++)
+		{
+			uiRank[NUM_FORCE_POWERS+vehicleSkill].uiForcePowersRank = 0;
+		}
+		for (vehicleSkill = SK_LIGHTVEHICLEC; vehicleSkill <= SK_TRANSPORTSHIPF; vehicleSkill++)
+		{
+			uiRank[NUM_FORCE_POWERS+vehicleSkill].uiForcePowersRank = 0;
+		}
 
-
-
-
-		menu = Menus_FindByName("ingame_playervehicles");
+		menu = Menus_FindByName("ingame_playervehicles1");
 		if(menu)
 		{
-		Menu_ShowItemByName(menu, "forceranktitle", qfalse);
-		Menu_ShowItemByName(menu, "forceranktitle2", qfalse);
-		}			
+			Menu_ShowItemByName(menu, "setsk_vehiclemount", qfalse);
+			Menu_ShowItemByName(menu, "vehicleSkills", qfalse);
+		}
+		menu = Menus_FindByName("ingame_playervehicles2");
+		if(menu)
+		{
+			Menu_ShowItemByName(menu, "setsk_vehiclemount", qfalse);
+			Menu_ShowItemByName(menu, "vehicleSkills", qfalse);
+		}
 	}
 	
 	if(iDisable == HI_ALLDISABLED)
@@ -2456,7 +2420,27 @@ void UpdateForceUsed()
 			}
 		}
 	}
-	for(i=0;i<42;i++)
+    /* A retains its legacy index, before the new upgrade skill. A rank-budget
+     * reduction can therefore remove the parent after charging A. Refund and
+     * clear any orphaned selection after the affordability pass as well. */
+    if (uiRank[NUM_FORCE_POWERS+SK_SPECIALCHARACTER].uiForcePowersRank < FORCE_LEVEL_1)
+    {
+        static const int characterSkills[] = { SK_SPECIALCHARACTERA, SK_SPECIALCHARACTERB };
+        int characterIndex;
+        for (characterIndex = 0; characterIndex < 2; characterIndex++)
+        {
+            const int index = NUM_FORCE_POWERS + characterSkills[characterIndex];
+            for (currank = FORCE_LEVEL_1; currank <= uiRank[index].uiForcePowersRank; currank++)
+            {
+                uiForceUsed -= bgForcePowerCost[index][currank];
+                uiForceAvailable += bgForcePowerCost[index][currank];
+            }
+            uiRank[index].uiForcePowersRank = FORCE_LEVEL_0;
+        }
+    }
+    UI_UpdateSpecialCharacterVisibility();
+
+	for(i=0;i<NUM_TOTAL_SKILLS;i++)
 	{
 		prevRank[i]=uiRank[i];
 	}
@@ -2466,7 +2450,7 @@ void UpdateForceUsed()
 //Puts the current UI stuff into a string, legalizes it, and then reads it back out.
 void UI_ReadLegalForce(void)
 {
-	char fcfString[1024];
+	char fcfString[MAX_FORCE_PROFILE_STRING];
 	char forceStringValue[4];
 	int strPlace = 0;
 	int forcePlace = 0;
@@ -2571,6 +2555,21 @@ void UI_ReadLegalForce(void)
 		return;
 	}
 
+	/*
+	 * A legalized profile is a replacement snapshot, not a delta.  The old R95
+	 * code incremented the ranks already in uiRank[] every time an nfr rank
+	 * update called UI_ReadLegalForce().  Repeated updates could therefore turn
+	 * legal ranks 1..3 into 4, 6, ... and eventually corrupt/fallback the saved
+	 * player profile.  Clear the complete extended skill array and rebuild it
+	 * from the legalized string exactly once.
+	 */
+	for (c = 0; c < NUM_TOTAL_SKILLS; c++)
+	{
+		uiRank[c].uiForcePowersRank = FORCE_LEVEL_0;
+	}
+	uiForceUsed = 0;
+	uiForceAvailable = uiMaxRank;
+
 	//[ExpSys]
 	for (c = 0; fcfString[i] && c < NUM_TOTAL_SKILLS; c++, i++)
 	{
@@ -2646,142 +2645,153 @@ void UI_ReadLegalForce(void)
 
 void UI_UpdateForcePowers()
 {
-	char *forcePowers = UI_Cvar_VariableString("forcepowers");
-	char readBuf[1024];
-	int i = 0, i_f = 0, i_r = 0;
+	const char *forcePowers = UI_Cvar_VariableString("forcepowers");
+	char upgradedProfile[MAX_FORCE_PROFILE_STRING];
+	char readBuf[64];
+	int i = 0;
+	int c = 0;
+	int rankCount = 0;
+	qboolean valid = qtrue;
+
+    /* Upgrade the legacy Mark-1 / Droideka selection before reconstructing a
+     * full-length profile, while the old serialized length is still known. */
+    if (forcePowers && strlen(forcePowers) < sizeof(upgradedProfile))
+    {
+        Q_strncpyz(upgradedProfile, forcePowers, sizeof(upgradedProfile));
+        if (BG_UpgradeSpecialCharacterProfile(upgradedProfile, sizeof(upgradedProfile)))
+        {
+            forcePowers = upgradedProfile;
+            trap_Cvar_Set("forcepowers", upgradedProfile);
+        }
+    }
+
+	/*
+	 * R96: forcepowers is the authoritative archived player profile.  Reload the
+	 * complete OBP profile (Force powers + extended skills) whenever the UI VM is
+	 * initialized.  The old code stopped at NUM_FORCE_POWERS, so every map/UI
+	 * reload left the extended skill rows at their fresh zero-initialized values.
+	 * A later nfr legalize pass could then turn those zeros into the saved profile.
+	 */
+	for (c = 0; c < NUM_TOTAL_SKILLS; c++)
+	{
+		uiRank[c].uiForcePowersRank = FORCE_LEVEL_0;
+	}
 
 	uiForceSide = 0;
 
-	if (forcePowers && forcePowers[0])
+	if (!forcePowers || !forcePowers[0])
 	{
-		while (forcePowers[i])
+		valid = qfalse;
+	}
+	else
+	{
+		/* rank */
+		c = 0;
+		while (forcePowers[i] && forcePowers[i] != '-' && c < (int)sizeof(readBuf) - 1)
 		{
-			i_r = 0;
-
-			while (forcePowers[i] && forcePowers[i] != '-' && i_r < 255)
+			if (forcePowers[i] < '0' || forcePowers[i] > '9')
 			{
-				readBuf[i_r] = forcePowers[i];
-				i_r++;
-				i++;
+				valid = qfalse;
+				break;
 			}
-			readBuf[i_r] = '\0';
-			if (i_r >= 255 || !forcePowers[i] || forcePowers[i] != '-')
-			{
-				uiForceSide = 0;
-				goto validitycheck;
-			}
+			readBuf[c++] = forcePowers[i++];
+		}
+		readBuf[c] = '\0';
+		if (!valid || !forcePowers[i] || forcePowers[i] != '-' || c == 0)
+		{
+			valid = qfalse;
+		}
+		else
+		{
 			uiForceRank = atoi(readBuf);
-			i_r = 0;
-
 			if (uiForceRank > uiMaxRank)
 			{
 				uiForceRank = uiMaxRank;
 			}
-
-			i++;
-
-			while (forcePowers[i] && forcePowers[i] != '-' && i_r < 255)
-			{
-				readBuf[i_r] = forcePowers[i];
-				i_r++;
-				i++;
-			}
-			readBuf[i_r] = '\0';
-			if (i_r >= 255 || !forcePowers[i] || forcePowers[i] != '-')
-			{
-				uiForceSide = 0;
-				goto validitycheck;
-			}
-			uiForceSide = atoi(readBuf);
-			i_r = 0;
-
-			i++;
-
-			i_f = FP_HEAL;
-
-			while (forcePowers[i] && i_f < NUM_FORCE_POWERS)
-			{
-				readBuf[0] = forcePowers[i];
-				readBuf[1] = '\0';
-				uiRank[i_f].uiForcePowersRank = atoi(readBuf);
-
-				//[ExpSys]
-				// don't automatically give Force jump
-				/*
-				if (i_f == FP_LEVITATION &&
-					uiRank[i_f].uiForcePowersRank < 1)
-				{
-					uiRank[i_f].uiForcePowersRank = 1;
-				}
-				*/
-				//[/ExpSys]
-
-				if (i_f == FP_SABER_OFFENSE &&
-					uiRank[i_f].uiForcePowersRank < 1 &&
-					ui_freeSaber.integer)
-				{
-					uiRank[i_f].uiForcePowersRank = 1;
-				}
-
-				if (i_f == FP_SABER_DEFENSE &&
-					uiRank[i_f].uiForcePowersRank < 1 &&
-					ui_freeSaber.integer)
-				{
-					uiRank[i_f].uiForcePowersRank = 1;
-				}
-
-				i_f++;
-				i++;
-			}
-
-			if (i_f < NUM_FORCE_POWERS)
-			{ //info for all the powers wasn't there..
-				uiForceSide = 0;
-				goto validitycheck;
-			}
 			i++;
 		}
-	}
 
-validitycheck:
-
-	if (!uiForceSide)
-	{
-		uiForceSide = 1;
-		uiForceRank = 1;
-		i = 0;
-		while (i < NUM_FORCE_POWERS)
+		/* side */
+		if (valid)
 		{
-			//[ExpSys]
-			/* don't automatically give levitation anymore.
-			if (i == FP_LEVITATION)
+			c = 0;
+			while (forcePowers[i] && forcePowers[i] != '-' && c < (int)sizeof(readBuf) - 1)
 			{
-				uiRank[i].uiForcePowersRank = 1;
+				if (forcePowers[i] < '0' || forcePowers[i] > '9')
+				{
+					valid = qfalse;
+					break;
+				}
+				readBuf[c++] = forcePowers[i++];
 			}
-			else if (i == FP_SABER_OFFENSE && ui_freeSaber.integer)
-			*/
-			if (i == FP_SABER_OFFENSE && ui_freeSaber.integer)
-			//[/ExpSys]
+			readBuf[c] = '\0';
+			if (!valid || !forcePowers[i] || forcePowers[i] != '-' || c == 0)
 			{
-				uiRank[i].uiForcePowersRank = 1;
-			}
-			else if (i == FP_SABER_DEFENSE && ui_freeSaber.integer)
-			{
-				uiRank[i].uiForcePowersRank = 1;
+				valid = qfalse;
 			}
 			else
 			{
-				uiRank[i].uiForcePowersRank = 0;
+				uiForceSide = atoi(readBuf);
+				if (uiForceSide != FORCE_LIGHTSIDE && uiForceSide != FORCE_DARKSIDE)
+				{
+					valid = qfalse;
+				}
+				i++;
 			}
-
-			i++;
 		}
 
-		UI_UpdateClientForcePowers(NULL);
+		/* one 0..3 digit per Force power / extended skill.  Legacy profiles with
+		 * only the original Force-power portion remain valid; missing OBP skills
+		 * are intentionally zero. */
+		if (valid)
+		{
+			while (forcePowers[i] && forcePowers[i] != '\n' && forcePowers[i] != '\r')
+			{
+				if (forcePowers[i] < '0' || forcePowers[i] > '3' || rankCount >= NUM_TOTAL_SKILLS)
+				{
+					valid = qfalse;
+					break;
+				}
+				uiRank[rankCount].uiForcePowersRank = forcePowers[i] - '0';
+				rankCount++;
+				i++;
+			}
+
+			if (rankCount < NUM_FORCE_POWERS)
+			{
+				valid = qfalse;
+			}
+		}
+	}
+
+	if (!valid)
+	{
+		/* Never synthesize the old Jedi Academy Jump/Speed/See preset here.
+		 * A bad/missing profile becomes the neutral OBP profile and is not sent
+		 * back unless the player actually edits/applies it. */
+		uiForceSide = FORCE_LIGHTSIDE;
+		uiForceRank = (uiMaxRank > 0) ? uiMaxRank : 1;
+		for (c = 0; c < NUM_TOTAL_SKILLS; c++)
+		{
+			uiRank[c].uiForcePowersRank = FORCE_LEVEL_0;
+		}
+	}
+
+	if (ui_freeSaber.integer)
+	{
+		if (uiRank[FP_SABER_OFFENSE].uiForcePowersRank < FORCE_LEVEL_1)
+		{
+			uiRank[FP_SABER_OFFENSE].uiForcePowersRank = FORCE_LEVEL_1;
+		}
+		if (uiRank[FP_SABER_DEFENSE].uiForcePowersRank < FORCE_LEVEL_1)
+		{
+			uiRank[FP_SABER_DEFENSE].uiForcePowersRank = FORCE_LEVEL_1;
+		}
 	}
 
 	UpdateForceUsed();
 }
+
 extern int	uiSkinColor;
 extern int	uiHoldSkinColor;
 
@@ -3001,6 +3011,114 @@ qboolean UI_ForceMaxRank_HandleKey(int flags, float *special, int key, int num, 
 	return qfalse;
 }
 
+static qboolean UI_IsFactionVehicleSkillIndex(int forcepower)
+{
+	int skill;
+
+	if (forcepower < NUM_FORCE_POWERS)
+	{
+		return qfalse;
+	}
+
+	skill = forcepower - NUM_FORCE_POWERS;
+	if ((skill >= SK_LIGHTVEHICLEA && skill <= SK_TRANSPORTSHIPB)
+		|| (skill >= SK_LIGHTVEHICLEC && skill <= SK_TRANSPORTSHIPF))
+	{
+		return qtrue;
+	}
+
+	return qfalse;
+}
+
+static void UI_ClearOtherFactionVehicleSkills(int keepForcepower)
+{
+	int skill;
+	int index;
+
+	for (skill = SK_LIGHTVEHICLEA; skill <= SK_TRANSPORTSHIPB; skill++)
+	{
+		index = NUM_FORCE_POWERS + skill;
+		if (index != keepForcepower)
+		{
+			uiRank[index].uiForcePowersRank = FORCE_LEVEL_0;
+		}
+	}
+
+	for (skill = SK_LIGHTVEHICLEC; skill <= SK_TRANSPORTSHIPF; skill++)
+	{
+		index = NUM_FORCE_POWERS + skill;
+		if (index != keepForcepower)
+		{
+			uiRank[index].uiForcePowersRank = FORCE_LEVEL_0;
+		}
+	}
+}
+
+static qboolean UI_IsSquadTeamFactionSkillIndex(int forcepower)
+{
+	int skill;
+
+	if (forcepower < NUM_FORCE_POWERS)
+	{
+		return qfalse;
+	}
+
+	skill = forcepower - NUM_FORCE_POWERS;
+	if ((skill >= SK_SQUADTEAMA && skill <= SK_SQUADTEAMC)
+		|| (skill >= SK_SQUADTEAMD && skill <= SK_SQUADTEAML))
+	{
+		return qtrue;
+	}
+
+	return qfalse;
+}
+
+static void UI_ClearOtherSquadTeamFactionSkills(int keepForcepower)
+{
+	static const int squadFactionSkills[] =
+	{
+		SK_SQUADTEAMA, SK_SQUADTEAMB, SK_SQUADTEAMC,
+		SK_SQUADTEAMD, SK_SQUADTEAME, SK_SQUADTEAMF,
+		SK_SQUADTEAMG, SK_SQUADTEAMH, SK_SQUADTEAMI,
+		SK_SQUADTEAMJ, SK_SQUADTEAMK, SK_SQUADTEAML
+	};
+	int i;
+
+	for (i = 0; i < 12; i++)
+	{
+		const int index = NUM_FORCE_POWERS + squadFactionSkills[i];
+		if (index != keepForcepower)
+		{
+			uiRank[index].uiForcePowersRank = FORCE_LEVEL_0;
+		}
+	}
+}
+
+
+// Jetpack variants are mutually exclusive: selecting any A-F level chooses
+// exactly one model/rocketboot slot.  Base SK_JETPACK is the separate ability.
+static qboolean UI_IsJetpackVariantSkillIndex(int forcepower)
+{
+    const int skill = forcepower - NUM_FORCE_POWERS;
+    return forcepower >= NUM_FORCE_POWERS &&
+        ((skill >= SK_JETPACKA && skill <= SK_JETPACKC) ||
+         (skill >= SK_JETPACKD && skill <= SK_JETPACKF));
+}
+
+static void UI_ClearOtherJetpackVariantSkills(int keepForcepower)
+{
+    static const int skills[] = {
+        SK_JETPACKA, SK_JETPACKB, SK_JETPACKC,
+        SK_JETPACKD, SK_JETPACKE, SK_JETPACKF
+    };
+    int i;
+    for (i = 0; i < (int)(sizeof(skills) / sizeof(skills[0])); i++)
+    {
+        const int index = NUM_FORCE_POWERS + skills[i];
+        if (index != keepForcepower)
+            uiRank[index].uiForcePowersRank = FORCE_LEVEL_0;
+    }
+}
 
 // This function will either raise or lower a power by one rank.
 qboolean UI_ForcePowerRank_HandleKey(int flags, float *special, int key, int num, int min, int max, int type) 
@@ -3012,16 +3130,11 @@ qboolean UI_ForcePowerRank_HandleKey(int flags, float *special, int key, int num
 		int forcepower, rank;
 
 		//[ExpSys]
-		if(type < UI_FORCE_RANK_JETPACK)
+		forcepower = UI_ForceRankIndexForOwnerDraw(type);
+		if (forcepower < 0 || forcepower >= NUM_TOTAL_SKILLS)
 		{
-			forcepower = (type - UI_FORCE_RANK)-1;
+			return qfalse;
 		}
-		else
-		{//use a different index shift for the addition skills
-			forcepower = (type - UI_FORCE_RANK_JETPACK)+(UI_FORCE_RANK_SABERTHROW-UI_FORCE_RANK);
-		}
-		//this will give us the index as long as UI_FORCE_RANK is always one below the first force rank index
-		//forcepower = (type-UI_FORCE_RANK)-1;
 
 		//we now have a really maximum because some skills have less than 3 levels to them.
 		max = NumberOfSkillRanks(forcepower);
@@ -3032,6 +3145,13 @@ qboolean UI_ForcePowerRank_HandleKey(int flags, float *special, int key, int num
 		{
 			return qtrue;
 		}
+
+        if ((forcepower == NUM_FORCE_POWERS+SK_SPECIALCHARACTERA ||
+             forcepower == NUM_FORCE_POWERS+SK_SPECIALCHARACTERB) &&
+            uiRank[NUM_FORCE_POWERS+SK_SPECIALCHARACTER].uiForcePowersRank < FORCE_LEVEL_1)
+        {
+            return qtrue;
+        }
 
 		//[ExpSys]
 		//Made Force Seeing Level 1 a pre-req to taking real Force powers.
@@ -3116,6 +3236,56 @@ qboolean UI_ForcePowerRank_HandleKey(int flags, float *special, int key, int num
 
 		if (raising)
 		{	// Check if we can accrue the cost of this power.
+            if (forcepower == NUM_FORCE_POWERS+SK_SPECIALCHARACTERA ||
+                forcepower == NUM_FORCE_POWERS+SK_SPECIALCHARACTERB)
+            {
+                const int otherIndex = (forcepower == NUM_FORCE_POWERS+SK_SPECIALCHARACTERA)
+                    ? NUM_FORCE_POWERS+SK_SPECIALCHARACTERB
+                    : NUM_FORCE_POWERS+SK_SPECIALCHARACTERA;
+                int refundedCost = 0;
+                int oldRank;
+
+                for (oldRank = FORCE_LEVEL_1; oldRank <= uiRank[otherIndex].uiForcePowersRank; oldRank++)
+                {
+                    refundedCost += bgForcePowerCost[otherIndex][oldRank];
+                }
+                rank = uiRank[forcepower].uiForcePowersRank + 1;
+                if (bgForcePowerCost[forcepower][rank] > uiForceAvailable + refundedCost)
+                {
+                    return qtrue;
+                }
+                uiRank[otherIndex].uiForcePowersRank = FORCE_LEVEL_0;
+                UpdateForceUsed();
+            }
+            // Release the previous jetpack model choice before buying a new
+            // one, just as the faction vehicle selector does.
+            if (UI_IsJetpackVariantSkillIndex(forcepower))
+            {
+                UI_ClearOtherJetpackVariantSkills(forcepower);
+                UpdateForceUsed();
+            }
+
+			/*
+			 * A player can only have one faction vehicle selection active at a
+			 * time.  The vehicle use code intentionally follows the original
+			 * direct skillLevel[] style and therefore checks the vehicle skills in
+			 * a fixed order.  Leaving an older vehicle row selected would make it
+			 * win that lookup (for example T4-B could mask a newly selected OG-9).
+			 * Clear only the other vehicle rows before applying the new rank.
+			 */
+			if (UI_IsFactionVehicleSkillIndex(forcepower))
+			{
+				UI_ClearOtherFactionVehicleSkills(forcepower);
+				UpdateForceUsed();
+			}
+
+			/* One faction selector at a time; SK_SQUADTEAM itself remains the NPC-count skill. */
+			if (UI_IsSquadTeamFactionSkillIndex(forcepower))
+			{
+				UI_ClearOtherSquadTeamFactionSkills(forcepower);
+				UpdateForceUsed();
+			}
+
 			rank = uiRank[forcepower].uiForcePowersRank+1;
 			if (bgForcePowerCost[forcepower][rank] > uiForceAvailable)
 			{	// We can't afford this power.  Abandon ship.
@@ -3169,6 +3339,57 @@ int gCustPowersRank[NUM_FORCE_POWERS] = {
 	0,//FP_SABER_DEFENSE,
 	0//FP_SABERTHROW,
 };
+
+/* Checkpoint saves restore the authoritative forcepowers and saber userinfo
+ * before publishing the profile menu. Rebuild the editor from those values,
+ * never from DEFAULT_FORCEPOWERS. Do not send a Join or change userinfo. */
+void UI_ReloadCheckpointLoadout(void)
+{
+	int i;
+	gTouchedForce = qfalse;
+	uiJediNonJedi = -1;
+	uiInfo.forceConfigSelected = 0;
+	ui_freeSaber.integer = UI_HasSetSaberOnly();
+	trap_Cvar_Set("ui_freeSaber", ui_freeSaber.integer ? "1" : "0");
+	trap_Cvar_Set("ui_saber", UI_Cvar_VariableString("saber1"));
+	trap_Cvar_Set("ui_saber2", UI_Cvar_VariableString("saber2"));
+	UI_UpdateForcePowers();
+	gTouchedForce = qfalse;
+	gCustRank = uiForceRank;
+	gCustSide = uiForceSide;
+	for (i = 0; i < NUM_FORCE_POWERS; ++i)
+		gCustPowersRank[i] = uiRank[i].uiForcePowersRank;
+}
+
+/* A new map starts a new manual profile. Clear both the userinfo cvars and the
+ * UI's cached/template state so an old custom preset or Jedi role cannot put
+ * selections back when the profile menu opens. Required saber-only rules are
+ * derived from this server, not the archived event mirror from the last map. */
+void UI_ResetMapLoadout(void)
+{
+	int i;
+
+	gTouchedForce = qfalse;
+	uiJediNonJedi = -1;
+	uiInfo.forceConfigSelected = 0;
+	ui_freeSaber.integer = UI_HasSetSaberOnly();
+	trap_Cvar_Set("ui_freeSaber", ui_freeSaber.integer ? "1" : "0");
+	trap_Cvar_Set("forcepowers", DEFAULT_FORCEPOWERS);
+	trap_Cvar_Set("saber1", DEFAULT_SABER);
+	trap_Cvar_Set("saber2", "none");
+	trap_Cvar_Set("ui_saber_type", "single");
+	trap_Cvar_Set("ui_saber", DEFAULT_SABER);
+	trap_Cvar_Set("ui_saber2", "none");
+	UI_UpdateForcePowers();
+	gTouchedForce = qfalse;
+
+	gCustRank = uiForceRank;
+	gCustSide = uiForceSide;
+	for (i = 0; i < NUM_FORCE_POWERS; ++i)
+	{
+		gCustPowersRank[i] = uiRank[i].uiForcePowersRank;
+	}
+}
 
 /*
 =================
@@ -3329,37 +3550,14 @@ void UI_ForceConfigHandle( int oldindex, int newindex )
 		return;
 	}
 
-	//clear out the existing powers
-//	while (c < NUM_FORCE_POWERS)
-//	{
-		/*
-		if (c==FP_LEVITATION)
-		{
-			uiRank[c].uiForcePowersRank=1;
-		}
-		else if (c==FP_SABER_OFFENSE && ui_freeSaber.integer)
-		{
-			uiRank[c].uiForcePowersRank=1;
-		}
-		else if (c==FP_SABER_DEFENSE && ui_freeSaber.integer)
-		{
-			uiRank[c].uiForcePowersRank=1;
-		}
-		else
-		{
-			uiRank[c].uiForcePowersRank = 0;
-		}
-		*/
-		//rww - don't need to do these checks. Just trust whatever the saber config says.
-//		uiRank[c].uiForcePowersRank = 0;
-//		c++;
-//	}
-//	uiForceUsed = 0;
-	//[ExpSys]
-//	uiForceAvailable = uiMaxRank;
-	//uiForceAvailable = forceMasteryPoints[uiForceRank];
-	//[/ExpSys]
-//	gTouchedForce = qtrue;
+	/* A selected .fcf replaces the Force-power portion of the current profile. */
+	for (c = 0; c < NUM_FORCE_POWERS; c++)
+	{
+		uiRank[c].uiForcePowersRank = FORCE_LEVEL_0;
+	}
+	uiForceUsed = 0;
+	uiForceAvailable = uiMaxRank;
+	gTouchedForce = qtrue;
 
 	for (c=0;fcfBuffer[i]&&c<NUM_FORCE_POWERS;c++,i++)
 	{
@@ -3445,15 +3643,22 @@ void UI_ForceConfigHandle( int oldindex, int newindex )
 	UpdateForceUsed();
 }
 
+int UI_ForceRankIndexForOwnerDraw(int rank)
+{
+	int i;
+
+	for (i = 0; i < NUM_TOTAL_SKILLS; i++)
+	{
+		if (uiRank[i].uiForceRankID == rank)
+		{
+			return i;
+		}
+	}
+
+	return -1;
+}
+
 qboolean IsForceRank(int rank)
 {
-	int i=0;
-for(i=0;i<NUM_TOTAL_SKILLS;i++)
-{
-	if(uiRank[i].uiForceRankID == rank)
-	{
-		return qtrue;
-	}
-}
-return qfalse;
+	return (UI_ForceRankIndexForOwnerDraw(rank) >= 0) ? qtrue : qfalse;
 }

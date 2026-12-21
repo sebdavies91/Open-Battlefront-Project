@@ -479,7 +479,7 @@ void G_FreeFakeClient(gclient_t **cl)
 }
 
 //allocate a veh object
-#define MAX_VEHICLES_AT_A_TIME		128
+#define MAX_VEHICLES_AT_A_TIME		(4 * MAX_CLIENTS)
 static Vehicle_t g_vehiclePool[MAX_VEHICLES_AT_A_TIME];
 static qboolean g_vehiclePoolOccupied[MAX_VEHICLES_AT_A_TIME];
 static qboolean g_vehiclePoolInit = qfalse;
@@ -527,6 +527,18 @@ gclient_t *gClPtrs[MAX_GENTITIES];
 
 void G_CreateFakeClient(int entNum, gclient_t **cl)
 {
+	if (!cl)
+	{
+		return;
+	}
+
+	*cl = NULL;
+	if (entNum < MAX_CLIENTS || entNum >= MAX_GENTITIES)
+	{
+		Com_Printf("G_CreateFakeClient: invalid NPC entity number %d\n", entNum);
+		return;
+	}
+
 	//trap_TrueMalloc((void **)cl, sizeof(gclient_t));
 	if (!gClPtrs[entNum])
 	{
@@ -1050,7 +1062,7 @@ qboolean G_EntitiesFree( void ) {
 	return qfalse;
 }
 
-#define MAX_G2_KILL_QUEUE 256
+#define MAX_G2_KILL_QUEUE (4 * MAX_CLIENTS)
 
 int gG2KillIndex[MAX_G2_KILL_QUEUE];
 int gG2KillNum = 0;
@@ -1077,6 +1089,8 @@ void G_SendG2KillQueue(void)
 
 	//Clear the count because we just sent off the whole queue
 	gG2KillNum -= i;
+	if (gG2KillNum > 0)
+		memmove(gG2KillIndex, gG2KillIndex + i, gG2KillNum * sizeof(gG2KillIndex[0]));
 	if (gG2KillNum < 0)
 	{ //hmm, should be impossible, but I'm paranoid as we're far past beta.
 		assert(0);
@@ -1219,7 +1233,7 @@ void G_FreeEntity( gentity_t *ed ) {
 		}
 
 		//make sure clientside loop sounds are killed on the tracker and client
-		trap_SendServerCommand(-1, va("kls %i %i", ed->s.trickedentindex, ed->s.number));
+		trap_SendServerCommand(-1, va("kls %i %i", ed->s.trickedentindex[0], ed->s.number));
 	}
 
 	memset (ed, 0, sizeof(*ed));
@@ -1511,8 +1525,8 @@ void G_MuteSound( int entnum, int channel )
 
 	te = G_TempEntity( vec3_origin, EV_MUTE_SOUND );
 	te->r.svFlags = SVF_BROADCAST;
-	te->s.trickedentindex2 = entnum;
-	te->s.trickedentindex = channel;
+	te->s.trickedentindex[1] = entnum;
+	te->s.trickedentindex[0] = channel;
 
 	e = &g_entities[entnum];
 
@@ -1539,19 +1553,18 @@ void G_Sound( gentity_t *ent, int channel, int soundIndex ) {
 
 	if (ent && ent->client && channel > TRACK_CHANNEL_NONE)
 	{ //let the client remember the index of the player entity so he can kill the most recent sound on request
-		if (g_entities[ent->client->ps.fd.killSoundEntIndex[channel-50]].inuse &&
-			ent->client->ps.fd.killSoundEntIndex[channel-50] > MAX_CLIENTS)
+		const int oldSoundEnt = ent->client->ps.fd.killSoundEntIndex[channel-50];
+
+		if (oldSoundEnt >= MAX_CLIENTS && oldSoundEnt < MAX_GENTITIES &&
+			g_entities[oldSoundEnt].inuse)
 		{
-			G_MuteSound(ent->client->ps.fd.killSoundEntIndex[channel-50], CHAN_VOICE);
-			if (ent->client->ps.fd.killSoundEntIndex[channel-50] > MAX_CLIENTS && g_entities[ent->client->ps.fd.killSoundEntIndex[channel-50]].inuse)
-			{
-				G_FreeEntity(&g_entities[ent->client->ps.fd.killSoundEntIndex[channel-50]]);
-			}
+			G_MuteSound(oldSoundEnt, CHAN_VOICE);
+			G_FreeEntity(&g_entities[oldSoundEnt]);
 			ent->client->ps.fd.killSoundEntIndex[channel-50] = 0;
 		}
 
 		ent->client->ps.fd.killSoundEntIndex[channel-50] = te->s.number;
-		te->s.trickedentindex = ent->s.number;
+		te->s.trickedentindex[0] = ent->s.number;
 		te->s.eFlags = EF_SOUNDTRACKER;
 		//te->freeAfterEvent = qfalse;
 	}
@@ -1581,7 +1594,7 @@ void G_EntitySound( gentity_t *ent, int channel, int soundIndex ) {
 	te = G_TempEntity( ent->r.currentOrigin, EV_ENTITY_SOUND );
 	te->s.eventParm = soundIndex;
 	te->s.clientNum = ent->s.number;
-	te->s.trickedentindex = channel;
+	te->s.trickedentindex[0] = channel;
 }
 
 //To make porting from SP easier.
@@ -1592,7 +1605,7 @@ void G_SoundOnEnt( gentity_t *ent, int channel, const char *soundPath )
 	te = G_TempEntity( ent->r.currentOrigin, EV_ENTITY_SOUND );
 	te->s.eventParm = G_SoundIndex((char *)soundPath);
 	te->s.clientNum = ent->s.number;
-	te->s.trickedentindex = channel;
+	te->s.trickedentindex[0] = channel;
 
 }
 
@@ -1605,7 +1618,7 @@ void G_SoundIndexOnEnt( gentity_t *ent, int channel, int soundIndex )
 	te = G_TempEntity( ent->r.currentOrigin, EV_ENTITY_SOUND );
 	te->s.eventParm = soundIndex;
 	te->s.clientNum = ent->s.number;
-	te->s.trickedentindex = channel;
+	te->s.trickedentindex[0] = channel;
 
 }
 //[/CloakingVehicles]

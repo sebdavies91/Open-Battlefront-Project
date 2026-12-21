@@ -14,27 +14,30 @@
 		fullscreen					0
 //		outOfBoundsClick									// this closes the window if it gets a click out of the rectangle
 		rect						120 45 570 400
-		focusColor			0.82 0.84 0.88 1
+		focusColor			1 1 1 1
 		style						1
 		border						1
 		descX						320
 		descY					421
-		descScale					1
-		descColor			0.82 0.84 0.88 1
+		descScale					0.75
+		descColor			1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER		
 		onOpen  
-		{ 
-			uiScript setForce "none"
-		}
+		{
+				hide obp_word_hover ;
+				uiScript setForce "none"
+			}
 		onClose 
-		{ 
-			uiScript setForce "none"
-		//	open			ingame_player 
-		}
+		{
+				hide obp_word_hover ;
+				uiScript setForce "none"
+		//	open			ingame_player
+			}
 		onEsc
 		{
-			close ingame_playergadgets1 ;
-		}
+				hide obp_word_hover ;
+				close ingame_playergadgets1 ;
+			}
 		
 //------------------------------------------------------------------------------------------------
 // gadgets1
@@ -45,16 +48,16 @@
 		{
 			name 				gadgets1title
 			style				WINDOW_STYLE_FILLED
-			text				"Choose your items"
+			text				"@OBP_UI_CHOOSE_YOUR_ITEMS_D6851E4C28"
 			rect			8 6 508 21
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			254
 			textaligny			-2
 			outlinecolor		.5 .5 .5 .5
 			backcolor			0.1 0.1 0.1 0.5
-			font				3
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.25
+			forecolor			1 1 1 1
 			border				0
 			bordercolor			.33 .33 .33 1
 			visible				1 
@@ -66,7 +69,7 @@
 			style				0
 			rect				5 390 520 20
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				0
 			visible				1
 		}
@@ -77,15 +80,15 @@
 			name				siderank
 			group				"playersettingforcegroup"
 			style				WINDOW_STYLE_EMPTY	
-			text				@MENUS_POINTS_REMAINING
+			text				"@OBP_UI_POINTS_REMAINING_0290BF4E21"
 			ownerdraw			UI_FORCE_POINTS
 			rect				180 45 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			0
 			textaligny			0
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			1 1 1 1
 			outlinecolor		.5 .5 .5 .5
 			backcolor			0 0 0 0
 			border				0
@@ -105,18 +108,18 @@
 			name				forceranktitle
 			group				"playersettingforcegroup"
 			style				0	
-			text				"Standard"
+			text				"@OBP_UI_STANDARD_EF6691545D"
 			rect				180 75 0 0
 			textalign			ITEM_ALIGN_RIGHT		
 			textalignx			0
 			textaligny			0
-						forecolor			0.82 0.84 0.88 1
+						forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		   	1 
+			textscale		   	1.0 
 			visible				1 
 			decoration
 		}
@@ -126,18 +129,18 @@
 			name				forceranktitle2
 			group				"playersettingforcegroup"
 			style				0	
-			text				@MENUS_1_2_3
+			text				" 1     2     3"
 			rect				130 75 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			115
 			textaligny			0
-						forecolor			0.82 0.84 0.88 1
+						forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		    1
+			textscale		    1.0
 			visible				1 
 			decoration
 		}
@@ -148,14 +151,14 @@
 			name					setsk_bacta
 			group					gunpowers
 			style					0	
-			text					"Bacta Canister:"
+			text					"@OBP_UI_BACTA_CANISTER_68216E77D7"
 			rect					180 90 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -163,49 +166,9 @@
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_bacta_labelblink
-			group					gunpowers
-			style					0	
-			text					"Bacta Canister:"
-			rect					180 90 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-				forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
-		itemDef 
-		{
-			name					setsk_repair_labelblink
-			group					gunpowers
-			style					0	
-			text					"Shield Booster:"
-			rect					180 105 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-				forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 	
 		// Bacta assign
@@ -220,16 +183,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Biotech Bacta Canister"
+			descText				"@OBP_DESC_BIOTECH_BACTA_CANISTER_6B5303CE5F"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_8 ;
 			}
 
 			action 
@@ -238,40 +208,15 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_bacta_blink
-				show			setsk_bacta_labelblink
-				setitemcolor		setsk_bacta	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_bacta_blink
-				hide			setsk_bacta_labelblink
-				setitemcolor		setsk_bacta	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_bacta_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_BACTA
-			rect				80 90 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 
 		// Repair title
@@ -280,14 +225,14 @@
 			name					setsk_repair
 			group					gunpowers
 			style					0	
-			text					"Shield Booster:"
+			text					"@OBP_UI_SHIELD_BOOSTER_6CEAA68D62"
 			rect					180 105 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -308,16 +253,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Biotech Shield Booster"
+			descText				"@OBP_DESC_BIOTECH_SHIELD_BOOSTER_7FFADB5504"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_11 ;
 			}
 
 			action 
@@ -326,40 +278,15 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_repair_blink
-				show			setsk_repair_labelblink
-				setitemcolor		setsk_repair	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_repair_blink
-				hide			setsk_repair_labelblink
-				setitemcolor		setsk_repair	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_repair_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_REPAIR
-			rect				80 105 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 		
 			// BINOCULARS title
 		itemDef 
@@ -367,14 +294,14 @@
 			name					setsk_BINOCULARS
 			group					gunpowers
 			style					0	
-			text					"TD2.3 Electrobinoculars:"
+			text					"@OBP_UI_TD2_3_ELECTROBINOCULARS_9CF0C7B05D"
 			rect					180 120 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-						forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+						forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -382,27 +309,7 @@
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_BINOCULARS_labelblink
-			group					gunpowers
-			style					0	
-			text					"TD2.3 Electrobinoculars:"
-			rect					180 120 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-						forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 	
 		// Binoculars assign
@@ -417,16 +324,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-					forecolor			0.82 0.84 0.88 1
+					forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Neuro-Saav TD2.3 Electrobinoculars"
+			descText				"@OBP_DESC_NEURO_SAAV_TD2_3_ELECTROBINOCULARS_F8C6596016"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_15 ;
 			}
 
 			action 
@@ -435,40 +349,15 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_BINOCULARS_blink
-				show			setsk_BINOCULARS_labelblink
-				setitemcolor		setsk_BINOCULARS	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_BINOCULARS_blink
-				hide			setsk_BINOCULARS_labelblink
-				setitemcolor		setsk_BINOCULARS	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_BINOCULARS_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_BINOCULARS
-			rect				80 120 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 		
 
@@ -478,14 +367,14 @@
 			name					setsk_grapple
 			group					gunpowers
 			style					0	
-			text					"Grapple Hook:"
+			text					"@OBP_UI_GRAPPLE_HOOK_770BB4C040"
 			rect					180 135 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-						forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+						forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -493,27 +382,7 @@
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_grapple_labelblink
-			group					gunpowers
-			style					0	
-			text					"Grapple Hook:"
-			rect					180 135 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-						forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 		
 				// grapple assign by JRHockney
@@ -528,16 +397,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-					forecolor			0.82 0.84 0.88 1
+					forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Grapple Hook"
+			descText				"@OBP_DESC_GRAPPLE_HOOK_C4DF37027B"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_19 ;
 			}
 
 			action 
@@ -546,40 +422,15 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_grapple_blink
-				show			setsk_grapple_labelblink
-				setitemcolor		setsk_grapple	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_grapple_blink
-				hide			setsk_grapple_labelblink
-				setitemcolor		setsk_grapple	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_grapple_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_GRAPPLE
-			rect				80 135 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 	
 
 	// Force Ranks title		
@@ -588,18 +439,18 @@
 			name				forceranktitleA
 			group				"playersettingforcegroup"
 			style				0	
-			text				"Advanced"
+			text				"@OBP_UI_ADVANCED_9F088DBEBD"
 			rect				430 75 0 0
 			textalign			ITEM_ALIGN_RIGHT		
 			textalignx			0
 			textaligny			0
-						forecolor			0.82 0.84 0.88 1
+						forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		   	1 
+			textscale		   	1.0 
 			visible				1 
 			decoration
 		}
@@ -609,18 +460,18 @@
 			name				forceranktitle2A
 			group				"playersettingforcegroup"
 			style				0	
-			text				@MENUS_1_2_3
+			text				" 1     2     3"
 			rect				380 75 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			115
 			textaligny			0
-						forecolor			0.82 0.84 0.88 1
+						forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		    1
+			textscale		    1.0
 			visible				1 
 			decoration
 		}
@@ -630,14 +481,14 @@
 			name					setsk_forcefield
 			group					gunpowers
 			style					0	
-			text					"Force Field Projector:"
+			text					"@OBP_UI_FORCE_FIELD_PROJECTOR_D14CC633A7"
 			rect					430 90 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -645,27 +496,7 @@
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_forcefield_labelblink
-			group					gunpowers
-			style					0	
-			text					"Force Field Projector:"
-			rect					430 90 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-				forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 	
 		// force field assign
@@ -680,16 +511,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-					forecolor			0.82 0.84 0.88 1
+					forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Kuat Force Field Projector"
+			descText				"@OBP_DESC_KUAT_FORCE_FIELD_PROJECTOR_DD8BB7992D"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_25 ;
 			}
 
 			action 
@@ -698,40 +536,15 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_forcefield_blink
-				show			setsk_forcefield_labelblink
-				setitemcolor		setsk_forcefield	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_forcefield_blink
-				hide			setsk_forcefield_labelblink
-				setitemcolor		setsk_forcefield	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_forcefield_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_FORCEFIELD
-			rect				330 90 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 		
 		// seeker title
 		itemDef 
@@ -739,14 +552,14 @@
 			name					setsk_seeker
 			group					gunpowers
 			style					0	
-			text					"Training Remote:"
+			text					"@OBP_UI_TRAINING_REMOTE_D7F8EECA81"
 			rect					430 105 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-					forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+					forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -754,27 +567,7 @@
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_seeker_labelblink
-			group					gunpowers
-			style					0	
-			text					"Training Remote:"
-			rect					430 105 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-					forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 			// seeker assign
 		itemDef 
@@ -788,16 +581,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-						forecolor			0.82 0.84 0.88 1
+						forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Marksman-H Training Remote"
+			descText				"@OBP_DESC_MARKSMAN_H_TRAINING_REMOTE_055D3D5458"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_29 ;
 			}
 
 			action 
@@ -806,40 +606,15 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_seeker_blink
-				show			setsk_seeker_labelblink
-				setitemcolor		setsk_seeker	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_seeker_blink
-				hide			setsk_seeker_labelblink
-				setitemcolor		setsk_seeker	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_seeker_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_SEEKER
-			rect				330 105 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 		
 		
@@ -849,14 +624,14 @@
 			name					setsk_sentry
 			group					gunpowers
 			style					0	
-			text					"Sentry Turret:"
+			text					"@OBP_UI_SENTRY_TURRET_99292DDBD8"
 			rect					430 120 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-					forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+					forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -864,27 +639,7 @@
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_sentry_labelblink
-			group					gunpowers
-			style					0	
-			text					"Sentry Turret:"
-			rect					430 120 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-					forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 	
 		// sentry assign
@@ -899,16 +654,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-					forecolor			0.82 0.84 0.88 1
+					forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Blastech Sentry Turret"
+			descText				"@OBP_DESC_BLASTECH_SENTRY_TURRET_36832B715E"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_33 ;
 			}
 
 			action 
@@ -917,40 +679,15 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_sentry_blink
-				show			setsk_sentry_labelblink
-				setitemcolor		setsk_sentry	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_sentry_blink
-				hide			setsk_sentry_labelblink
-				setitemcolor		setsk_sentry	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_sentry_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_SENTRY
-			rect				330 120 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 		
 		// EWEB title
@@ -959,14 +696,14 @@
 			name					setsk_EWEB
 			group					gunpowers
 			style					0	
-			text					"E-Web Blaster Cannon:"
+			text					"@OBP_UI_E_WEB_BLASTER_CANNON_C54B12297E"
 			rect					430 135 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-					forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+					forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -974,27 +711,7 @@
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_EWEB_labelblink
-			group					gunpowers
-			style					0	
-			text					"E-Web Blaster Cannon:"
-			rect					430 135 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-					forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 	
 		// Eweb assign
@@ -1009,16 +726,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor			0.82 0.84 0.88 1
+				forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Blastech E-Web Blaster Cannon"
+			descText				"@OBP_DESC_BLASTECH_E_WEB_BLASTER_CANNON_DB6BF5C4A1"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_37 ;
 			}
 
 			action 
@@ -1027,40 +751,15 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_EWEB_blink
-				show			setsk_EWEB_labelblink
-				setitemcolor		setsk_EWEB	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_EWEB_blink
-				hide			setsk_EWEB_labelblink
-				setitemcolor		setsk_EWEB	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_EWEB_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_EWEB
-			rect				330 135 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 
 
@@ -1071,18 +770,18 @@
 			name				forceranktitleB
 			group				"playersettingforcegroup"
 			style				0	
-			text				"Wrist Throwers"
+			text				"@OBP_UI_WRIST_THROWERS_C9A38B7D32"
 			rect				180 180 0 0
 			textalign			ITEM_ALIGN_RIGHT		
 			textalignx			0
 			textaligny			0
-						forecolor			0.82 0.84 0.88 1
+						forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		   	1 
+			textscale		   	1.0 
 			visible				1 
 			decoration
 		}
@@ -1092,18 +791,18 @@
 			name				forceranktitle2B
 			group				"playersettingforcegroup"
 			style				0	
-			text				@MENUS_1_2_3
+			text				" 1     2     3"
 			rect				130 180 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			115
 			textaligny			0
-						forecolor			0.82 0.84 0.88 1
+						forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		    1
+			textscale		    1.0
 			visible				1 
 			decoration
 		}		
@@ -1116,14 +815,14 @@
 			name					setsk_flamethrower
 			group					gunpowers
 			style					0	
-			text					"Standard Thrower:"
+			text					"@OBP_UI_STANDARD_THROWER_FE2CE298CE"
 			rect					180 195 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-					forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+					forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -1131,27 +830,7 @@
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_flamethrower_labelblink
-			group					gunpowers
-			style					0	
-			text					"Standard Thrower:"
-			rect					180 195 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-					forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 	
 		// flamethrower assign
@@ -1166,16 +845,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-					forecolor			0.82 0.84 0.88 1
+					forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Standard Thrower"
+			descText				"@OBP_DESC_STANDARD_THROWER_C9420505A6"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_43 ;
 			}
 
 			action 
@@ -1184,40 +870,15 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_flamethrower_blink
-				show			setsk_flamethrower_labelblink
-				setitemcolor		setsk_flamethrower	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_flamethrower_blink
-				hide			setsk_flamethrower_labelblink
-				setitemcolor		setsk_flamethrower	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_flamethrower_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_FLAMETHROWER
-			rect				80 195 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 		//[/Flamethrower]
 		//[Flamethrowera]
@@ -1227,14 +888,14 @@
 			name					setsk_flamethrowera
 			group					gunpowers
 			style					0	
-			text					"Flame / Dioxis / Ice:"
+			text					"@OBP_UI_FLAME_DIOXIS_ICE_37D21261CA"
 			rect					180 210 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-					forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+					forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -1242,27 +903,7 @@
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_flamethrowera_labelblink
-			group					gunpowers
-			style					0	
-			text					"Flame / Dioxis / Ice:"
-			rect					180 210 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-					forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 	
 		// flamethrowera assign
@@ -1277,16 +918,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-					forecolor			0.82 0.84 0.88 1
+					forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Czerka ZX Flamethrower / Baktoid Dioxisthrower / Chiss Icethrower"
+			descText				"@OBP_DESC_CZERKA_ZX_FLAMETHROWER_BAKTOID_DIOXISTHROWER_CHISS_I_2544C2B158"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_47 ;
 			}
 
 			action 
@@ -1295,40 +943,15 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_flamethrowera_blink
-				show			setsk_flamethrowera_labelblink
-				setitemcolor		setsk_flamethrowera	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_flamethrowera_blink
-				hide			setsk_flamethrowera_labelblink
-				setitemcolor		setsk_flamethrowera	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_flamethrowera_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_FLAMETHROWERA
-			rect				80 210 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 		//[/Flamethrower]		
 
@@ -1338,14 +961,14 @@
 			name					setSK_ELECTROSHOCKER
 			group					gunpowers
 			style					0	
-			text					"Advanced Thrower:"
+			text					"@OBP_UI_ADVANCED_THROWER_7DE120271D"
 			rect					180 225 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-						forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+						forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -1354,27 +977,7 @@
 			decoration
 		}
 
-		itemDef 
-		{
-			name					setSK_ELECTROSHOCKER_labelblink
-			group					gunpowers
-			style					0	
-			text					"Advanced Thrower:"
-			rect					180 225 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-						forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible					0
-			decoration
-		}
+		
 	
 		// Electroshocker assign
 		itemDef 
@@ -1388,16 +991,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-					forecolor			0.82 0.84 0.88 1
+					forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Advanced Thrower"
+			descText				"@OBP_DESC_ADVANCED_THROWER_13BA3F7C23"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_51 ;
 			}
 
 			action 
@@ -1406,44 +1016,15 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setSK_ELECTROSHOCKER_blink
-
-				show			setSK_ELECTROSHOCKER_labelblink
-
-				setitemcolor		setSK_ELECTROSHOCKER	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setSK_ELECTROSHOCKER_blink
+			{
 
-				hide			setSK_ELECTROSHOCKER_labelblink
-
-				setitemcolor		setSK_ELECTROSHOCKER	forecolor 0.82 0.84 0.88 1 ;
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setSK_ELECTROSHOCKER_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_ELECTROSHOCKER
-			rect				80 225 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor		.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 		// Electroshockera title
 		itemDef 
@@ -1451,14 +1032,14 @@
 			name					setSK_ELECTROSHOCKERA
 			group					gunpowers
 			style					0	
-			text					"Electro / Beam / Orbital:"
+			text					"@OBP_UI_ELECTRO_BEAM_ORBITAL_B5C59F61CE"
 			rect					180 240 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-						forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+						forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -1467,27 +1048,7 @@
 			decoration
 		}
 
-		itemDef 
-		{
-			name					setSK_ELECTROSHOCKERA_labelblink
-			group					gunpowers
-			style					0	
-			text					"Electro / Beam / Orbital:"
-			rect					180 240 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-						forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible					0
-			decoration
-		}
+		
 	
 		// Electroshockera assign
 		itemDef 
@@ -1501,16 +1062,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-					forecolor			0.82 0.84 0.88 1
+					forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Kirgo Electroshocker / Phylon Beam Projector / Sienar Orbital Strike"
+			descText				"@OBP_DESC_KIRGO_ELECTROSHOCKER_PHYLON_BEAM_PROJECTOR_SIENAR_OR_528D2EFA0F"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_55 ;
 			}
 
 			action 
@@ -1519,43 +1087,14 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setSK_ELECTROSHOCKERA_blink
-
-				show			setSK_ELECTROSHOCKERA_labelblink
-
-				setitemcolor		setSK_ELECTROSHOCKERA	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setSK_ELECTROSHOCKERA_blink
+			{
 
-				hide			setSK_ELECTROSHOCKERA_labelblink
-
-				setitemcolor		setSK_ELECTROSHOCKERA	forecolor 0.82 0.84 0.88 1 ;
+				hide obp_word_hover ;
 			}
 		}
-		itemDef 
-		{
-			name				setSK_ELECTROSHOCKERA_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_ELECTROSHOCKERA
-			rect				80 240 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor		.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 		
 	// Force Ranks title		
 		itemDef 
@@ -1563,18 +1102,18 @@
 			name				forceranktitleC
 			group				"playersettingforcegroup"
 			style				0	
-			text				"Status Change"
+			text				"@OBP_UI_STATUS_CHANGE_4116D864F5"
 			rect				430 180 0 0
 			textalign			ITEM_ALIGN_RIGHT		
 			textalignx			0
 			textaligny			0
-						forecolor			0.82 0.84 0.88 1
+						forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		   	1 
+			textscale		   	1.0 
 			visible				1 
 			decoration
 		}
@@ -1584,18 +1123,18 @@
 			name				forceranktitle2C
 			group				"playersettingforcegroup"
 			style				0	
-			text				@MENUS_1_2_3
+			text				" 1     2     3"
 			rect				380 180 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			115
 			textaligny			0
-						forecolor			0.82 0.84 0.88 1
+						forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		    1
+			textscale		    1.0
 			visible				1 
 			decoration
 		}
@@ -1608,14 +1147,14 @@
 			name					setsk_cloak
 			group					gunpowers
 			style					0	
-			text					"Cloak Generator:"
+			text					"@OBP_UI_CLOAK_GENERATOR_FEF08C2DBC"
 			rect					430 195 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-					forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+					forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -1623,27 +1162,7 @@
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_cloak_labelblink
-			group					gunpowers
-			style					0	
-			text					"Cloak Generator:"
-			rect					430 195 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-					forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 	
 		// cloak assign
@@ -1658,16 +1177,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-					forecolor			0.82 0.84 0.88 1
+					forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Sienar Cloak Generator"
+			descText				"@OBP_DESC_SIENAR_CLOAK_GENERATOR_CBAA04E68B"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_61 ;
 			}
 
 			action 
@@ -1676,40 +1202,15 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_cloak_blink
-				show			setsk_cloak_labelblink
-				setitemcolor		setsk_cloak	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_cloak_blink
-				hide			setsk_cloak_labelblink
-				setitemcolor		setsk_cloak	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_cloak_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_CLOAK
-			rect				330 195 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 		// Bubbleshield title
 		itemDef 
@@ -1717,14 +1218,14 @@
 			name					setsk_SPHERESHIELD
 			group					gunpowers
 			style					0	
-			text					"Shield Generator:"
+			text					"@OBP_UI_SHIELD_GENERATOR_E2B1364EB7"
 			rect					430 210 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-					forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+					forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -1732,27 +1233,7 @@
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_SPHERESHIELD_labelblink
-			group					gunpowers
-			style					0	
-			text					"Shield Generator:"
-			rect					430 210 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-					forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 	
 		// Bubbleshield assign
@@ -1767,16 +1248,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor			0.82 0.84 0.88 1
+				forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Koensayr Shield Generator"
+			descText				"@OBP_DESC_KOENSAYR_SHIELD_GENERATOR_5253F8E19E"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_65 ;
 			}
 
 			action 
@@ -1785,40 +1273,15 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_SPHERESHIELD_blink
-				show			setsk_SPHERESHIELD_labelblink
-				setitemcolor		setsk_SPHERESHIELD	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_SPHERESHIELD_blink
-				hide			setsk_SPHERESHIELD_labelblink
-				setitemcolor		setsk_SPHERESHIELD	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_SPHERESHIELD_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_SPHERESHIELD
-			rect				330 210 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 	
 		// Overload title
 		itemDef 
@@ -1826,14 +1289,14 @@
 			name					setsk_OVERLOAD
 			group					gunpowers
 			style					0	
-			text					"Overload:"
+			text					"@OBP_UI_OVERLOAD_867E08EEDC"
 			rect					430 225 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-					forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+					forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -1841,27 +1304,7 @@
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_OVERLOAD_labelblink
-			group					gunpowers
-			style					0	
-			text					"Overload:"
-			rect					430 225 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-					forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 		
 		// Overload assign
 		itemDef 
@@ -1875,16 +1318,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor			0.82 0.84 0.88 1
+				forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Baktoid Overload"
+			descText				"@OBP_DESC_BAKTOID_OVERLOAD_B3CA55C50F"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_69 ;
 			}
 
 			action 
@@ -1893,47 +1343,296 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_OVERLOAD_blink
-				show			setsk_OVERLOAD_labelblink
-				setitemcolor		setsk_OVERLOAD	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_OVERLOAD_blink
-				hide			setsk_OVERLOAD_labelblink
-				setitemcolor		setsk_OVERLOAD	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
+		
+	
+
+
+
+
+
+	
+	
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
 		{
-			name				setsk_OVERLOAD_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_OVERLOAD
-			rect				330 225 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
+			name obp_word_8
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 90 110 15
+			text "@OBP_UI_BACTA_CANISTER_68216E77D7"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
 			decoration
 		}
-	
-
-
-
-
-
-	
+		itemDef
+		{
+			name obp_word_11
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 105 110 15
+			text "@OBP_UI_SHIELD_BOOSTER_6CEAA68D62"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_15
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 120 110 15
+			text "@OBP_UI_TD2_3_ELECTROBINOCULARS_9CF0C7B05D"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_19
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 135 110 15
+			text "@OBP_UI_GRAPPLE_HOOK_770BB4C040"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_25
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 90 110 15
+			text "@OBP_UI_FORCE_FIELD_PROJECTOR_D14CC633A7"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_29
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 105 110 15
+			text "@OBP_UI_TRAINING_REMOTE_D7F8EECA81"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_33
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 120 110 15
+			text "@OBP_UI_SENTRY_TURRET_99292DDBD8"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_37
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 135 110 15
+			text "@OBP_UI_E_WEB_BLASTER_CANNON_C54B12297E"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_43
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 195 110 15
+			text "@OBP_UI_STANDARD_THROWER_FE2CE298CE"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_47
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 210 110 15
+			text "@OBP_UI_FLAME_DIOXIS_ICE_37D21261CA"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_51
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 225 110 15
+			text "@OBP_UI_ADVANCED_THROWER_7DE120271D"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_55
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 240 110 15
+			text "@OBP_UI_ELECTRO_BEAM_ORBITAL_B5C59F61CE"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_61
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 195 110 15
+			text "@OBP_UI_CLOAK_GENERATOR_FEF08C2DBC"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_65
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 210 110 15
+			text "@OBP_UI_SHIELD_GENERATOR_E2B1364EB7"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_69
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 225 110 15
+			text "@OBP_UI_OVERLOAD_867E08EEDC"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
 	}
 }	
 //[/NewMenus]

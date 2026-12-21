@@ -70,3 +70,11 @@ void Debug_NPCPrintf (gentity_t *printNPC, vmCvar_t *cv, int debugLevel, char *f
 	va_end (argptr);
 
 	Com_Printf ("%c%c%5i (%s) %s", Q_COLOR_ESCAPE, color, level.time, (printNPC && printNPC->targetname) ? printNPC->targetname : "<noname>", msg);}
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_misc
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_misc
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

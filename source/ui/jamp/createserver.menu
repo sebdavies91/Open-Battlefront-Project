@@ -1,4 +1,4 @@
-﻿//----------------------------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------
 //
 //	CREATE SERVER MENU
 //
@@ -10,19 +10,26 @@
 		fullScreen				MENU_TRUE				
 		rect					0 0 640 480				// Size and position of the menu
 		visible					1					// Visible on open
-		focusColor				0 0.4 0.8 1				// Focus color for text and items		
+		focusColor			1 1 1 1
+		descX				320
+		descY					421
+		descScale			0.75
+		descColor				1 1 1 1
+		descAlignment			ITEM_ALIGN_CENTER
 
-		onEsc 
-		{ 
-			setcvartocvar 			password g_password 
-			close				createserver
-			open				multiplayermenu
-			uiscript			checkservername
-		}
+
+		onESC 
+		{
+				hide obp_word_hover ;
+				close			createserver ;
+			open			multiplayerMenu
+			}
 
 		onOpen 
-		{ 
-			setcvartocvar 			password g_password
+		{
+				hide obp_word_hover ;
+				setcvar ui_singlePlayerActive "0" ;
+				setcvartocvar 			password g_password
 			uiScript			loadArenas
 			hide				accept_alt
 			show				accept
@@ -32,19 +39,30 @@
 			uiScript			setBotButtons
 			uiscript			clampmaxplayers
 			uiscript			checkservername
-		}
+			}
 
 			
 		
-//----------------------------------------------------------------------------------------------
-//	OBP MENU BACKGROUND
-//----------------------------------------------------------------------------------------------
-
-
-
-		itemDef
+		//----------------------------------------------------------------------------------------------
+		//
+		//	MENU BACKGROUND
+		//
+		//----------------------------------------------------------------------------------------------
+		itemDef 
 		{
-			name				mainbackground
+			name				really_background
+			group				none
+			style				WINDOW_STYLE_FILLED
+			rect				156 154 320 240
+			backcolor			0 0 0 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				background
+			group				none
 			style				WINDOW_STYLE_FILLED
 			rect				0 0 640 480
 			backcolor			0 0 0 1
@@ -52,129 +70,58 @@
 			decoration
 		}
 
+		itemDef 
+		{
+			name				background_text
+			group				none
+			style				WINDOW_STYLE_FILLED
+			rect				0 0 160 480
+			backcolor			0 0 0 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				background_text_b
+			group				none
+			style				WINDOW_STYLE_FILLED
+			rect				480 0 160 480
+			backcolor			0 0 0 1
+			visible				1
+			decoration
+		}	
+
 		itemDef
 		{
 			name				bgpic
 			style				WINDOW_STYLE_SHADER
-			rect				118 98 404 304
-			background			"obp/menu/2"
+			rect				0 127 640 314
+			background			"obp/menu/utapau"
 			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
 
-
-
-
-
-		itemDef 
+		itemDef
 		{
-			name				bluewire
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				115 -40 150 150
-			background			"obp/menu/bluewire"
-			forecolor			1 1 1 1
+			name				mainbackground
+			style				WINDOW_STYLE_FILLED
+			rect				0 127 640 314
+			backcolor			0 0 0 0.8
 			visible				1
 			decoration
 		}
 
+	
 
-
-		itemDef 
-		{
-			name				redwire
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				375 -40 150 150
-			background			"obp/menu/redwire"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-
-
-		itemDef 
-		{
-			name				line1
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				103 104 26 300
-			background			"obp/menu/boltblue"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				line2
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				511 104 26 300
-			background			"obp/menu/boltred"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-
-
-
-		itemDef 
-		{
-			name				red_emitter
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				508 85 32 32
-			background			"obp/menu/red_emitter"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				blue_emitter
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				100 85 32 32
-			background			"obp/menu/blue_emitter"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-
-
-		itemDef 
-		{
-			name				emitter1
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				508 380 32 -32
-			background			"obp/menu/blue_emitter"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				emitter2
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				100 380 32 -32
-			background			"obp/menu/blue_emitter"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
 
 		itemdef
 		{
 			name				lowbar
 			group				none
 			style				WINDOW_STYLE_SHADER
-			rect				0 391 640 18
+			rect				0 428 640 18
 			background			"obp/menu/lowbar"
 			forecolor			1 1 1 1
 			visible				1
@@ -193,75 +140,13 @@
 			decoration
 		}
 
-
-
-		itemDef 
+		itemdef
 		{
-			name				bluebeam
+			name				topbar2
 			group				none
 			style				WINDOW_STYLE_SHADER
-			rect				0 0 320 80
-			background			"obp/menu/bluebeam"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				redbeam
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				320 1 320 72
-			background			"obp/menu/redbeam"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				mpi_fboon
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				0 -5 80 80
-			background			"gfx/hud/mpi_fboon"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				redspin
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				560 -5 80 80
-			background			"obp/menu/redspin"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				lightside
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-1.5 -5 80 80
-			background			"obp/menu/lightside"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				darkside
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				560 -5 80 80
-			background			"obp/menu/darkside"
+			rect				0 114 640 18
+			background			"obp/menu/topbar"
 			forecolor			1 1 1 1
 			visible				1
 			decoration
@@ -284,572 +169,180 @@
 
 
 //----------------------------------------------------------------------------------------------
-//	BOTTOM MENU BUTTONS
+//
+//	TOP MENU BUTTONS
+//
 //----------------------------------------------------------------------------------------------
 
 
-
+		// Shared top navigation: Solo Game / Create Game / Join Game / Demos
 		
-		itemDef 
-		{
-			name				playbutton
-			group				main_button
-			style				WINDOW_STYLE_EMPTY
-			type				ITEM_TYPE_BUTTON
-			rect				-10 410 130 24
-			text				@MENUS_PLAY					
-			font				3
-			textscale			1.1
-			textaligny			0
-			textalign			ITEM_ALIGN_CENTER
-			textstyle			0
-			textalignx			65
-			forecolor			0 0.4 0.8 1
-			visible				1
+		itemDef { name nav_solo_button group toprow style WINDOW_STYLE_EMPTY type ITEM_TYPE_BUTTON rect 4 100 124 24 text "@OBP_UI_SOLO_GAME_1B8D6E20CB" descText @MENUS_QUICKSTART_DESC font 4 textscale 1.0 textaligny 0 textalign ITEM_ALIGN_CENTER textstyle 0 textalignx 62 forecolor 0.8 0.8 0.8 1 visible 1 mouseEnter {
+				hide obp_word_hover ;
 
-
-			action 
-			{ 			
-			play			"sound/interface/button1.wav" ; 
-			close			createserver
 				
-			}
-		}
-
-		// Big button "PLAYER PROFILE"
-		itemDef 
-		{
-			name				profilebutton
-			group				main_button
-			text				@MENUS_PROFILE
-			style				WINDOW_STYLE_EMPTY
-			type				ITEM_TYPE_BUTTON
-			rect				145 410 130 24
-			textaligny			0
-			font				3
-			textscale			1.1
-			textalign			ITEM_ALIGN_CENTER
-			textstyle			0
-			textalignx			65
-			backcolor			0 0 0 0
-			forecolor			0.7 0.7 0.7 1
-			visible			1
-
-			  	  
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ; 
-				close			all ; 
-				open			playerMenu
-			}
-		}
-
-		// Big button "CONTROLS"
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_11 ;
+			} mouseExit {
+				hide obp_word_hover ;
+			} action {
+				hide obp_word_hover ;
+				play "sound/interface/button1.mp3" ;   close all ; open quickgame ;
+			} }
 		
-		itemDef 
+		itemDef { name nav_create_button group toprow style WINDOW_STYLE_EMPTY type ITEM_TYPE_BUTTON rect 173 100 124 24 text "@OBP_UI_CREATE_GAME_5DC5E02E58" descText "@OBP_DESC_CREATE_YOUR_OWN_GAME_B9D72AC9AA" font 4 textscale 1.0 textaligny 0 textalign ITEM_ALIGN_CENTER textstyle 0 textalignx 62 forecolor 0.8 0.8 0.8 1 visible 1 mouseEnter {
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_13 ;
+			} mouseExit {
+				hide obp_word_hover ;
+			} action {
+				hide obp_word_hover ;
+				play "sound/interface/button1.mp3" ;   close all ; open createserver ;
+			} }
+		
+		itemDef { name nav_join_button group toprow style WINDOW_STYLE_EMPTY type ITEM_TYPE_BUTTON rect 343 100 124 24 text "@OBP_UI_JOIN_GAME_DB62962233" descText "@OBP_DESC_JOIN_A_SERVER_817AAB54D5" font 4 textscale 1.0 textaligny 0 textalign ITEM_ALIGN_CENTER textstyle 0 textalignx 62 forecolor 0.8 0.8 0.8 1 visible 1 mouseEnter {
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_15 ;
+			} mouseExit {
+				hide obp_word_hover ;
+			} action {
+				hide obp_word_hover ;
+				play "sound/interface/button1.mp3" ;   close all ; open joinserver ;
+			} }
+		
+		itemDef { name nav_demos_button group toprow style WINDOW_STYLE_EMPTY type ITEM_TYPE_BUTTON rect 512 100 124 24 text "@OBP_UI_DEMOS_F61EC10D13" descText "@OBP_DESC_PLAY_A_DEMO_04F5518314" font 4 textscale 1.0 textaligny 0 textalign ITEM_ALIGN_CENTER textstyle 0 textalignx 62 forecolor 0.8 0.8 0.8 1 visible 1 mouseEnter {
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_17 ;
+			} mouseExit {
+				hide obp_word_hover ;
+			} action {
+				hide obp_word_hover ;
+				play "sound/interface/button1.mp3" ;   close all ; open demo ;
+			} }
+
+//----------------------------------------------------------------------------------------------
+//	GAME TYPE SELECTION
+//----------------------------------------------------------------------------------------------
+
+		
+		//	GAME TYPE SELECTION FIELD
+		// Do NOT change the name of this item - it's been hacked in code
+		// so that if you hit siege it hops over it to the next game type.
+		
+
+
+itemDef 
 		{
-			name				controlsbutton
-			group				main_button
-			text				@MENUS_CONTROLS2
-			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_EMPTY
-			rect				340 410 160 24
-			font				3
-			textscale			1.1
-			textaligny			0
-			textalign			ITEM_ALIGN_CENTER
-			textstyle			0
-			textalignx			65
-			backcolor			0 0 0 0
-			forecolor			0.7 0.7 0.7 1
-			visible				1
-			 
-	  	  
-			action 
-			{
-				play			"sound/interface/button1.wav" ; 
-				close			createserver
-				open			controlsMenu ;
-			}
-		}
-
-		// Big button "SETUP"
-
-
-		itemDef 
-		{
-			name				setupbutton
-			group				main_button
-			text				@MENUS_SETUP
-			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_EMPTY
-			rect				505 410 130 24
-			font				3
-			textscale			1.1
-			textaligny			0
-			textalign			ITEM_ALIGN_CENTER
-			textstyle			0
-			textalignx			65
-			backcolor			0 0 0 0
-			forecolor			0.7 0.7 0.7 1
-			visible				1
-			 	  	  
-			action 
-			{
-				play			"sound/interface/button1.wav" ; 
-				close			createserver
-				open			setup_menu ;
-			}
-		}
-
-
-//---------------------------------------------------------------------------------------------
-//PLAY BUTTONS
-//---------------------------------------------------------------------------------------------
-
-		itemDef 
-		{
-			name				startserver_button
-			group				playbuttons
-			text				"Create Game"
-			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_EMPTY
-			rect				0 150 120 24
-			font				3
-			textscale			0.65
-			textaligny			10
-			textalign			ITEM_ALIGN_LEFT
-			textstyle			0
-			textalignx			5
-			backcolor			0 0 0 0
-			forecolor			0 0.4 0.8 1
-			visible				1
-			 	  	  
-			action 
-			{
-			play				"sound/interface/button1.wav" ; 
-			close				createserver 
-			open				multiplayermenu
-			}
-		}
-
-		itemDef 
-		{
-			name				joinserver_button
-			group				playbuttons
-			text				@MENUS_JOIN_SERVER_CAPS
-			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_EMPTY
-			rect				0 210 120 24
-			font				3
-			textscale			0.65
-			textaligny			10
-			textalign			ITEM_ALIGN_LEFT
-			textstyle			0
-			textalignx			5
-			backcolor			0 0 0 0
-			forecolor			0.7 0.7 1 1
-			visible				1
-			 	  	  
-			action 
-			{
-			play				"sound/interface/button1.wav" ; 
-			close				createserver ;
-			open				joinserver
-			}
-		}
-
-		itemDef 
-		{
-			name				startdemo_button
-			group				playbuttons
-			text				@MENUS_DEMOS
-			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_EMPTY
-			rect				0 270 50 24
-			font				3
-			textscale			0.65
-			textaligny			10
-			textalign			ITEM_ALIGN_LEFT
-			textstyle			0
-			textalignx			5
-			backcolor			0 0 0 0
-			forecolor			0.7 0.7 1 1
-			visible				1
-			 	  	  
-			action 
-			{
-			play				"sound/interface/button1.wav" ; 
-			close				createserver ;
-			open				demo
-			}
-		}
-
-
-
-
-
-
-///////////////////////////////////////////////////////////////////////////////////////////////
-///////////////////////////////////////////////////////////////////////////////////////////////
-//////////////////////////////////////////////////////////////////////////////////////////////
-////////////////////////////////////////////////////////////////////////////////////////////////
-//////////////////////////////////////////////////////////////////////////////////////////////
-//CREATE SERVER BUTTONS
-/////////////////////////////////////////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////////////////////////////////////////
-////////////////////////////////////////////////////////////////////////////////////////////
-////////////////////////////////////////////////////////////////////////////////////////////
-////////////////////////////////////////////////////////////////////////////////////////////
-
-
-
-
-//---------------------------------------------
-//	GAME TYPE SELECTION FIELD
-//---------------------------------------------
-
-
-		itemDef 
-		{
-			name				gametypefield
+			name				solo_gametypefield
 			group				grpsettings
-			style				0
+			style				WINDOW_STYLE_EMPTY	
 			ownerdraw			UI_NETGAMETYPE
-			text				@MENUS_GAME_TYPE
+			text				"@OBP_UI_TYPE_6CC5AD2E47"
 			descText			@MENUS_ALLOWS_YOU_TO_SELECT
 			textstyle			0
-			rect				123 115 170 15 
-			textalign			ITEM_ALIGN_LEFT		
-			textalignx			10    
-			textaligny			2  
+			rect				320 130 265 20 
 			font				4
-			textscale			1
-			forecolor			0.7 0.7 0.7 1
+			textscale			1.0
+			textalign			ITEM_ALIGN_LEFT		
+			textalignx			0
+			textaligny			0 	
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			border				0
 			bordercolor			1 1 1 1
-			action 
-			{ 
-				play			"sound/interface/button1" 
-				uiScript		setBotButtons
-			}
-  	  
-		}
-
-//---------------------------------------------
-//	SERVER NAME ENTRY FIELD
-//---------------------------------------------
-
-
-		itemDef 
-		{
-			name				expert
-			group				grpsettings
-			type				ITEM_TYPE_EDITFIELD
-			text				@MENUS_SERVER_NAME_1				//@HOST_NAME
-			cvar				"sv_hostname"
-			maxChars			32
-			maxPaintChars			18
-			rect				123 100 200 15
-			textalign			ITEM_ALIGN_LEFT
-			textalignx			10
-			textaligny			2
-			font				4
-			textscale			1
-			forecolor			0.7 0.7 0.7 1
-			visible				1
-			border				0
-			bordercolor			.79 .64 .22 1
-			descText			@MENUS_ENTER_THE_NAME_FOR_YOUR
-			mouseExit 
-			{ 
-				//hide			hostnameButton
-				uiscript		checkservername
-			}	  	  
-			action 
-			{ 
-				play			"sound/interface/button1" 
-				uiscript		checkservername
-			}
-		}
-
-
-//MIN BOTS PLAYERS
-
-		itemDef 
-		{
-			name				expert
-			group				grpsettings
-			type				ITEM_TYPE_NUMERICFIELD
-			maxchars			4
-			text				@MENUS_PLAYERS
-			descText			@MENUS_PLAYERS_INFO
-			cvar				"bot_minplayers"
-			rect				123 130 130 15
-			textalign			ITEM_ALIGN_LEFT
-			textalignx			10
-			textaligny			2
-			font				4
-			textscale			1
-			forecolor			0.7 0.7 0.7 1
-			cvarTest			"ui_netGameType" 
-			visible				1
-			action 
-			{
-				play 			"sound/interface/button1" 
-			}
-		}
-		
-// TEAM SWITCHING
-		itemDef 
-		{
-			name				expert
-			group				grpsettings
-			type				ITEM_TYPE_YESNO
-			text				@MENUS_TEAM_SWITCHING
-			cvar				"g_siegeTeamSwitch"
-			cvarTest			"ui_netGameType"
-			showCvar
-			{ 
-				"7" ;
-			}     
-			rect				123 160 130 15
-			textalign			ITEM_ALIGN_LEFT
-			textalignx			10
-			textaligny			2
-			font				4
-			textscale			1
-			forecolor			0.7 0.7 0.7 1
-			visible				1
-			descText			@MENUS_TEAM_SWITCHING_DESC
-			action 
-			{ 
-				play 			"sound/interface/button1" 
-			}
-		}
-		
-//
-// MAX PLAYERS
-//
-
-		
-		itemDef
-		{
-			name				expert
-			group				grpsettings
-			type				ITEM_TYPE_NUMERICFIELD
-			text				@MENUS_MAXIMUM_PLAYERS
-			cvar				"sv_maxclients"
-			rect				260 160 110 20
-			textalign			ITEM_ALIGN_LEFT
-			textaligny			2
-			textalignx			10
-			textscale			1
-			font				4
-			forecolor			0.7 0.7 0.7 1
-			visible				1
-			action 	
-			{ 
-				play 			"sound/interface/button1" 
-			}			
-		}
-
-//
-// EVEN TEAMS
-//
-//		itemDef 
-//		{
-//			name				expert
-//			group				grpsettings
-//			type				ITEM_TYPE_YESNO
-//			text				@MENUS_EVEN_TEAMS
-//			cvar				"g_teamforcebalance"
-//			cvarTest			"ui_netGameType"
-//			showCvar
-//			{ 
-//				"6" ;
-//				"7" ;
-//				"8" ;
-//				"9" ;
-//			}     
-//			rect				382 160 110 15
-//			textalign			ITEM_ALIGN_LEFT
-//			textalignx			10
-//			textaligny			2
-//			font				4
-//			textscale			1
-//			forecolor			0.7 0.7 0.7 1
-//			visible				1
-//			descText			@MENUS_THIS_OPTION_RE_BALANCES
-//			action 
-//			{ 
-//				play 			"sound/interface/button1" 
-//			}
-//			mouseEnter 
-//			{
-//				show 			settingsButton10 
-//			}
-//			mouseExit 
-//			{ 
-//				hide 			settingsButton10 
-//			}
-//		}
-
-//
-// TIME LIMIT
-//
-
-		itemDef 
-		{
-			name				normal
-			group				grpsettings
-			type				ITEM_TYPE_NUMERICFIELD
-			text				@MENUS_TIME_LIMIT
-			cvar				"timelimit"
-			rect				123 145 130 15
-			textalign			ITEM_ALIGN_LEFT
-			textalignx			10
-			textaligny			2
-			font				4
-			textscale			1
-			maxchars			4
-			forecolor			0.7 0.7 0.7 1
-			visible				1
-			descText			@MENUS_THIS_VALUE_ADJUSTS_THE
-			cvarTest			"ui_netGameType"
-			action 
-			{ 
-				play 			"sound/interface/button1" 
-			}
 			mouseEnter 
-			{ 
-				show 			settingsButton2 
-			}
-			mouseExit 
-			{ 	
-				hide 			settingsButton2 
-			}
-		}
-
-
-//
-// KILL LIMIT / CAPTURE LIMIT /DUEL LIMIT 
-//
-
-		itemDef 
-		{
-			name				normal
-			group				grpsettings
-			type				ITEM_TYPE_NUMERICFIELD
-			text				@MENUS_KILL_LIMIT
-			cvar				"fraglimit"
-			cvarTest			"ui_netGameType"
-			showCvar
-			{ 
-				"0" ;
-				"1" ;
-				"2" ;
-				"6";
-			}     
-			rect				123 160 130 15
-			textalign			ITEM_ALIGN_LEFT
-			textalignx			10
-			textaligny			2
-			font				4
-			textscale			1
-			maxchars			4
-			forecolor			0.7 0.7 0.7 1
-			visible				1
-			descText			@MENUS_ESTABLISH_THE_NUMBER
-			action 
-			{ 
-				play 			"sound/interface/button1" 
-			}
-		}
-
-		itemDef 
-		{
-			name				normal
-			group				grpsettings
-			type				ITEM_TYPE_NUMERICFIELD
-			text				@MENUS_CAPTURE_LIMIT
-			cvar				"capturelimit" 
-			cvarTest			"ui_netGameType"
-			showCvar
-			{ 
-				"8";
-				"9";
-			}
-			rect				123 160 130 15
-			textalign			ITEM_ALIGN_LEFT
-			textalignx			10
-			textaligny			2
-			font				4
-			textscale			1
-			maxchars			6
-			forecolor			0.7 0.7 0.7 1
-			visible				1
-			descText			@MENUS_THIS_IS_THE_NUMBER_OF
-			action 
-			{ 
-				play 			"sound/interface/button1" 
-			}
-		}
-
-
-		itemDef 
-		{
-			name				normal
-			group				grpsettings
-			type				ITEM_TYPE_NUMERICFIELD
-			text				@MENUS_DUEL_LIMIT
-			descText			@MENUS_VALUE_ADJUSTS_THE_TOTAL
-			cvar				"duel_fraglimit"
-			cvarTest			"ui_netGameType"
-			showCvar
-			{ 
-				"3" ;
-				"4" ;
-			}     
-			rect				123 160 130 15
-			textalign			ITEM_ALIGN_LEFT
-			textalignx			10
-			textaligny			2
-			font				4
-			textscale			1
-			maxchars			6
-			forecolor			0.7 0.7 0.7 1
-			visible				1
-			action 
 			{
-				play 			"sound/interface/button1" 
-			}
-			mouseEnter 	
-			{ 	
-				show 			settingsButton3b
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_19 ;
 			}
 			mouseExit 
-			{ 
-				hide 			settingsButton3b
+			{
+				hide obp_word_hover ;
 			}
+
+			action 
+			{ 
+				
+			}	
 		}
 
 //---------------------------------------------
 //	MAP LISTING
 //---------------------------------------------
+		itemDef 
+		{
+			name				map
+			group				grpTabs
+			type				ITEM_TYPE_BUTTON
+			text				"@OBP_UI_MAP_NAME_B26C96AC61"
+			descText			@MENUS_SORT_BY_MAP_NAME
+			style				WINDOW_STYLE_EMPTY
+			rect				55 130 125 26
+      			rect				55 130 240 20
+			font				4
+			textscale			1.0
+			textalign			ITEM_ALIGN_LEFT		
+			textalignx			0
+			textaligny			0 	
+			forecolor			1 1 1 1
+      			visible				1 
+      			decoration 
+			
+			mouseEnter
+			{
+				
+				
+			}
 
+			mouseExit
+			{
+				
+			}
+action 
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
+				uiScript		ServerSort 1
+			}
+	  	  
+		}
+		
+		
+		
+		
 		itemDef 
 		{
 			name				maplist
 			group				grpsettings
-			rect				120 190 200 200
+			rect				55 150 265 262
 			type				ITEM_TYPE_LISTBOX
 			style				WINDOW_STYLE_FILLED
 			elementwidth			120
-			elementheight			16
+			elementheight			20
 			font				4
-			textscale			.9
+			textscale			1.0
 			elementtype			LISTBOX_TEXT
 			feeder				FEEDER_ALLMAPS
 			textstyle			6
@@ -857,12 +350,23 @@
 			textaligny			2
 			border				1
 			bordercolor			0.4 .4 .4 1
-			forecolor			.615 .615 .956 1
+			forecolor			1 1 1 1
 			backcolor			0 0 0 5
-			outlinecolor			.25 .464 .578 .5
+			outlinecolor 0.38 0.41 0.46 .5
 			descText			@MENUS_CHOOSE_YOUR_GAME
 			visible				1
 			columns				1 2 196 172
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 
 
@@ -884,105 +388,130 @@
 			group				grpsettings
 			style				0	
 			ownerdraw			UI_STARTMAPCINEMATIC
-			rect				320 190 200 200
+			rect				320 150 265 262
 			border			1
 			bordercolor			.4 .4 .4 1
 			visible			1
-		}
+		} 
 
 		itemDef 
 		{
 			name				mappreview
 			group				grpsettings
 			style				WINDOW_STYLE_FILLED
-			rect				320 190 200 200
+			rect				320 150 265 262
 			border			1
 			bordercolor			.4 .4 .4 1
-			forecolor			.4 .4 .4 1
+			forecolor			1 1 1 1
 			visible			1
 		}
 
-		itemDef
+
+
+
+
+//---------------------------------------------
+//	BOTTOM BUTTONS OPTIONS
+//---------------------------------------------
+		itemDef 
 		{
-			name				line
+			name				backButton
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				4 445 120 32
+			background			"gfx/menus/menu_buttonback"			
+			forecolor			1 1 1 1
+			decoration
+			visible			0
+		}
+
+		itemDef 
+		{
+			name				back
+			text				"@OBP_UI_BACK_76900F1BFD"
+			descText			@MENUS_BACK_2_PROFILE
+			type				ITEM_TYPE_BUTTON
+			font				4
+			textscale			1.0
+			textstyle			0
 			style				WINDOW_STYLE_FILLED
-			backcolor			.4 .4 .4 .7
-			rect				120 180 400 4
-			forecolor			.4 .4 .4 .7
-			visible				1
-		}
-
-
-//---------------------------------------------
-//	RIGHT BUTTONS OPTIONS
-//---------------------------------------------
-
-
-		itemDef 
-		{
-			name					accept
-			group				grpsettings
-			text					@MENUS_BEGIN
-			descText				@MENUS_START_SERVER
-			type					ITEM_TYPE_BUTTON
-			font					3
-			textscale				0.65
-			textstyle				0
-			style					WINDOW_STYLE_FILLED
-			rect					540 150 100 35
-			textalign				ITEM_ALIGN_RIGHT
-			textalignx				80
-			textaligny				10
-			forecolor			1 0.7 0.7 1
-			visible				1
-
-      		action 
-			{ 
-				play				"sound/interface/button1" 
-				uiScript			setSiegeNoBots
-				uiScript			weaponDisable //update the weapondisable cvar for duel or non-duel
-				uiScript 			StartServer
-				setcvartocvar		password g_password 
-				close				createserver 
+			rect			4 449 124 28
+			textalignx			62
+			textaligny			0
+			textalign			ITEM_ALIGN_CENTER
+			forecolor			0.8 0.8 0.8 1
+			visible			1 
+			action {
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;  close createserver ; open multiplayerMenu ;
 			}
-
 			mouseenter 
-			{ 
-				show				acceptButton
-			}	
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_25 ;
+			}
 			mouseexit 
-			{ 
-				hide				acceptButton
+			{
+				hide obp_word_hover ;
 			}
 		}
+		// NEXT button		
+
+		
+		
 
 
-		itemDef 
+itemDef 
 		{
-			name					advanced
+			name					next_button
 			group				grpsettings
-			text					@MENUS_ADVANCED
-			descText				@MENUS_UPDATE_ADVANCED_SERVER
-			type					ITEM_TYPE_BUTTON
-			font					3
-			textscale				0.65
-			textstyle				0
-			style					WINDOW_STYLE_FILLED
-			rect					540 210 100 35
-			textalign				ITEM_ALIGN_RIGHT
-			textalignx				80
-			textaligny				10
-			forecolor			1 0.7 0.7 1
-			visible					1
-			action 
-			{ 
-				play				"sound/interface/button1.wav" 
-				open				advancedcreateserver 
-			}
-		}
-  
+			text					"@OBP_UI_NEXT_1FF57A29D7"
+			descText				@MENUS_CHOOSE_RULES
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect			512 449 124 28
+			font				4
+			textscale			1.0
+			textalignx			62
+			textaligny			0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			3
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			mouseEnter 
+			{
+				hide obp_word_hover ;
 
-  	  
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_28 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}
+
+
+	      		action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+				close				createserver ; 
+				open				advancedcreateserver
+			}				  	  
+		}	
+
+
+		
+		
 //----------------------------------------------------------------------------------------------
 //	OTHER MAIN MENU BUTTONS
 //----------------------------------------------------------------------------------------------
@@ -1002,50 +531,177 @@
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			46
 			backcolor			0 0 0 0
-			forecolor			0.65 0.65 1 1
+			forecolor			1 1 1 1
 			visible				0
 
 			mouseEnter
 			{
+				
+				
+				play "sound/interface/button2.wav" ;
 			}		
 			mouseExit
 			{
+				hide obp_word_hover ;
 			}		
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ; 	
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
 				close			all ; 
-				open			creditsMenu 
+				open			creditsMenu
 			}
 		}
 
-		itemDef 
-		{
-			name				exitgamebutton
-			group				othermain
-			text				@MENUS_EXIT
-			descText			@MENUS_LEAVE_JEDI_KNIGHT_II
-			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_EMPTY
-			rect				550 449 111 21 
-			font				3
-			textscale			0.8
-			textalign			ITEM_ALIGN_CENTER
-			textstyle			0
-			textalignx			65
-			textaligny			5
-			forecolor			0.7 0.7 0.7 1
-			visible				1
+		// EXIT button in lower left corner
+		
 
-	  	  
-			action 
-			{ 
-				close			createserver 
-				open			mainmenu
-			}
+
+	
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+			name obp_word_11
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 100 124 24
+			text "@OBP_UI_SOLO_GAME_1B8D6E20CB"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_13
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 173 100 124 24
+			text "@OBP_UI_CREATE_GAME_5DC5E02E58"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_15
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 343 100 124 24
+			text "@OBP_UI_JOIN_GAME_DB62962233"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_17
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 512 100 124 24
+			text "@OBP_UI_DEMOS_F61EC10D13"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+		name obp_word_19
+		group obp_word_hover
+		type ITEM_TYPE_OWNERDRAW
+		style WINDOW_STYLE_EMPTY
+		rect 320 130 265 20
+		text "@OBP_UI_TYPE_6CC5AD2E47"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_LEFT
+		textalignx 0
+		textaligny 0
+		ownerdraw UI_NETGAMETYPE
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			name obp_word_25
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 449 124 28
+			text "@OBP_UI_BACK_76900F1BFD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_28
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 512 449 124 28
+			text "@OBP_UI_NEXT_1FF57A29D7"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
 		}
 	}
 }
+
+
+
+
+
+
+
+
+
 
 
 

@@ -72,6 +72,7 @@ stringID_table_t ClassTable[] =
 	ENUM2STRING(CLASS_SENTRY),
 	ENUM2STRING(CLASS_SHADOWTROOPER),
 	ENUM2STRING(CLASS_STORMTROOPER),
+	ENUM2STRING(CLASS_SQUADTEAM_MELEE),
 	ENUM2STRING(CLASS_SQUADTEAM),	
 	ENUM2STRING(CLASS_SWAMP),
 	ENUM2STRING(CLASS_SWAMPTROOPER),
@@ -279,7 +280,7 @@ extern qboolean BG_ParseLiteral( const char **data, const char *string );
 /*
  * NPC parameter text pool.
  *
- * GT_SINGLE_PLAYER maps can reference legacy stock NPC definitions while OBP/OJP
+ * GT_COOPERATIVE/GT_SINGLEPLAYER maps can reference legacy stock NPC definitions while OBP/OJP
  * installs may also provide many modular ext_data/NPCs/*.npc files.  Keep the
  * parser's single contiguous NPCParms stream, but make the pool large enough
  * for a full modular install plus aggregate fallback files.
@@ -373,6 +374,7 @@ static qboolean NPC_TryLoadParmsForNPC( const char *NPCName )
 {
 	char cleanName[MAX_QPATH];
 	char filename[MAX_QPATH];
+	const char *group = NULL;
 
 	if ( !NPCName || !NPCName[0] )
 	{
@@ -417,6 +419,14 @@ static qboolean NPC_TryLoadParmsForNPC( const char *NPCName )
 		return qtrue;
 	}
 
+	// Several stock .npc files define more than one named variant.
+	if (!Q_stricmp(cleanName, "elder2")) group = "elder";
+	else if (!Q_stricmp(cleanName, "prisoner2")) group = "prisoner";
+	else if (!Q_stricmp(cleanName, "mutant_rancor")) group = "rancor";
+	if (group) {
+		Com_sprintf(filename, sizeof(filename), "ext_data/npcs/%s.npc", group);
+		if (NPC_AppendParmsFileDirect(filename, cleanName)) return qtrue;
+	}
 	return qfalse;
 }
 
@@ -1233,6 +1243,8 @@ qboolean NPC_ParseParms( const char *NPCName, gentity_t *NPC )
 	vec3_t playerMaxs;
 	int npcSaber1 = 0;
 	int npcSaber2 = 0;
+	unsigned int specifiedForcePowers = 0;
+	qboolean specifiedForcePowerMax = qfalse;
 
 	VectorSet(playerMins, -15, -15, DEFAULT_MINS_2);
 	VectorSet(playerMaxs, 15, 15, DEFAULT_MAXS_2);
@@ -2835,7 +2847,7 @@ findNPCParms:
 				}
 				//FIXME: need to precache the weapon, too?  (in above func)
 				weap = GetIDForString( WPTable, value );
-				if ( weap >= WP_NONE && weap <= WP_NUM_WEAPONS )///*WP_BLASTER_PISTOL*/WP_SABER ) //?!
+				if ( weap >= WP_NONE && weap < WP_NUM_WEAPONS )
 				{
 					NPC->client->ps.weapon = weap;
 					NPC->client->ps.stats[STAT_WEAPONS] |= ( 1 << NPC->client->ps.weapon );
@@ -2882,7 +2894,7 @@ findNPCParms:
 				}
 				//FIXME: need to precache the weapon, too?  (in above func)
 				it = GetIDForString( HoldableTable, value );
-				if ( it >= HI_NONE && it <= HI_NUM_HOLDABLE )///*HI_SEEKER*/HI_MEDPAC ) //?!
+				if ( it > HI_NONE && it < HI_NUM_HOLDABLE )
 				{
 					NPC->client->ps.stats[STAT_HOLDABLE_ITEMS] |= ( 1 << it );
 
@@ -2901,9 +2913,10 @@ findNPCParms:
 				}
 				//FIXME: need to precache the fx, too?  (in above func)
 				//cap
-				if ( n > 5 )
+				// The shared power/cost tables contain levels 0 through 3.
+				if ( n > FORCE_LEVEL_3 )
 				{
-					n = 5;
+					n = FORCE_LEVEL_3;
 				}
 				else if ( n < 0 )
 				{
@@ -2918,6 +2931,7 @@ findNPCParms:
 					NPC->client->ps.fd.forcePowersKnown &= ~( 1 << fp );
 				}
 				NPC->client->ps.fd.forcePowerLevel[fp] = n;
+				specifiedForcePowers |= ( 1u << fp );
 				continue;
 			}
 
@@ -2929,7 +2943,8 @@ findNPCParms:
 					SkipRestOfLine( &p );
 					continue;
 				}
-				NPC->client->ps.fd.forcePowerMax = n;
+				NPC->client->ps.fd.forcePowerMax = n < 0 ? 0 : n;
+				specifiedForcePowerMax = qtrue;
 				continue;
 			}
 
@@ -3836,6 +3851,25 @@ findNPCParms:
 		}
 	}
 
+	/* These classes historically receive jump/Force defaults at spawn. Apply
+	 * only missing Force fields after parsing, so an explicit .npc rank (even
+	 * zero) or capacity is never overwritten by a later class default. */
+	if ( NPC->NPC && !parsingPlayer &&
+		(NPC->client->NPC_class == CLASS_BOBAFETT ||
+		 NPC->client->NPC_class == CLASS_ROCKETTROOPER) )
+	{
+		if ( !(specifiedForcePowers & (1u << FP_LEVITATION)) )
+		{
+			NPC->client->ps.fd.forcePowersKnown |= (1u << FP_LEVITATION);
+			NPC->client->ps.fd.forcePowerLevel[FP_LEVITATION] = FORCE_LEVEL_3;
+		}
+		if ( !specifiedForcePowerMax )
+		{
+			NPC->client->ps.fd.forcePowerMax =
+				NPC->client->NPC_class == CLASS_BOBAFETT ? 250 : 100;
+		}
+	}
+
 /*
 Ghoul2 Insert Start
 */
@@ -3855,42 +3889,44 @@ Ghoul2 Insert Start
 		qboolean setTypeBack = qfalse;
 
 		//[CoOp]
-		if ( Q_stricmp( "player", playerModel ) == 0 )
-		{//set up the playerModel to be the playerModel of the entity with the player script_targetname
-			gentity_t *player = G_Find(NULL, FOFS(script_targetname), "player");
+		if ( Q_stricmp( "player", playerModel ) == 0 || G_CampaignPlayerDouble(NPC) )
+		{//set up the playerModel to be the playerModel of the real client with the player script_targetname
+			gentity_t *player = NULL;
 			char	*s;
 
-			if(!player)
-			{//no players have spawned in yet.  As such, wing it by using jan
-				int rgb[3];
-				char *s2;
-				Q_strncpyz( playerModel, obp_spmodel.string, sizeof(playerModel) );
-				s2 = va("%s", obp_spmodelrgb.string);
-				*s2 = '\0';
-				if ( sscanf(s2, "%i %i %i", &rgb[0], &rgb[1], &rgb[2]) != 3 ) {
-					G_Printf( "^3Warning: obp_spmodelrgb could not parse out all 3 valid colors! Using Defaults.\n" );
-					rgb[0] = 255;
-					rgb[1] = 255;
-					rgb[2] = 255;
-				}
-				if ((rgb[0]+rgb[1]+rgb[2]) < 100) // too dark
+			// Use the elected campaign player and their published effective model,
+			// not a stale profile preview or an NPC with script_targetname player.
+			player = G_CampaignPlayer();
+			if (!player) {
+				do { player = G_Find(player, FOFS(script_targetname), "player"); }
+				while (player && (!player->client || player->NPC || player->s.number < 0 ||
+					player->s.number >= level.maxclients || player->client->pers.connected != CON_CONNECTED));
+			}
+			if (!player) {
+				int rgb[3] = {255,255,255};
+				Q_strncpyz(playerModel, obp_spmodel.string, sizeof(playerModel));
+				if (sscanf(obp_spmodelrgb.string, "%i %i %i", &rgb[0], &rgb[1], &rgb[2]) != 3 ||
+					rgb[0] < 0 || rgb[0] > 255 || rgb[1] < 0 || rgb[1] > 255 || rgb[2] < 0 || rgb[2] > 255 ||
+					rgb[0] + rgb[1] + rgb[2] < 100)
 					rgb[0] = rgb[1] = rgb[2] = 255;
 				NPC->client->ps.customRGBA[0] = rgb[0];
 				NPC->client->ps.customRGBA[1] = rgb[1];
 				NPC->client->ps.customRGBA[2] = rgb[2];
-			}
-			else
-			{
-				char	userinfo[MAX_INFO_STRING];
-				trap_GetUserinfo( player->s.number, userinfo, sizeof( userinfo ) );
-				//trap_GetUserinfo( player->client->ps.clientNum, userinfo, sizeof( userinfo ) );
-				Q_strncpyz( playerModel, Info_ValueForKey (userinfo, "model"), sizeof(playerModel));
-				//copy over the customRGB data
-				NPC->client->ps.customRGBA[0] = player->client->ps.customRGBA[0];
-				NPC->client->ps.customRGBA[1] = player->client->ps.customRGBA[1];
-				NPC->client->ps.customRGBA[2] = player->client->ps.customRGBA[2];
+				NPC->client->ps.customRGBA[3] = 255;
+			} else {
+				char published[MAX_INFO_STRING];
+				const char *model;
+				trap_GetConfigstring(CS_PLAYERS + player->s.number, published, sizeof(published));
+				model = Info_ValueForKey(published, "model");
+				if (!*model) model = player->client->modelname;
+				if (!*model) model = obp_spmodel.string;
+				Q_strncpyz(playerModel, model, sizeof(playerModel));
+				memcpy(NPC->client->ps.customRGBA, player->client->ps.customRGBA,
+					sizeof(NPC->client->ps.customRGBA));
 			}
 
+			// A model without a suffix uses its default skin, never the NPC template skin.
+			Q_strncpyz(customSkin, "default", sizeof(customSkin));
 			//parse custom skin if there is one.
 			s = Q_strrchr( playerModel, '/' );	
 			if(s)
@@ -4154,7 +4190,7 @@ void NPC_PrecacheByClassName( const char* type )
 	{
 		NPC_R2D2_Precache();
 	}
-	else if ( !Q_stricmp( "atst", type))
+	else if ( !Q_stricmpn( "atst", type, 4 ) && (!type[4] || type[4] == '_') )
 	{
 		NPC_ATST_Precache();
 	}
@@ -4277,3 +4313,11 @@ void NPC_PrecacheByClassName( const char* type )
 	*/
 }
 //[/CoOp]
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_stats
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_stats
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

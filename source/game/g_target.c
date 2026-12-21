@@ -1,6 +1,7 @@
 ﻿// Copyright (C) 1999-2000 Id Software, Inc.
 //
 #include "g_local.h"
+#include "../game/obp_localization.h"
 
 //==========================================================
 
@@ -31,9 +32,9 @@ void Use_Target_Give( gentity_t *ent, gentity_t *other, gentity_t *activator ) {
 	}
 
 	// Some SP spawn scripts use target_give to force Kyle/Jaden weapons/ammo.
-	// In GT_SINGLE_PLAYER/OBP profile mode, keep the real player's menu loadout.
+	// In GT_COOPERATIVE/GT_SINGLEPLAYER/OBP profile mode, keep the real player's menu loadout.
 	if ( !activator->NPC &&
-		( ( g_gametype.integer == GT_SINGLE_PLAYER && activator->s.number == 0 ) ||
+		( ( BG_IsCooperativeGametype(g_gametype.integer) && activator->s.number >= 0 && activator->s.number < level.maxclients && !(activator->r.svFlags & SVF_BOT) ) ||
 		  ( G_UsingSPMapProgression() && activator->s.number >= 0 && activator->s.number < level.maxclients ) ) )
 	{
 		preserveProfileLoadout = qtrue;
@@ -327,7 +328,7 @@ void Use_Target_Speaker (gentity_t *ent, gentity_t *other, gentity_t *activator)
 		{
 			ent->s.loopSound = 0;	// turn it off
 			ent->s.loopIsSoundset = qfalse;
-			ent->s.trickedentindex = 1;
+			ent->s.trickedentindex[0] = 1;
 		}
 		else
 		{
@@ -345,7 +346,7 @@ void Use_Target_Speaker (gentity_t *ent, gentity_t *other, gentity_t *activator)
 				ent->s.loopSound = ent->noise_index;	// start it
 				ent->s.loopIsSoundset = qfalse;
 			}
-			ent->s.trickedentindex = 0;
+			ent->s.trickedentindex[0] = 0;
 		}
 	}else {	// normal sound
 		if (ent->s.soundSetIndex)
@@ -570,19 +571,53 @@ if RANDOM is checked, only one of the targets will be fired, not all of them
 
 wait - set to -1 to use it only once
 */
+/* Campaign maps use Raven's SP relay timing, including relays which spawn a
+ * group first and start that group's script on the following second. Running
+ * those targets immediately drops affects addressed to unborn NPCs. */
+static void CampaignTargetRelayRun(gentity_t *self)
+{
+	gentity_t *ent;
+	self->think = NULL;
+	self->nextthink = 0;
+	G_ActivateBehavior(self, BSET_USE);
+	if (self->spawnflags & 4) {
+		ent = G_PickTarget(self->target);
+		if (ent && ent->use) GlobalUse(ent, self, self->activator);
+	} else {
+		G_UseTargets(self, self->activator);
+	}
+}
+
 void target_relay_use (gentity_t *self, gentity_t *other, gentity_t *activator) {
 	qboolean ranscript = qfalse;
-	if ( ( self->spawnflags & 1 ) && activator->client 
+	if ( ( self->spawnflags & 1 ) && activator && activator->client
 		&& activator->client->sess.sessionTeam != TEAM_RED ) {
 		return;
 	}
-	if ( ( self->spawnflags & 2 ) && activator->client 
+	if ( ( self->spawnflags & 2 ) && activator && activator->client
 		&& activator->client->sess.sessionTeam != TEAM_BLUE ) {
 		return;
 	}
 
 	if ( self->flags & FL_INACTIVE )
 	{//set by target_deactivate
+		return;
+	}
+
+	if (BG_IsCooperativeGametype(g_gametype.integer)) {
+		if (self->painDebounceTime > level.time) return;
+		self->enemy = other;
+		self->activator = activator;
+		/* Reserve before target callbacks: a one-shot/cooling relay must not
+		 * be entered a second time by a target in the same dispatch chain. */
+		if (self->wait < 0) self->use = NULL;
+		else self->painDebounceTime = level.time + (int)self->wait;
+		if (self->delay > 0) {
+			self->think = CampaignTargetRelayRun;
+			self->nextthink = level.time + self->delay;
+		} else {
+			CampaignTargetRelayRun(self);
+		}
 		return;
 	}
 
@@ -613,6 +648,14 @@ void target_relay_use (gentity_t *self, gentity_t *other, gentity_t *activator) 
 
 void SP_target_relay (gentity_t *self) {
 	self->use = target_relay_use;
+	if (BG_IsCooperativeGametype(g_gametype.integer)) {
+		float delay;
+		/* The common entity field is an integer. Re-read seconds here so
+		 * authored 0.5/0.6-second NPC setup delays are not truncated to zero. */
+		G_SpawnFloat("delay", "0", &delay);
+		self->delay = (int)(delay * 1000.0f);
+		self->wait *= 1000.0f;
+	}
 	if ( self->spawnflags&128 )
 	{
 		self->flags |= FL_INACTIVE;
@@ -847,6 +890,12 @@ void SP_target_random (gentity_t *self)
 int	numNewICARUSEnts = 0;
 void scriptrunner_run (gentity_t *self)
 {
+	if (G_CampaignPreparingActors()) {
+		self->think = scriptrunner_run;
+		self->nextthink = level.time + FRAMETIME;
+		return;
+	}
+
 	/*
 	if (self->behaviorSet[BSET_USE])
 	{	
@@ -886,7 +935,7 @@ void scriptrunner_run (gentity_t *self)
 			}
 
 			//if ( !self->activator->sequencer || !self->activator->taskManager )
-			if (!trap_ICARUS_IsInitialized(self->s.number))
+			if (!trap_ICARUS_IsInitialized(self->activator->s.number))
 			{//Need to be initialized through ICARUS
 				if ( !self->activator->script_targetname || !self->activator->script_targetname[0] )
 				{
@@ -1056,6 +1105,13 @@ void target_level_change_use(gentity_t *self, gentity_t *other, gentity_t *activ
 	//[/CoOp]
 
 	G_ActivateBehavior(self,BSET_USE);
+	if (BG_IsCooperativeGametype(g_gametype.integer)) {
+		if (self->count >= 0 && G_CampaignPlayer() && !G_CampaignMissionStatusActive()) {
+			trap_Cvar_Set("tier_storyinfo", va("%d", self->count));
+		}
+		G_CampaignChangeLevelEx(self->message, self->target, (self->spawnflags & 1) != 0);
+		return;
+	}
 
 	//[CoOp]
 	//Add this map's name to the tiers_complete cvar
@@ -1106,6 +1162,15 @@ void SP_target_level_change( gentity_t *self )
 	G_SpawnString( "storyhead", mapname.string, &s );
 	trap_Cvar_Set( "storyhead", s );
 
+	// SP story progress is committed when this exit fires, not at map load.
+	if (BG_IsCooperativeGametype(g_gametype.integer)) {
+		self->count = -1;
+		if (G_SpawnString("tier_storyinfo", "", &s) && *s) {
+			self->count = *s == '+' ? trap_Cvar_VariableIntegerValue("tier_storyinfo") + 1 : atoi(s);
+		}
+		if (G_SpawnString("saber_menu", "", &s)) trap_Cvar_Set("saber_menu", s);
+		if (G_SpawnString("weapon_menu", "0", &s)) trap_Cvar_Set("weapon_menu", s);
+	} else {
 	//set up tier_storyinfo.
 	G_SpawnString( "tier_storyinfo", "++", &s );
 	if(s[0] == '+' && s[1] == '+')
@@ -1115,6 +1180,7 @@ void SP_target_level_change( gentity_t *self )
 	else
 	{//override with new value
 		trap_Cvar_Set( "tier_storyinfo", s );
+	}
 	}
 //[/CoOp]
 
@@ -1171,23 +1237,23 @@ void Use_Secret( gentity_t *ent, gentity_t *other, gentity_t *activator )
 
 	ent->count--;
 
-	trap_SendServerCommand(-1, va("cp \"%s^7 discovered a secret area.\n\"", activator->client->pers.netname));
+	trap_SendServerCommand(-1, va((char *)OBP_ServerFormat("cp", "OBP_EVENTS_S_7_DISCOVERED_A_SECRET_AREA_C3BDC4270E", "%s^7 discovered a secret area.\n", "cp \"%s^7 discovered a secret area.\n\""), activator->client->pers.netname));
 	G_Sound( activator, CHAN_AUTO, G_SoundIndex("sound/interface/secret_area"));
 
 	if(ent->count == 1)
 	{
-		trap_SendServerCommand(-1, "cp \"^1One secret remains.\n\"");
+		trap_SendServerCommand(-1, "cp \"@@@OBP_EVENTS_1ONE_SECRET_REMAINS_08DF3FD8D4\"");
 	}
 	else if(!ent->count)
 	{
-		trap_SendServerCommand(-1, "cp \"^1All secrets have been found!\n\"");
+		trap_SendServerCommand(-1, "cp \"@@@OBP_EVENTS_1ALL_SECRETS_HAVE_BEEN_FOUND_D7ECDB1B9A\"");
 
 		//disable target
 		ent->use = 0;
 	}
 	else
 	{
-		trap_SendServerCommand(-1, va("cp \"^4%i / %i^1 Secrets Found\n\"", ent->genericValue1-ent->count, ent->genericValue1));
+		trap_SendServerCommand(-1, va((char *)OBP_ServerFormat("cp", "OBP_EVENTS_4_I_I_1_SECRETS_FOUND_E568C48715", "^4%i / %i^1 Secrets Found\n", "cp \"^4%i / %i^1 Secrets Found\n\""), ent->genericValue1-ent->count, ent->genericValue1));
 	}
 }
 
@@ -1257,6 +1323,14 @@ void Use_Autosave( gentity_t *ent, gentity_t *other, gentity_t *activator )
 	{//we don't want NPCs to trigger autosaves by accident.
 		return;
 	}
+	if (g_gametype.integer == GT_SINGLEPLAYER) {
+		if (activator && activator->client && activator != G_CampaignPlayer()) return;
+		if (G_CampaignRequestAutosave()) {
+			ent->touch = NULL;
+			ent->use = NULL;
+		}
+		return;
+	}
 
 	if(activator && activator->client)
 	{
@@ -1310,11 +1384,11 @@ void Use_Autosave( gentity_t *ent, gentity_t *other, gentity_t *activator )
 
 	if(activator && activator->client && activator->client->pers.netname[0])
 	{
-		trap_SendServerCommand(-1, va("cp \"%s^1 Reached Checkpoint.\n\"", activator->client->pers.netname));
+		trap_SendServerCommand(-1, va((char *)OBP_ServerFormat("cp", "OBP_EVENTS_S_1_REACHED_CHECKPOINT_9A502FFDDB", "%s^1 Reached Checkpoint.\n", "cp \"%s^1 Reached Checkpoint.\n\""), activator->client->pers.netname));
 	}
 	else
 	{
-		trap_SendServerCommand(-1, "cp \"^1Reached Checkpoint.\n\"");
+		trap_SendServerCommand(-1, "cp \"@@@OBP_EVENTS_1REACHED_CHECKPOINT_5B8CBC3B46\"");
 	}
 
 	//[CoOpEditor]
@@ -1341,7 +1415,7 @@ void Use_Autosave( gentity_t *ent, gentity_t *other, gentity_t *activator )
 			{//teleport them
 				// Flip the teleport flag so this dude doesn't client lerp.
 				// Preserve all other ps.eFlags; checkpoint/autosave events must
-				// not erase EF_WP_OPTION_* or the weapon appears as its base variant.
+				// not erase EF2_WP_OPTION_* or the weapon appears as its base variant.
 				player->client->ps.eFlags ^= EF_TELEPORT_BIT;
 
 				//set origin
@@ -1418,4 +1492,10 @@ void SP_target_gravity_change( gentity_t *self )
 	self->use = target_gravity_change_use;
 }
 
-
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_target
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_target
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

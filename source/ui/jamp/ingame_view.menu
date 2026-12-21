@@ -9,13 +9,13 @@
 		fullscreen				0
 		outOfBoundsClick							// this closes the window if it gets a click out of the rectangle
 		rect					0 45 640 440
-		focusColor				0 0.4 0.8 1
+		focusColor			1 1 1 1
 		style					1
 		border					1
-            descX						380
-		descY						400
-		descScale					1
-		descColor				1 1 1 1					// Focus color for text and items
+            descX						320
+		descY					421
+		descScale					0.75
+		descColor			1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER	
 	// Overall window backdrop
 		itemDef 
@@ -23,9 +23,9 @@
 			name				background_pic
 			group				none
 			style				WINDOW_STYLE_FILLED
-			rect				0 0 640 440
+			rect				0 3 639 437
 			border				1
-			bordercolor			0 0 0 1
+			bordercolor			.33 .33 .33 1
 			backcolor			0.1 0.1 0.1 0.5
 			forecolor			1 1 1 1
 			visible				1
@@ -36,18 +36,18 @@
 		{
 			name				playerconfigtitle
 			style				WINDOW_STYLE_FILLED
-			text				"View"
-			rect				0 0 640 25
+			text				"@OBP_UI_VIEW_DCC839A401"
+			rect				3 6 633 21
 			textalign			ITEM_ALIGN_CENTER		
-			textalignx			255
-			textaligny			2 
-			outlinecolor		1 .5 .5 .5
-			backcolor			0 0 0 1
-			font				3
-			textscale			0.9
+			textalignx			316
+			textaligny			-2
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0.1 0.1 0.1 0.5
+			font				4
+			textscale			1.25
 			forecolor			1 1 1 1
 			border				0
-			bordercolor			0 0 0 0
+			bordercolor			.33 .33 .33 1
 			visible				1 
 		}
 
@@ -67,14 +67,16 @@
 	
 		itemDef 
 		{
+			bordersize 1
+
 			name				setup_background2
 			group				none
 			style				WINDOW_STYLE_FILLED
-			rect				195 45 360 330
-			backcolor			0 0 0 .6
+			rect				134 45 478 330
+			backcolor			0.1 0.1 0.1 0.5
 			forecolor			1 1 1 1
 			border				1
-			bordercolor			0 0 0 1
+			bordercolor			.33 .33 .33 1
 			visible				1
 			decoration
 		}
@@ -87,30 +89,37 @@
 			name				ThirdPersonRange
 			group				video2
 			type				ITEM_TYPE_SLIDER
-			text				"Third Person Range:"
+			text				"@OBP_UI_THIRD_PERSON_RANGE_27A5635C39"
 			cvarfloat			"cg_thirdPersonRange" 1 -200 200
-			rect				190 95 340 14
+			rect				144 95 458 20
 	   		textalign			ITEM_ALIGN_RIGHT
-			textalignx			174
+			textalignx			241
 			textaligny			0
 			font 				4
-			textscale 			1
-			forecolor			.615 .615 .956 1
+			textscale 			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
-			descText			ThirdPersonRange
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			descText			"@OBP_DESC_THIRDPERSONRANGE_4A182290E3"
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_3 ;
 			}
 
-			mouseenter 
+			action 
 			{ 
-				hide 			button_glow
-				setitemrect		button_glow	260 427 340 20
+				
 			}
+
+			
 			mouseexit 
-			{ 
-				hide			button_glow
+			{
+				hide obp_word_hover ;
 			} 
 		}
 
@@ -119,62 +128,76 @@
 			name				ThirdPersonPitch
 			group				video2
 			type				ITEM_TYPE_SLIDER
-			text				"Pitch Off Set:"	
+			text				"@OBP_UI_PITCH_OFF_SET_D58817074A"	
 			cvarfloat			"cg_thirdPersonPitchOffset" -125 -125 125
-			rect				190 115 340 14
+			rect				144 115 458 20
 	   		textalign			ITEM_ALIGN_RIGHT
-			textalignx			174
+			textalignx			241
 			textaligny			0
 			font 				4
-			textscale 			1
-			forecolor			.615 .615 .956 1
+			textscale 			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
-			descText			ThirdPersonPitch
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			descText			"@OBP_DESC_THIRDPERSONPITCH_EEBEED0EFE"
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_4 ;
 			}
 
-			mouseenter 
+			action 
 			{ 
-				hide 			button_glow
-				setitemrect		button_glow	260 427 340 20
+				
 			}
+
+			
 			mouseexit 
-			{ 
-				hide			button_glow
+			{
+				hide obp_word_hover ;
 			} 
 		}
 
 
 		itemDef 
 		{
+			textaligny			0
 			name				defa
 			group				none
 			style				WINDOW_STYLE_EMPTY
 			type				ITEM_TYPE_BUTTON 
-			rect				305 240 375 14 
-			text				"Default:" 
-			descText			defa
+			rect				325 305 185 20 
+			text				"@OBP_UI_DEFAULT_21B111CBFE" 
+			descText			"@OBP_DESC_DEFA_13D38761E2"
 			font				4
-			textscale			1
+			textscale			1.0
 			textalignx			60
 			textalign			ITEM_ALIGN_RIGHT
-			forecolor			.615 .615 .956 1
+			forecolor			0.8 0.8 0.8 1
 			visible			1  	  
 			mouseEnter 
-			{ 
-				hide			button_glow
-				setitemrect		button_glow	360 298 360 14
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_5 ;
 			}
 			mouseExit 
-			{ 
-				hide			button_glow 
+			{
+				hide obp_word_hover ;
 			}	  	  
 						
  	            action 
-			{ 
-				play			"sound/interface/button1.wav" ; 
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
 				setcvar			cg_thirdPersonVertOffSet	"16"
 				setcvar			cg_thirdPersonPitchOffSet	"0"
 				setcvar			cg_thirdPersonRange		"80"
@@ -191,30 +214,37 @@
 			name				Fov
 			group				video3
 			type				ITEM_TYPE_SLIDER
-			text				"Fov:"
+			text				"@OBP_UI_FOV_163DF960BD"
 			cvarfloat			"cg_fov" 1 0 100
-			rect				190 75 340 14
+			rect				144 75 458 20
 	   		textalign			ITEM_ALIGN_RIGHT
-			textalignx			174
+			textalignx			241
 			textaligny			0
 			font 				4
-			textscale 			1
-			forecolor			.615 .615 .956 1
+			textscale 			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
-			descText			Fov
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			descText			"@OBP_DESC_FOV_2B682FE615"
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_6 ;
 			}
 
-			mouseenter 
+			action 
 			{ 
-				hide 			button_glow
-				setitemrect		button_glow	260 427 340 20
+				
 			}
+
+			
 			mouseexit 
-			{ 
-				hide			button_glow
+			{
+				hide obp_word_hover ;
 			} 
 		}
 
@@ -223,30 +253,37 @@
 			name				ThirdPersonVert
 			group				video3
 			type				ITEM_TYPE_SLIDER
-			text				"Vert Off Set:"	
+			text				"@OBP_UI_VERT_OFF_SET_DDE8DC5E0B"	
 			cvarfloat			"cg_thirdPersonVertOffSet"	1 -52 100
-			rect				190 135 340 14
+			rect				144 135 458 20
 	   		textalign			ITEM_ALIGN_RIGHT
-			textalignx			174
+			textalignx			241
 			textaligny			0
 			font 				4
-			textscale 			1
-			forecolor			.615 .615 .956 1
+			textscale 			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
-			descText			ThirdPersonVert
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			descText			"@OBP_DESC_THIRDPERSONVERT_FC6CF08F1C"
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_7 ;
 			}
 
-			mouseenter 
+			action 
 			{ 
-				hide 			button_glow
-				setitemrect		button_glow	260 427 340 20
+				
 			}
+
+			
 			mouseexit 
-			{ 
-				hide			button_glow
+			{
+				hide obp_word_hover ;
 			} 
 		}
 
@@ -255,34 +292,162 @@
 			name				thirdpersonangle
 			group				video2
 			type				ITEM_TYPE_SLIDER
-			text				"Person Angle:"	
+			text				"@OBP_UI_PERSON_ANGLE_4BD2B884FF"	
 			cvarfloat			"cg_thirdPersonAngle" -180 -180 180
-			rect				190 155 340 14
+			rect				144 155 458 20
 	   		textalign			ITEM_ALIGN_RIGHT
-			textalignx			174
+			textalignx			241
 			textaligny			0
 			font 				4
-			textscale 			1
-			forecolor			.615 .615 .956 1
+			textscale 			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
-			descText			thirdpersonangle
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			descText			"@OBP_DESC_THIRDPERSONANGLE_559BEA3957"
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_8 ;
 			}
 
-			mouseenter 
+			action 
 			{ 
-				hide 			button_glow
-				setitemrect		button_glow	260 427 340 20
+				
 			}
+
+			
 			mouseexit 
-			{ 
-				hide			button_glow
+			{
+				hide obp_word_hover ;
 			} 
 			
 		}
 
+	
+
+		// Shared hover glow for text buttons that use dynamic setitemrect.
+		
+
+			onopen
+			{
+				hide obp_word_hover ;
+				
+			}
+		
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+			name obp_word_3
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 144 95 458 20
+			text "@OBP_UI_THIRD_PERSON_RANGE_27A5635C39"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 241
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_4
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 144 115 458 20
+			text "@OBP_UI_PITCH_OFF_SET_D58817074A"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 241
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			textaligny			0
+			name obp_word_5
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 325 305 185 20
+			text "@OBP_UI_DEFAULT_21B111CBFE"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 60
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_6
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 144 75 458 20
+			text "@OBP_UI_FOV_163DF960BD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 241
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_7
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 144 135 458 20
+			text "@OBP_UI_VERT_OFF_SET_DDE8DC5E0B"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 241
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_8
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 144 155 458 20
+			text "@OBP_UI_PERSON_ANGLE_4BD2B884FF"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 241
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
 	}
 }
-

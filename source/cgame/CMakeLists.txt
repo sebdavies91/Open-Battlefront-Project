@@ -1,4 +1,4 @@
-﻿# Make sure the user is not executing this script directly
+# Make sure the user is not executing this script directly
 if(NOT InSDK)
 	message(FATAL_ERROR "Use the top-level cmake script!")
 endif(NOT InSDK)
@@ -34,6 +34,7 @@ set(SDKCGAMEHEADERS
 set(SDKCGAMESOURCES
 	"${SRCDir}/cgame/cg_main.c" # keep this on top (qvm compiler needs VM_Main as the first compiled function)
 	"${SRCDir}/cgame/cg_camera.c"
+	"${SRCDir}/cgame/cg_campaign.c"
 	"${SRCDir}/cgame/cg_consolecmds.c"
 	"${SRCDir}/cgame/cg_draw.c"
 	"${SRCDir}/cgame/cg_drawtools.c"
@@ -81,6 +82,7 @@ set(SDKCGAMESOURCES
 	"${SRCDir}/game/bg_vehicleLoad.c"
 	"${SRCDir}/game/bg_weapons.c"
 	"${SRCDir}/game/FighterNPC.c"
+	"${SRCDir}/game/FloaterNPC.c"
 	"${SRCDir}/game/q_math.c"
 	"${SRCDir}/game/q_shared.c"
 	"${SRCDir}/game/SpeederNPC.c"
@@ -96,17 +98,17 @@ set(SDKCGAMEFILES
 
 add_library(${SDKCGAME} SHARED ${SDKCGAMEFILES})
 
-# Defines
-set(SDKCGAMEDefines ${SDKCGAMEDefines} "_JK2" "CGAME")
-#set(SDKCGAMEIncludeDirs ${MVGLOBALIncludeDirs})
-
-set_target_properties(${SDKCGAME} PROPERTIES PREFIX "") # remove "lib" prefix for .so/.dylib files
-
-set_property(TARGET ${SDKCGAME} APPEND PROPERTY COMPILE_DEFINITIONS
-  $<$<CONFIG:Debug>:${GlobalDefines} ${SDKCGAMEDefines} ${DebugDefines}>
-  $<$<CONFIG:Release>:${GlobalDefines} ${SDKCGAMEDefines} ${ReleaseDefines}>
-  $<$<CONFIG:RelWithDebInfo>:${GlobalDefines} ${SDKCGAMEDefines} ${ReleaseDefines}>
-)
-
-#set_target_properties(${SDKCGAME} PROPERTIES INCLUDE_DIRECTORIES "${SDKCGAMEIncludeDirs}")
-set_target_properties(${SDKCGAME} PROPERTIES PROJECT_LABEL "CGame Module")
+# The engine and all three VM DLLs must use identical compile definitions and
+# output layout.  Q_EXPORT on vmMain/dllEntry supplies the legacy OpenJK VM API.
+target_compile_definitions(${SDKCGAME} PRIVATE
+	${GlobalDefines}
+	"_JK2" "CGAME"
+	$<$<CONFIG:Debug>:${DebugDefines}>
+	$<$<NOT:$<CONFIG:Debug>>:${ReleaseDefines}>)
+target_include_directories(${SDKCGAME} PRIVATE
+	"${CMAKE_SOURCE_DIR}"
+	"${CMAKE_SOURCE_DIR}/shared")
+set_target_properties(${SDKCGAME} PROPERTIES
+	PREFIX ""
+	PROJECT_LABEL "CGame Module")
+obp_set_mod_runtime_output(${SDKCGAME})

@@ -45,6 +45,7 @@ gentity_t *SelectCTFSpawnPoint ( team_t team, int teamstate, vec3_t origin, vec3
 
 //[CoOp]
 gentity_t *SelectSPSpawnPoint( vec3_t origin, vec3_t angles );
+gentity_t *SelectSPTeamSpawnPoint(team_t team, int teamstate, vec3_t origin, vec3_t angles);
 //[/CoOp]
 
 gentity_t *SelectSiegeSpawnPoint ( int siegeClass, team_t team, int teamstate, vec3_t origin, vec3_t angles );

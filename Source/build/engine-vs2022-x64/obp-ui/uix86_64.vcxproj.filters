@@ -1,0 +1,111 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\ui\ui_main.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\ui\ui_atoms.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\ui\ui_force.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\ui\ui_gameinfo.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\ui\ui_saber.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\ui\ui_shared.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\ui\ui_syscalls.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\game\bg_misc.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\game\bg_saga.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\game\bg_vehicleLoad.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\game\bg_weapons.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\game\q_math.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\game\q_shared.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\cgame\animtable.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\ui\keycodes.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\ui\ui_force.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\ui\ui_local.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\ui\ui_public.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\cgame\tr_types.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\game\anims.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\game\bg_local.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\game\bg_public.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\game\bg_saga.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\game\bg_strap.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\game\bg_weapons.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\game\q_shared.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\game\surfaceflags.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\ui\ui_shared.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\qcommon\qfiles.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\qcommon\tags.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\ghoul2\g2.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <CustomBuild Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\ui\CMakeLists.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{D8C3D078-1A8E-37AF-BC68-96FA97E4116D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{97BA7501-1CD6-3E3B-BDBC-75AF0A1975F2}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

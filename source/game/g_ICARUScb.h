@@ -13,3 +13,16 @@ void Q3_Play( int taskID, int entID, const char *type, const char *name );
 int Q3_GetFloat( int entID, int type, const char *name, float *value );
 int Q3_GetVector( int entID, int type, const char *name, vec3_t value );
 int Q3_GetString( int entID, int type, const char *name, char **value );
+
+void G_CampaignStopCinematicSkip(void);
+void G_CampaignEntityInit(gentity_t *ent);
+void G_CampaignActorSync(int clientNum);
+qboolean Q3_ScriptDismemberable(const gentity_t *ent);
+qboolean Q3_ScriptBladeOff(const gentity_t *ent, int saber, int blade);
+qboolean Q3_ScriptLockedYaw(const gentity_t *ent, float *yaw);
+qboolean Q3_RemoteViewInput(gentity_t *owner, usercmd_t *command);
+qboolean Q3_RemoteNPCThink(gentity_t *npc);
+qboolean Q3_RemoteControlled(const gentity_t *npc);
+void Q3_RemoteViewRelease(gentity_t *owner);
+void Q3_RemoteViewSync(int clientNum);
+void Q3_ScriptInput(gentity_t *ent, usercmd_t *command);

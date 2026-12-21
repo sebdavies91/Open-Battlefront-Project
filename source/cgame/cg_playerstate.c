@@ -437,8 +437,8 @@ void CG_CheckLocalSounds( playerState_t *ps, playerState_t *ops ) {
 		}
 	}
 
-	// timelimit warnings
-	if ( cgs.timelimit > 0 && cgAnnouncerTime < cg.time ) {
+	// Singleplayer has no multiplayer timelimit warnings.
+	if ( cgs.gametype != GT_SINGLEPLAYER && cgs.timelimit > 0 && cgAnnouncerTime < cg.time ) {
 		int		msec;
 
 		msec = cg.time - cgs.levelStartTime;
@@ -465,7 +465,7 @@ void CG_CheckLocalSounds( playerState_t *ps, playerState_t *ops ) {
 		&& cgs.gametype != GT_SIEGE 
 		//[CoOp]
 		//frags don't matter in CoOp either
-		&& cgs.gametype != GT_SINGLE_PLAYER
+		&& !BG_IsCooperativeGametype(cgs.gametype)
 		//[/CoOp]
 		&& cgAnnouncerTime < cg.time) {
 		highScore = cgs.scores1;

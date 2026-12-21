@@ -175,7 +175,7 @@ if ( !self || !self->activator || !self->activator->client )
 
 static qboolean Wampa_TryGrab( void )
 {
-	int     radiusEntNums[128];
+	int     radiusEntNums[OBP_MAX_SPATIAL_QUERY_ENTITIES];
 	int     numEnts;
 	int     i;
 	vec3_t  boltOrg;
@@ -418,7 +418,7 @@ extern void G_Dismember( gentity_t *ent, gentity_t *enemy, vec3_t point, int lim
 
 void Wampa_Slash( int boltIndex, qboolean backhand )
 {
-	int			radiusEntNums[128];
+	int			radiusEntNums[OBP_MAX_SPATIAL_QUERY_ENTITIES];
 	int			numEnts;
 	const float	radius = 88;
 	const float	radiusSquared = (radius*radius);
@@ -923,3 +923,11 @@ void NPC_BSWampa_Default( void )
 
 	NPC_UpdateAngles( qtrue, qtrue );
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_AI_Wampa
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_AI_Wampa
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

@@ -648,7 +648,7 @@ void CG_ParseSiegeObjectiveStatus(const char *str)
 				}
 				else
 				{
-					trap_Cvar_Set(cvarName, "UNSPECIFIED");
+					trap_Cvar_Set(cvarName, "");
 				}
 
 				cvarName = va("team%i_objective%i_mapicon", team, objectiveNum);
@@ -658,7 +658,7 @@ void CG_ParseSiegeObjectiveStatus(const char *str)
 				}
 				else
 				{
-					trap_Cvar_Set(cvarName, "UNSPECIFIED");
+					trap_Cvar_Set(cvarName, "");
 				}
 
 				cvarName = va("team%i_objective%i_litmapicon", team, objectiveNum);
@@ -688,17 +688,14 @@ void CG_ParseSiegeObjectiveStatus(const char *str)
 				}
 				else
 				{
-					trap_Cvar_Set(cvarName, "0 0 32 32");
+					trap_Cvar_Set(cvarName, "");
 				}
 			}
 		}
 		i++;
 	}
 
-	if (cg.predictedPlayerState.persistant[PERS_TEAM] != TEAM_SPECTATOR)
-	{ //update menu cvars
-		CG_SiegeBriefingDisplay(cg.predictedPlayerState.persistant[PERS_TEAM], 1);
-	}
+	CG_SiegeBriefingDisplay(cg.predictedPlayerState.persistant[PERS_TEAM], 1);
 }
 
 void CG_SiegeRoundOver(centity_t *ent, int won)
@@ -846,232 +843,59 @@ int CG_SiegeGetObjectiveFinal(int team, int objective )
 		if (BG_SiegeGetValueGroup(cgParseObjectives, va("Objective%i", objective), objectiveStr))
 		{ //found the objective group
 			//Parse the name right into the buffer.
-			BG_SiegeGetPairedValue(objectiveStr, "final", finalStr);
-			return (atoi( finalStr ));
+			if (BG_SiegeGetPairedValue(objectiveStr, "final", finalStr))
+				return atoi(finalStr);
 		}
 	}
 	return 0;
 }
 
+// Publish menu-facing data using engine cvars. The private Siege class
+// table is not consulted by menu cvar text, visibility, or shader lookup.
+static void CG_SiegeMissionField(int slot, const char *suffix, const char *value)
+{
+    char key[64];
+    if (!slot) Com_sprintf(key, sizeof(key), "siege_primobj%s", suffix);
+    else Com_sprintf(key, sizeof(key), "siege_objective%d%s", slot, suffix);
+    trap_Cvar_Set(key, value);
+}
+
 void CG_SiegeBriefingDisplay(int team, int dontshow)
 {
-	char			teamstr[64];
-	char			briefing[8192];
-	char			properValue[1024];
-	char			objectiveDesc[1024];
-	int				i = 1;
-	int				useTeam = team;
-	qboolean		primary = qfalse;
-
-	if (!siege_valid)
-	{
-		return;
-	}
-
-	if (team == TEAM_SPECTATOR)
-	{
-		return;
-	}
-
-	if (team == SIEGETEAM_TEAM1)
-	{
-		Com_sprintf(teamstr, sizeof(teamstr), team1);
-	}
-	else
-	{
-		Com_sprintf(teamstr, sizeof(teamstr), team2);
-	}
-
-	if (useTeam != SIEGETEAM_TEAM1 && useTeam != SIEGETEAM_TEAM2)
-	{ //This shouldn't be happening. But just fall back to team 2 anyway.
-		useTeam = SIEGETEAM_TEAM2;
-	}
-
-	//[SIEGECVARFIX]
-	siege_Cvar_Set(va("siege_primobj_inuse"), "0");
-	//trap_Cvar_Set(va("siege_primobj_inuse"), "0");
-	//[/SIEGECVARFIX]
-
-	while (i < 16)
-	{ //do up to 16 objectives I suppose
-		//Get the value for this objective on this team
-		//Now set the cvar for the menu to display.
-		
-		//primary = (CG_SiegeGetObjectiveFinal(useTeam, i)>-1)?qtrue:qfalse;
-		primary = (CG_SiegeGetObjectiveFinal(useTeam, i)>0)?qtrue:qfalse;
-
-		properValue[0] = 0;
-		trap_Cvar_VariableStringBuffer(va("team%i_objective%i", useTeam, i), properValue, 1024);
-		if (primary)
-		{
-			//[SIEGECVARFIX]
-			siege_Cvar_Set(va("siege_primobj"), properValue);
-			//trap_Cvar_Set(va("siege_primobj"), properValue);
-			//[/SIEGECVARFIX]
-		}
-		else
-		{
-			//[SIEGECVARFIX]
-			siege_Cvar_Set(va("siege_objective%i", i), properValue);
-			//trap_Cvar_Set(va("siege_objective%i", i), properValue);
-			//[/SIEGECVARFIX]
-		}
-
-		//Now set the long desc cvar for the menu to display.
-		properValue[0] = 0;
-		trap_Cvar_VariableStringBuffer(va("team%i_objective%i_longdesc", useTeam, i), properValue, 1024);
-		if (primary)
-		{
-			//[SIEGECVARFIX]
-			siege_Cvar_Set(va("siege_primobj_longdesc"), properValue);
-			//trap_Cvar_Set(va("siege_primobj_longdesc"), properValue);
-			//[/SIEGECVARFIX]
-		}
-		else
-		{
-			//[SIEGECVARFIX]
-			siege_Cvar_Set(va("siege_objective%i_longdesc", i), properValue);
-			//trap_Cvar_Set(va("siege_objective%i_longdesc", i), properValue);
-			//[/SIEGECVARFIX]
-		}
-
-		//Now set the gfx cvar for the menu to display.
-		properValue[0] = 0;
-		trap_Cvar_VariableStringBuffer(va("team%i_objective%i_gfx", useTeam, i), properValue, 1024);
-		if (primary)
-		{
-			//[SIEGECVARFIX]
-			siege_Cvar_Set(va("siege_primobj_gfx"), properValue);
-			//trap_Cvar_Set(va("siege_primobj_gfx"), properValue);
-			//[/SIEGECVARFIX]
-		}
-		else
-		{
-			//[SIEGECVARFIX]
-			siege_Cvar_Set(va("siege_objective%i_gfx", i), properValue);
-			//trap_Cvar_Set(va("siege_objective%i_gfx", i), properValue);
-			//[/SIEGECVARFIX]
-		}
-
-		//Now set the mapicon cvar for the menu to display.
-		properValue[0] = 0;
-		trap_Cvar_VariableStringBuffer(va("team%i_objective%i_mapicon", useTeam, i), properValue, 1024);
-		if (primary)
-		{
-			//[SIEGECVARFIX]
-			siege_Cvar_Set(va("siege_primobj_mapicon"), properValue);
-			//trap_Cvar_Set(va("siege_primobj_mapicon"), properValue);
-			//[/SIEGECVARFIX]
-		}
-		else
-		{
-			//[SIEGECVARFIX]
-			siege_Cvar_Set(va("siege_objective%i_mapicon", i), properValue);
-			//trap_Cvar_Set(va("siege_objective%i_mapicon", i), properValue);
-			//[/SIEGECVARFIX]
-		}
-
-		//Now set the mappos cvar for the menu to display.
-		properValue[0] = 0;
-		trap_Cvar_VariableStringBuffer(va("team%i_objective%i_mappos", useTeam, i), properValue, 1024);
-		if (primary)
-		{
-			//[SIEGECVARFIX]
-			siege_Cvar_Set(va("siege_primobj_mappos"), properValue);
-			//trap_Cvar_Set(va("siege_primobj_mappos"), properValue);
-			//[/SIEGECVARFIX]
-		}
-		else
-		{
-			//[SIEGECVARFIX]
-			siege_Cvar_Set(va("siege_objective%i_mappos", i), properValue);
-			//trap_Cvar_Set(va("siege_objective%i_mappos", i), properValue);
-			//[/SIEGECVARFIX]
-		}
-
-		//Now set the description cvar for the objective
-		CG_SiegeGetObjectiveDescription(useTeam, i, objectiveDesc);
-
-		if (objectiveDesc[0])
-		{ //found a valid objective description
-			if ( primary )
-			{
-				//[SIEGECVARFIX]
-				siege_Cvar_Set(va("siege_primobj_desc"), objectiveDesc);
-				//this one is marked not in use because it gets primobj
-				siege_Cvar_Set(va("siege_objective%i_inuse", i), "0");
-				siege_Cvar_Set(va("siege_primobj_inuse"), "1");
-				//trap_Cvar_Set(va("siege_primobj_desc"), objectiveDesc);
-				////this one is marked not in use because it gets primobj
-				//trap_Cvar_Set(va("siege_objective%i_inuse", i), "0");
-				//trap_Cvar_Set(va("siege_primobj_inuse"), "1");
-				//[/SIEGECVARFIX]
-
-				trap_Cvar_Set(va("team%i_objective%i_inuse", useTeam, i), "1");
-
-			}
-			else
-			{
-				//[SIEGECVARFIX]
-				siege_Cvar_Set(va("siege_objective%i_desc", i), objectiveDesc);
-				siege_Cvar_Set(va("siege_objective%i_inuse", i), "2");
-				//trap_Cvar_Set(va("siege_objective%i_desc", i), objectiveDesc);
-				//trap_Cvar_Set(va("siege_objective%i_inuse", i), "2");
-				//[/SIEGECVARFIX]
-				trap_Cvar_Set(va("team%i_objective%i_inuse", useTeam, i), "2");
-
-			}
-		}
-		//[SIEGECVARFIX]
-		else
-		{ //didn't find one, so set the "inuse" cvar to 0 for the objective and mark it non-complete.
-		  	properValue[0] = 0;
-			trap_Cvar_VariableStringBuffer(va("team%i_objective%i", useTeam, i), properValue, 1024);
-			if(properValue[0]) {
-				//siege_Cvar_Set(va("siege_objective%i_inuse", i), "0");
-				//siege_Cvar_Set(va("siege_objective%i", i), "0");
-				trap_Cvar_Set(va("team%i_objective%i_inuse", useTeam, i), "0");
-				trap_Cvar_Set(va("team%i_objective%i", useTeam, i), "0");
-	
-				//siege_Cvar_Set(va("siege_objective%i_mappos", i), "");
-				trap_Cvar_Set(va("team%i_objective%i_mappos", useTeam, i), "");
-				//siege_Cvar_Set(va("siege_objective%i_gfx", i), "");
-				trap_Cvar_Set(va("team%i_objective%i_gfx", useTeam, i), "");
-				//siege_Cvar_Set(va("siege_objective%i_mapicon", i), "");
-				trap_Cvar_Set(va("team%i_objective%i_mapicon", useTeam, i), "");
-			} else break;
-		}
-		/*else
-		{ //didn't find one, so set the "inuse" cvar to 0 for the objective and mark it non-complete.
-			trap_Cvar_Set(va("siege_objective%i_inuse", i), "0");
-			trap_Cvar_Set(va("siege_objective%i", i), "0");
-			trap_Cvar_Set(va("team%i_objective%i_inuse", useTeam, i), "0");
-			trap_Cvar_Set(va("team%i_objective%i", useTeam, i), "0");
-
-			trap_Cvar_Set(va("siege_objective%i_mappos", i), "");
-			trap_Cvar_Set(va("team%i_objective%i_mappos", useTeam, i), "");
-			trap_Cvar_Set(va("siege_objective%i_gfx", i), "");
-			trap_Cvar_Set(va("team%i_objective%i_gfx", useTeam, i), "");
-			trap_Cvar_Set(va("siege_objective%i_mapicon", i), "");
-			trap_Cvar_Set(va("team%i_objective%i_mapicon", useTeam, i), "");
-		}*/
-		//[/SIEGECVARFIX]
-
-		i++;
-	}
-
-	if (dontshow)
-	{
-		return;
-	}
-
-	if (BG_SiegeGetValueGroup(siege_info, teamstr, cgParseObjectives))
-	{
-		if (BG_SiegeGetPairedValue(cgParseObjectives, "briefing", briefing))
-		{
-			CG_DrawSiegeMessage(briefing, 1);
-		}
-	}
+    static const char *const suffixes[] = {"", "_desc", "_longdesc", "_gfx", "_mapicon", "_mappos", "_inuse"};
+    static const char *const keys[] = {"goalname", "objdesc", "objgfx", "mapicon", "mappos"};
+    char buffer[8192], revision[32];
+    int n, f, primaryFound = 0;
+    // Always clear previous map/team data, even for a spectator.
+    for (n = 0; n <= 7; ++n)
+        for (f = 0; f < 7; ++f)
+            CG_SiegeMissionField(n, suffixes[f], f == 6 ? "0" : "");
+    if (siege_valid && (team == SIEGETEAM_TEAM1 || team == SIEGETEAM_TEAM2)) {
+        for (n = 1; n < 16; ++n) {
+            char *objective = CG_SiegeObjectiveBuffer(team, n);
+            int primary, slot;
+            if (!objective || !BG_SiegeGetPairedValue(objective, "goalname", buffer) || !buffer[0]) continue;
+            primary = BG_SiegeGetPairedValue(objective, "final", buffer) && atoi(buffer) > 0;
+            trap_Cvar_Set(va("team%d_objective%d_inuse", team, n), primary ? "1" : "2");
+            if ((primary && primaryFound) || (!primary && n > 7)) continue;
+            slot = primary ? 0 : n;
+            if (primary) primaryFound = 1;
+            trap_Cvar_VariableStringBuffer(va("team%d_objective%d", team, n), buffer, sizeof(buffer));
+            CG_SiegeMissionField(slot, "", buffer);
+            for (f = 0; f < 5; ++f) {
+                if (!BG_SiegeGetPairedValue(objective, keys[f], buffer)) buffer[0] = 0;
+                CG_SiegeMissionField(slot, suffixes[f+1], buffer);
+            }
+            CG_SiegeMissionField(slot, "_inuse", primary ? "1" : "2");
+        }
+    }
+    trap_Cvar_Set("ui_siegeMissionTeam", va("%d", team));
+    trap_Cvar_VariableStringBuffer("ui_siegeMissionRevision", revision, sizeof(revision));
+    trap_Cvar_Set("ui_siegeMissionRevision", va("%d", (atoi(revision) % 1000000) + 1));
+    if (!dontshow && siege_valid && (team == SIEGETEAM_TEAM1 || team == SIEGETEAM_TEAM2) &&
+        BG_SiegeGetValueGroup(siege_info, team == SIEGETEAM_TEAM1 ? team1 : team2, cgParseObjectives) &&
+        BG_SiegeGetPairedValue(cgParseObjectives, "briefing", buffer))
+        CG_DrawSiegeMessage(buffer, 1);
 }
 
 #include <stdlib.h> // For malloc and free
@@ -1206,10 +1030,12 @@ void CG_ParseSiegeExtendedDataEntry(const char *conStr)
 	while (*str && argParses < 4)
 	{
 		i = 0;
-        while (*str && *str != '|')
+        while ( *str && *str != '|' )
 		{
-			s[i] = *str;
-			i++;
+			if ( i < (int)sizeof(s) - 1 )
+			{
+				s[i++] = *str;
+			}
 			str++;
 		}
 		s[i] = 0;
@@ -1267,7 +1093,7 @@ void CG_ParseSiegeExtendedDataEntry(const char *conStr)
 //parse incoming siege data, see counterpart in g_saga.c
 void CG_ParseSiegeExtendedData(void)
 {
-	int numEntries = trap_Argc();
+	int numEntries = trap_Argc() - 1;
 	int i = 0;
 
 	if (numEntries < 1)

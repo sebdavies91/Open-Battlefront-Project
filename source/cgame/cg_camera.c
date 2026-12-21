@@ -1,1401 +1,391 @@
-//Client camera controls for cinematics
-
+// Scripted camera presentation. Paths and script completion belong to the server.
 #include "cg_local.h"
 #include "cg_camera.h"
 
-// this line must stay at top so the whole PCH thing works...
-//#include "cg_headers.h"
+qboolean in_camera = qfalse;
+camera_t client_camera;
+static int commandTime = -1;
+static qboolean rolling;
+static float rollSource, rollDelta, rollDuration;
+static int rollTime;
 
-//#include "cg_media.h"
-
-//#include "../game/g_roff.h"
-
-qboolean	in_camera = qfalse;
-camera_t	client_camera={0};
-
-//extern gentity_t *G_Find (gentity_t *from, int fieldofs, const char *match);
-//extern void G_UseTargets (gentity_t *ent, gentity_t *activator);
-void CGCam_FollowDisable( void );
-void CGCam_TrackDisable( void );
-void CGCam_DistanceDisable( void );
-extern int CG_CalcFOVFromX( float fov_x );
-//extern void WP_SaberCatch( gentity_t *self, gentity_t *saber, qboolean switchToSaber );
-
-/*
-TODO:
-CloseUp, FullShot & Longshot commands:
-
-  camera( CLOSEUP, <entity targetname>, angles(pitch yaw roll) )
-  Will find the ent, apply angle offset to their head forward(minus pitch),
-  get a preset distance away and set the FOV.  Trace to point, if less than
-  1.0, put it there and open up FOV accordingly.
-  Be sure to frame it so that eyespot and tag_head are positioned at proper
-  places in the frame - ie: eyespot not in center, but not closer than 1/4
-  screen width to the top...?
-*/
-/*
--------------------------
-CGCam_Init
--------------------------
-*/
-
-void CGCam_Init( void )
-{
-	/* RAFIXME - need to figure out where this comes from.
-	extern qboolean qbVidRestartOccured;
-	if (!qbVidRestartOccured)
-	{
-		memset( &client_camera, 0, sizeof ( camera_t ) );
-	}
-	*/
-}
-
-/*
--------------------------
-CGCam_Enable
--------------------------
-*/
+extern qboolean CG_CalcFOVFromX(float fov);
 extern void CG_CalcVrect(void);
-void CGCam_Enable( void )
+
+static int CameraTime(void) { return commandTime >= 0 ? commandTime : cg.time; }
+static float CameraClamp(float value, float low, float high)
 {
-	client_camera.bar_alpha = 0.0f;
-	client_camera.bar_time = cg.time;
-
-	client_camera.bar_alpha_source = 0.0f;
-	client_camera.bar_alpha_dest = 1.0f;
-	
-	client_camera.bar_height_source = 0.0f;
-	client_camera.bar_height_dest = 480/10;
-	client_camera.bar_height = 0.0f;
-
-	client_camera.info_state |= CAMERA_BAR_FADING;
-
-	client_camera.FOV	= CAMERA_DEFAULT_FOV;
-	client_camera.FOV2	= CAMERA_DEFAULT_FOV;
-
-	in_camera = qtrue;
-
-	client_camera.next_roff_time = 0;
+    return value < low ? low : value > high ? high : value;
 }
-/*
--------------------------
-CGCam_Disable
--------------------------
-*/
-
-void CGCam_Disable( void )
+static float CameraFraction(int now, float start, float duration)
 {
-	in_camera = qfalse;
-
-	client_camera.bar_alpha = 1.0f;
-	client_camera.bar_time = cg.time;
-
-	client_camera.bar_alpha_source = 1.0f;
-	client_camera.bar_alpha_dest = 0.0f;
-	
-	client_camera.bar_height_source = 480/10;
-	client_camera.bar_height_dest = 0.0f;
-
-	client_camera.info_state |= CAMERA_BAR_FADING;
-
-	//RAFIXME - what does this do?
-	//trap_SendClientCommand( "cts" );
-
-	//we just came out of camera, so update cg.refdef.vieworg out of the camera's origin so the snapshot will know our new ori
-	VectorCopy( cg.predictedPlayerState.origin, cg.refdef.vieworg);
-	VectorCopy( cg.predictedPlayerState.viewangles, cg.refdef.viewangles );
+    return duration <= 0 ? 1.0f : CameraClamp(((float)now - start) / duration, 0, 1);
 }
 
-/*
--------------------------
-CGCam_SetPosition
--------------------------
-*/
-
-void CGCam_SetPosition( vec3_t org )
+/* Evaluate from the operation's source values, not from the previous frame.
+ * Interruptions are sampled at the server timestamp before installing new work. */
+static void CameraSample(int now, vec3_t origin, vec3_t angles, float *fov)
 {
-	VectorCopy( org, client_camera.origin );
-	VectorCopy( client_camera.origin, cg.refdef.vieworg );
+    int i;
+    float f;
+    VectorCopy(client_camera.origin, origin);
+    VectorCopy(client_camera.angles, angles);
+    *fov = client_camera.FOV;
+    if (client_camera.info_state & CAMERA_MOVING) {
+        f = CameraFraction(now, client_camera.move_time, client_camera.move_duration);
+        for (i = 0; i < 3; ++i)
+            origin[i] += f * (client_camera.origin2[i] - client_camera.origin[i]);
+    }
+    if (client_camera.info_state & CAMERA_PANNING) {
+        f = CameraFraction(now, client_camera.pan_time, client_camera.pan_duration);
+        for (i = 0; i < 3; ++i) angles[i] += f * client_camera.angles2[i];
+    }
+    if (rolling) {
+        f = CameraFraction(now, rollTime, rollDuration);
+        angles[ROLL] = rollSource + f * rollDelta;
+    }
+    if (client_camera.info_state & CAMERA_ACCEL) {
+        float seconds = CameraClamp((float)now - client_camera.FOV_time, 0,
+            client_camera.FOV_duration) / 1000.0f;
+        *fov = client_camera.FOV2 + seconds * client_camera.FOV_vel +
+            0.5f * seconds * seconds * client_camera.FOV_acc;
+    } else if (client_camera.info_state & CAMERA_ZOOMING) {
+        f = CameraFraction(now, client_camera.FOV_time, client_camera.FOV_duration);
+        *fov += f * (client_camera.FOV2 - client_camera.FOV);
+    }
+    *fov = CameraClamp(*fov, 1, 179);
 }
 
-/*
--------------------------
-CGCam_Move
--------------------------
-*/
-
-void CGCam_Move( vec3_t dest, float duration )
+void CGCam_Init(void)
 {
-	if ( client_camera.info_state & CAMERA_ROFFING )
-	{
-		client_camera.info_state &= ~CAMERA_ROFFING;
-	}
-
-	CGCam_TrackDisable();
-	CGCam_DistanceDisable();
-
-	if ( !duration )
-	{
-		client_camera.info_state &= ~CAMERA_MOVING;
-		CGCam_SetPosition( dest );
-		return;
-	}
-
-	client_camera.info_state |= CAMERA_MOVING;
-
-	VectorCopy( dest, client_camera.origin2 );
-	
-	client_camera.move_duration = duration;
-	client_camera.move_time = cg.time;
+    int i;
+    memset(&client_camera, 0, sizeof(client_camera));
+    for (i = 0; i < MAX_CAMERA_GROUP_SUBJECTS; ++i) client_camera.cameraGroup[i] = -1;
+    client_camera.trackEntNum = ENTITYNUM_NONE;
+    client_camera.FOV = client_camera.FOV2 = CAMERA_DEFAULT_FOV;
+    in_camera = rolling = qfalse;
+    commandTime = -1;
 }
 
-/*
--------------------------
-CGCam_SetAngles
--------------------------
-*/
-
-void CGCam_SetAngles( vec3_t ang )
+void CGCam_FollowDisable(void)
 {
-	VectorCopy( ang, client_camera.angles );
-	VectorCopy(client_camera.angles, cg.refdef.viewangles );
+    int i;
+    client_camera.info_state &= ~CAMERA_FOLLOWING;
+    for (i = 0; i < MAX_CAMERA_GROUP_SUBJECTS; ++i) client_camera.cameraGroup[i] = -1;
+    // Authored offsets and tags belong to this follow shot, as in SP.
+    client_camera.cameraGroupZOfs = 0;
+    client_camera.cameraGroupTag[0] = 0;
 }
 
-/*
--------------------------
-CGCam_Pan
--------------------------
-*/
-
-void CGCam_Pan( vec3_t dest, vec3_t panDirection, float duration )
+void CGCam_Enable(void)
 {
-	//vec3_t	panDirection = {0, 0, 0};
-	int		i;
-	float	delta1 , delta2;
-
-	CGCam_FollowDisable();
-	CGCam_DistanceDisable();
-
-	if ( !duration )
-	{
-		CGCam_SetAngles( dest );
-		client_camera.info_state &= ~CAMERA_PANNING;
-		return;
-	}
-
-	//FIXME: make the dest an absolute value, and pass in a
-	//panDirection as well.  If a panDirection's axis value is
-	//zero, find the shortest difference for that axis.
-	//Store the delta in client_camera.angles2. 
-	for( i = 0; i < 3; i++ )
-	{
-		dest[i] = AngleNormalize360( dest[i] );
-		delta1 = dest[i] - AngleNormalize360( client_camera.angles[i] );
-		if ( delta1 < 0 )
-		{
-			delta2 = delta1 + 360;
-		}
-		else
-		{
-			delta2 = delta1 - 360;
-		}
-		if ( !panDirection[i] )
-		{//Didn't specify a direction, pick shortest
-			if( Q_fabs(delta1) < Q_fabs(delta2) )
-			{
-				client_camera.angles2[i] = delta1;
-			}
-			else
-			{
-				client_camera.angles2[i] = delta2;
-			}
-		}
-		else if ( panDirection[i] < 0 )
-		{
-			if( delta1 < 0 )
-			{
-				client_camera.angles2[i] = delta1;
-			}
-			else if( delta1 > 0 )
-			{
-				client_camera.angles2[i] = delta2;
-			}
-			else
-			{//exact
-				client_camera.angles2[i] = 0;
-			}
-		}
-		else if ( panDirection[i] > 0 )
-		{
-			if( delta1 > 0 )
-			{
-				client_camera.angles2[i] = delta1;
-			}
-			else if( delta1 < 0 )
-			{
-				client_camera.angles2[i] = delta2;
-			}
-			else
-			{//exact
-				client_camera.angles2[i] = 0;
-			}
-		}
-	}
-	//VectorCopy( dest, client_camera.angles2 );
-
-	client_camera.info_state |= CAMERA_PANNING;
-	
-	client_camera.pan_duration = duration;
-	client_camera.pan_time = cg.time;
+    if (!in_camera) {
+        VectorCopy(cg.predictedPlayerState.origin, client_camera.origin);
+        client_camera.origin[2] += cg.predictedPlayerState.viewheight;
+        VectorCopy(cg.predictedPlayerState.viewangles, client_camera.angles);
+        client_camera.info_state &= CAMERA_FADING;
+        CGCam_FollowDisable();
+        client_camera.distance = 0;
+        client_camera.cameraGroupTag[0] = 0;
+        client_camera.cameraGroupZOfs = 0;
+        client_camera.FOV = client_camera.FOV2 = CAMERA_DEFAULT_FOV;
+        rolling = qfalse;
+    }
+    client_camera.bar_time = CameraTime();
+    client_camera.bar_alpha_source = client_camera.bar_alpha;
+    client_camera.bar_alpha_dest = 1;
+    client_camera.bar_height_source = client_camera.bar_height;
+    client_camera.bar_height_dest = BAR_RATIO;
+    client_camera.info_state |= CAMERA_BAR_FADING;
+    in_camera = qtrue;
 }
 
-/*
--------------------------
-CGCam_SetRoll
--------------------------
-*/
-
-void CGCam_SetRoll( float roll )
+void CGCam_Disable(void)
 {
-	client_camera.angles[2] = roll;
+    in_camera = qfalse;
+    rolling = qfalse;
+    client_camera.info_state &= CAMERA_FADING;
+    CGCam_FollowDisable();
+    client_camera.bar_time = CameraTime();
+    client_camera.bar_alpha_source = client_camera.bar_alpha;
+    client_camera.bar_alpha_dest = 0;
+    client_camera.bar_height_source = client_camera.bar_height;
+    client_camera.bar_height_dest = 0;
+    client_camera.info_state |= CAMERA_BAR_FADING;
 }
 
-/*
--------------------------
-CGCam_Roll
--------------------------
-*/
-
-void CGCam_Roll( float	dest, float duration )
+void CGCam_SetPosition(vec3_t origin)
 {
-	if ( !duration )
-	{
-		CGCam_SetRoll( dest );
-		return;
-	}
-
-	//FIXME/NOTE: this will override current panning!!!
-	client_camera.info_state |= CAMERA_PANNING;
-	
-	VectorCopy( client_camera.angles, client_camera.angles2 );
-	client_camera.angles2[2] = AngleDelta( dest, client_camera.angles[2] );
-	
-	client_camera.pan_duration = duration;
-	client_camera.pan_time = cg.time;
+    client_camera.info_state &= ~CAMERA_MOVING;
+    VectorCopy(origin, client_camera.origin);
 }
-
-/*
--------------------------
-CGCam_SetFOV
--------------------------
-*/
-
-void CGCam_SetFOV( float FOV )
+void CGCam_Move(vec3_t dest, float duration)
 {
-	client_camera.FOV = FOV;
+    vec3_t origin, angles;
+    float fov;
+    CameraSample(CameraTime(), origin, angles, &fov);
+    CGCam_SetPosition(origin);
+    client_camera.distance = 0;
+    if (duration <= 0) { CGCam_SetPosition(dest); return; }
+    VectorCopy(dest, client_camera.origin2);
+    client_camera.move_time = CameraTime();
+    client_camera.move_duration = duration;
+    client_camera.info_state |= CAMERA_MOVING;
 }
 
-/*
--------------------------
-CGCam_Zoom
--------------------------
-*/
-
-void CGCam_Zoom( float FOV, float duration )
+void CGCam_SetAngles(vec3_t angles)
 {
-	if ( !duration )
-	{
-		CGCam_SetFOV( FOV );
-		return;
-	}
-	client_camera.info_state |= CAMERA_ZOOMING;
-
-	client_camera.FOV_time	= cg.time;
-	client_camera.FOV2		= FOV;
-
-	client_camera.FOV_duration = duration;
+    client_camera.info_state &= ~CAMERA_PANNING;
+    rolling = qfalse;
+    VectorCopy(angles, client_camera.angles);
 }
-
-void CGCam_Zoom2( float FOV, float FOV2, float duration )
+void CGCam_Pan(vec3_t dest, vec3_t direction, float duration)
 {
-	if ( !duration )
-	{
-		CGCam_SetFOV( FOV2 );
-		return;
-	}
-	client_camera.info_state |= CAMERA_ZOOMING;
-
-	client_camera.FOV_time	= cg.time;
-	client_camera.FOV = FOV;
-	client_camera.FOV2		= FOV2;
-
-	client_camera.FOV_duration = duration;
+    vec3_t origin, angles;
+    float fov, delta;
+    int i;
+    CameraSample(CameraTime(), origin, angles, &fov);
+    CGCam_SetAngles(angles);
+    CGCam_FollowDisable();
+    client_camera.distance = 0;
+    if (duration <= 0) { CGCam_SetAngles(dest); return; }
+    for (i = 0; i < 3; ++i) {
+        delta = AngleSubtract(dest[i], angles[i]);
+        if (direction[i] > 0 && delta < 0) delta += 360;
+        if (direction[i] < 0 && delta > 0) delta -= 360;
+        client_camera.angles2[i] = delta;
+    }
+    client_camera.pan_time = CameraTime();
+    client_camera.pan_duration = duration;
+    client_camera.info_state |= CAMERA_PANNING;
 }
-
-void CGCam_ZoomAccel( float initialFOV, float fovVelocity, float fovAccel, float duration)
+void CGCam_SetRoll(float roll)
 {
-	if ( !duration )
-	{
-		return;
-	}
-	client_camera.info_state |= CAMERA_ACCEL;
-
-	client_camera.FOV_time	= cg.time;
-	client_camera.FOV2 = initialFOV;
-	client_camera.FOV_vel = fovVelocity;
-	client_camera.FOV_acc = fovAccel;
-
-	client_camera.FOV_duration = duration;
+    rolling = qtrue;
+    rollSource = roll;
+    rollDelta = rollDuration = 0;
+    rollTime = CameraTime();
 }
-
-/*
--------------------------
-CGCam_Fade
--------------------------
-*/
-
-void CGCam_SetFade( vec4_t dest )
-{//Instant completion
-	client_camera.info_state &= ~CAMERA_FADING;
-	client_camera.fade_duration = 0;
-	Vector4Copy( dest, client_camera.fade_source );
-	Vector4Copy( dest, client_camera.fade_color );
-}
-
-/*
--------------------------
-CGCam_Fade
--------------------------
-*/
-
-void CGCam_Fade( vec4_t source, vec4_t dest, float duration )
+void CGCam_Roll(float dest, float duration)
 {
-	if ( !duration )
-	{
-		CGCam_SetFade( dest );
-		return;
-	}
-
-	Vector4Copy( source, client_camera.fade_source );
-	Vector4Copy( dest, client_camera.fade_dest );
-
-	client_camera.fade_duration = duration;
-	client_camera.fade_time = cg.time;
-
-	client_camera.info_state |= CAMERA_FADING;
+    vec3_t origin, angles;
+    float fov;
+    CameraSample(CameraTime(), origin, angles, &fov);
+    rollSource = angles[ROLL];
+    rollDelta = AngleSubtract(dest, rollSource);
+    rollTime = CameraTime();
+    rollDuration = duration > 0 ? duration : 0;
+    rolling = qtrue;
 }
 
-void CGCam_FollowDisable( void )
+void CGCam_SetFOV(float fov)
 {
-	int i;
-	client_camera.info_state &= ~CAMERA_FOLLOWING;
-	//client_camera.cameraGroup[0] = 0;
-	for(i = 0; i < MAX_CAMERA_GROUP_SUBJECTS; i++)
-	{
-		client_camera.cameraGroup[i] = -1;
-	}
-	client_camera.cameraGroupZOfs = 0;
-	client_camera.cameraGroupTag[0] = 0;
+    client_camera.info_state &= ~(CAMERA_ZOOMING | CAMERA_ACCEL);
+    client_camera.FOV = client_camera.FOV2 = CameraClamp(fov, 1, 179);
 }
-
-void CGCam_TrackDisable( void )
+void CGCam_Zoom(float fov, float duration)
 {
-	client_camera.info_state &= ~CAMERA_TRACKING;
-	client_camera.trackEntNum = ENTITYNUM_WORLD;
+    vec3_t origin, angles;
+    float current;
+    CameraSample(CameraTime(), origin, angles, &current);
+    CGCam_SetFOV(current);
+    if (duration <= 0) { CGCam_SetFOV(fov); return; }
+    client_camera.FOV2 = CameraClamp(fov, 1, 179);
+    client_camera.FOV_time = CameraTime();
+    client_camera.FOV_duration = duration;
+    client_camera.info_state |= CAMERA_ZOOMING;
 }
-
-void CGCam_DistanceDisable( void )
+void CGCam_Zoom2(float from, float to, float duration)
 {
-	client_camera.distance = 0;
+    CGCam_SetFOV(from);
+    CGCam_Zoom(to, duration);
 }
-/*
--------------------------
-CGCam_Follow
--------------------------
-*/
-
-//void CGCam_Follow( const char *cameraGroup, float speed, float initLerp )
-void CGCam_Follow( int cameraGroup[MAX_CAMERA_GROUP_SUBJECTS], float speed, float initLerp )
+void CGCam_ZoomAccel(float initial, float velocity, float acceleration, float duration)
 {
-	int len;
-
-	//Clear any previous
-	CGCam_FollowDisable();
-
-	if(cameraGroup[0] == -2)
-	{//only wanted to disable follow mode
-		return;
-	}
-
-	/*
-	if(!cameraGroup || !cameraGroup[0])
-	{
-		return;
-	}
-
-	if ( Q_stricmp("none", (char *)cameraGroup) == 0 )
-	{//Turn off all aiming
-		return;
-	}
-	
-	if ( Q_stricmp("NULL", (char *)cameraGroup) == 0 )
-	{//Turn off all aiming
-		return;
-	}
-	*/
-
-	//NOTE: if this interrupts a pan before it's done, need to copy the cg.refdef.viewAngles to the camera.angles!
-	client_camera.info_state |= CAMERA_FOLLOWING;
-	client_camera.info_state &= ~CAMERA_PANNING;
-
-	//len = strlen(cameraGroup);
-	//strncpy( client_camera.cameraGroup, cameraGroup, sizeof(client_camera.cameraGroup) );
-	//NULL terminate last char in case they type a name too long
-	//client_camera.cameraGroup[len] = 0;
-
-	for( len = 0; len < MAX_CAMERA_GROUP_SUBJECTS; len++)
-	{
-		client_camera.cameraGroup[len] = cameraGroup[len];
-	}
-
-	if ( speed )
-	{
-		client_camera.followSpeed = speed;
-	}
-	else
-	{
-		client_camera.followSpeed = 100.0f;
-	}
-
-	if ( initLerp )
-	{
-		client_camera.followInitLerp = qtrue;
-	}
-	else
-	{
-		client_camera.followInitLerp = qfalse;
-	}
+    CGCam_SetFOV(initial);
+    if (duration <= 0) return;
+    client_camera.FOV_vel = velocity;
+    client_camera.FOV_acc = acceleration;
+    client_camera.FOV_time = CameraTime();
+    client_camera.FOV_duration = duration;
+    client_camera.info_state |= CAMERA_ACCEL;
 }
 
-/*
--------------------------
-Q3_CameraAutoAim
-
-  Keeps camera pointed at an entity, usually will be a misc_camera_focus
-  misc_camera_focus can be on a track that stays closest to it's subjects on that
-  path (like Q3_CameraAutoTrack) or is can simply always put itself between it's subjects.
-  misc_camera_focus can also set FOV/camera dist needed to keep the subjects in frame
--------------------------
-*/
-
-void CG_CameraAutoAim( const char *name )
+void CGCam_SetFade(vec4_t dest)
 {
-	/*
-	gentity_t *aimEnt = NULL;
-
-	//Clear any previous
-	CGCam_FollowDisable();
-
-	if(Q_stricmp("none", (char *)name) == 0)
-	{//Turn off all aiming
-		return;
-	}
-
-	aimEnt = G_Find(NULL, FOFS(targetname), (char *)name);
-
-	if(!aimEnt)
-	{
-		gi.Printf(S_COLOR_RED"ERROR: %s camera aim target not found\n", name);
-		return;
-	}
-
-	//Lerp time...
-	//aimEnt->aimDebounceTime = level.time;//FIXME: over time
-	client_camera.aimEntNum = aimEnt->s.number;
-	CGCam_Follow( aimEnt->cameraGroup, aimEnt->speed, aimEnt->spawnflags&1 );
-	*/
+    int i;
+    client_camera.info_state &= ~CAMERA_FADING;
+    for (i = 0; i < 4; ++i)
+        client_camera.fade_color[i] = client_camera.fade_source[i] =
+            client_camera.fade_dest[i] = CameraClamp(dest[i], 0, 1);
 }
-
-/*
--------------------------
-CGCam_Track
--------------------------
-*/
-//void CGCam_Track( char *trackName, float speed, float duration )
-//void CGCam_Track( const char *trackName, float speed, float initLerp )
-void CGCam_Track( int trackNum, float speed, float initLerp )
+void CGCam_Fade(vec4_t source, vec4_t dest, float duration)
 {
-	//gentity_t	*trackEnt = NULL;
-	centity_t *trackEnt = &cg_entities[trackNum];
-
-	CGCam_TrackDisable();
-
-	if(trackNum == ENTITYNUM_WORLD)
-	{//turn off tracking
-		return;
-	}
-
-	/*
-	if(Q_stricmp("none", (char *)trackName) == 0)
-	{//turn off tracking
-		return;
-	}
-
-	//NOTE: if this interrupts a move before it's done, need to copy the cg.refdef.vieworg to the camera.origin!
-	//This will find a path_corner now, not a misc_camera_track
-	trackEnt = G_Find(NULL, FOFS(targetname), (char *)trackName);
-
-	if ( !trackEnt )
-	{
-		gi.Printf(S_COLOR_RED"ERROR: %s camera track target not found\n", trackName);
-		return;
-	}
-	*/
-
-	client_camera.info_state |= CAMERA_TRACKING;
-	client_camera.info_state &= ~CAMERA_MOVING;
-
-	//client_camera.trackEntNum = trackEnt->s.number;
-	client_camera.trackEntNum = trackNum;
-	client_camera.initSpeed = speed/10.0f;
-	client_camera.speed = speed;
-	client_camera.nextTrackEntUpdateTime = cg.time;
-
-	if ( initLerp )
-	{
-		client_camera.trackInitLerp = qtrue;
-	}
-	else
-	{
-		client_camera.trackInitLerp = qfalse;
-	}
-	/*
-	if ( client_camera.info_state & CAMERA_FOLLOWING )
-	{//Used to snap angles?  Do what...?
-	}
-	*/
-
-	//Set a moveDir
-	//VectorSubtract( trackEnt->currentOrigin, client_camera.origin, client_camera.moveDir );
-	VectorSubtract( trackEnt->currentState.origin, client_camera.origin, client_camera.moveDir );
-
-	if ( !client_camera.trackInitLerp )
-	{//want to snap to first position
-		//Snap to trackEnt's origin
-		//VectorCopy( trackEnt->currentOrigin, client_camera.origin );
-		VectorCopy( trackEnt->currentState.origin, client_camera.origin );
-
-		//Set new moveDir if trackEnt has a next path_corner
-		//Possible that track has no next point, in which case we won't be moving anyway
-
-		/* - Not sure what this is for but it can't function as is.
-		if ( trackEnt->target && trackEnt->target[0] )
-		{
-			gentity_t *newTrackEnt = G_Find( NULL, FOFS(targetname), trackEnt->target );
-			if ( newTrackEnt )
-			{
-				VectorSubtract( newTrackEnt->currentOrigin, client_camera.origin, client_camera.moveDir );
-			}
-		}
-		*/
-	}
-
-	VectorNormalize( client_camera.moveDir );
+    int i;
+    if (duration <= 0) { CGCam_SetFade(dest); return; }
+    for (i = 0; i < 4; ++i) {
+        client_camera.fade_source[i] = CameraClamp(source[i], 0, 1);
+        client_camera.fade_dest[i] = CameraClamp(dest[i], 0, 1);
+    }
+    client_camera.fade_time = CameraTime();
+    client_camera.fade_duration = duration;
+    client_camera.info_state |= CAMERA_FADING;
 }
-
-/*
--------------------------
-Q3_CameraAutoTrack
-
-  Keeps camera a certain distance from target entity but on the specified CameraPath
-  The distance can be set in a script or derived from a misc_camera_focus.
-  Dist will interpolate when changed, can also set acceleration/deceleration values.
-  FOV will also interpolate.
-
-  CameraPath might be a MAX path or perhaps a series of path_corners on the map itself
--------------------------
-*/
-
-void CG_CameraAutoTrack( const char *name )
+void CGCam_UpdateFade(void)
 {
-	/*
-	gentity_t *trackEnt = NULL;
-
-	CGCam_TrackDisable();
-
-	if(Q_stricmp("none", (char *)name) == 0)
-	{//turn off tracking
-		return;
-	}
-
-	//This will find a path_corner now, not a misc_camera_track
-	trackEnt = G_Find(NULL, FOFS(targetname), (char *)name);
-
-	if(!trackEnt)
-	{
-		gi.Printf(S_COLOR_RED"ERROR: %s camera track target not found\n", name);
-		return;
-	}
-
-	//FIXME: last arg will be passed in
-	CGCam_Track( trackEnt->s.number, trackEnt->speed, qfalse );
-	//FIXME: this will be a seperate call
-	CGCam_Distance( trackEnt->radius, qtrue);
-	*/
+    float f;
+    int i;
+    if (client_camera.info_state & CAMERA_FADING) {
+        f = CameraFraction(cg.time, client_camera.fade_time, client_camera.fade_duration);
+        for (i = 0; i < 4; ++i)
+            client_camera.fade_color[i] = client_camera.fade_source[i] +
+                f * (client_camera.fade_dest[i] - client_camera.fade_source[i]);
+        if (f >= 1) client_camera.info_state &= ~CAMERA_FADING;
+    }
+    if (client_camera.info_state & CAMERA_BAR_FADING) {
+        f = CameraFraction(cg.time, client_camera.bar_time, BAR_DURATION);
+        client_camera.bar_alpha = client_camera.bar_alpha_source +
+            f * (client_camera.bar_alpha_dest - client_camera.bar_alpha_source);
+        client_camera.bar_height = client_camera.bar_height_source +
+            f * (client_camera.bar_height_dest - client_camera.bar_height_source);
+        if (f >= 1) client_camera.info_state &= ~CAMERA_BAR_FADING;
+    }
 }
 
-/*
--------------------------
-CGCam_Distance
--------------------------
-*/
-
-void CGCam_Distance( float distance, float initLerp )
+void CGCam_Follow(int group[MAX_CAMERA_GROUP_SUBJECTS], float speed, float initLerp)
 {
-	client_camera.distance = distance;
-
-	if ( initLerp )
-	{
-		client_camera.distanceInitLerp = qtrue;
-	}
-	else
-	{
-		client_camera.distanceInitLerp = qfalse;
-	}
+    int i, count = 0;
+    vec3_t origin, angles;
+    float fov;
+    CameraSample(CameraTime(), origin, angles, &fov);
+    VectorCopy(angles, client_camera.angles);
+    client_camera.info_state &= ~CAMERA_PANNING;
+    CGCam_FollowDisable();
+    for (i = 0; group && i < MAX_CAMERA_GROUP_SUBJECTS; ++i)
+        if (group[i] >= 0 && group[i] < ENTITYNUM_WORLD)
+            client_camera.cameraGroup[count++] = group[i];
+    if (count) client_camera.info_state |= CAMERA_FOLLOWING;
+    client_camera.followSpeed = speed > 0 ? speed : 100;
+    client_camera.followInitLerp = initLerp != 0;
 }
-
-//========================================================================================
-
-
-void CGCam_FollowUpdate ( void )
+void CGCam_Distance(float distance, float initLerp)
 {
-	vec3_t		center, dir, cameraAngles, vec, focus[MAX_CAMERA_GROUP_SUBJECTS];//No more than 16 subjects in a cameraGroup
-	//gentity_t	*from = NULL;
-	centity_t	*fromCent = NULL;
-	int			num_subjects = 0, i;
-	qboolean	focused = qfalse;
-	
-	if ( client_camera.cameraGroup[0] == -1 )
-	{//follow disabled
-		return;
-	}
-
-	for( i = 0; i < MAX_CAMERA_GROUP_SUBJECTS; i++ )
-	{
-		fromCent = &cg_entities[client_camera.cameraGroup[i]];
-		if ( !fromCent )
-		{
-			continue;
-		}
-
-		focused = qfalse;
-		
-		if ( (fromCent->currentState.eType == ET_PLAYER 
-			|| fromCent->currentState.eType == ET_NPC 
-			|| fromCent->currentState.number < MAX_CLIENTS)
-			&& client_camera.cameraGroupTag[0] )
-		{
-			int newBolt = trap_G2API_AddBolt( &fromCent->ghoul2, 0, client_camera.cameraGroupTag );
-			if ( newBolt != -1 )
-			{
-				mdxaBone_t	boltMatrix;
-
-				trap_G2API_GetBoltMatrix( &fromCent->ghoul2, 0, newBolt, &boltMatrix, fromCent->turAngles, fromCent->lerpOrigin, cg.time, cgs.gameModels, fromCent->modelScale );
-				BG_GiveMeVectorFromMatrix( &boltMatrix, ORIGIN, focus[num_subjects] );
-
-				focused = qtrue;
-			}
-		}
-		if ( !focused )
-		{
-			if ( fromCent->currentState.pos.trType != TR_STATIONARY )
-//				if ( from->s.pos.trType == TR_INTERPOLATE )
-			{//use interpolated origin?
-				if ( VectorCompare( vec3_origin, fromCent->lerpOrigin ) )
-				{//we can't cheat like we could for SP
-					continue;
-				}
-				else
-				{
-					VectorCopy( fromCent->lerpOrigin, focus[num_subjects] );
-				}
-			}
-			else
-			{
-				VectorCopy(fromCent->currentState.origin, focus[num_subjects]);
-			} 
-			if ( fromCent->currentState.eType == ET_PLAYER 
-				|| fromCent->currentState.eType == ET_NPC 
-				|| fromCent->currentState.number < MAX_CLIENTS )
-			{//Track to their eyes - FIXME: maybe go off a tag?
-				//focus[num_subjects][2] += from->client->ps.viewheight;
-				//wing it
-				focus[num_subjects][2] += DEFAULT_VIEWHEIGHT;
-			}
-		}
-		if ( client_camera.cameraGroupZOfs )
-		{
-			focus[num_subjects][2] += client_camera.cameraGroupZOfs;
-		}
-		num_subjects++;
-	}
-
-	if ( !num_subjects )	// Bad cameragroup 
-	{
-#ifndef FINAL_BUILD
-		CG_Printf(S_COLOR_RED"ERROR: Camera Focus unable to locate cameragroup: %s\n", client_camera.cameraGroup);
-#endif
-		return;
-	}
-
-	//Now average all points
-	VectorCopy( focus[0], center );
-	for( i = 1; i < num_subjects; i++ )
-	{
-		VectorAdd( focus[i], center, center );
-	}
-	VectorScale( center, 1.0f/((float)num_subjects), center );
-
-	//Need to set a speed to keep a distance from
-	//the subject- fixme: only do this if have a distance
-	//set
-	VectorSubtract( client_camera.subjectPos, center, vec );
-	client_camera.subjectSpeed = VectorLengthSquared( vec ) * 100.0f / cg.frametime;
-
-	/*
-	if ( !cg_skippingcin.integer )
-	{
-		Com_Printf( S_COLOR_RED"org: %s\n", vtos(center) );
-	}
-	*/
-	VectorCopy( center, client_camera.subjectPos );
-
-	VectorSubtract( center, cg.refdef.vieworg, dir );//can't use client_camera.origin because it's not updated until the end of the move.
-
-	//Get desired angle
-	vectoangles(dir, cameraAngles);
-	
-	if ( client_camera.followInitLerp )
-	{//Lerping
-		float frac = cg.frametime/100.0f * client_camera.followSpeed/100.f;
-		for( i = 0; i < 3; i++ )
-		{
-			cameraAngles[i] = AngleNormalize180( cameraAngles[i] );
-			cameraAngles[i] = AngleNormalize180( client_camera.angles[i] + frac * AngleNormalize180(cameraAngles[i] - client_camera.angles[i]) );
-			cameraAngles[i] = AngleNormalize180( cameraAngles[i] );
-		}
-#if 0
-		Com_Printf( "%s\n", vtos(cameraAngles) );
-#endif
-	}
-	else
-	{//Snapping, should do this first time if follow_lerp_to_start_duration is zero
-		//will lerp from this point on
-		client_camera.followInitLerp = qtrue;
-		for( i = 0; i < 3; i++ )
-		{//normalize so that when we start lerping, it doesn't freak out
-			cameraAngles[i] = AngleNormalize180( cameraAngles[i] );
-		}
-		//So tracker doesn't move right away thinking the first angle change
-		//is the subject moving... FIXME: shouldn't set this until lerp done OR snapped?
-		client_camera.subjectSpeed = 0;
-	}
-
-	//Point camera to lerp angles
-	/*
-	if ( !cg_skippingcin.integer )
-	{
-		Com_Printf( "ang: %s\n", vtos(cameraAngles) );
-	}
-	*/
-	VectorCopy( cameraAngles, client_camera.angles );
+    client_camera.distance = distance > 0 ? distance : 0;
+    client_camera.distanceInitLerp = initLerp != 0;
 }
 
-
-
-void CGCam_TrackEntUpdate ( void )
-{//FIXME: only do every 100 ms
-	//RAFIXME - looks like this needs to be server side.
-	/*
-	gentity_t	*trackEnt = NULL;
-	gentity_t	*newTrackEnt = NULL;
-	qboolean	reached = qfalse;
-	vec3_t		vec;
-	float		dist;
-
-	if ( client_camera.trackEntNum >= 0 && client_camera.trackEntNum < ENTITYNUM_WORLD )
-	{//We're already heading to a path_corner
-		trackEnt = &g_entities[client_camera.trackEntNum];
-		VectorSubtract( trackEnt->currentOrigin, client_camera.origin, vec );
-		dist = VectorLengthSquared( vec );
-		if ( dist < 256 )//16 squared
-		{//FIXME: who should be doing the using here?
-			G_UseTargets( trackEnt, trackEnt );
-			reached = qtrue;
-		}
-	}
-	
-	if ( trackEnt && reached )
-	{
-		
-		if ( trackEnt->target && trackEnt->target[0] )
-		{//Find our next path_corner
-			newTrackEnt = G_Find( NULL, FOFS(targetname), trackEnt->target );
-			if ( newTrackEnt )
-			{
-				if ( newTrackEnt->radius < 0 )
-				{//Don't bother trying to maintain a radius
-					client_camera.distance = 0;
-					client_camera.speed = client_camera.initSpeed;
-				}
-				else if ( newTrackEnt->radius > 0 )
-				{
-					client_camera.distance = newTrackEnt->radius;
-				}
-
-				if ( newTrackEnt->speed < 0 )
-				{//go back to our default speed
-					client_camera.speed = client_camera.initSpeed;
-				}
-				else if ( newTrackEnt->speed > 0 )
-				{
-					client_camera.speed = newTrackEnt->speed/10.0f;
-				}
-			}
-		}
-		else
-		{//stop thinking if this is the last one
-			CGCam_TrackDisable();
-		}
-	}
-
-	if ( newTrackEnt )
-	{//Update will lerp this
-		client_camera.info_state |= CAMERA_TRACKING; 
-		client_camera.trackEntNum = newTrackEnt->s.number; 
-		VectorCopy( newTrackEnt->currentOrigin, client_camera.trackToOrg );
-	}
-
-	client_camera.nextTrackEntUpdateTime = cg.time + 100;
-	*/
-}
-
-
-void CGCam_TrackUpdate ( void )
+static void CameraFollow(vec3_t origin, vec3_t angles)
 {
-	vec3_t		goalVec, curVec, trackPos, vec;
-	float		goalDist, dist;
-	qboolean	slowDown = qfalse;
-
-	if ( client_camera.nextTrackEntUpdateTime <= cg.time )
-	{
-		CGCam_TrackEntUpdate();
-	}
-
-	VectorSubtract( client_camera.trackToOrg, client_camera.origin, goalVec );
-	goalDist = VectorNormalize( goalVec );
-	if ( goalDist > 100 )
-	{
-		goalDist = 100;
-	}
-	else if ( goalDist < 10 )
-	{
-		goalDist = 10;
-	}
-
-	if ( client_camera.distance && client_camera.info_state & CAMERA_FOLLOWING )
-	{
-		float	adjust = 0.0f, desiredSpeed = 0.0f;
-		float	dot;
-
-		if ( !client_camera.distanceInitLerp )
-		{
-			VectorSubtract( client_camera.origin, client_camera.subjectPos, vec );
-			VectorNormalize( vec );
-			//FIXME: use client_camera.moveDir here?
-			VectorMA( client_camera.subjectPos, client_camera.distance, vec, client_camera.origin );
-			//Snap to first time only
-			client_camera.distanceInitLerp = qtrue;
-			return;
-		}
-		else if ( client_camera.subjectSpeed > 0.05f )
-		{//Don't start moving until subject moves 
-			float	max_allowed_accel;
-			VectorSubtract( client_camera.subjectPos, client_camera.origin, vec );
-			dist = VectorNormalize(vec);
-			dot = DotProduct(goalVec, vec);
-
-			if ( dist > client_camera.distance )
-			{//too far away
-				if ( dot > 0 )
-				{//Camera is moving toward the subject
-					adjust = (dist - client_camera.distance);//Speed up
-				}
-				else if ( dot < 0 )
-				{//Camera is moving away from the subject
-					adjust = (dist - client_camera.distance) * -1.0f;//Slow down
-				}
-			}
-			else if ( dist < client_camera.distance )
-			{//too close
-				if(dot > 0)
-				{//Camera is moving toward the subject
-					adjust = (client_camera.distance - dist) * -1.0f;//Slow down
-				}
-				else if(dot < 0)
-				{//Camera is moving away from the subject
-					adjust = (client_camera.distance - dist);//Speed up
-				}
-			}
-			
-			//Speed of the focus + our error
-			//desiredSpeed = aimCent->gent->speed + (adjust * cg.frametime/100.0f);//cg.frameInterpolation);
-			desiredSpeed = (adjust);// * cg.frametime/100.0f);//cg.frameInterpolation);
-			
-			//self->moveInfo.speed = desiredSpeed;
-			
-			//Don't change speeds faster than 10 every 10th of a second
-			max_allowed_accel = MAX_ACCEL_PER_FRAME * (cg.frametime/100.0f);
-
-			if ( !client_camera.subjectSpeed )
-			{//full stop
-				client_camera.speed = desiredSpeed;
-			}
-			else if ( client_camera.speed - desiredSpeed > max_allowed_accel )
-			{//new speed much slower, slow down at max accel
-				client_camera.speed -= max_allowed_accel;
-			}
-			else if ( desiredSpeed - client_camera.speed > max_allowed_accel )
-			{//new speed much faster, speed up at max accel
-				client_camera.speed += max_allowed_accel;
-			}
-			else
-			{//remember this speed
-				client_camera.speed = desiredSpeed;
-			}
-
-			//Com_Printf("Speed: %4.2f (%4.2f)\n", self->moveInfo.speed, aimCent->gent->speed);
-		}
-	}
-	else
-	{
-		//slowDown = qtrue;
-	}
-	
-
-	//FIXME: this probably isn't right, round it out more
-	VectorScale( goalVec, cg.frametime/100.0f, goalVec );
-	VectorScale( client_camera.moveDir, (100.0f - cg.frametime)/100.0f, curVec );
-	VectorAdd( goalVec, curVec, client_camera.moveDir );
-	VectorNormalize( client_camera.moveDir );
-	if(slowDown)
-	{
-		VectorMA( client_camera.origin, client_camera.speed * goalDist/100.0f * cg.frametime/100.0f, client_camera.moveDir, trackPos );
-	}
-	else
-	{
-		VectorMA( client_camera.origin, client_camera.speed * cg.frametime/100.0f , client_camera.moveDir, trackPos );
-	}
-
-	//FIXME: Implement
-	//Need to find point on camera's path that is closest to the desired distance from subject
-	//OR: Need to intelligently pick this desired distance based on framing...
-	VectorCopy( trackPos, client_camera.origin );
+    vec3_t center = {0, 0, 0}, point, direction, desired;
+    int i, count = 0;
+    float fraction;
+    for (i = 0; i < MAX_CAMERA_GROUP_SUBJECTS; ++i) {
+        int entnum = client_camera.cameraGroup[i];
+        centity_t *ent;
+        qboolean tagged = qfalse;
+        if (entnum < 0 || entnum >= ENTITYNUM_WORLD) continue;
+        ent = &cg_entities[entnum];
+        if (!ent->currentValid || ent->currentState.number != entnum) continue;
+        CG_CampaignLerpEntity(ent);
+        if (ent->ghoul2 && client_camera.cameraGroupTag[0]) {
+            int bolt = trap_G2API_AddBolt(ent->ghoul2, 0, client_camera.cameraGroupTag);
+            mdxaBone_t matrix;
+            if (bolt >= 0 && trap_G2API_GetBoltMatrix(ent->ghoul2, 0, bolt, &matrix,
+                ent->lerpAngles, ent->lerpOrigin, cg.time, cgs.gameModels, ent->modelScale)) {
+                BG_GiveMeVectorFromMatrix(&matrix, ORIGIN, point);
+                tagged = qtrue;
+            }
+        }
+        if (!tagged) {
+            VectorCopy(ent->lerpOrigin, point);
+            if (ent->currentState.eType == ET_PLAYER || ent->currentState.eType == ET_NPC)
+                point[2] += DEFAULT_VIEWHEIGHT;
+        }
+        point[2] += client_camera.cameraGroupZOfs;
+        VectorAdd(center, point, center);
+        ++count;
+    }
+    if (!count) return; // Retain the last good framing while an entity leaves the PVS.
+    VectorScale(center, 1.0f / count, center);
+    VectorCopy(center, client_camera.subjectPos);
+    VectorSubtract(center, origin, direction);
+    if (VectorLengthSquared(direction) < 0.0001f) return;
+    vectoangles(direction, desired);
+    fraction = client_camera.followInitLerp ?
+        CameraClamp(cg.frametime * client_camera.followSpeed / 10000.0f, 0, 1) : 1;
+    for (i = 0; i < 2; ++i)
+        angles[i] = client_camera.angles[i] + fraction * AngleSubtract(desired[i], client_camera.angles[i]);
+    client_camera.followInitLerp = qtrue;
+    VectorCopy(angles, client_camera.angles);
+    if (client_camera.distance > 0) {
+        VectorNormalize(direction);
+        VectorMA(center, -client_camera.distance, direction, point);
+        fraction = client_camera.distanceInitLerp ? CameraClamp(cg.frametime / 100.0f, 0, 1) : 1;
+        for (i = 0; i < 3; ++i) origin[i] += fraction * (point[i] - origin[i]);
+        client_camera.distanceInitLerp = qtrue;
+        VectorCopy(origin, client_camera.origin);
+    }
 }
 
-//=========================================================================================
-
-/*
--------------------------
-CGCam_UpdateBarFade
--------------------------
-*/
-
-void CGCam_UpdateBarFade( void )
+void CGCam_Update(void)
 {
-	if ( client_camera.bar_time + BAR_DURATION < cg.time )
-	{
-		client_camera.bar_alpha = client_camera.bar_alpha_dest;
-		client_camera.info_state &= ~CAMERA_BAR_FADING;
-		client_camera.bar_height = client_camera.bar_height_dest;
-	}
-	else
-	{
-		client_camera.bar_alpha  = client_camera.bar_alpha_source + ( ( client_camera.bar_alpha_dest - client_camera.bar_alpha_source ) / BAR_DURATION ) * ( cg.time - client_camera.bar_time );;
-		client_camera.bar_height = client_camera.bar_height_source + ( ( client_camera.bar_height_dest - client_camera.bar_height_source ) / BAR_DURATION ) * ( cg.time - client_camera.bar_time );;
-	}
+    float fov;
+    CameraSample(cg.time, cg.refdef.vieworg, cg.refdef.viewangles, &fov);
+    if ((client_camera.info_state & CAMERA_MOVING) &&
+        CameraFraction(cg.time, client_camera.move_time, client_camera.move_duration) >= 1) {
+        VectorCopy(cg.refdef.vieworg, client_camera.origin);
+        client_camera.info_state &= ~CAMERA_MOVING;
+    }
+    if ((client_camera.info_state & CAMERA_PANNING) &&
+        CameraFraction(cg.time, client_camera.pan_time, client_camera.pan_duration) >= 1) {
+        VectorCopy(cg.refdef.viewangles, client_camera.angles);
+        client_camera.info_state &= ~CAMERA_PANNING;
+    }
+    if ((client_camera.info_state & (CAMERA_ZOOMING | CAMERA_ACCEL)) &&
+        CameraFraction(cg.time, client_camera.FOV_time, client_camera.FOV_duration) >= 1) {
+        CGCam_SetFOV(fov);
+    }
+    if (client_camera.info_state & CAMERA_FOLLOWING)
+        CameraFollow(cg.refdef.vieworg, cg.refdef.viewangles);
+    CG_CalcFOVFromX(fov);
+    CGCam_UpdateFade();
+    CGCam_UpdateShake(cg.refdef.vieworg, cg.refdef.viewangles);
+    AnglesToAxis(cg.refdef.viewangles, cg.refdef.viewaxis);
 }
-
-/*
--------------------------
-CGCam_UpdateFade
--------------------------
-*/
-
-void CGCam_UpdateFade( void )
+void CGCam_RenderScene(void)
 {
-	int i;
-	if ( client_camera.info_state & CAMERA_FADING )
-	{
-		if ( client_camera.fade_time + client_camera.fade_duration < cg.time )
-		{
-			Vector4Copy( client_camera.fade_dest, client_camera.fade_color );
-			client_camera.info_state &= ~CAMERA_FADING;
-		}
-		else
-		{
-			for (i = 0; i < 4; i++ )
-			{
-				client_camera.fade_color[i] = client_camera.fade_source[i] + (( ( client_camera.fade_dest[i] - client_camera.fade_source[i] ) ) / client_camera.fade_duration ) * ( cg.time - client_camera.fade_time );
-			}
-		}
-	}
+    memset(&cg.refdef, 0, sizeof(cg.refdef));
+    CG_CalcVrect();
+    CGCam_Update();
 }
-/*
--------------------------
-CGCam_Update
--------------------------
-*/
-static void CGCam_Roff( void );
-
-void CGCam_Update( void )
+void CGCam_DrawWideScreen(void)
 {
-	int	i;
-	qboolean	checkFollow = qfalse;
-	qboolean	checkTrack = qfalse;
-
-	// Apply new roff data to the camera as needed
-	if ( client_camera.info_state & CAMERA_ROFFING )
-	{
-		CGCam_Roff();
-	}
-
-	//Check for a zoom
-	if (client_camera.info_state & CAMERA_ACCEL)
-	{
-		// x = x0 + vt + 0.5*a*t*t
-		float	actualFOV_X = client_camera.FOV;
-		float	sanityMin = 1, sanityMax = 180;
-		float	t = (cg.time - client_camera.FOV_time)*0.001; // mult by 0.001 cuz otherwise t is too darned big
-		float	fovDuration = client_camera.FOV_duration;
-
-//RAFIXME - looks like a debugger cvar or something.
-/*
-#ifndef FINAL_BUILD
-		if (cg_roffval4.integer)
-		{
-			fovDuration = cg_roffval4.integer;
-		}
-#endif
-*/
-		if ( client_camera.FOV_time + fovDuration < cg.time )
-		{
-			client_camera.info_state &= ~CAMERA_ACCEL;
-		}
-		else
-		{
-			float	initialPosVal = client_camera.FOV2;
-			float	velVal = client_camera.FOV_vel;
-			float	accVal = client_camera.FOV_acc;
-/* RAFIXME - another debugger cvar
-#ifndef FINAL_BUILD
-			if (cg_roffdebug.integer)
-			{
-				if (fabs(cg_roffval1.value) > 0.001f)
-				{
-					initialPosVal = cg_roffval1.value;
-				}
-				if (fabs(cg_roffval2.value) > 0.001f)
-				{
-					velVal = cg_roffval2.value;
-				}
-				if (fabs(cg_roffval3.value) > 0.001f)
-				{
-					accVal = cg_roffval3.value;
-				}
-			}
-#endif
-*/
-			float	initialPos = initialPosVal;
-			float	vel = velVal*t;
-			float	acc = 0.5*accVal*t*t;
-
-			actualFOV_X = initialPos + vel + acc;
-			/* RAFIXME - another debugger cvar
-			if (cg_roffdebug.integer)
-			{
-				Com_Printf("%d: fovaccel from %2.1f using vel = %2.4f, acc = %2.4f (current fov calc = %5.6f)\n",
-					cg.time, initialPosVal, velVal, accVal, actualFOV_X);
-			}
-			*/
-
-			if (actualFOV_X < sanityMin)
-			{
-				actualFOV_X = sanityMin;
-			}
-			else if (actualFOV_X > sanityMax)
-			{
-				actualFOV_X = sanityMax;
-			}
-			client_camera.FOV = actualFOV_X;
-		}
-		CG_CalcFOVFromX( actualFOV_X );
-	}
-	else if ( client_camera.info_state & CAMERA_ZOOMING )
-	{
-		float	actualFOV_X;
-
-		if ( client_camera.FOV_time + client_camera.FOV_duration < cg.time )
-		{
-			actualFOV_X = client_camera.FOV = client_camera.FOV2;
-			client_camera.info_state &= ~CAMERA_ZOOMING;
-		}
-		else
-		{
-			actualFOV_X = client_camera.FOV + (( ( client_camera.FOV2 - client_camera.FOV ) ) / client_camera.FOV_duration ) * ( cg.time - client_camera.FOV_time );
-		}
-		CG_CalcFOVFromX( actualFOV_X );
-	}
-	else
-	{
-		CG_CalcFOVFromX( client_camera.FOV );
-	}
-
-	//Check for roffing angles
-	if ( (client_camera.info_state & CAMERA_ROFFING) && !(client_camera.info_state & CAMERA_FOLLOWING) )
-	{
-		if (client_camera.info_state & CAMERA_CUT)
-		{
-			// we're doing a cut, so just go to the new angles. none of this hifalutin lerping business.
-			for ( i = 0; i < 3; i++ )
-			{
-				cg.refdef.viewangles[i] = AngleNormalize360( ( client_camera.angles[i] + client_camera.angles2[i] ) );
-			}
-		}
-		else
-		{
-			for ( i = 0; i < 3; i++ )
-			{
-				cg.refdef.viewangles[i] =  client_camera.angles[i] + ( client_camera.angles2[i] / client_camera.pan_duration ) * ( cg.time - client_camera.pan_time );
-			}
-		}
-	}
-	else if ( client_camera.info_state & CAMERA_PANNING )
-	{
-		if (client_camera.info_state & CAMERA_CUT)
-		{
-			// we're doing a cut, so just go to the new angles. none of this hifalutin lerping business.
-			for ( i = 0; i < 3; i++ )
-			{
-				cg.refdef.viewangles[i] = AngleNormalize360( ( client_camera.angles[i] + client_camera.angles2[i] ) );
-			}
-		}
-		else
-		{
-			//Note: does not actually change the camera's angles until the pan time is done!
-			if ( client_camera.pan_time + client_camera.pan_duration < cg.time )
-			{//finished panning
-				for ( i = 0; i < 3; i++ )
-				{
-					client_camera.angles[i] = AngleNormalize360( ( client_camera.angles[i] + client_camera.angles2[i] ) );
-				}
-
-				client_camera.info_state &= ~CAMERA_PANNING;
-				VectorCopy(client_camera.angles, cg.refdef.viewangles );
-			}
-			else
-			{//still panning
-				for ( i = 0; i < 3; i++ )
-				{
-					//NOTE: does not store the resultant angle in client_camera.angles until pan is done
-					cg.refdef.viewangles[i] = client_camera.angles[i] + ( client_camera.angles2[i] / client_camera.pan_duration ) * ( cg.time - client_camera.pan_time );
-				}
-			}
-		}
-	}
-	else 
-	{
-		checkFollow = qtrue;
-	}
-
-	//Check for movement
-	if ( client_camera.info_state & CAMERA_MOVING )
-	{
-		//NOTE: does not actually move the camera until the movement time is done!
-		if ( client_camera.move_time + client_camera.move_duration < cg.time )
-		{
-			VectorCopy( client_camera.origin2, client_camera.origin );
-			client_camera.info_state &= ~CAMERA_MOVING;
-			VectorCopy( client_camera.origin, cg.refdef.vieworg );
-		}
-		else
-		{
-			if (client_camera.info_state & CAMERA_CUT)
-			{
-				// we're doing a cut, so just go to the new origin. none of this fancypants lerping stuff.
-				for ( i = 0; i < 3; i++ )
-				{
-					cg.refdef.vieworg[i] = client_camera.origin2[i];
-				}
-			}
-			else
-			{
-				for ( i = 0; i < 3; i++ )
-				{
-					cg.refdef.vieworg[i] = client_camera.origin[i] + (( ( client_camera.origin2[i] - client_camera.origin[i] ) ) / client_camera.move_duration ) * ( cg.time - client_camera.move_time );
-				}
-			}
-		}
-	}
-	else
-	{
-		checkTrack = qtrue;
-	}
-
-	if ( checkFollow )
-	{
-		if ( client_camera.info_state & CAMERA_FOLLOWING )
-		{//This needs to be done after camera movement
-			CGCam_FollowUpdate();
-		}
-		VectorCopy(client_camera.angles, cg.refdef.viewangles );
-	}
-
-	if ( checkTrack )
-	{
-		if ( client_camera.info_state & CAMERA_TRACKING )
-		{//This has to run AFTER Follow if the camera is following a cameraGroup
-			CGCam_TrackUpdate();
-		}
-
-		VectorCopy( client_camera.origin, cg.refdef.vieworg );
-	}
-
-	//Bar fading
-	if ( client_camera.info_state & CAMERA_BAR_FADING )
-	{
-		CGCam_UpdateBarFade();
-	}
-
-	//Normal fading - separate call because can finish after camera is disabled
-	CGCam_UpdateFade();
-
-	//Update shaking if there's any
-	//CGCam_UpdateSmooth( cg.refdef.vieworg, cg.refdefViewAngles );
-	CGCam_UpdateShake( cg.refdef.vieworg, cg.refdef.viewangles );
-	AnglesToAxis( cg.refdef.viewangles, cg.refdef.viewaxis );
+    vec4_t black = {0, 0, 0, 1};
+    CGCam_UpdateFade();
+    black[3] = client_camera.bar_alpha;
+    if (black[3] > 0 && client_camera.bar_height > 0) {
+        CG_FillRect(0, 0, SCREEN_WIDTH, client_camera.bar_height, black);
+        CG_FillRect(0, SCREEN_HEIGHT - client_camera.bar_height, SCREEN_WIDTH, client_camera.bar_height, black);
+    }
+    if (client_camera.fade_color[3] > 0)
+        CG_FillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, client_camera.fade_color);
 }
-
-/*
--------------------------
-CGCam_DrawWideScreen
--------------------------
-*/
-
-void CGCam_DrawWideScreen( void )
+void CGCam_Shake(float intensity, int duration)
 {
-	vec4_t	modulate;
-
-	//Only draw if visible
-	if ( client_camera.bar_alpha )
-	{
-		CGCam_UpdateBarFade();
-
-		modulate[0] = modulate[1] = modulate[2] = 0.0f;
-		modulate[3] = client_camera.bar_alpha;
-	
-		CG_FillRect( cg.refdef.x, cg.refdef.y, 640, client_camera.bar_height, modulate  );
-		CG_FillRect( cg.refdef.x, cg.refdef.y + 480 - client_camera.bar_height, 640, client_camera.bar_height, modulate  );
-	}
-
-	//NOTENOTE: Camera always draws the fades unless the alpha is 0
-	if ( client_camera.fade_color[3] == 0.0f )
-		return;
-
-	CG_FillRect( cg.refdef.x, cg.refdef.y, 640, 480, client_camera.fade_color );
+    client_camera.shake_intensity = CameraClamp(intensity, 0, MAX_SHAKE_INTENSITY);
+    client_camera.shake_duration = duration > 0 ? duration : 0;
+    client_camera.shake_start = CameraTime();
 }
-
-/*
--------------------------
-CGCam_RenderScene
--------------------------
-*/
-void CGCam_RenderScene( void )
+void CGCam_UpdateShake(vec3_t origin, vec3_t angles)
 {
-	memset( &cg.refdef, 0, sizeof( cg.refdef ) );
-	CGCam_Update();
-	CG_CalcVrect();
-}
-
-/*
--------------------------
-CGCam_Shake
--------------------------
-*/
-
-//This replaces the MP version of the same function.  It's basically the same thing with a 
-//different struct used.
-void CGCam_Shake( float intensity, int duration )
-{
-	if ( intensity > MAX_SHAKE_INTENSITY )
-		intensity = MAX_SHAKE_INTENSITY;
-
-	client_camera.shake_intensity = intensity;
-	client_camera.shake_duration = duration;
-	client_camera.shake_start = cg.time;
-#ifdef _IMMERSION
-	// FIX ME: This is far too weak... but I don't want it to interfere with other effects.
-	cgi_FF_Shake( int(intensity * 100), duration );	// 625 = (10000 / MAX_SHAKE_INTENSITY)
-#endif // _IMMERSION
-}
-
-/*
--------------------------
-CGCam_UpdateShake
-
-This doesn't actually affect the camera's info, but passed information instead
--------------------------
-*/
-
-void CGCam_UpdateShake( vec3_t origin, vec3_t angles )
-{
-	int i;
-	vec3_t	moveDir;
-	float	intensity_scale, intensity;
-
-	if ( client_camera.shake_duration <= 0 )
-		return;
-
-	if ( cg.time > ( client_camera.shake_start + client_camera.shake_duration ) )
-	{
-		client_camera.shake_intensity = 0;
-		client_camera.shake_duration = 0;
-		client_camera.shake_start = 0;
-		return;
-	}
-
-	//intensity_scale now also takes into account FOV with 90.0 as normal
-	intensity_scale = 1.0f - ( (float) ( cg.time - client_camera.shake_start ) / (float) client_camera.shake_duration ) * (((client_camera.FOV+client_camera.FOV2)/2.0f)/90.0f);
-
-	intensity = client_camera.shake_intensity * intensity_scale;
-
-	for ( i = 0; i < 3; i++ )
-	{
-		moveDir[i] = ( crandom() * intensity );
-	}
-
-	//FIXME: Lerp
-
-	//Move the camera
-	VectorAdd( origin, moveDir, origin );
-
-	for ( i=0; i < 2; i++ ) // Don't do ROLL
-		moveDir[i] = ( crandom() * intensity );
-
-	//FIXME: Lerp
-
-	//Move the angles
-	VectorAdd( angles, moveDir, angles );
+    int i;
+    float scale;
+    if (client_camera.shake_duration <= 0) return;
+    scale = 1 - CameraFraction(cg.time, client_camera.shake_start, client_camera.shake_duration);
+    if (scale <= 0) { client_camera.shake_duration = 0; return; }
+    scale *= client_camera.shake_intensity;
+    for (i = 0; i < 3; ++i) origin[i] += crandom() * scale;
+    for (i = 0; i < 2; ++i) angles[i] += crandom() * scale;
 }
 
 void CGCam_Smooth( float intensity, int duration )
@@ -1443,598 +433,79 @@ void CGCam_UpdateSmooth( vec3_t origin, vec3_t angles )
 	}
 }
 
-void CGCam_NotetrackProcessFov(const char *addlArg)
+
+/* All camera operations arrive through the reliable command stream. Track and
+ * ROFF traversal stay on the server and produce ordinary pose operations here. */
+static qboolean CameraNumber(const char *text, float *out)
 {
-	int a = 0;
-	char t[64];
-
-	if (!addlArg || !addlArg[0])
-	{
-		Com_Printf("camera roff 'fov' notetrack missing fov argument\n", addlArg);
-		return;
-	}
-	if (isdigit(addlArg[a]))
-	{
-		float newFov;
-		// "fov <new fov>"
-		int d = 0, tsize = 64;
-
-		memset(t, 0, tsize*sizeof(char));
-		while (addlArg[a] && d < tsize)
-		{
-			t[d++] = addlArg[a++];
-		}
-		// now the contents of t represent our desired fov 
-		newFov = atof(t);
-/* RAFIXME - more debugger cvar stuff
-#ifndef FINAL_BUILD
-		if (cg_roffdebug.integer)
-		{
-			if (fabs(cg_roffval1.value) > 0.001f)
-			{
-				newFov = cg_roffval1.value;
-			}
-		}
-#endif
-		if (cg_roffdebug.integer)
-		{
-			Com_Printf("notetrack: 'fov %2.2f' on frame %d\n", newFov, client_camera.roff_frame);
-		}
-*/
-		CGCam_Zoom(newFov, 0);
-	}
+    char *end;
+    double value;
+    if (!text || !*text) return qfalse;
+    value = strtod(text, &end);
+    if (*end || !(value >= -1000000000.0 && value <= 1000000000.0)) return qfalse;
+    *out = (float)value;
+    return qtrue;
 }
 
-void CGCam_NotetrackProcessFovZoom(const char *addlArg)
+qboolean CG_CameraCommand(void)
 {
-	int		a = 0;
-	float	beginFOV = 0, endFOV = 0, fovTime = 0;
-	char t[64];
-	int d = 0, tsize = 64;
-
-	if (!addlArg || !addlArg[0])
-	{
-		Com_Printf("camera roff 'fovzoom' notetrack missing arguments\n", addlArg);
-		return;
-	}
-	//
-	// "fovzoom <begin fov> <end fov> <time>"
-	//
-
-
-	memset(t, 0, tsize*sizeof(char));
-	while (addlArg[a] && !isspace(addlArg[a]) && d < tsize)
-	{
-		t[d++] = addlArg[a++];
-	}
-	if (!isdigit(t[0]))
-	{
-		// assume a non-number here means we should start from our current fov
-		beginFOV = client_camera.FOV;
-	}
-	else
-	{
-		// now the contents of t represent our beginning fov
-		beginFOV = atof(t);
-	}
-
-	// eat leading whitespace
-	while (addlArg[a] && addlArg[a] == ' ')
-	{
-		a++;
-	}
-	if (addlArg[a])
-	{
-		d = 0;
-		memset(t, 0, tsize*sizeof(char));
-		while (addlArg[a] && !isspace(addlArg[a]) && d < tsize)
-		{
-			t[d++] = addlArg[a++];
-		}
-		// now the contents of t represent our end fov
-		endFOV = atof(t);
-
-		// eat leading whitespace
-		while (addlArg[a] && addlArg[a] == ' ')
-		{
-			a++;
-		}
-		if (addlArg[a])
-		{
-			d = 0;
-			memset(t, 0, tsize*sizeof(char));
-			while (addlArg[a] && !isspace(addlArg[a]) && d < tsize)
-			{
-				t[d++] = addlArg[a++];
-			}
-			// now the contents of t represent our time
-			fovTime = atof(t);
-		}
-		else
-		{
-			Com_Printf("camera roff 'fovzoom' notetrack missing 'time' argument\n", addlArg);
-			return;
-		}
-/* RAFIXME - more debugger cvar stuff
-#ifndef FINAL_BUILD
-		if (cg_roffdebug.integer)
-		{
-			if (fabs(cg_roffval1.value) > 0.001f)
-			{
-				beginFOV = cg_roffval1.value;
-			}
-			if (fabs(cg_roffval2.value) > 0.001f)
-			{
-				endFOV = cg_roffval2.value;
-			}
-			if (fabs(cg_roffval3.value) > 0.001f)
-			{
-				fovTime = cg_roffval3.value;
-			}
-		}
-#endif
-		if (cg_roffdebug.integer)
-		{
-			Com_Printf("notetrack: 'fovzoom %2.2f %2.2f %5.1f' on frame %d\n", beginFOV, endFOV, fovTime, client_camera.roff_frame);
-		}
-*/
-		CGCam_Zoom2(beginFOV, endFOV, fovTime);
-	}
-	else
-	{
-		Com_Printf("camera roff 'fovzoom' notetrack missing 'end fov' argument\n", addlArg);
-		return;
-	}
+    char op[32], token[MAX_QPATH];
+    float args[32];
+    long stamp;
+    char *stampEnd;
+    int argc = trap_Argc(), count, i;
+    qboolean valid = qtrue;
+    if (!BG_IsCooperativeGametype(cgs.gametype) || argc < 3 || argc > 35) return qfalse;
+    trap_Argv(1, token, sizeof(token));
+    stamp = strtol(token, &stampEnd, 10);
+    if (!*token || *stampEnd || stamp < 0 || stamp > 2147483647) return qfalse;
+    trap_Argv(2, op, sizeof(op));
+    count = argc - 3;
+    if (!Q_stricmp(op, "tag")) {
+        if (count != 1) return qfalse;
+        trap_Argv(3, token, sizeof(token));
+        Q_strncpyz(client_camera.cameraGroupTag, token, sizeof(client_camera.cameraGroupTag));
+        return qtrue;
+    }
+    for (i = 0; i < count; ++i) {
+        trap_Argv(i + 3, token, sizeof(token));
+        if (!CameraNumber(token, &args[i])) return qfalse;
+    }
+    commandTime = (int)stamp;
+    if (!Q_stricmp(op, "reset") && count == 8 && (args[0] == 0 || args[0] == 1)) {
+        CGCam_Init();
+        commandTime = (int)stamp;
+        in_camera = args[0] != 0;
+        CGCam_SetPosition(args + 1);
+        CGCam_SetAngles(args + 4);
+        CGCam_SetFOV(args[7]);
+        client_camera.bar_alpha = client_camera.bar_alpha_dest = in_camera ? 1 : 0;
+        client_camera.bar_height = client_camera.bar_height_dest = in_camera ? BAR_RATIO : 0;
+    } else if (!Q_stricmp(op, "enable") && !count) CGCam_Enable();
+    else if (!Q_stricmp(op, "disable") && !count) CGCam_Disable();
+    else if (!Q_stricmp(op, "move") && count == 4) CGCam_Move(args, args[3]);
+    else if (!Q_stricmp(op, "pan") && count == 7) CGCam_Pan(args, args + 3, args[6]);
+    else if (!Q_stricmp(op, "roll") && count == 2) CGCam_Roll(args[0], args[1]);
+    else if (!Q_stricmp(op, "zoom") && count == 2) CGCam_Zoom(args[0], args[1]);
+    else if (!Q_stricmp(op, "zoom2") && count == 3) CGCam_Zoom2(args[0], args[1], args[2]);
+    else if (!Q_stricmp(op, "zoomaccel") && count == 4) CGCam_ZoomAccel(args[0], args[1], args[2], args[3]);
+    else if (!Q_stricmp(op, "fade") && count == 9) CGCam_Fade(args, args + 4, args[8]);
+    else if (!Q_stricmp(op, "shake") && count == 2) CGCam_Shake(args[0], (int)args[1]);
+    else if (!Q_stricmp(op, "distance") && count == 2) CGCam_Distance(args[0], args[1]);
+    else if (!Q_stricmp(op, "zoffset") && count == 1) client_camera.cameraGroupZOfs = args[0];
+    else if (!Q_stricmp(op, "follow") && count >= 3 && args[2] >= 0 &&
+        args[2] <= MAX_CAMERA_GROUP_SUBJECTS && args[2] == (int)args[2] && count == 3 + (int)args[2]) {
+        int subjects[MAX_CAMERA_GROUP_SUBJECTS];
+        for (i = 0; i < MAX_CAMERA_GROUP_SUBJECTS; ++i) subjects[i] = -1;
+        for (i = 0; i < (int)args[2]; ++i) {
+            if (args[3+i] < 0 || args[3+i] >= ENTITYNUM_WORLD || args[3+i] != (int)args[3+i]) {
+                valid = qfalse;
+                break;
+            }
+            subjects[i] = (int)args[3+i];
+        }
+        if (valid) CGCam_Follow(subjects, args[0], args[1]);
+    } else valid = qfalse;
+    commandTime = -1;
+    return valid;
 }
-
-void CGCam_NotetrackProcessFovAccel(const char *addlArg)
-{
-	char t[64];
-	int		a = 0;
-	float	beginFOV = 0, fovDelta = 0, fovDelta2 = 0, fovTime = 0;	
-	int d = 0, tsize = 64;
-
-	if (!addlArg || !addlArg[0])
-	{
-		Com_Printf("camera roff 'fovaccel' notetrack missing arguments\n", addlArg);
-		return;
-	}
-	//
-	// "fovaccel <begin fov> <fov delta> <fov delta2> <time>"
-	//
-	// where 'begin fov' is initial position, 'fov delta' is velocity, and 'fov delta2' is acceleration.
-
-
-	memset(t, 0, tsize*sizeof(char));
-	while (addlArg[a] && !isspace(addlArg[a]) && d < tsize)
-	{
-		t[d++] = addlArg[a++];
-	}
-	if (!isdigit(t[0]))
-	{
-		// assume a non-number here means we should start from our current fov
-		beginFOV = client_camera.FOV;
-	}
-	else
-	{
-		// now the contents of t represent our beginning fov
-		beginFOV = atof(t);
-	}
-
-	// eat leading whitespace
-	while (addlArg[a] && addlArg[a] == ' ')
-	{
-		a++;
-	}
-	if (addlArg[a])
-	{
-		d = 0;
-		memset(t, 0, tsize*sizeof(char));
-		while (addlArg[a] && !isspace(addlArg[a]) && d < tsize)
-		{
-			t[d++] = addlArg[a++];
-		}
-		// now the contents of t represent our delta
-		fovDelta = atof(t);
-
-		// eat leading whitespace
-		while (addlArg[a] && addlArg[a] == ' ')
-		{
-			a++;
-		}
-		if (addlArg[a])
-		{
-			d = 0;
-			memset(t, 0, tsize*sizeof(char));
-			while (addlArg[a] && !isspace(addlArg[a]) && d < tsize)
-			{
-				t[d++] = addlArg[a++];
-			}
-			// now the contents of t represent our fovDelta2
-			fovDelta2 = atof(t);
-
-			// eat leading whitespace
-			while (addlArg[a] && addlArg[a] == ' ')
-			{
-				a++;
-			}
-			if (addlArg[a])
-			{
-				d = 0;
-				memset(t, 0, tsize*sizeof(char));
-				while (addlArg[a] && !isspace(addlArg[a]) && d < tsize)
-				{
-					t[d++] = addlArg[a++];
-				}
-				// now the contents of t represent our time
-				fovTime = atof(t);
-			}
-			else
-			{
-				Com_Printf("camera roff 'fovaccel' notetrack missing 'time' argument\n", addlArg);
-				return;
-			}
-			/* RAFIXME - debugger cvar
-			if (cg_roffdebug.integer)
-			{
-				Com_Printf("notetrack: 'fovaccel %2.2f %3.5f %3.5f %d' on frame %d\n", beginFOV, fovDelta, fovDelta2, fovTime, client_camera.roff_frame);
-			}
-			*/
-			CGCam_ZoomAccel(beginFOV, fovDelta, fovDelta2, fovTime);
-		}
-		else
-		{
-			Com_Printf("camera roff 'fovaccel' notetrack missing 'delta2' argument\n", addlArg);
-			return;
-		}
-	}
-	else
-	{
-		Com_Printf("camera roff 'fovaccel' notetrack missing 'delta' argument\n", addlArg);
-		return;
-	}
-}
-
-// 3/18/03 kef -- blatantly thieved from G_RoffNotetrackCallback
-#if 0
-static void CG_RoffNotetrackCallback(const char *notetrack)
-{
-	int i = 0, r = 0;
-	char type[256];
-//	char argument[512];
-	char addlArg[512];
-	int addlArgs = 0;
-
-	if (!notetrack)
-	{
-		return;
-	}
-
-	//notetrack = "fov 65";
-
-	while (notetrack[i] && notetrack[i] != ' ')
-	{
-		type[i] = notetrack[i];
-		i++;
-	}
-
-	type[i] = '\0';
-
-	//if (notetrack[i] != ' ')
-	//{ //didn't pass in a valid notetrack type, or forgot the argument for it
-	//	return;
-	//}
-
-/*	i++;
-
-	while (notetrack[i] && notetrack[i] != ' ')
-	{
-		if (notetrack[i] != '\n' && notetrack[i] != '\r')
-		{ //don't read line ends for an argument
-			argument[r] = notetrack[i];
-			r++;
-		}
-		i++;
-	}
-	argument[r] = '\0';
-	if (!r)
-	{
-		return;
-	}
-*/
-
-	if (notetrack[i] == ' ')
-	{ //additional arguments...
-		addlArgs = 1;
-
-		i++;
-		r = 0;
-		while (notetrack[i])
-		{
-			addlArg[r] = notetrack[i];
-			r++;
-			i++;
-		}
-		addlArg[r] = '\0';
-	}
-
-	if (strcmp(type, "cut") == 0)
-	{
-		client_camera.info_state |= CAMERA_CUT;
-		/* RAFIXME - debugger cvar
-		if (cg_roffdebug.integer)
-		{
-			Com_Printf("notetrack: 'cut' on frame %d\n", client_camera.roff_frame);
-		}
-		*/
-
-		// this is just a really hacky way of getting a cut and a fov command on the same frame
-		if (addlArgs)
-		{
-			CG_RoffNotetrackCallback(addlArg);
-		}
-	}
-	else if (strcmp(type, "fov") == 0)
-	{
-		if (addlArgs)
-		{
-			CGCam_NotetrackProcessFov(addlArg);
-			return;
-		}
-		Com_Printf("camera roff 'fov' notetrack missing fov argument\n", addlArg);
-	}
-	else if (strcmp(type, "fovzoom") == 0)
-	{
-		if (addlArgs)
-		{
-			CGCam_NotetrackProcessFovZoom(addlArg);
-			return;
-		}
-		Com_Printf("camera roff 'fovzoom' notetrack missing 'begin fov' argument\n", addlArg);
-	}
-	else if (strcmp(type, "fovaccel") == 0)
-	{
-		if (addlArgs)
-		{
-			CGCam_NotetrackProcessFovAccel(addlArg);
-			return;
-		}
-		Com_Printf("camera roff 'fovaccel' notetrack missing 'begin fov' argument\n", addlArg);
-	}
-}
-#endif
-
-/*
--------------------------
-CGCam_StartRoff
-
-Sets up the camera to use
-a rof file
--------------------------
-*/
-
-void CGCam_StartRoff( char *roff )
-{/* RAFIXME - need to get this stuff figured out.
-	CGCam_FollowDisable();
-	CGCam_TrackDisable();
-
-	// Set up the roff state info..we'll hijack the moving and panning code until told otherwise 
-	//	...CAMERA_FOLLOWING would be a case that could override this..
-	client_camera.info_state |= CAMERA_MOVING;
-	client_camera.info_state |= CAMERA_PANNING;
-
-	if ( !G_LoadRoff( roff ) )
-	{
-		// The load failed so don't turn on the roff playback...
-		Com_Printf( S_COLOR_RED"ROFF camera playback failed\n" );
-		return;
-	};
-
-	client_camera.info_state |= CAMERA_ROFFING;
-
-	strncpy(client_camera.sRoff,roff,sizeof(client_camera.sRoff));
-	client_camera.roff_frame = 0;
-	client_camera.next_roff_time = cg.time;	// I can work right away
-*/}
-
-/*
--------------------------
-CGCam_StopRoff
-
-Stops camera rof
--------------------------
-*/
-
-/* Not used at the moment
-static void CGCam_StopRoff( void )
-{
-	// Clear the roff flag
-	client_camera.info_state &= ~CAMERA_ROFFING;
-	client_camera.info_state &= ~CAMERA_MOVING;
-}
-*/
-
-/*
-------------------------------------------------------
-CGCam_Roff
-
-Applies the sampled roff data to the camera and does 
-the lerping itself...this is done because the current
-camera interpolation doesn't seem to work all that
-great when you are adjusting the camera org and angles
-so often...or maybe I'm just on crack.
-------------------------------------------------------
-*/
-
-static void CGCam_Roff( void )
-{/* RAFIXME - need to get this stuff figured out.
- while ( client_camera.next_roff_time <= cg.time )
- {
-	// Make sure that the roff is cached
-	const int roff_id = G_LoadRoff( client_camera.sRoff );
-
-	if ( !roff_id )
-	{
-		return;
-	}
-
-	// The ID is one higher than the array index
-	const roff_list_t	*roff	= &roffs[ roff_id - 1 ];
-	vec3_t org, ang;
-
-	if ( roff->type == 2 )
-	{
-		move_rotate2_t	*data	= &((move_rotate2_t *)roff->data)[ client_camera.roff_frame ];
-		VectorCopy( data->origin_delta, org );
-		VectorCopy( data->rotate_delta, ang );
-
-		// since we just hit a new frame, clear our CUT flag
-		client_camera.info_state &= ~CAMERA_CUT;
-
-		if (data->mStartNote != -1 || data->mNumNotes)
-		{
-			CG_RoffNotetrackCallback(roffs[roff_id - 1].mNoteTrackIndexes[data->mStartNote]);
-		}
-	}
-	else
-	{
-		move_rotate_t	*data	= &((move_rotate_t *)roff->data)[ client_camera.roff_frame ];
-		VectorCopy( data->origin_delta, org );
-		VectorCopy( data->rotate_delta, ang );
-	}
-
-	// Yeah, um, I guess this just has to be negated?
-	//ang[PITCH]	=- ang[PITCH];
-	ang[ROLL]	=- ang[ROLL];
-	// might need to to yaw as well.  need a test...
-
-	if ( cg_developer.integer )
-	{
-		Com_Printf( S_COLOR_GREEN"CamROFF: frame: %d o:<%.2f %.2f %.2f> a:<%.2f %.2f %.2f>\n", 
-					client_camera.roff_frame,
-					org[0], org[1], org[2],
-					ang[0], ang[1], ang[2] );
-	}
-
-	if ( client_camera.roff_frame )
-	{
-		// Don't mess with angles if we are following
-		if ( !(client_camera.info_state & CAMERA_FOLLOWING) )
-		{
-			VectorAdd( client_camera.angles, client_camera.angles2, client_camera.angles );
-		}
-
-		VectorCopy( client_camera.origin2, client_camera.origin );
-	}
-
-	// Don't mess with angles if we are following
-	if ( !(client_camera.info_state & CAMERA_FOLLOWING) )
-	{
-		VectorCopy( ang, client_camera.angles2 );
-		client_camera.pan_time = cg.time;
-		client_camera.pan_duration = roff->mFrameTime;
-	}
-
-	VectorAdd( client_camera.origin, org, client_camera.origin2 );
-
-	client_camera.move_time = cg.time;
-	client_camera.move_duration = roff->mFrameTime;
-
-	if ( ++client_camera.roff_frame >= roff->frames )
-	{
-		CGCam_StopRoff();	
-		return;
-	}
-
-	// Check back in frameTime to get the next roff entry
-	client_camera.next_roff_time += roff->mFrameTime;
- }
- */
-}
-
-void CMD_CGCam_Disable( void )
-{
-	vec4_t	fade = {0, 0, 0, 0};
-
-	CGCam_Disable();
-	CGCam_SetFade( fade );
-}
-
-
-void CG_CameraParse(void)
-{
-	const char* o;
-	int int_data;
-	vec3_t vector_data, vector2_data;
-	float float_data, float2_data;
-	vec4_t color, color2;
-	int CGroup[16];
-
-	o = CG_ConfigString(CS_CAMERA);
-	if (Q_stricmpn("enable", o, 6) == 0)
-	{
-		CGCam_Enable();
-	}
-	else if (Q_stricmpn("move", o, 4) == 0)
-	{
-		if (sscanf(o, "%*s %f %f %f %f", &vector_data[0], &vector_data[1], &vector_data[2], &float_data) == 4)
-			CGCam_Move(vector_data, float_data);
-	}
-	else if (Q_stricmpn("pan", o, 3) == 0)
-	{
-		if (sscanf(o, "%*s %f %f %f %f %f %f %f",
-			&vector_data[0], &vector_data[1], &vector_data[2],
-			&vector2_data[0], &vector2_data[1], &vector2_data[2], &float_data) == 7)
-			CGCam_Pan(vector_data, vector2_data, float_data);
-	}
-	else if (Q_stricmpn("fade", o, 4) == 0)
-	{
-		if (sscanf(o, "%*s %f %f %f %f %f %f %f %f %f",
-			&color[0], &color[1], &color[2], &color[3],
-			&color2[0], &color2[1], &color2[2], &color2[3], &float_data) == 9)
-			CGCam_Fade(color, color2, float_data);
-	}
-	else if (Q_stricmpn("zoom", o, 4) == 0)
-	{
-		if (sscanf(o, "%*s %f %f", &float_data, &float2_data) == 2)
-			CGCam_Zoom(float_data, float2_data);
-	}
-	else if (Q_stricmpn("disable", o, 7) == 0)
-	{
-		CGCam_Disable();
-	}
-	else if (Q_stricmpn("shake", o, 5) == 0)
-	{
-		if (sscanf(o, "%*s %f %i", &float_data, &int_data) == 2)
-			CGCam_Shake(float_data, int_data);
-	}
-	else if (Q_stricmpn("follow", o, 6) == 0)
-	{
-		if (sscanf(o, "%*s %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i %f %f",
-			&CGroup[0], &CGroup[1], &CGroup[2], &CGroup[3],
-			&CGroup[4], &CGroup[5], &CGroup[6], &CGroup[7],
-			&CGroup[8], &CGroup[9], &CGroup[10], &CGroup[11],
-			&CGroup[12], &CGroup[13], &CGroup[14], &CGroup[15],
-			&float_data, &float2_data) == 18)
-		{
-			CGCam_Follow(CGroup, float_data, float2_data);
-		}
-	}
-	else
-	{
-		CG_Printf("Bad CS_CAMERA configstring in CG_CameraParse().\n");
-	}
-}
-
-
-
-//actually do camera fade
-void CGCam_DoFade(void)
-{
-	if(client_camera.fade_color[0] != 0 || client_camera.fade_color[1] != 0
-		|| client_camera.fade_color[2] != 0 || client_camera.fade_color[3] != 0)
-	{
-		CG_DrawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*SCREEN_HEIGHT, client_camera.fade_color);
-	}
-}
-//[/CoOp]

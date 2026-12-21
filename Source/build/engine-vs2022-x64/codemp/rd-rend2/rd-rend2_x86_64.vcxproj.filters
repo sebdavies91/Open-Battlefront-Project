@@ -1,0 +1,374 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\G2_API.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\G2_bolts.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\G2_bones.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\G2_gore_r2.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\G2_misc.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\G2_surfaces.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_allocator.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_animation.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_backend.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_bsp.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_cache.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_cmds.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_curve.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_decals.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_extensions.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_extramath.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_fbo.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_flares.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_ghoul2.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_glsl.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_glsl_parse.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_image.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_image_stb.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_init.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_light.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_main.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_marks.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_mesh.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_model.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_model_iqm.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_postprocess.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_scene.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_shade.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_shade_calc.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_shader.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_shadows.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_skin.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_sky.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_subs.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_surface.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_tangentspace.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_vbo.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_world.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_weather.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\MikkTSpace\mikktspace.c">
+      <Filter>MikktSpace</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\ghoul2\G2_gore.cpp">
+      <Filter>ghoul2</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\tr_font.cpp">
+      <Filter>rd-common</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\tr_image_load.cpp">
+      <Filter>rd-common</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\tr_image_jpg.cpp">
+      <Filter>rd-common</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\tr_image_tga.cpp">
+      <Filter>rd-common</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\tr_image_png.cpp">
+      <Filter>rd-common</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\tr_noise.cpp">
+      <Filter>rd-common</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\qcommon\matcomp.cpp">
+      <Filter>common</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\qcommon\q_shared.cpp">
+      <Filter>common</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\q_color.c">
+      <Filter>common</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\q_math.c">
+      <Filter>common</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\q_string.c">
+      <Filter>common</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\safe\string.cpp">
+      <Filter>common\safe</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\codemp\rd-rend2\glsl_shaders.cpp">
+      <Filter>renderer</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\iqm.h">
+      <Filter>renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\glext.h">
+      <Filter>renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\qgl.h">
+      <Filter>renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\stb_image.h">
+      <Filter>renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\G2_gore_r2.h">
+      <Filter>renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_allocator.h">
+      <Filter>renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_cache.h">
+      <Filter>renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_extramath.h">
+      <Filter>renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_extratypes.h">
+      <Filter>renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_fbo.h">
+      <Filter>renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_local.h">
+      <Filter>renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_postprocess.h">
+      <Filter>renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\tr_weather.h">
+      <Filter>renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\MikkTSpace\mikktspace.h">
+      <Filter>MikktSpace</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\ghoul2\g2_local.h">
+      <Filter>ghoul2</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\ghoul2\ghoul2_shared.h">
+      <Filter>ghoul2</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\ghoul2\G2_gore.h">
+      <Filter>ghoul2</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\mdx_format.h">
+      <Filter>rd-common</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\tr_common.h">
+      <Filter>rd-common</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\tr_font.h">
+      <Filter>rd-common</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\tr_public.h">
+      <Filter>rd-common</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\tr_types.h">
+      <Filter>rd-common</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\q_color.h">
+      <Filter>common</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\q_math.h">
+      <Filter>common</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\q_string.h">
+      <Filter>common</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\q_platform.h">
+      <Filter>common</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\shared\qcommon\q_version.h">
+      <Filter>common</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\safe\gsl.h">
+      <Filter>common\safe</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\safe\string.h">
+      <Filter>common\safe</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\safe\sscanf.h">
+      <Filter>common\safe</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\safe\limited_vector.h">
+      <Filter>common\safe</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\codemp\rd-rend2\glsl_shaders.h">
+      <Filter>renderer</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <CustomBuild Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\CMakeFiles\ecb9991d79585729bc25f419aa4540c4\glsl_shaders.cpp.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\CMakeLists.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\glsl\bokeh.glsl">
+      <Filter>renderer\glsl</Filter>
+    </None>
+    <None Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\glsl\calclevels4x.glsl">
+      <Filter>renderer\glsl</Filter>
+    </None>
+    <None Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\glsl\depthblur.glsl">
+      <Filter>renderer\glsl</Filter>
+    </None>
+    <None Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\glsl\dglow_downsample.glsl">
+      <Filter>renderer\glsl</Filter>
+    </None>
+    <None Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\glsl\dglow_upsample.glsl">
+      <Filter>renderer\glsl</Filter>
+    </None>
+    <None Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\glsl\down4x.glsl">
+      <Filter>renderer\glsl</Filter>
+    </None>
+    <None Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\glsl\fogpass.glsl">
+      <Filter>renderer\glsl</Filter>
+    </None>
+    <None Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\glsl\gaussian_blur.glsl">
+      <Filter>renderer\glsl</Filter>
+    </None>
+    <None Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\glsl\generic.glsl">
+      <Filter>renderer\glsl</Filter>
+    </None>
+    <None Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\glsl\lightall.glsl">
+      <Filter>renderer\glsl</Filter>
+    </None>
+    <None Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\glsl\prefilterEnvMap.glsl">
+      <Filter>renderer\glsl</Filter>
+    </None>
+    <None Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\glsl\pshadow.glsl">
+      <Filter>renderer\glsl</Filter>
+    </None>
+    <None Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\glsl\refraction.glsl">
+      <Filter>renderer\glsl</Filter>
+    </None>
+    <None Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\glsl\shadowvolume.glsl">
+      <Filter>renderer\glsl</Filter>
+    </None>
+    <None Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\glsl\ssao.glsl">
+      <Filter>renderer\glsl</Filter>
+    </None>
+    <None Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\glsl\surface_sprites.glsl">
+      <Filter>renderer\glsl</Filter>
+    </None>
+    <None Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\glsl\texturecolor.glsl">
+      <Filter>renderer\glsl</Filter>
+    </None>
+    <None Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\glsl\tonemap.glsl">
+      <Filter>renderer\glsl</Filter>
+    </None>
+    <None Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\glsl\weather.glsl">
+      <Filter>renderer\glsl</Filter>
+    </None>
+    <None Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-rend2\glsl\weatherUpdate.glsl">
+      <Filter>renderer\glsl</Filter>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="CMake Rules">
+      <UniqueIdentifier>{9EA750C9-6A4F-3961-9C86-8E61D3A058E1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="MikktSpace">
+      <UniqueIdentifier>{5564B42F-8E25-39CB-B7A9-EC00FB604009}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="common">
+      <UniqueIdentifier>{BEE33407-AD20-3AC4-9F38-CDCCA883C507}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="common\safe">
+      <UniqueIdentifier>{2B1FBFE6-EB43-3F61-9BA9-F301EC92E88A}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ghoul2">
+      <UniqueIdentifier>{EEE2010B-EE2D-373F-ACE5-C6DA603D0084}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="rd-common">
+      <UniqueIdentifier>{8736AA53-5F82-312E-90E6-283E635980B4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="renderer">
+      <UniqueIdentifier>{4B642B0E-600B-382A-85D1-FE2F1D827C7D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="renderer\glsl">
+      <UniqueIdentifier>{4C8B198A-805D-35A5-AC8B-F54D43A06B62}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

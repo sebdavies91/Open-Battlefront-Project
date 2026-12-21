@@ -126,7 +126,7 @@ IDEA: further off to side of FOV range, higher chance of failing even if technic
 
 //Position compares
 
-qboolean InFOV3( vec3_t spot, vec3_t from, vec3_t fromAngles, int hFOV, int vFOV )
+qboolean InFOV3( const vec3_t spot, const vec3_t from, const vec3_t fromAngles, int hFOV, int vFOV )
 {
 	vec3_t	deltaVector, angles, deltaAngles;
 
@@ -146,7 +146,7 @@ qboolean InFOV3( vec3_t spot, vec3_t from, vec3_t fromAngles, int hFOV, int vFOV
 
 //NPC to position
 
-qboolean InFOV2( vec3_t origin, gentity_t *from, int hFOV, int vFOV ) 
+qboolean InFOV2( const vec3_t origin, gentity_t *from, int hFOV, int vFOV ) 
 {//RAC - view angle check from an entity to a point
 	vec3_t	fromAngles, eyes;
 
@@ -436,13 +436,17 @@ static int G_CheckSoundEvents( gentity_t *self, float maxHearDist, int ignoreAle
 {
 	int	bestEvent = -1;
 	int bestAlert = -1;
-	int	bestTime = -1;
 	int i;
 	float dist, radius;
 
 	maxHearDist *= maxHearDist;
 
-	for ( i = 0; i < level.numAlertEvents; i++ )
+	/* OBP R87: alerts are appended in time order, so scan newest-to-oldest.
+	 * Once a valid alert of a given level is found, an older alert at the
+	 * same (or lower) level cannot beat it.  This preserves the original
+	 * priority semantics while avoiding redundant distance/radius/LOS work
+	 * during dense 64-actor firefights. */
+	for ( i = level.numAlertEvents - 1; i >= 0; i-- )
 	{
 		//are we purposely ignoring this alert?
 		//[CoOp]
@@ -465,6 +469,11 @@ static int G_CheckSoundEvents( gentity_t *self, float maxHearDist, int ignoreAle
 		if ( onGroundOnly && !level.alertEvents[i].onGround )
 			continue;
 		//[/CoOp]
+
+		/* Newest equal-priority alert already wins.  Lower-priority alerts
+		 * cannot replace a valid higher-priority candidate. */
+		if ( bestEvent >= 0 && level.alertEvents[i].level <= bestAlert )
+			continue;
 
 		//Must be within range
 		dist = DistanceSquared( level.alertEvents[i].position, self->r.currentOrigin );
@@ -503,14 +512,13 @@ static int G_CheckSoundEvents( gentity_t *self, float maxHearDist, int ignoreAle
 		*/
 		//[/CoOp]
 
-		//See if this one takes precedence over the previous one
-		if ( level.alertEvents[i].level >= bestAlert //higher alert level
-			|| (level.alertEvents[i].level==bestAlert&&level.alertEvents[i].timestamp >= bestTime) )//same alert level, but this one is newer
-		{//NOTE: equal is better because it's later in the array
-			bestEvent = i;
-			bestAlert = level.alertEvents[i].level;
-			bestTime = level.alertEvents[i].timestamp;
-		}
+		bestEvent = i;
+		bestAlert = level.alertEvents[i].level;
+
+		/* Nothing can outrank GREAT danger, and because we are scanning
+		 * backwards this is also the newest valid event at that level. */
+		if ( bestAlert == AEL_DANGER_GREAT )
+			break;
 	}
 
 	return bestEvent;
@@ -541,12 +549,14 @@ static int G_CheckSightEvents( gentity_t *self, int hFOV, int vFOV, float maxSee
 {
 	int	bestEvent = -1;
 	int bestAlert = -1;
-	int	bestTime = -1;
 	int i;
 	float	dist, radius;
 
 	maxSeeDist *= maxSeeDist;
-	for ( i = 0; i < level.numAlertEvents; i++ )
+
+	/* OBP R87: newest-to-oldest priority scan.  Equal/lower alert levels
+	 * can be rejected before PVS/FOV/LOS once a valid newer candidate exists. */
+	for ( i = level.numAlertEvents - 1; i >= 0; i-- )
 	{
 		//are we purposely ignoring this alert?
 		//[CoOp]
@@ -555,7 +565,7 @@ static int G_CheckSightEvents( gentity_t *self, int hFOV, int vFOV, float maxSee
 		//if ( i == ignoreAlert )
 		//[/CoOp]
 			continue;
-		//We're only concerned about sounds
+		//We're only concerned about sight events
 		if ( level.alertEvents[i].type != AET_SIGHT )
 			continue;
 		//must be at least this noticable
@@ -565,20 +575,23 @@ static int G_CheckSightEvents( gentity_t *self, int hFOV, int vFOV, float maxSee
 		if ( mustHaveOwner && !level.alertEvents[i].owner )
 			continue;
 
-		// If it's not even potentially visible (not in PVS), don't spend time
-		// doing FOV and LOS checks.
-		if ( !trap_InPVS( level.alertEvents[i].position, self->r.currentOrigin ) )
+		/* An older event of equal/lower priority cannot replace the newest
+		 * valid candidate, so do not pay for PVS/FOV/LOS again. */
+		if ( bestEvent >= 0 && level.alertEvents[i].level <= bestAlert )
 			continue;
 
-		//Must be within range
+		//Must be within range before asking the engine for PVS/LOS work.
 		dist = DistanceSquared( level.alertEvents[i].position, self->r.currentOrigin );
-
-		//can't see it
 		if ( dist > maxSeeDist )
 			continue;
 
 		radius = level.alertEvents[i].radius * level.alertEvents[i].radius;
 		if ( dist > radius )
+			continue;
+
+		// If it's not even potentially visible (not in PVS), don't spend time
+		// doing FOV and LOS checks.
+		if ( !trap_InPVS( level.alertEvents[i].position, self->r.currentOrigin ) )
 			continue;
 
 		//Must be visible
@@ -595,14 +608,11 @@ static int G_CheckSightEvents( gentity_t *self, int hFOV, int vFOV, float maxSee
 		//			in the dark... maybe pass in a light level that
 		//			is added to the actual light level at this position?
 
-		//See if this one takes precedence over the previous one
-		if ( level.alertEvents[i].level >= bestAlert //higher alert level
-			|| (level.alertEvents[i].level==bestAlert&&level.alertEvents[i].timestamp >= bestTime) )//same alert level, but this one is newer
-		{//NOTE: equal is better because it's later in the array
-			bestEvent = i;
-			bestAlert = level.alertEvents[i].level;
-			bestTime = level.alertEvents[i].timestamp;
-		}
+		bestEvent = i;
+		bestAlert = level.alertEvents[i].level;
+
+		if ( bestAlert == AEL_DANGER_GREAT )
+			break;
 	}
 
 	return bestEvent;
@@ -622,7 +632,7 @@ qboolean G_RememberAlertEvent( gentity_t *self, int alertIndex )
 		return qfalse;
 	}
 
-	if ( alertIndex == -1 )
+	if ( alertIndex < 0 || alertIndex >= level.numAlertEvents || alertIndex >= MAX_ALERT_EVENTS )
 	{//not a valid event
 		return qfalse;
 	}
@@ -699,7 +709,9 @@ int G_CheckAlertEvents( gentity_t *self, qboolean checkSight, qboolean checkSoun
 		}
 	}
 
-	if ( checkSight )
+	/* OBP R87: a sound at the maximum alert level cannot be beaten by
+	 * sight (sound wins ties below), so skip the expensive sight scan. */
+	if ( checkSight && bestSoundAlert < AEL_DANGER_GREAT )
 	{
 		//get sight event
 		if ( self->NPC )
@@ -803,7 +815,7 @@ int NPC_CheckAlertEvents( qboolean checkSight, qboolean checkSound, int ignoreAl
 
 qboolean G_CheckForDanger( gentity_t *self, int alertEvent )
 {//FIXME: more bStates need to call this?
-	if ( alertEvent == -1 )
+	if ( alertEvent < 0 || alertEvent >= level.numAlertEvents || alertEvent >= MAX_ALERT_EVENTS )
 	{
 		return qfalse;
 	}
@@ -853,58 +865,118 @@ qboolean NPC_CheckForDanger( int alertEvent )
 	return G_CheckForDanger( NPC, alertEvent );
 }
 
+#define OBP_ALERT_DEDUP_LOOKBACK 8
+
 /*
 -------------------------
 AddSoundEvent
 -------------------------
 */
-qboolean RemoveOldestAlert( void );
-//[CoOp]
-void AddSoundEvent(gentity_t* owner, vec3_t position, float radius, alertEventLevel_e alertLevel, qboolean needLOS, qboolean onGround)
+qboolean RemoveOldestAlert( void )
 {
-	// Check if there is room for more alert events
-	if (level.numAlertEvents >= MAX_ALERT_EVENTS)
+	int oldestEvent = -1;
+	int oldestTime = Q3_INFINITE;
+	int i;
+
+	for ( i = 0; i < level.numAlertEvents; i++ )
 	{
-		if (!RemoveOldestAlert())  // How could this fail?
+		if ( level.alertEvents[i].timestamp < oldestTime )
 		{
-			return;
+			oldestEvent = i;
+			oldestTime = level.alertEvents[i].timestamp;
 		}
 	}
 
-	// Prevent adding events if the owner is NULL and the alert level is not 'danger'
-	if (owner == NULL && alertLevel < AEL_DANGER)
-		return;
+	if ( oldestEvent != -1 )
+	{
+		const int tailCount = level.numAlertEvents - oldestEvent - 1;
+		if ( tailCount > 0 )
+		{
+			memmove( &level.alertEvents[oldestEvent], &level.alertEvents[oldestEvent + 1],
+				sizeof(alertEvent_t) * tailCount );
+		}
+		level.numAlertEvents--;
+		memset( &level.alertEvents[level.numAlertEvents], 0, sizeof(alertEvent_t) );
+	}
 
-	// Prevent events for sand creatures (if owner is a sand creature)
+	assert( level.numAlertEvents >= 0 && level.numAlertEvents <= MAX_ALERT_EVENTS );
+	return (level.numAlertEvents < MAX_ALERT_EVENTS);
+}
+
+
+/*
+-------------------------
+AddSoundEvent
+-------------------------
+*/
+void AddSoundEvent(gentity_t* owner, vec3_t position, float radius, alertEventLevel_e alertLevel, qboolean needLOS, qboolean onGround)
+{
+	int i;
+	int firstAlert;
+	float addLight = needLOS ? 1.0f : 0.0f;
+
+	/* Reject events that will never be stored before touching a full alert list. */
+	if (owner == NULL && alertLevel < AEL_DANGER)
+	{
+		return;
+	}
+
 	if (owner && owner->client && owner->client->NPC_class == CLASS_SAND_CREATURE)
 	{
 		return;
 	}
 
-	// Ensure position is valid (optional sanity check)
-	// #ifdef _DEBUG
-	// assert( !_isnan(position[0]) && !_isnan(position[1]) && !_isnan(position[2]) );
-	// #endif
-
-	// Check if there is room for another alert event
-	if (level.numAlertEvents < MAX_ALERT_EVENTS)
+	/* OBP R87: collapse only truly identical alerts emitted in the same
+	 * server frame.  Bound the look-back so duplicate filtering itself stays
+	 * O(1) as combat density rises.  Do not merge different stimuli. */
+	firstAlert = level.numAlertEvents - OBP_ALERT_DEDUP_LOOKBACK;
+	if ( firstAlert < 0 )
+		firstAlert = 0;
+	for ( i = level.numAlertEvents - 1; i >= firstAlert; i-- )
 	{
-		// Copy position to the alert event
-		VectorCopy(position, level.alertEvents[level.numAlertEvents].position);
+		alertEvent_t *event = &level.alertEvents[i];
 
-		level.alertEvents[level.numAlertEvents].radius = radius;
-		level.alertEvents[level.numAlertEvents].level = alertLevel;
-		level.alertEvents[level.numAlertEvents].type = AET_SOUND;
-		level.alertEvents[level.numAlertEvents].owner = owner;
-		level.alertEvents[level.numAlertEvents].addLight = needLOS ? 1 : 0;
-		level.alertEvents[level.numAlertEvents].onGround = onGround;
-
-		level.alertEvents[level.numAlertEvents].ID = level.curAlertID++;
-		level.alertEvents[level.numAlertEvents].timestamp = level.time;
-
-		level.numAlertEvents++;  // Increment the number of events
+		if ( event->timestamp != level.time )
+		{
+			break;
+		}
+		if ( event->type == AET_SOUND &&
+			event->owner == owner &&
+			event->level == alertLevel &&
+			event->radius == radius &&
+			event->addLight == addLight &&
+			event->onGround == onGround &&
+			VectorCompare( event->position, position ) )
+		{
+			return;
+		}
 	}
+
+	if (level.numAlertEvents >= MAX_ALERT_EVENTS)
+	{
+		if (!RemoveOldestAlert())
+		{
+			return;
+		}
+	}
+
+	if (level.numAlertEvents >= MAX_ALERT_EVENTS)
+	{
+		return;
+	}
+
+	VectorCopy(position, level.alertEvents[level.numAlertEvents].position);
+	level.alertEvents[level.numAlertEvents].radius = radius;
+	level.alertEvents[level.numAlertEvents].level = alertLevel;
+	level.alertEvents[level.numAlertEvents].type = AET_SOUND;
+	level.alertEvents[level.numAlertEvents].owner = owner;
+	level.alertEvents[level.numAlertEvents].addLight = addLight;
+	level.alertEvents[level.numAlertEvents].onGround = onGround;
+	level.alertEvents[level.numAlertEvents].ID = level.curAlertID++;
+	level.alertEvents[level.numAlertEvents].timestamp = level.time;
+	level.numAlertEvents++;
 }
+
 
 
 /*
@@ -915,6 +987,36 @@ AddSightEvent
 
 void AddSightEvent(gentity_t* owner, vec3_t position, float radius, alertEventLevel_e alertLevel, float addLight)
 {
+	int i;
+	int firstAlert;
+
+	if (owner == NULL && alertLevel < AEL_DANGER)  // Allows un-owned danger alerts
+		return;
+
+	/* OBP R87: suppress only exact same-frame duplicates.  Nearby but distinct
+	 * sight events remain independent, and the look-back is strictly bounded. */
+	firstAlert = level.numAlertEvents - OBP_ALERT_DEDUP_LOOKBACK;
+	if ( firstAlert < 0 )
+		firstAlert = 0;
+	for ( i = level.numAlertEvents - 1; i >= firstAlert; i-- )
+	{
+		alertEvent_t *event = &level.alertEvents[i];
+
+		if ( event->timestamp != level.time )
+		{
+			break;
+		}
+		if ( event->type == AET_SIGHT &&
+			event->owner == owner &&
+			event->level == alertLevel &&
+			event->radius == radius &&
+			event->addLight == addLight &&
+			VectorCompare( event->position, position ) )
+		{
+			return;
+		}
+	}
+
 	// Check if we have room for more alert events
 	if (level.numAlertEvents >= MAX_ALERT_EVENTS)
 	{
@@ -924,9 +1026,6 @@ void AddSightEvent(gentity_t* owner, vec3_t position, float radius, alertEventLe
 			return;
 		}
 	}
-
-	if (owner == NULL && alertLevel < AEL_DANGER)  // Allows un-owned danger alerts
-		return;
 
 	// Ensure we don't exceed the array size (limit to MAX_ALERT_EVENTS - 1)
 	if (level.numAlertEvents >= MAX_ALERT_EVENTS)
@@ -957,76 +1056,43 @@ ClearPlayerAlertEvents
 */
 
 void ClearPlayerAlertEvents( void )
-{//RACC - clear out the alert events when they're old
-	int curNumAlerts = level.numAlertEvents;
-	int i;
-	//loop through them all (max 32)
-	for ( i = 0; i < curNumAlerts; i++ )
+{
+	int readIndex;
+	int writeIndex = 0;
+	const int oldCount = level.numAlertEvents;
+
+	/* OBP R79: compact in one pass. The old remove+memmove loop could skip the
+	 * event shifted into the current slot and became unnecessarily expensive as
+	 * alert capacity grew for large 64-player/NPC firefights. */
+	for ( readIndex = 0; readIndex < oldCount; readIndex++ )
 	{
-		//see if the event is old enough to delete
-		if ( level.alertEvents[i].timestamp && level.alertEvents[i].timestamp + ALERT_CLEAR_TIME < level.time )
-		{//this event has timed out
-			//drop the count
-			level.numAlertEvents--;
-			//shift the rest down
-			if ( level.numAlertEvents > 0 )
-			{//still have more in the array
-				if ( (i+1) < MAX_ALERT_EVENTS )
-				{
-					memmove( &level.alertEvents[i], &level.alertEvents[i+1], sizeof(alertEvent_t)*(MAX_ALERT_EVENTS-(i+1) ) );
-				}
-			}
-			else
-			{//just clear this one... or should we clear the whole array?
-				memset( &level.alertEvents[i], 0, sizeof( alertEvent_t ) );
-			}
+		if ( level.alertEvents[readIndex].timestamp &&
+			level.alertEvents[readIndex].timestamp + ALERT_CLEAR_TIME < level.time )
+		{
+			continue;
 		}
+
+		if ( writeIndex != readIndex )
+		{
+			level.alertEvents[writeIndex] = level.alertEvents[readIndex];
+		}
+		writeIndex++;
 	}
-	//make sure this never drops below zero... if it does, something very very bad happened
-	assert( level.numAlertEvents >= 0 );
+
+	if ( writeIndex < oldCount )
+	{
+		memset( &level.alertEvents[writeIndex], 0,
+			sizeof(alertEvent_t) * (oldCount - writeIndex) );
+	}
+	level.numAlertEvents = writeIndex;
+	assert( level.numAlertEvents >= 0 && level.numAlertEvents <= MAX_ALERT_EVENTS );
 
 	if ( eventClearTime < level.time )
-	{//this is just a 200ms debouncer so things that generate constant alerts (like corpses and missiles) add an alert every 200 ms
+	{
 		eventClearTime = level.time + ALERT_CLEAR_TIME;
 	}
 }
 
-qboolean RemoveOldestAlert( void )
-{
-	int	oldestEvent = -1, oldestTime = Q3_INFINITE;
-	int i;
-	//loop through them all (max 32)
-	for ( i = 0; i < level.numAlertEvents; i++ )
-	{
-		//see if the event is old enough to delete
-		if ( level.alertEvents[i].timestamp < oldestTime )
-		{
-			oldestEvent = i;
-			oldestTime = level.alertEvents[i].timestamp;
-		}
-	}
-	if ( oldestEvent != -1 )
-	{
-		//drop the count
-		level.numAlertEvents--;
-		//shift the rest down
-		if ( level.numAlertEvents > 0 )
-		{//still have more in the array
-			if ( (oldestEvent+1) < MAX_ALERT_EVENTS )
-			{
-				memmove( &level.alertEvents[oldestEvent], &level.alertEvents[oldestEvent+1], sizeof(alertEvent_t)*(MAX_ALERT_EVENTS-(oldestEvent+1) ) );
-			}
-		}
-		else
-		{//just clear this one... or should we clear the whole array?
-			memset( &level.alertEvents[oldestEvent], 0, sizeof( alertEvent_t ) );
-		}
-	}
-	//make sure this never drops below zero... if it does, something very very bad happened
-	assert( level.numAlertEvents >= 0 );
-	//return true is have room for one now
-	return (level.numAlertEvents<MAX_ALERT_EVENTS);
-}
 
 /*
 -------------------------
@@ -1289,3 +1355,11 @@ void G_CheckSpecialPersistentEvents( gentity_t *ent )
 }
 //[/CoOp]
 //[/SPPortComplete]
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_senses
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_senses
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

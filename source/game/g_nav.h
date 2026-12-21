@@ -61,6 +61,7 @@ extern	qboolean NAVDEBUG_showCollision;
 extern	int	 NAVDEBUG_curGoal;
 
 void NAV_Shutdown( void );
+void NAV_ClearStoredWaypoints( void );
 void NAV_CalculatePaths( const char *filename, int checksum );
 void NAV_CalculateSquadPaths( const char *filename, int checksum );
 

@@ -14,6 +14,13 @@ int GetIDForString ( stringID_table_t *table, const char *string )
 {
 	int	index = 0;
 
+	// Invalid input cannot match anything.  This also keeps malformed/optional
+	// parser values from being passed on to Q_stricmp.
+	if ( table == NULL || string == NULL || string[0] == '\0' )
+	{
+		return -1;
+	}
+
 	while ( ( table[index].name != NULL ) &&
 			( table[index].name[0] != 0 ) )
 	{
@@ -1567,7 +1574,7 @@ void Info_RemoveKey( char *s, const char *key ) {
 
 		if (!strcmp (key, pkey) )
 		{
-			strcpy (start, s);	// remove this part
+			memmove(start, s, strlen(s) + 1);	// remove this part
 			return;
 		}
 
@@ -1632,7 +1639,7 @@ void Info_RemoveKey_Big(char* s, const char* key) {
 		*o = 0;
 
 		if (!strcmp(key, pkey)) {
-			strcpy(start, s); // remove this part
+			memmove(start, s, strlen(s) + 1); // remove this part
 			break;
 		}
 

@@ -10,12 +10,12 @@
 		fullScreen				0
 		outOfBoundsClick						// this closes the window if it gets a click out of the rectangle
 		rect					55 45 128 128
-		focusColor			0.82 0.84 0.88 1
+		focusColor			1 1 1 1
 
 		descX					320
 		descY					421
-		descScale				1
-		descColor			0.82 0.84 0.88 1
+		descScale				0.75
+		descColor			1 1 1 1
 		descAlignment			ITEM_ALIGN_CENTER
 
 
@@ -29,7 +29,7 @@
 			border				1
 			bordercolor			.33 .33 .33 1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -40,7 +40,7 @@
 		itemDef 
 		{
 			name				team
-			text				@MENUS_AUTO_TEAM
+			text				"@OBP_UI_AUTO_TEAM_02A75A6764"
 			descText			@MENUS_AUTO_TEAM
 			type				1
 			style				2	
@@ -48,44 +48,49 @@
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			62
 			textaligny			0     
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			cvarTest			"ui_about_gametype"
 			showCvar 
 			{ 
-				"6" ; 
+				"6" ;
 				"7" ; 
 				"8" ; 
-				"9"
+				"9" ; 
+				"10"
 			}
 			visible				1 
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	2 4 124 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_1 ;
 			}
 
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"cmd team free" ; 
-				uiScript		closeingame 
+				uiScript		closeingame
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 		}
 
 		itemDef 
 		{
 			name				team
-			text				@MENUS_TEAM_RED
+			text				"@OBP_UI_TEAM_RED_942711551F"
 			descText			@MENUS_TEAM_RED
 			type				1
 			style				2	
@@ -93,44 +98,49 @@
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			62
 			textaligny			0     
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			cvarTest			"ui_about_gametype"
 			showCvar 
 			{ 
-				"6" ; 
+				"6" ;
 				"7" ; 
-				"8" ;
-				"9"
+				"8" ; 
+				"9" ;
+				"10"
 			}
 			visible				1 
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	2 34 124 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_2 ;
 			}
 
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"cmd team red" ; 
-				uiScript		closeingame 
+				uiScript		closeingame
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 		}
 
 		itemDef 
 		{
 			name				team
-			text				@MENUS_TEAM_BLUE
+			text				"@OBP_UI_TEAM_BLUE_A54862DAC6"
 			descText			@MENUS_TEAM_BLUE
 			type				1
 			style				2	
@@ -138,37 +148,42 @@
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			62
 			textaligny			0     
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			cvarTest			"ui_about_gametype"
 			showCvar 
 			{ 
-				"6" ; 
+				"6" ;
 				"7" ; 
-				"8" ;
-				"9"
+				"8" ; 
+				"9" ;
+				"10"
 			}
 			visible				1 
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	2 64 124 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_3 ;
 			}
 
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"cmd team blue" ; 
-				uiScript		closeingame 
+				uiScript		closeingame
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 		}
 
@@ -176,7 +191,7 @@
 		itemDef 
 		{
 			name				team
-			text				@MP_INGAME_JOIN_SINGLE
+			text				"@OBP_UI_JOIN_SINGLE_8C983BEA0D"
 			descText			@MP_INGAME_JOIN_SINGLE
 			type				1
 			style				2	
@@ -184,41 +199,45 @@
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			62
 			textaligny			0     
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			cvarTest			"ui_about_gametype"
 			showCvar 
 			{ 
-				"4"
+				"5"
 			}
 			visible				1 
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	2 34 124 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_4 ;
 			}
 
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"cmd duelteam single" ; 
-				uiScript		closeingame 
+				uiScript		closeingame
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 		}
 
 		itemDef 
 		{
 			name				team
-			text				@MP_INGAME_JOIN_DOUBLE
+			text				"@OBP_UI_JOIN_DOUBLE_3DA32BED53"
 			descText			@MP_INGAME_JOIN_DOUBLE
 			type				1
 			style				2	
@@ -226,34 +245,38 @@
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			62
 			textaligny			0     
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			cvarTest			"ui_about_gametype"
 			showCvar 
 			{ 
-				"4"
+				"5"
 			}
 			visible				1 
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	2 64 124 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_5 ;
 			}
 
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"cmd duelteam double" ; 
-				uiScript		closeingame 
+				uiScript		closeingame
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 		}
  
@@ -261,7 +284,7 @@
 		itemDef 
 		{
 			name				team
-			text				@MENUS_SPECTATE
+			text				"@OBP_UI_SPECTATE_F56E0A1E1E"
 			descText			@MENUS_SPECTATE
 			type				1
 			style				2	
@@ -269,37 +292,42 @@
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			62
 			textaligny			0     
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			cvarTest			"ui_about_gametype"
 			showCvar 
 			{ 
-				"6" ; 
+				"6" ;
 				"7" ; 
 				"8" ; 
-				"9"
+				"9" ; 
+				"10"
 			}
 			visible				1 
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	2 94 124 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_6 ;
 			}
 
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"cmd team s" ; 
-				uiScript		closeingame 
+				uiScript		closeingame
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 		}
 
@@ -309,7 +337,7 @@
 		itemDef 
 		{
 			name				team
-			text				@MENUS_JOIN_GAME
+			text				"@OBP_UI_JOIN_GAME_DB62962233"
 			descText			@MENUS_JOIN_GAME
 			type				1
 			style				2	
@@ -317,45 +345,50 @@
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			62
 			textaligny			0     
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			cvarTest			"ui_about_gametype"
 			hideCvar 
 			{ 
-				"4" ;
-				"6" ; 
+				"5" ;
+				"6" ;
 				"7" ; 
 				"8" ; 
-				"9"
+				"9" ; 
+				"10"
 			}
 			visible				1 
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	2 34 124 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_7 ;
 			}
 
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"cmd team free" ; 
-				uiScript		closeingame 
+				uiScript		closeingame
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 		}
  
 		itemDef 
 		{
 			name				team
-			text				@MENUS_SPECTATE
+			text				"@OBP_UI_SPECTATE_F56E0A1E1E"
 			descText			@MENUS_SPECTATE
 			type				1
 			style				2	
@@ -363,56 +396,205 @@
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			62
 			textaligny			0     
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			cvarTest			"ui_about_gametype"
 			hideCvar 
 			{
- 				"4" ;
-				"6" ; 
+ 				"5" ;
+				"6" ;
 				"7" ; 
 				"8" ; 
-				"9"
+				"9" ; 
+				"10"
 			}
 			visible				1 
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	2 64 124 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_8 ;
 			}
 
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"cmd team s" ; 
-				uiScript		closeingame 
+				uiScript		closeingame
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 		}
 
 	
 
 		// Shared hover glow for text buttons that use dynamic setitemrect.
+		
+
+			onopen
+			{
+				hide obp_word_hover ;
+				
+			}
+		
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
 		itemDef
 		{
-			name				button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				0 0 0 0
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
+			name obp_word_1
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 2 4 124 30
+			text "@OBP_UI_AUTO_TEAM_02A75A6764"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
 			decoration
 		}
-}
+		itemDef
+		{
+			name obp_word_2
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 2 34 124 30
+			text "@OBP_UI_TEAM_RED_942711551F"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_3
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 2 64 124 30
+			text "@OBP_UI_TEAM_BLUE_A54862DAC6"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_4
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 2 34 124 30
+			text "@OBP_UI_JOIN_SINGLE_8C983BEA0D"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_5
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 2 64 124 30
+			text "@OBP_UI_JOIN_DOUBLE_3DA32BED53"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_6
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 2 94 124 30
+			text "@OBP_UI_SPECTATE_F56E0A1E1E"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_7
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 2 34 124 30
+			text "@OBP_UI_JOIN_GAME_DB62962233"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_8
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 2 64 124 30
+			text "@OBP_UI_SPECTATE_F56E0A1E1E"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+	}
 }
 //[/NewMenus]
 

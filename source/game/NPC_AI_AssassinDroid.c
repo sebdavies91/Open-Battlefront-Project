@@ -94,7 +94,7 @@ void BubbleShield_PushRadiusEnts()
 		maxs[i] = NPC->r.currentOrigin[i] + radius;
 	}
 
-	numEnts = trap_EntitiesInBox(mins, maxs, entityList, 128);
+	numEnts = trap_EntitiesInBox(mins, maxs, entityList, OBP_MAX_SPATIAL_QUERY_ENTITIES);
 	for (i=0; i<numEnts; i++)
 	{
 		radiusEnt = &g_entities[entityList[i]];
@@ -207,3 +207,10 @@ void BubbleShield_Update(void)
 }
 //[/CoOp]
 
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_AI_AssassinDroid
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_AI_AssassinDroid
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

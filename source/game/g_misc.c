@@ -3,6 +3,8 @@
 // g_misc.c
 
 #include "g_local.h"
+#include "../game/obp_localization.h"
+#include "g_ICARUScb.h"
 #include "../ghoul2/g2.h"
 
 #include "ai_main.h" //for the g2animents
@@ -1246,7 +1248,7 @@ static void G_HolocronSendHint(gentity_t *ent, const char *action, int power, qb
 	if (includeHeld && g_holocronHints.integer >= 2 && ent->client->holocronHintDebounceTime < level.time)
 	{
 		ent->client->holocronHintDebounceTime = level.time + 15000;
-		trap_SendServerCommand(clientNum, va("cp \"%s: %s\nHeld: %i\n\"", action, G_HolocronPowerName(power), held));
+		trap_SendServerCommand(clientNum, va((char *)OBP_ServerFormat("cp", "OBP_EVENTS_S_S_HELD_I_632F22F8DD", "%s: %s\nHeld: %i\n", "cp \"%s: %s\nHeld: %i\n\""), action, G_HolocronPowerName(power), held));
 	}
 	else
 	{
@@ -1583,8 +1585,178 @@ static void misc_ion_cannon_die( gentity_t *self, gentity_t *inflictor, gentity_
 	}
 }
 
+/* Raven/OpenJK SP ion-cannon behavior (g_turret.cpp, GPL v2+). Keep the
+ * multiplayer timer implementation above unchanged outside campaign modes. */
+static void CampaignIonCannonThink( gentity_t *self )
+{
+	int generation = self->s.userInt2;
+	if ( self->health <= 0 )
+	{
+		self->think = NULL;
+		self->nextthink = 0;
+		return;
+	}
+	if ( self->spawnflags & 2 )
+	{
+		if ( self->count > 0 )
+		{
+			--self->count;
+		}
+		else
+		{
+			self->nextthink = level.time + self->delay +
+				flrand( -1.0f, 1.0f ) * self->random;
+			self->count = Q_irand( 0, 5 );
+			return;
+		}
+	}
+	if ( self->ghoul2 && self->genericValue3 >= 0 )
+	{
+		mdxaBone_t matrix;
+		vec3_t origin, direction, angles;
+		if ( trap_G2API_GetBoltMatrix( self->ghoul2, 0, self->genericValue3,
+			&matrix, self->r.currentAngles, self->r.currentOrigin, level.time,
+			NULL, self->modelScale ) )
+		{
+			BG_GiveMeVectorFromMatrix( &matrix, ORIGIN, origin );
+			BG_GiveMeVectorFromMatrix( &matrix, POSITIVE_Y, direction );
+			vectoangles( direction, angles );
+			G_PlayEffectID( self->genericValue1, origin, angles );
+		}
+	}
+	if ( self->target2 && self->target2[0] )
+	{
+		G_UseTargets2( self, self, self->target2 );
+		if ( !self->inuse || self->s.userInt2 != generation || self->health <= 0 ||
+			self->think != CampaignIonCannonThink ) return;
+	}
+	if ( self->ghoul2 )
+	{
+		self->s.eFlags |= EF_G2ANIMATING;
+		self->s.torsoAnim = 0;
+		self->s.legsAnim = 8;
+		self->s.torsoFlip = !self->s.torsoFlip;
+		self->s.speed = 0.6f;
+		trap_G2API_SetBoneAnim( self->ghoul2, 0, "model_root", 0, 8,
+			BONE_ANIM_OVERRIDE_FREEZE, 0.6f, level.time, -1, 0 );
+	}
+	self->nextthink = level.time + self->wait +
+		flrand( -1.0f, 1.0f ) * self->random;
+}
+
+static void CampaignIonCannonUse( gentity_t *self, gentity_t *other, gentity_t *activator )
+{
+	if ( self->health <= 0 || (self->flags & FL_INACTIVE) ) return;
+	if ( self->think )
+	{
+		self->think = NULL;
+		self->nextthink = 0;
+	}
+	else
+	{
+		self->think = CampaignIonCannonThink;
+		self->nextthink = level.time + FRAMETIME;
+	}
+}
+
+static void CampaignIonCannonDie( gentity_t *self, gentity_t *inflictor,
+	gentity_t *attacker, int damage, int mod )
+{
+	vec3_t origin, angles = { 0, 0, 0 };
+	int generation = self->s.userInt2;
+	if ( !self->die ) return;
+	/* Target chains may kill or remove us again. Retire before invoking them. */
+	self->die = NULL;
+	self->use = NULL;
+	self->think = NULL;
+	self->nextthink = 0;
+	self->health = 0;
+	self->takedamage = qfalse;
+	self->r.contents = 0;
+	self->s.solid = 0;
+	self->s.loopSound = 0;
+	self->s.eFlags &= ~EF_G2ANIMATING;
+	if ( self->ghoul2 ) trap_G2API_CleanGhoul2Models( &self->ghoul2 );
+	self->s.modelindex = self->s.modelindex2;
+	self->s.modelindex2 = 0;
+	self->s.modelGhoul2 = 0;
+	VectorCopy( self->r.currentOrigin, self->s.pos.trBase );
+	if ( self->target && self->target[0] )
+	{
+		G_UseTargets( self, attacker );
+		if ( !self->inuse || self->s.userInt2 != generation ) return;
+	}
+	VectorCopy( self->r.currentOrigin, origin );
+	origin[2] += 20;
+	G_PlayEffectID( self->genericValue2, origin, angles );
+	if ( self->splashDamage > 0 && self->splashRadius > 0 )
+	{
+		G_RadiusDamage( self->r.currentOrigin, attacker, self->splashDamage,
+			self->splashRadius, attacker, self, MOD_UNKNOWN );
+		if ( !self->inuse || self->s.userInt2 != generation ) return;
+	}
+	trap_LinkEntity( self );
+}
+
+static void CampaignIonCannonSpawn( gentity_t *self )
+{
+	float scale;
+	G_SetOrigin( self, self->s.origin );
+	G_SetAngles( self, self->s.angles );
+	self->s.modelindex = G_ModelIndex( "models/map_objects/imp_mine/ion_cannon.glm" );
+	self->s.modelindex2 = G_ModelIndex( "models/map_objects/imp_mine/ion_cannon_damage.md3" );
+	self->s.modelGhoul2 = 1;
+	self->s.g2radius = 320;
+	trap_G2API_InitGhoul2Model( &self->ghoul2,
+		"models/map_objects/imp_mine/ion_cannon.glm", 0, 0, 0, 0, 0 );
+	self->genericValue3 = self->ghoul2 ?
+		trap_G2API_AddBolt( self->ghoul2, 0, "*flash02" ) : -1;
+	/* The supplied Outcast cannons use Raven's original unit scale; Academy
+ 	 * doubled this model. An explicit authored scale can override either. */
+	G_SpawnFloat( "modelscale", !Q_stricmp( level.rawmapname, "artus_topside" ) ? "1" : "2", &scale );
+	if ( !isfinite(scale) || scale <= 0 || scale > 16 ) scale = 1;
+	VectorSet( self->modelScale, scale, scale, scale );
+	self->s.iModelScale = (int)(100 * scale);
+	if ( !self->wait ) self->wait = 1500;
+	else if ( self->wait < 500 ) self->wait = 500;
+	if ( !self->random ) self->random = 400;
+	if ( !self->delay ) self->delay = 6000;
+	else if ( self->delay < 1000 ) self->delay = 1000;
+	G_SpawnInt( "health", "2000", &self->health );
+	self->maxHealth = self->health;
+	self->flags |= FL_DMG_BY_HEAVY_WEAP_ONLY;
+	if ( self->spawnflags & 4 ) self->flags |= FL_SHIELDED;
+	self->takedamage = qtrue;
+	self->die = CampaignIonCannonDie;
+	self->use = CampaignIonCannonUse;
+	self->clipmask = MASK_SHOT;
+	self->r.contents = CONTENTS_BODY;
+	VectorSet( self->r.mins, -141, -148, 0 );
+	VectorSet( self->r.maxs, 142, 135, 245 );
+	self->genericValue1 = G_EffectIndex( "env/ion_cannon" );
+	self->genericValue2 = G_EffectIndex( "env/ion_cannon_explosion" );
+	if ( self->spawnflags & 2 ) self->count = Q_irand( 0, 5 );
+	if ( self->spawnflags & 1 )
+	{
+		self->think = NULL;
+		self->nextthink = 0;
+	}
+	else
+	{
+		self->think = CampaignIonCannonThink;
+		self->nextthink = level.time + self->wait +
+			flrand( -1.0f, 1.0f ) * self->random;
+	}
+	trap_LinkEntity( self );
+}
+
 void SP_misc_ion_cannon( gentity_t *self )
 {
+	if ( BG_IsCooperativeGametype( g_gametype.integer ) )
+	{
+		CampaignIonCannonSpawn( self );
+		return;
+	}
 	if ( !self->health )
 	{
 		self->health = 200;
@@ -1609,9 +1781,184 @@ void SP_misc_ion_cannon( gentity_t *self )
 	trap_LinkEntity( self );
 }
 
-void SP_misc_panel_turret( gentity_t *self )
+/* SP panel turrets are remote player controls, not automatic sentries. The
+ * private view portal and its owner are shared with SET_VIEWENTITY; all panel
+ * state lives in saved entity/client fields, never a global "player 0" view. */
+static void panel_turret_use(gentity_t *self, gentity_t *other, gentity_t *activator);
+
+qboolean G_IsPanelTurret(const gentity_t *self)
 {
-	SP_misc_turretG2( self );
+	return self && self->inuse && self->use == panel_turret_use && self->classname &&
+		!Q_stricmp(self->classname, "misc_panel_turret");
+}
+
+void G_PanelTurretRelease(gentity_t *self, gentity_t *owner, int ownerGeneration)
+{
+	if (!G_IsPanelTurret(self) || !owner || self->activator != owner ||
+		self->genericValue1 != ownerGeneration) return;
+	/* Clear ownership before running targets: an exit target may remove or
+	 * reuse this entity, release the view again, or enter another panel. */
+	self->activator = NULL;
+	self->genericValue1 = 0;
+	self->aimDebounceTime = level.time + 200;
+	/* A disconnected/reused client must not inherit the previous occupant's
+	 * exit sound, target activator, view or input state. */
+	if (!owner->inuse || !owner->client || owner->s.userInt2 != ownerGeneration ||
+		owner->client->pers.connected != CON_CONNECTED) owner = NULL;
+	if (owner) G_Sound(owner, CHAN_AUTO, self->soundPos2);
+	G_UseTargets2(self, owner, self->target2);
+}
+
+static void panel_turret_shoot(gentity_t *self, gentity_t *owner)
+{
+	vec3_t direction, origin, flash;
+	gentity_t *missile;
+	AngleVectors(self->s.apos.trBase, direction, NULL, NULL);
+	VectorCopy(self->r.currentOrigin, origin); origin[2] -= 4;
+	missile = CreateMissile(origin, direction, self->speed, 10000, self, qfalse);
+	missile->classname = "panel_turret_projectile";
+	/* MP's networked turret bolt provides the ship-blaster renderer. */
+	missile->s.weapon = WP_TURRET;
+	VectorSet(missile->r.mins, -9, -9, -9);
+	VectorSet(missile->r.maxs, 9, 9, 9);
+	missile->bounceCount = 0;
+	missile->damage = self->damage;
+	missile->dflags = DAMAGE_DEATH_KNOCKBACK | DAMAGE_HEAVY_WEAP_CLASS;
+	missile->methodOfDeath = MOD_TURBLAST;
+	missile->clipmask = MASK_SHOT | CONTENTS_LIGHTSABER;
+	missile->activator = owner;
+	missile->passThroughNum = owner->s.number + 1;
+	G_Sound(self, CHAN_AUTO, G_SoundIndex("sound/movers/objects/ladygun_fire"));
+	VectorMA(origin, 32, direction, flash); flash[2] -= 4;
+	/* The MP effect event transports Euler angles, unlike SP's direction API. */
+	G_PlayEffectID(G_EffectIndex("ships/imp_blastermuzzleflash"), flash, self->s.apos.trBase);
+}
+
+void G_PanelTurretInput(gentity_t *self, gentity_t *owner, const usercmd_t *command)
+{
+	vec3_t angles;
+	int axis;
+	if (!G_IsPanelTurret(self) || self->activator != owner || !owner ||
+		self->genericValue1 != owner->s.userInt2) return;
+	/* The first physical command after loading a save establishes a fresh
+	 * mouse baseline without snapping the restored turret or replaying fire. */
+	if (self->genericValue2)
+	{
+		for (axis = 0; axis < 2; ++axis)
+			self->pos3[axis] = ANGLE2SHORT(self->s.apos.trBase[axis]) -
+				ANGLE2SHORT(self->s.angles[axis]) - command->angles[axis];
+		self->genericValue2 = 0;
+		self->aimDebounceTime = level.time + 200;
+		return;
+	}
+	if (self->aimDebounceTime < level.time && ((command->buttons & BUTTON_USE) ||
+		command->forwardmove || command->rightmove || command->upmove))
+	{
+		Q3_RemoteViewRelease(owner);
+		return;
+	}
+	for (axis = 0; axis < 3; ++axis)
+		angles[axis] = AngleNormalize180(SHORT2ANGLE(command->angles[axis] +
+			ANGLE2SHORT(self->s.angles[axis]) + (int)self->pos3[axis]));
+	if (self->random != 0 && (angles[PITCH] > self->random || angles[PITCH] < -self->random))
+	{
+		float limit = angles[PITCH] > 0 ? self->random : -self->random;
+		self->pos3[PITCH] += ANGLE2SHORT(AngleNormalize180(limit - angles[PITCH]));
+		angles[PITCH] = limit;
+	}
+	if (self->radius != 0)
+	{
+		float difference = AngleSubtract(angles[YAW], self->s.angles[YAW]);
+		if (difference > self->radius || difference < -self->radius)
+		{
+			float limit = difference > 0 ? self->radius : -self->radius;
+			self->pos3[YAW] += ANGLE2SHORT(limit - difference);
+			angles[YAW] = AngleNormalize180(self->s.angles[YAW] + limit);
+		}
+	}
+	angles[ROLL] = self->s.angles[ROLL];
+	VectorCopy(angles, self->s.apos.trBase);
+	VectorCopy(angles, self->r.currentAngles);
+	self->s.apos.trType = self->s.pos.trType = TR_INTERPOLATE;
+	if ((command->buttons & (BUTTON_ATTACK | BUTTON_ALT_ATTACK)) && self->attackDebounceTime < level.time)
+	{
+		self->attackDebounceTime = level.time + self->delay;
+		panel_turret_shoot(self, owner);
+	}
+}
+
+static void misc_panel_turret_pain(gentity_t *self, gentity_t *attacker, int damage)
+{
+	G_ScaleNetHealth(self);
+}
+
+static void misc_panel_turret_die(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int mod)
+{
+	gentity_t *owner = self->activator;
+	const int generation = self->s.userInt2;
+	const int ownerGeneration = self->genericValue1;
+	self->takedamage = qfalse;
+	self->die = NULL;
+	self->health = 0;
+	G_ScaleNetHealth(self);
+	G_UseTargets2(self, owner ? owner : attacker, self->target3);
+	if (owner && owner->inuse && owner->client && owner->s.userInt2 == ownerGeneration &&
+		owner->client->scriptViewEntity == self->s.number && owner->client->scriptViewGeneration == generation)
+		Q3_RemoteViewRelease(owner);
+}
+
+static void panel_turret_use(gentity_t *self, gentity_t *other, gentity_t *activator)
+{
+	if (self->activator || self->aimDebounceTime > level.time || (self->flags & FL_INACTIVE) ||
+		((self->spawnflags & 1) && self->health <= 0) || !Q3_PanelTurretView(activator, self)) return;
+	self->aimDebounceTime = level.time + 200;
+	self->pos3[PITCH] = -activator->client->pers.cmd.angles[PITCH];
+	self->pos3[YAW] = -activator->client->pers.cmd.angles[YAW];
+	self->pos3[ROLL] = 0;
+	self->genericValue2 = 0;
+	VectorCopy(self->s.angles, self->s.apos.trBase);
+	VectorCopy(self->s.angles, self->r.currentAngles);
+	self->s.apos.trType = self->s.pos.trType = TR_INTERPOLATE;
+	if (self->spawnflags & 1) G_Sound(self, CHAN_AUTO, G_SoundIndex("sound/movers/objects/ladygun_on"));
+	G_Sound(activator, CHAN_AUTO, self->soundPos1);
+	G_UseTargets2(self, activator, self->target);
+}
+
+void SP_misc_panel_turret(gentity_t *self)
+{
+	if (!BG_IsCooperativeGametype(g_gametype.integer)) { SP_misc_turretG2(self); return; }
+	G_SpawnFloat("radius", "90", &self->radius);
+	G_SpawnFloat("random", "60", &self->random);
+	G_SpawnFloat("speed", "3000", &self->speed);
+	G_SpawnInt("delay", "200", &self->delay);
+	G_SpawnInt("damage", "50", &self->damage);
+	if (self->delay < 1) self->delay = 200;
+	if (self->speed <= 0) self->speed = 3000;
+	if (self->spawnflags & 1)
+	{
+		G_SpawnInt("health", "200", &self->health);
+		self->maxHealth = self->health;
+		self->takedamage = qtrue;
+		G_ScaleNetHealth(self);
+	}
+	self->s.modelindex = G_ModelIndex("models/map_objects/imp_mine/ladyluck_gun.md3");
+	self->s.eType = ET_GENERAL;
+	self->s.weapon = WP_TURRET;
+	self->soundPos1 = G_SoundIndex("sound/movers/camera_on.mp3");
+	self->soundPos2 = G_SoundIndex("sound/movers/camera_off.mp3");
+	G_SoundIndex("sound/movers/objects/ladygun_on");
+	G_SoundIndex("sound/movers/objects/ladygun_fire");
+	G_EffectIndex("ships/imp_blastermuzzleflash");
+	RegisterItem(BG_FindItemForWeapon(WP_EMPLACED_GUN));
+	G_SetOrigin(self, self->s.origin);
+	G_SetAngles(self, self->s.angles);
+	VectorSet(self->r.mins, -8, -8, -12);
+	VectorSet(self->r.maxs, 8, 8, 0);
+	self->r.contents = CONTENTS_SOLID;
+	self->use = panel_turret_use;
+	self->pain = misc_panel_turret_pain;
+	self->die = misc_panel_turret_die;
+	trap_LinkEntity(self);
 }
 
 void SP_misc_holocron(gentity_t *ent)
@@ -1693,19 +2040,19 @@ void SP_misc_holocron(gentity_t *ent)
 	ent->r.contents = CONTENTS_TRIGGER;
 	ent->clipmask = MASK_SOLID;
 
-	ent->s.trickedentindex4 = ent->count;
+	ent->s.trickedentindex[3] = ent->count;
 
 	if (forcePowerDarkLight[ent->count] == FORCE_DARKSIDE)
 	{
-		ent->s.trickedentindex3 = 1;
+		ent->s.trickedentindex[2] = 1;
 	}
 	else if (forcePowerDarkLight[ent->count] == FORCE_LIGHTSIDE)
 	{
-		ent->s.trickedentindex3 = 2;
+		ent->s.trickedentindex[2] = 2;
 	}
 	else
 	{
-		ent->s.trickedentindex3 = 3;
+		ent->s.trickedentindex[2] = 3;
 	}
 
 	ent->physicsObject = qtrue;
@@ -2391,7 +2738,7 @@ void SP_misc_ammo_floor_unit(gentity_t *ent)
 	}
 	
 	//[CoOp]
-	if (g_gametype.integer == GT_SINGLE_PLAYER)
+	if (BG_IsCooperativeGametype(g_gametype.integer))
 	{ //always visible with force sight in single player
 		ent->r.svFlags |= SVF_BROADCAST;
 		ent->s.eFlags |= EF_FORCE_VISIBLE;
@@ -2416,7 +2763,7 @@ void SP_misc_shield_floor_unit( gentity_t *ent )
 		g_gametype.integer != GT_CTY &&
 		//[CoOp]
 		g_gametype.integer != GT_SIEGE &&
-		g_gametype.integer != GT_SINGLE_PLAYER)
+		!BG_IsCooperativeGametype(g_gametype.integer))
 		//g_gametype.intger != GT_SIEGE)
 		//[/CoOp]
 	{
@@ -2498,7 +2845,7 @@ void SP_misc_shield_floor_unit( gentity_t *ent )
 	}
 
 	//[CoOp]
-	if (g_gametype.integer == GT_SINGLE_PLAYER)
+	if (BG_IsCooperativeGametype(g_gametype.integer))
 	{ //always visible with force sight
 		ent->r.svFlags |= SVF_BROADCAST;
 		ent->s.eFlags |= EF_FORCE_VISIBLE;
@@ -3170,7 +3517,9 @@ void fx_runner_think( gentity_t *ent )
 
 	ent->nextthink = level.time + ent->delay + random() * ent->random;
 
-	if ( ent->spawnflags & 4 ) // damage
+	// The world keeps running while the player chooses a profile. Authored
+	// damage and target chains advance with the visible effect in that state.
+	if ( ent->spawnflags & 4 )
 	{
 		G_RadiusDamage( ent->r.currentOrigin, ent, ent->splashDamage, ent->splashRadius, ent, ent, MOD_UNKNOWN );
 	}
@@ -3482,7 +3831,7 @@ void Use_Target_Escapetrig( gentity_t *ent, gentity_t *other, gentity_t *activat
 
 void SP_target_escapetrig(gentity_t *ent)
 {
-	if (g_gametype.integer != GT_SINGLE_PLAYER)
+	if (!BG_IsCooperativeGametype(g_gametype.integer))
 	{
 		G_FreeEntity(ent);
 		return;
@@ -3861,6 +4210,11 @@ reference_tag_t	*TAG_Find( const char *owner, const char *name )
 	tagOwner_t	*tagOwner = NULL;
 	int i = 0;
 
+	if ( !name || !name[0] )
+	{
+		return NULL;
+	}
+
 	if (owner && owner[0])
 	{
 		tagOwner = TAG_FindOwner(owner);
@@ -4040,7 +4394,9 @@ int	TAG_GetAngles( const char *owner, const char *name, vec3_t angles )
 
 	if (!tag)
 	{
-		assert(0);
+		// Missing map/script data is a failed lookup, just like TAG_GetOrigin.
+		// Callers must reject the command; never expose a previous tag's angles.
+		VectorClear(angles);
 		return 0;
 	}
 
@@ -4968,141 +5324,173 @@ VULNERABLE - allow camera to be destroyed
 */
 //all this stuff ported from SP
 extern void ICam_Disable( void );
+extern void ICam_Move( vec3_t dest, float duration );
+extern void ICam_Pan( vec3_t dest, vec3_t panDirection, float duration );
+extern void ICam_Enable(void);
+extern qboolean in_camera;
+extern qboolean InFOV3( const vec3_t spot, const vec3_t from, const vec3_t fromAngles, int hFOV, int vFOV );
+
+// Security-camera terminals use the shared cinematic view, but unlike a
+// scripted cutscene they require interactive input. genericValue1 = active,
+// 2 = owner client, 3 = held Use latch, 4 = owner's connection enterTime.
+static qboolean IsSecurityCamera(const gentity_t *ent)
+{
+	return ent && ent->inuse && ent->classname && !Q_stricmp(ent->classname, "misc_camera");
+}
+static gentity_t *SecurityCameraOwner(const gentity_t *cam)
+{
+	int n = cam->genericValue2;
+	gentity_t *owner;
+	if (n < 0 || n >= level.maxclients || n >= MAX_CLIENTS) return NULL;
+	owner = &g_entities[n];
+	if (!owner->inuse || !owner->client || owner->NPC || owner->health <= 0 ||
+		owner->client->pers.connected != CON_CONNECTED || owner->client->sess.sessionTeam == TEAM_SPECTATOR ||
+		owner->client->pers.enterTime != cam->genericValue4 || (owner->r.svFlags & SVF_BOT)) return NULL;
+	return owner;
+}
+static gentity_t *ActiveSecurityCamera(void)
+{
+	int i;
+	if (!in_camera) return NULL;
+	for (i = MAX_CLIENTS; i < level.num_entities; ++i)
+		if (IsSecurityCamera(&g_entities[i]) && g_entities[i].genericValue1)
+			return &g_entities[i];
+	return NULL;
+}
+static void ResetSecurityCamera(gentity_t *cam)
+{
+	cam->genericValue1 = cam->genericValue2 = cam->genericValue3 = cam->genericValue4 = 0;
+	cam->painDebounceTime = level.time + (int)(cam->wait * 1000);
+	if (cam->health > 0) {
+		cam->s.eFlags &= ~EF_NODRAW;
+		cam->s.modelindex = G_ModelIndex("models/map_objects/kejim/impcam.md3");
+	}
+}
+// External camera shutdown must also retire terminal state; never leave an
+// invisible camera flagged as active for the next scripted cinematic.
+void G_SecurityCameraResetAll(void)
+{
+	int i;
+	for (i = MAX_CLIENTS; i < level.num_entities; ++i)
+		if (IsSecurityCamera(&g_entities[i]) && g_entities[i].genericValue1)
+			ResetSecurityCamera(&g_entities[i]);
+}
+static void LeaveSecurityCamera(gentity_t *cam, gentity_t *owner)
+{
+	ResetSecurityCamera(cam);
+	// Disable before invoking the authored exit target: it may start another
+	// scripted scene. Never disable that new scene after its trigger runs.
+	ICam_Disable();
+	if (cam->inuse) {
+		G_AddEvent(cam, EV_GLOBAL_SOUND, cam->soundPos2);
+		if (owner) G_UseTargets2(cam, owner, cam->target4);
+	}
+}
+qboolean G_SecurityCameraExit(gentity_t *requester)
+{
+	gentity_t *cam = ActiveSecurityCamera();
+	gentity_t *owner;
+	if (!cam) return qfalse;
+	owner = SecurityCameraOwner(cam);
+	if (!owner || requester == owner) LeaveSecurityCamera(cam, owner);
+	// Other cooperative participants must not fast-forward a shared terminal.
+	return qtrue;
+}
+
 void camera_die(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int mod)
 {
 	vec3_t ang;
-	
-	if ( self->genericValue1 )
-	{//I'm dead so boot the player out of the view if he's already in it.
-		G_UseTargets2( self, &g_entities[self->genericValue2], self->target4 );
-		ICam_Disable();
-		G_AddEvent( self, EV_GLOBAL_SOUND, self->soundPos2 );
+	gentity_t *owner = self->genericValue1 ? SecurityCameraOwner(self) : NULL;
+	self->health = 0;
+	if (self->genericValue1) {
+		if (in_camera) LeaveSecurityCamera(self, owner);
+		else ResetSecurityCamera(self);
+		if (!self->inuse) return;
 	}
-
-	G_UseTargets2( self, &g_entities[self->genericValue2], self->closetarget );
-	//FIXME: explosion fx/sound
-	//leave sparks at origin- where base's pole is still at?
-
+	G_UseTargets2(self, owner ? owner : attacker, self->closetarget);
+	if (!self->inuse) return;
 	VectorCopy(self->s.angles, ang);
 	ang[0] = 180;
-	G_PlayEffectID( G_EffectIndex("sparks/spark"), self->s.origin, ang);
-	/* RACC - implimented above
-	gentity_t *sparks = G_Spawn();
-	if ( sparks )
-	{
-		sparks->fxFile = "sparks/spark";
-		sparks->delay = 100;
-		sparks->random = 500;
-		sparks->s.angles[0] = 180;//point down
-		VectorCopy( self->s.origin, sparks->s.origin );
-		SP_fx_runner( sparks );
-	}
-	*/
-
-	//bye!
+	G_PlayEffectID(G_EffectIndex("sparks/spark"), self->s.origin, ang);
 	self->takedamage = qfalse;
 	self->r.contents = 0;
 	self->s.eFlags |= EF_NODRAW;
 	self->s.modelindex = 0;
+	trap_LinkEntity(self);
 }
 
+static void EnterSecurityCamera(gentity_t *cam, gentity_t *owner, qboolean held)
+{
+	cam->genericValue1 = 1;
+	cam->genericValue2 = owner->s.number;
+	cam->genericValue3 = held;
+	cam->genericValue4 = owner->client->pers.enterTime;
+	cam->painDebounceTime = level.time + (int)(cam->wait * 1000);
+	cam->s.eFlags |= EF_NODRAW;
+	cam->s.modelindex = 0;
+	ICam_Enable();
+	ICam_Move(cam->r.currentOrigin, 0);
+	ICam_Pan(cam->r.currentAngles, vec3_origin, 0);
+	G_AddEvent(cam, EV_GLOBAL_SOUND, cam->soundPos1);
+	G_UseTargets2(cam, owner, cam->target3);
+}
 
-//ported from SP
-extern void ICam_Move( vec3_t dest, float duration );
-extern void ICam_Pan( vec3_t dest, vec3_t panDirection, float duration );
-extern void ICam_Enable(void);
 void camera_use( gentity_t *self, gentity_t *other, gentity_t *activator )
 {
-	if ( !activator || !activator->client || activator->s.number < 0 || activator->s.number >= MAX_CLIENTS )
-	{//really only usable by a real player client
+	gentity_t *active, *next = NULL;
+	if (!IsSecurityCamera(self) || self->health <= 0 || !activator || !activator->inuse ||
+		!activator->client || activator->NPC || activator->health <= 0 || activator->s.number < 0 ||
+		activator->s.number >= level.maxclients || activator->s.number >= MAX_CLIENTS ||
+		activator->client->pers.connected != CON_CONNECTED || activator->client->sess.sessionTeam == TEAM_SPECTATOR ||
+		(activator->r.svFlags & SVF_BOT)) return;
+	active = ActiveSecurityCamera();
+	if (active && SecurityCameraOwner(active) != activator) return;
+	if (self == active) {
+		if (self->target2 && *self->target2) next = G_Find(NULL, FOFS(targetname), self->target2);
+		if (!IsSecurityCamera(next) || next == self || next->health <= 0) {
+			LeaveSecurityCamera(self, activator);
+			return;
+		}
+		ResetSecurityCamera(self);
+		// Cycling keeps the original cinematic return position and fires only
+		// the new camera's entry target, exactly as the original camera chain.
+		EnterSecurityCamera(next, activator, qtrue);
 		return;
 	}
-	self->painDebounceTime = level.time + (self->wait*1000);//FRAMETIME*5;//don't check for player buttons for 500 ms
-
-	// FIXME: I guess we are allowing them to switch to a dead camera.  Maybe we should conditionally do this though?
-	if ( self->genericValue1 )
-	{//I'm already viewEntity, or I'm destroyed, find next
-		gentity_t *next = NULL;
-		if ( self->target2 != NULL )
-		{
-			next = G_Find( NULL, FOFS(targetname), self->target2 );
-		}
-		if ( next )
-		{//found another one
-			if ( !Q_stricmp( "misc_camera", next->classname ) )
-			{//make sure it's another camera
-				camera_use( next, other, activator );
-				//I'm not the camera anymore
-				self->genericValue1 = 0;
-			}
-		}
-		else //if ( self->health > 0 )
-		{//I was the last (only?) one, clear out the viewentity
-			G_UseTargets2( self, &g_entities[self->genericValue2], self->target4 );
-			ICam_Disable();
-			G_AddEvent( self, EV_GLOBAL_SOUND, self->soundPos2 );
-		}
-	}
-	else
-	{//set me as view entity
-		G_UseTargets2( self, activator, self->target3 );
-		self->s.eFlags |= EF_NODRAW;
-		self->s.modelindex = 0;
-		//G_SetViewEntity( activator, self );
-		ICam_Enable();
-		ICam_Move(self->s.origin, 0);
-		ICam_Pan(self->s.angles, vec3_origin, 0);
-		G_AddEvent( self, EV_GLOBAL_SOUND, self->soundPos1 );
-		//RACC - we're makign this global instead
-		//G_Sound( activator, self->soundPos1 );
-		self->genericValue1 = 1;
-		self->genericValue2 = activator->client->ps.clientNum;
-	}
+	if (active) ResetSecurityCamera(active);
+	EnterSecurityCamera(self, activator, (activator->client->pers.cmd.buttons & BUTTON_USE) != 0);
 }
 
+// Called with the unmodified physical command, BEFORE the cinematic lock.
+qboolean G_SecurityCameraInput(gentity_t *requester, const usercmd_t *cmd)
+{
+	gentity_t *cam = ActiveSecurityCamera();
+	gentity_t *owner;
+	qboolean pressed, held;
+	if (!cam) return qfalse;
+	owner = SecurityCameraOwner(cam);
+	if (!owner) { LeaveSecurityCamera(cam, NULL); return qtrue; }
+	if (requester != owner || !cmd) return qtrue;
+	held = (cmd->buttons & BUTTON_USE) != 0;
+	pressed = held && !cam->genericValue3;
+	cam->genericValue3 = held;
+	if (cmd->forwardmove || cmd->rightmove || cmd->upmove) {
+		if (cmd->upmove > 0) owner->aimDebounceTime = level.time + 500;
+		LeaveSecurityCamera(cam, owner);
+	} else if (pressed && level.time >= cam->painDebounceTime) {
+		camera_use(cam, owner, owner);
+	}
+	return qtrue;
+}
 
-//ported from SP
-extern qboolean InFOV3( vec3_t spot, vec3_t from, vec3_t fromAngles, int hFOV, int vFOV );
 void camera_aim( gentity_t *self )
 {
 	int i;
-	gentity_t *player;
 	self->nextthink = level.time + FRAMETIME;
-	if ( self->genericValue1 )
-	{//I am the viewEntity
-		player = &g_entities[self->genericValue2];
-		if ( player->client->pers.cmd.forwardmove || player->client->pers.cmd.rightmove || player->client->pers.cmd.upmove )
-		{//player wants to back out of camera
-			G_UseTargets2( self, player, self->target4 );
-			ICam_Disable();
-			G_AddEvent( self, EV_GLOBAL_SOUND, self->soundPos1 );
-			//G_Sound( player, self->soundPos2 );
-			self->painDebounceTime = level.time + (self->wait*1000);//FRAMETIME*5;//don't check for player buttons for 500 ms
-			if ( player->client->pers.cmd.upmove > 0 )
-			{//stop player from doing anything for a half second after
-				player->aimDebounceTime = level.time + 500;
-			}
-			self->genericValue1 = 0;
-			self->genericValue2 = 0;
-		}
-		else if ( self->painDebounceTime < level.time )
-		{//check for use button
-			if ( (player->client->pers.cmd.buttons&BUTTON_USE) )
-			{//player pressed use button, wants to cycle to next
-				camera_use( self, player, player );
-			}
-		}
-		else
-		{//don't draw me when being looked through
-			self->s.eFlags |= EF_NODRAW;
-			self->s.modelindex = 0;
-		}
-	}
-	else if ( self->health > 0 )
-	{//still alive, can draw me again
-		self->s.eFlags &= ~EF_NODRAW;
-		//RAFIXME - modelindex3?
-		//self->s.modelindex = self->s.modelindex3;
+	if (IsSecurityCamera(self) && self->genericValue1) {
+		if (!in_camera) ResetSecurityCamera(self);
+		else if (!SecurityCameraOwner(self)) LeaveSecurityCamera(self, NULL);
+		if (!self->inuse) return;
 	}
 	//update my aim
 	if ( self->target )
@@ -5343,6 +5731,24 @@ void panel_touch(gentity_t *self, gentity_t *other, trace_t *trace)
 	}
 }
 
+static void CampaignSecurityPanelUse(gentity_t *self, gentity_t *other, gentity_t *activator)
+{
+	if (!activator || !activator->client || activator->health <= 0 ||
+		activator->client->sess.sessionTeam == TEAM_SPECTATOR || (self->flags & FL_INACTIVE)) return;
+	if (self->genericValue1 > level.time) return;
+	if (G_CampaignTakeKey(self->message)) {
+		// Disable before firing targets so a recursive use cannot consume twice.
+		self->use = NULL;
+		self->touch = NULL;
+		G_UseTargets(self, activator);
+		G_Sound(self, CHAN_AUTO, G_SoundIndex("sound/movers/sec_panel_pass.mp3"));
+	} else {
+		self->genericValue1 = level.time + 5000;
+		if (self->target2) G_UseTargets2(self, activator, self->target2);
+		G_Sound(self, CHAN_AUTO, G_SoundIndex("sound/movers/sec_panel_fail.mp3"));
+	}
+}
+
 void SP_misc_security_panel(gentity_t *self)
 {
 	if(self->spawnflags & 128)
@@ -5361,6 +5767,12 @@ void SP_misc_security_panel(gentity_t *self)
 	VectorSet (self->r.mins, -16, -16, -16);
 	VectorSet (self->r.maxs, 16, 16, 16);
 	self->touch = panel_touch;
+	if (BG_IsCooperativeGametype(g_gametype.integer)) {
+		self->touch = NULL;
+		self->use = CampaignSecurityPanelUse;
+		self->r.contents = CONTENTS_SOLID;
+		G_SetOrigin(self, self->s.origin);
+	}
 
 	self->genericValue1 = 0;	//set initial touch value.
 
@@ -5379,12 +5791,14 @@ void Precashe_Key(void)
 int GoodieKeys = 0;	//number of goodie keys currently held.
 qboolean INV_GoodieKeyGive( gentity_t *target )
 {//add a goodie key to the goodie pool
+	if (BG_IsCooperativeGametype(g_gametype.integer)) return G_CampaignGiveGoodieKey();
 	GoodieKeys++;
 	return qtrue;
 }
 
 qboolean INV_SecurityKeyGive( gentity_t *target, const char *keyname )
 {//add this key to the player's inventory
+	if (BG_IsCooperativeGametype(g_gametype.integer)) return G_CampaignGiveKey(target, keyname);
 	if ( !target || !target->client || !keyname )
 	{
 		return qfalse;
@@ -5396,10 +5810,19 @@ qboolean INV_SecurityKeyGive( gentity_t *target, const char *keyname )
 
 void key_touch(gentity_t *self, gentity_t *other, trace_t *trace)
 {//touch code for keys
-	if(other && other->s.number < MAX_CLIENTS)
-	{//we got touched by a player.  Pick up with the key.
-		INV_SecurityKeyGive( other, self->message );
-		G_FreeEntity(self);	//remove key from game.
+	if(other && other->s.number >= 0 && other->s.number < MAX_CLIENTS && other->client)
+	{//we got touched by a player. Pick up only when inventory accepts the key.
+		if (BG_IsCooperativeGametype(g_gametype.integer)) {
+			qboolean taken;
+			if (other->health <= 0 || other->client->sess.sessionTeam == TEAM_SPECTATOR) return;
+			taken = self->message && !Q_stricmp(self->message, "goodie") ?
+				G_CampaignGiveGoodieKey() : G_CampaignGiveKey(other, self->message);
+			if (!taken) return;
+			G_Sound(other, CHAN_AUTO, G_SoundIndex("sound/weapons/key_pkup.wav"));
+		} else {
+			INV_SecurityKeyGive(other, self->message);
+		}
+		G_FreeEntity(self);
 	}
 }
 
@@ -5617,3 +6040,11 @@ void SP_misc_model_beacon( gentity_t *ent )
 	}
 }
 //[/CoOp]
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_misc
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_misc
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

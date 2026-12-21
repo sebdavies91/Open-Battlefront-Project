@@ -5153,6 +5153,8 @@ weapChecks:
 	if ( !addTime )
 	{
 		addTime = weaponData[pm->ps->weapon].fireTime;
+		if (pm->ps->powerups[PW_OVERLOADED])
+			addTime *= BG_OverloadDelayScale(pm->ps->eFlags2);
 	}
 	pm->ps->weaponTime = addTime;
 }

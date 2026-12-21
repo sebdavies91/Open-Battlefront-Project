@@ -17,27 +17,29 @@
  		visible 				0
 		outOfBoundsClick	
 		rect					0 45 640 480
-		focusColor			0.82 0.84 0.88 1
+		focusColor			1 1 1 1
 		style					1
 		descX					480
 		descY					421
-		descScale				1
-		descColor				0.82 0.84 0.88 1
+		descScale				0.75
+		descColor				1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER
 		backColor				0 0 0 0
 		disablecolor				0.82 0.84 0.88 1
 		onClose 
-		{ 
-			hide				minidesc
+		{
+				hide obp_word_hover ;
+				hide				minidesc
 			hide				obj_longdesc
 			hide				objective_pic
 			hide				objectivetitle
 			hide				siegeclassconfigtitle
-		}
+			}
 		
 		onOpen 
-		{ 
-			setcvar				currentObjButton "null"
+		{
+				hide obp_word_hover ;
+				setcvar				currentObjButton "null"
 
 			exec				"siegeCompleteCvarUpdate"
 			
@@ -60,17 +62,17 @@
 			// and reset colors
 			setitemcolor			team1_button backcolor   0.1 0.1 0.1 0.45 ;
 			setitemcolor			team2_button backcolor   0.1 0.1 0.1 0.45 ;
-			setitemcolor		team1name	forecolor 0.82 0.84 0.88 1 ;
-			setitemcolor		team2name	forecolor 0.82 0.84 0.88 1 ;
-			setitemcolor		team1_count	forecolor 0.82 0.84 0.88 1 ;
-			setitemcolor		team2_count	forecolor 0.82 0.84 0.88 1 ;
-			setitemcolor		siegeclassconfigtitle	forecolor 0.82 0.84 0.88 1 ;
+			setitemcolor		team1name	forecolor 1 1 1 1 ;
+			setitemcolor		team2name	forecolor 1 1 1 1 ;
+			setitemcolor		team1_count	forecolor 1 1 1 1 ;
+			setitemcolor		team2_count	forecolor 1 1 1 1 ;
+			setitemcolor		siegeclassconfigtitle	forecolor 1 1 1 1 ;
 			
 			// 
 			setitemcolor			team1obj_buttons bordercolor	0 0 0 0 ;
 			setitemcolor			team2obj_buttons bordercolor	0 0 0 0 ;
-			setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
-			setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+			setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
+			setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 
 			disable				team1obj_buttons	0
 			disable				team2obj_buttons	0
@@ -97,9 +99,9 @@
 			setitembackground	tm1_icon1	"*team1_objective1_mapicon"
 			
 			// Reset all buttons to their normal colors
-			setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+			setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 			setitemcolor		team1obj_buttons backcolor 0 0 0 0 ;
-			setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+			setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 			setitemcolor		team2obj_buttons backcolor 0 0 0 0 ;
 
 			setitemcolor		mapicons	bordercolor	0 0 0 0 ;
@@ -136,19 +138,19 @@
 			hide				forcepowerlevel
 			hide				classdescription
 			hide				itemdescription
-
-		}
+			}
 		
 		onESC 
-		{ 
-			hide				stats
+		{
+				hide obp_word_hover ;
+				hide				stats
 			hide				forcepowerlevel
 			hide				minidesc
 			hide				fulldesc	
 			hide				objective_pic			
 			disable				team_button	0
 			close 				all;
-		}
+			}
 
 	//------------------------------------------------------------		
 	// Window backdrop
@@ -163,7 +165,7 @@
 			style				WINDOW_STYLE_FILLED
 			rect				0 3 120 399
 			background				""
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
@@ -178,7 +180,7 @@
 			border				1
 			bordercolor				.33 .33 .33 1
 			backcolor				0.08 0.08 0.08 0.68
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -193,7 +195,7 @@
 			border				1
 			bordercolor				.33 .33 .33 1
 			backcolor				0.08 0.08 0.08 0.75
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -205,14 +207,14 @@
 			name 				objectivetitle
 			style				WINDOW_STYLE_FILLED
 			backcolor			0.1 0.1 0.1 0.7
-			text 				@MENUS_MISSION_OBJECTIVES
+			text 				"@OBP_UI_MISSION_OBJECTIVES_4685636591"
 			rect				-1000 -1000 1 1
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			450
 			textaligny			-1
-			font				3
-			textscale			0.9
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 		}
@@ -224,7 +226,7 @@
 			group				none
 			type 				ITEM_TYPE_TEXT
 			rect				0 0 0 0
-//			forecolor			0.82 0.84 0.88 .6
+//			forecolor			1 1 1 .6
 			visible				0
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -243,9 +245,9 @@
 			rect				-1000 -1000 1 1
 			textalign			ITEM_ALIGN_CENTER	
 			textalignx			90
-			font				3
-			textscale			.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 		}
@@ -259,7 +261,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				-1000 -1000 1 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			border				1
 			bordercolor 0.38 0.41 0.46 1
@@ -276,7 +278,7 @@
 			name				team1_symbol
 			style				WINDOW_STYLE_SHADER
 			rect				-1000 -1000 1 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 		}
@@ -286,7 +288,7 @@
 			name				team2_symbol
 			style				WINDOW_STYLE_SHADER
 			rect				-1000 -1000 1 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 		}
@@ -301,31 +303,41 @@
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_1
-			descText			"View objective details"
-			font				2
-			textscale 			.8
+			text 				"1"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_DETAILS_EAEBB497E6"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.82 0.84 0.88 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			border				1
 			bordercolor			0 0 0 0
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		team1obj1_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				hide obp_word_hover ;
+
+				setitemcolor		team1obj1_button	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj1_button 	backcolor 0 0 0 0 ;
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_9 ;
 			} 
 			mouseExit 
-			{ 
-				setitemcolor		team1obj1_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		team1obj1_button	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj1_button 	backcolor 0 0 0 0 ;
+				hide obp_word_hover ;
 			} 
 			action
-			{ play "sound/interface/button1.wav" ;					
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 					
 				// Because open and close menu hide these
 				show			obj_minidesc
 				show			obj_longdesc
@@ -341,9 +353,9 @@
 				setitembackground	objective_pic	"*team1_objective1_gfx"
 				
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons 	backcolor .7 0 0 1 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons 	backcolor 0 0 .7 1 ;
 				setitemcolor		team1obj_buttons 	bordercolor 0 0 0 0 ;
 				setitemcolor		team2obj_buttons 	bordercolor 0 0 0 0 ;
@@ -373,16 +385,16 @@
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_2
-			descText			"View objective details"
-			font				2
-			textscale 			.8
+			text 				"2"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_DETAILS_EAEBB497E6"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			.7 0 0 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			border				1
 			bordercolor			0 0 0 1
@@ -392,18 +404,28 @@
 				"1"; "2"
 			}
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		team1obj2_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				hide obp_word_hover ;
+
+				setitemcolor		team1obj2_button	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj2_button backcolor 0.82 0.84 0.88 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_10 ;
 			} 
 			mouseExit 
-			{ 
-				setitemcolor		team1obj2_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		team1obj2_button	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj2_button backcolor .7 0 0 1 ;
+				hide obp_word_hover ;
 			} 
 
 			action
-			{ play "sound/interface/button1.wav" ;						
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 						
 				// Because open and close menu hide these
 				show			obj_minidesc
 				show			obj_longdesc
@@ -419,9 +441,9 @@
 				setitembackground	objective_pic	"*team1_objective2_gfx"
 							
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0 0 0 0 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0 0 0 0 ;
 				setitemcolor		team1obj_buttons 	bordercolor 0 0 0 0 ;
 				setitemcolor		team2obj_buttons 	bordercolor 0 0 0 0 ;
@@ -438,7 +460,6 @@
 				// Reset old map icon to old background and enable old obj button
 				// Set new map icon to hilite background and disable new obj button
 				uiscript			setsiegeobjbuttons tm1_icon2   team1_objective2_mapicon   team1_objective2_litmapicon
-								
 			}
 		}
 		
@@ -449,16 +470,16 @@
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_3
-			descText			"View objective details"
-			font				2
-			textscale 			.8
+			text 				"3"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_DETAILS_EAEBB497E6"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			.7 0 0 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			border			1
 			bordercolor			0 0 0 1
@@ -468,17 +489,27 @@
 				"1"; "2"
 			}
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		team1obj3_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				hide obp_word_hover ;
+
+				setitemcolor		team1obj3_button	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj3_button backcolor 0.82 0.84 0.88 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_11 ;
 			} 
 			mouseExit 
-			{ 
-				setitemcolor		team1obj3_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		team1obj3_button	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj3_button backcolor .7 0 0 1 ;
+				hide obp_word_hover ;
 			} 
 			action
-			{ play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
 				show			obj_longdesc
@@ -494,9 +525,9 @@
 				setitembackground	objective_pic	"*team1_objective3_gfx"
 				
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0 0 0 0 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0 0 0 0 ;
 				setitemcolor		team1obj_buttons 	bordercolor 0 0 0 0 ;
 				setitemcolor		team2obj_buttons 	bordercolor 0 0 0 0 ;
@@ -523,16 +554,16 @@
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_4
-			descText			"View objective details"
-			font				2
-			textscale 			.8
+			text 				"4"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_DETAILS_EAEBB497E6"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			.7 0 0 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			border			1
 			bordercolor			0 0 0 1
@@ -542,17 +573,27 @@
 				"1"; "2"
 			}
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		team1obj4_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				hide obp_word_hover ;
+
+				setitemcolor		team1obj4_button	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj4_button backcolor 0.82 0.84 0.88 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_12 ;
 			} 
 			mouseExit 
-			{ 
-				setitemcolor		team1obj4_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		team1obj4_button	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj4_button backcolor .7 0 0 1 ;
+				hide obp_word_hover ;
 			} 
 			action
-			{ play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
 				show			obj_longdesc
@@ -568,9 +609,9 @@
 				setitembackground	objective_pic	"*team1_objective4_gfx"
 				
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0 0 0 0 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0 0 0 0 ;
 				setitemcolor		team1obj_buttons 	bordercolor 0 0 0 0 ;
 				setitemcolor		team2obj_buttons 	bordercolor 0 0 0 0 ;
@@ -597,16 +638,16 @@
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_5
-			descText			"View objective details"
-			font				2
-			textscale 			.8
+			text 				"5"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_DETAILS_EAEBB497E6"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			.7 0 0 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			border			1
 			bordercolor			0 0 0 1
@@ -616,17 +657,27 @@
 				"1"; "2"
 			}
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		team1obj5_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				hide obp_word_hover ;
+
+				setitemcolor		team1obj5_button	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj5_button backcolor 0.82 0.84 0.88 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_13 ;
 			} 
 			mouseExit 
-			{ 
-				setitemcolor		team1obj5_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		team1obj5_button	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj5_button backcolor .7 0 0 1 ;
+				hide obp_word_hover ;
 			} 
 			action
-			{ play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
 				show			obj_longdesc
@@ -643,9 +694,9 @@
 				setitembackground	objective_pic	"*team1_objective5_gfx"
 				
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0 0 0 0 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0 0 0 0 ;
 				setitemcolor		team1obj_buttons 	bordercolor 0 0 0 0 ;
 				setitemcolor		team2obj_buttons 	bordercolor 0 0 0 0 ;
@@ -672,16 +723,16 @@
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_6
-			descText			"View objective details"
-			font				2
-			textscale 			.8
+			text 				"6"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_DETAILS_EAEBB497E6"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			.7 0 0 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			border				1
 			bordercolor			0 0 0 1
@@ -691,17 +742,27 @@
 				"1"; "2"
 			}
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		team1obj6_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				hide obp_word_hover ;
+
+				setitemcolor		team1obj6_button	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj6_button backcolor 0.82 0.84 0.88 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_14 ;
 			} 
 			mouseExit 
-			{ 
-				setitemcolor		team1obj6_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		team1obj6_button	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj6_button backcolor .7 0 0 1 ;
+				hide obp_word_hover ;
 			} 
 			action
-			{ play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
 				show			obj_longdesc
@@ -717,9 +778,9 @@
 				setitembackground	objective_pic	"*team1_objective6_gfx"
 
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0 0 0 0 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0 0 0 0 ;
 				setitemcolor		team1obj_buttons 	bordercolor 0 0 0 0 ;
 				setitemcolor		team2obj_buttons 	bordercolor 0 0 0 0 ;
@@ -746,16 +807,16 @@
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_7
-			descText			"View objective details"
-			font				2
-			textscale 			.8
+			text 				"7"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_DETAILS_EAEBB497E6"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			.7 0 0 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			border				1
 			bordercolor			0 0 0 1
@@ -765,17 +826,27 @@
 				"1"; "2"
 			}
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		team1obj7_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				hide obp_word_hover ;
+
+				setitemcolor		team1obj7_button	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj7_button backcolor 0.82 0.84 0.88 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_15 ;
 			} 
 			mouseExit 
-			{ 
-				setitemcolor		team1obj7_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		team1obj7_button	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj7_button backcolor .7 0 0 1 ;
+				hide obp_word_hover ;
 			} 
 			action
-			{ play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
 				show			obj_longdesc
@@ -791,9 +862,9 @@
 				setitembackground	objective_pic	"*team1_objective7_gfx"
 								
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0 0 0 0 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0 0 0 0 ;
 				setitemcolor		team1obj_buttons 	bordercolor 0 0 0 0 ;
 				setitemcolor		team2obj_buttons 	bordercolor 0 0 0 0 ;
@@ -820,16 +891,16 @@
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_8
-			descText			"View objective details"
-			font				2
-			textscale 			.8
+			text 				"8"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_DETAILS_EAEBB497E6"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			.7 0 0 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			border				1
 			bordercolor			0 0 0 1
@@ -839,17 +910,27 @@
 				"1"; "2"
 			}
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		team1obj8_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				hide obp_word_hover ;
+
+				setitemcolor		team1obj8_button	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj8_button backcolor 0.82 0.84 0.88 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_16 ;
 			} 
 			mouseExit 
-			{ 
-				setitemcolor		team1obj8_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		team1obj8_button	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj8_button backcolor .7 0 0 1 ;
+				hide obp_word_hover ;
 			} 
 			action
-			{ play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
 				show			obj_longdesc
@@ -865,9 +946,9 @@
 				setitembackground	objective_pic	"*team1_objective8_gfx"
 												
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0 0 0 0 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0 0 0 0 ;
 				setitemcolor		team1obj_buttons 	bordercolor 0 0 0 0 ;
 				setitemcolor		team2obj_buttons 	bordercolor 0 0 0 0 ;
@@ -896,7 +977,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				-1000 -1000 1 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -916,7 +997,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				-1000 -1000 1 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -936,7 +1017,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				-1000 -1000 1 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -956,7 +1037,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				-1000 -1000 1 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -976,7 +1057,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				-1000 -1000 1 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -996,7 +1077,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				-1000 -1000 1 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1016,7 +1097,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				-1000 -1000 1 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1036,7 +1117,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				-1000 -1000 1 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1060,31 +1141,41 @@
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_1
-			descText			"View objective details"
-			font				2
-			textscale 			.8
+			text 				"1"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_DETAILS_EAEBB497E6"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.33 0.33 0.33 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			border				1
 			bordercolor			0 0 0 0
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		team2obj1_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				hide obp_word_hover ;
+
+				setitemcolor		team2obj1_button	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj1_button backcolor 0.33 0.33 0.33 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_25 ;
 			} 
 			mouseExit 
-			{ 
-				setitemcolor		team2obj1_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		team2obj1_button	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj1_button backcolor 0 0 .7 1 ;
+				hide obp_word_hover ;
 			} 
 			action
-			{ play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
 				show			obj_longdesc
@@ -1100,9 +1191,9 @@
 				setitembackground	objective_pic	"*team2_objective1_gfx"
 				
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0 0 0 0 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0 0 0 0 ;
 				setitemcolor		team1obj_buttons 	bordercolor 0 0 0 0 ;
 				setitemcolor		team2obj_buttons 	bordercolor 0 0 0 0 ;
@@ -1132,16 +1223,16 @@
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_2
-			descText			"View objective details"
-			font				2
-			textscale 			.8
+			text 				"2"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_DETAILS_EAEBB497E6"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.33 0.33 0.33 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			border				1
 			bordercolor			0 0 0 0
@@ -1151,17 +1242,27 @@
 				"1"; "2"
 			}
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		team2obj2_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				hide obp_word_hover ;
+
+				setitemcolor		team2obj2_button	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj2_button backcolor 0.33 0.33 0.33 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_26 ;
 			} 
 			mouseExit 
-			{ 
-				setitemcolor		team2obj2_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		team2obj2_button	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj2_button backcolor 0 0 .7 1 ;
+				hide obp_word_hover ;
 			} 
 			action
-			{ play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
 				show			obj_longdesc
@@ -1177,9 +1278,9 @@
 				setitembackground	objective_pic	"*team2_objective2_gfx"
 								
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0 0 0 0 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0 0 0 0 ;
 				setitemcolor		team1obj_buttons 	bordercolor 0 0 0 0 ;
 				setitemcolor		team2obj_buttons 	bordercolor 0 0 0 0 ;
@@ -1206,16 +1307,16 @@
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_3
-			descText			"View objective details"
-			font				2
-			textscale 			.8
+			text 				"3"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_DETAILS_EAEBB497E6"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.33 0.33 0.33 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			border				1
 			bordercolor			0 0 0 0
@@ -1225,17 +1326,27 @@
 				"1"; "2"
 			}
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		team2obj3_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				hide obp_word_hover ;
+
+				setitemcolor		team2obj3_button	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj3_button backcolor 0.33 0.33 0.33 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_27 ;
 			} 
 			mouseExit 
-			{ 
-				setitemcolor		team2obj3_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		team2obj3_button	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj3_button backcolor 0 0 .7 1 ;
+				hide obp_word_hover ;
 			} 
 			action
-			{ play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
 				show			obj_longdesc
@@ -1251,9 +1362,9 @@
 				setitembackground	objective_pic	"*team2_objective3_gfx"
 								
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0 0 0 0 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0 0 0 0 ;
 				setitemcolor		team1obj_buttons 	bordercolor 0 0 0 0 ;
 				setitemcolor		team2obj_buttons 	bordercolor 0 0 0 0 ;
@@ -1280,16 +1391,16 @@
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_4
-			descText			"View objective details"
-			font				2
-			textscale 			.8
+			text 				"4"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_DETAILS_EAEBB497E6"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.33 0.33 0.33 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			border				1
 			bordercolor			0 0 0 0
@@ -1299,17 +1410,27 @@
 				"1"; "2"
 			}
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		team2obj4_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				hide obp_word_hover ;
+
+				setitemcolor		team2obj4_button	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj4_button backcolor 0.33 0.33 0.33 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_28 ;
 			} 
 			mouseExit 
-			{ 
-				setitemcolor		team2obj4_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		team2obj4_button	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj4_button backcolor 0 0 .7 1 ;
+				hide obp_word_hover ;
 			} 
 			action
-			{ play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
 				show			obj_longdesc
@@ -1325,9 +1446,9 @@
 				setitembackground	objective_pic	"*team2_objective4_gfx"
 								
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0 0 0 0 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0 0 0 0 ;
 				setitemcolor		team1obj_buttons 	bordercolor 0 0 0 0 ;
 				setitemcolor		team2obj_buttons 	bordercolor 0 0 0 0 ;
@@ -1354,16 +1475,16 @@
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_5
-			descText			"View objective details"
-			font				2
-			textscale 			.8
+			text 				"5"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_DETAILS_EAEBB497E6"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.33 0.33 0.33 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			border				1
 			bordercolor			0 0 0 0
@@ -1373,17 +1494,27 @@
 				"1"; "2"
 			}
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		team2obj5_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				hide obp_word_hover ;
+
+				setitemcolor		team2obj5_button	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj5_button backcolor 0.33 0.33 0.33 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_29 ;
 			} 
 			mouseExit 
-			{ 
-				setitemcolor		team2obj5_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		team2obj5_button	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj5_button backcolor 0 0 .7 1 ;
+				hide obp_word_hover ;
 			} 
 			action
-			{ play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
 				show			obj_longdesc
@@ -1399,9 +1530,9 @@
 				setitembackground	objective_pic	"*team2_objective5_gfx"
 								
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0 0 0 0 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0 0 0 0 ;
 				setitemcolor		team1obj_buttons 	bordercolor 0 0 0 0 ;
 				setitemcolor		team2obj_buttons 	bordercolor 0 0 0 0 ;
@@ -1428,16 +1559,16 @@
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_6
-			descText			"View objective details"
-			font				2
-			textscale 			.8
+			text 				"6"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_DETAILS_EAEBB497E6"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.33 0.33 0.33 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			border				1
 			bordercolor			0 0 0 0
@@ -1447,17 +1578,27 @@
 				"1"; "2"
 			}
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		team2obj6_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				hide obp_word_hover ;
+
+				setitemcolor		team2obj6_button	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj6_button backcolor 0.33 0.33 0.33 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_30 ;
 			} 
 			mouseExit 
-			{ 
-				setitemcolor		team2obj6_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		team2obj6_button	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj6_button backcolor 0 0 .7 1 ;
+				hide obp_word_hover ;
 			} 
 			action
-			{ play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
 				show			obj_longdesc
@@ -1473,9 +1614,9 @@
 				setitembackground	objective_pic	"*team2_objective6_gfx"
 								
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0 0 0 0 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0 0 0 0 ;
 				setitemcolor		team1obj_buttons 	bordercolor 0 0 0 0 ;
 				setitemcolor		team2obj_buttons 	bordercolor 0 0 0 0 ;
@@ -1502,16 +1643,16 @@
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_7
-			descText			"View objective details"
-			font				2
-			textscale 			.8
+			text 				"7"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_DETAILS_EAEBB497E6"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.33 0.33 0.33 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			border				1
 			bordercolor			0 0 0 0
@@ -1521,17 +1662,27 @@
 				"1"; "2"
 			}
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		team2obj7_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				hide obp_word_hover ;
+
+				setitemcolor		team2obj7_button	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj7_button backcolor 0.33 0.33 0.33 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_31 ;
 			} 
 			mouseExit 
-			{ 
-				setitemcolor		team2obj7_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		team2obj7_button	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj7_button backcolor 0 0 .7 1 ;
+				hide obp_word_hover ;
 			} 
 			action
-			{ play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
 				show			obj_longdesc
@@ -1547,9 +1698,9 @@
 				setitembackground	objective_pic	"*team2_objective7_gfx"
 								
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0 0 0 0 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0 0 0 0 ;
 				setitemcolor		team1obj_buttons 	bordercolor 0 0 0 0 ;
 				setitemcolor		team2obj_buttons 	bordercolor 0 0 0 0 ;
@@ -1576,16 +1727,16 @@
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_8
-			descText			"View objective details"
-			font				2
-			textscale 			.8
+			text 				"8"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_DETAILS_EAEBB497E6"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.33 0.33 0.33 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			border				1
 			bordercolor			0 0 0 0
@@ -1595,17 +1746,27 @@
 				"1"; "2"
 			}
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		team2obj8_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				hide obp_word_hover ;
+
+				setitemcolor		team2obj8_button	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj8_button backcolor 0.33 0.33 0.33 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_32 ;
 			} 
 			mouseExit 
-			{ 
-				setitemcolor		team2obj8_button	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		team2obj8_button	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj8_button backcolor 0 0 .7 1 ;
+				hide obp_word_hover ;
 			} 
 			action
-			{ play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
 				show			obj_longdesc
@@ -1621,9 +1782,9 @@
 				setitembackground	objective_pic	"*team2_objective8_gfx"
 				
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0 0 0 0 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0 0 0 0 ;
 				setitemcolor		team1obj_buttons 	bordercolor 0 0 0 0 ;
 				setitemcolor		team2obj_buttons 	bordercolor 0 0 0 0 ;
@@ -1653,7 +1814,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				-1000 -1000 1 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1673,7 +1834,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				-1000 -1000 1 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1693,7 +1854,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				-1000 -1000 1 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1713,7 +1874,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				-1000 -1000 1 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1733,7 +1894,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				-1000 -1000 1 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1753,7 +1914,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				-1000 -1000 1 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1773,7 +1934,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				-1000 -1000 1 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1793,7 +1954,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				-1000 -1000 1 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1818,7 +1979,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team1_objective1_inuse"
@@ -1835,7 +1996,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team1_objective2_inuse"
@@ -1852,7 +2013,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team1_objective3_inuse"
@@ -1869,7 +2030,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team1_objective4_inuse"
@@ -1886,7 +2047,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team1_objective5_inuse"
@@ -1903,7 +2064,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team1_objective6_inuse"
@@ -1920,7 +2081,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team1_objective7_inuse"
@@ -1937,7 +2098,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team1_objective8_inuse"
@@ -1958,7 +2119,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team2_objective1_inuse"
@@ -1975,7 +2136,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team2_objective2_inuse"
@@ -1992,7 +2153,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team2_objective3_inuse"
@@ -2010,7 +2171,7 @@
 			//rectcvar 			"siege_objective3_mappos"
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team2_objective4_inuse"
@@ -2027,7 +2188,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team2_objective5_inuse"
@@ -2044,7 +2205,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team2_objective6_inuse"
@@ -2061,7 +2222,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team2_objective7_inuse"
@@ -2078,7 +2239,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team2_objective8_inuse"
@@ -2097,7 +2258,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team1_objective1_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			background			"*team1_objective1_donemapicon"
 			visible 			1
@@ -2115,7 +2276,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team1_objective2_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			background			"*team1_objective2_donemapicon"
 			visible 			1
@@ -2133,7 +2294,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team1_objective3_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			background			"*team1_objective3_donemapicon"
 			visible 			1
@@ -2151,7 +2312,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team1_objective4_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			background			"*team1_objective4_donemapicon"
 			visible 			1
@@ -2169,7 +2330,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team1_objective5_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			background			"*team1_objective5_donemapicon"
 			visible 			1
@@ -2187,7 +2348,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team1_objective6_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			background			"*team1_objective6_donemapicon"
 			visible 			1
@@ -2206,7 +2367,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team1_objective7_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			background			"*team1_objective7_donemapicon"
 			visible 			1
@@ -2224,7 +2385,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team1_objective8_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			background			"*team1_objective8_donemapicon"
 			visible 			1
@@ -2245,7 +2406,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team2_objective1_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			background			"*team2_objective1_donemapicon"
 			visible 			1
@@ -2263,7 +2424,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team2_objective2_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			background			"*team2_objective2_donemapicon"
 			visible 			1
@@ -2281,7 +2442,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team2_objective3_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			background			"*team2_objective3_donemapicon"
 			visible 			1
@@ -2299,7 +2460,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team2_objective4_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			background			"*team2_objective4_donemapicon"
 			visible 			1
@@ -2317,7 +2478,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team2_objective5_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			background			"*team2_objective5_donemapicon"
 			visible 			1
@@ -2335,7 +2496,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team2_objective6_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			background			"*team2_objective6_donemapicon"
 			visible 			1
@@ -2353,7 +2514,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team2_objective7_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			background			"*team2_objective7_donemapicon"
 			visible 			1
@@ -2371,7 +2532,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team2_objective8_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			background			"*team2_objective8_donemapicon"
 			visible 			1
@@ -2392,12 +2553,12 @@
 			rect				-1000 -1000 1 1
 			style 				WINDOW_STYLE_FILLED
 			backcolor			0.1 0.1 0.1 0.7
-			text 				@MENUS_PRIMARY_OBJECTIVES
-			font				2
-			textscale 			.7
+			text 				"@OBP_UI_PRIMARY_MISSION_OBJECTIVE_EF2C03786F"
+			font				4
+			textscale 			1.0
 			textalign 			ITEM_ALIGN_RIGHT
 			textalignx 			300
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 		}
@@ -2411,9 +2572,9 @@
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_TEXT
 			font				4
-			textscale 			.8
+			textscale 			0.75
 			textalign 			ITEM_ALIGN_LEFT
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			autowrapped			
 			decoration
@@ -2429,7 +2590,7 @@
 			rect				-1000 -1000 1 1
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 		}
@@ -2443,13 +2604,13 @@
 			group				completed_text
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team1_objective1"
@@ -2466,13 +2627,13 @@
 			group				completed_text
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team1_objective2"
@@ -2489,13 +2650,13 @@
 			group				completed_text
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team1_objective3"
@@ -2512,13 +2673,13 @@
 			group				completed_text
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team1_objective4"
@@ -2535,13 +2696,13 @@
 			group				completed_text
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team1_objective5"
@@ -2558,13 +2719,13 @@
 			group				completed_text
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team1_objective6"
@@ -2581,13 +2742,13 @@
 			group				completed_text
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team1_objective7"
@@ -2603,13 +2764,13 @@
 			group				completed_text
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team1_objective8"
@@ -2625,13 +2786,13 @@
 			group				completed_text
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team2_objective1"
@@ -2647,13 +2808,13 @@
 			group				completed_text
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team2_objective2"
@@ -2670,13 +2831,13 @@
 			group				completed_text
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team2_objective3"
@@ -2693,13 +2854,13 @@
 			group				completed_text
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team2_objective4"
@@ -2716,13 +2877,13 @@
 			group				completed_text
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team2_objective5"
@@ -2739,13 +2900,13 @@
 			group				completed_text
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team2_objective6"
@@ -2762,13 +2923,13 @@
 			group				completed_text
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team2_objective7"
@@ -2784,13 +2945,13 @@
 			group				completed_text
 			rect				-1000 -1000 1 1
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			cvartest			"team2_objective8"
@@ -2825,7 +2986,7 @@
 			group				none
 			type 				ITEM_TYPE_TEXT
 			rect				0 0 0 0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -2839,41 +3000,57 @@
 			group				time
 			type				ITEM_TYPE_EDITFIELD
 			rect				145 38 230 16
-			text				@MENUS_NAME_TITLE
+			text				"@OBP_UI_NAME_2683CAD48A"
 			cvar				name
 			textalign			ITEM_ALIGN_LEFT		
 			textalignx				0
-			font				3
-			textscale				0.56
-			forecolor				0.82 0.84 0.88 1
+			font				4
+			textscale				1.0
+			forecolor				0.8 0.8 0.8 1
 			visible				1
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_94 ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 		
 		itemDef 
 		{
 			name				playerteam
-			textscale			0.56
+			textscale			1.0
 			textaligny				0
 			group				time
 			type				ITEM_TYPE_MULTI
 			style				WINDOW_STYLE_EMPTY
 			rect				435 38 180 16
-			text				@MENUS_TEAM
+			text				"@OBP_UI_TEAM_47355F4616"
 			cvar				ui_team
 			cvarStrList
 			{
 				
-				@MENUS_SPECTATOR	0
+				"@OBP_OPTIONS_SPECTATOR_5CCDA7F08F"	0
 				"*cg_siegeTeam1Name"	1
 				"*cg_siegeTeam2Name"	2
-				@MENUS_SPECTATOR	3
+				"@OBP_OPTIONS_SPECTATOR_5CCDA7F08F"	3
 			}
 			
 			textalign			ITEM_ALIGN_LEFT		
 			textalignx				0
-			font				3
-			textscale				0.56
-			forecolor				0.82 0.84 0.88 1
+			font				4
+			textscale				1.0
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
@@ -2890,13 +3067,13 @@
 			rect				3 6 116 22
 			style				WINDOW_STYLE_FILLED
 			backcolor				0.08 0.08 0.08 0.78
-			text 				@MENUS_JOIN_A_TEAM
-			font				3
-			textscale				0.82
+			text 				"@OBP_UI_JOIN_A_TEAM_08A89C2BED"
+			font				4
+			textscale				1.0
 			textalign				ITEM_ALIGN_CENTER
 			textalignx				58
 			textaligny				-2
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
@@ -2910,7 +3087,7 @@
 			group				none
 			type 				ITEM_TYPE_TEXT
 			rect				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			visible				0
 			border				1
 			bordercolor				.33 .33 .33 1
@@ -2929,9 +3106,9 @@
 			cvar				cg_siegeTeam1Name
 			textalign				ITEM_ALIGN_CENTER
 			textalignx				48
-			font				3
-			textscale				0.56
-			forecolor				0.82 0.84 0.88 1
+			font				4
+			textscale				1.0
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
@@ -2942,7 +3119,7 @@
 			name				team1_button
 			bordercolor				.33 .33 .33 1
 			border				1
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			group				team_button			
 			rect				36 68 48 48
 			type 				ITEM_TYPE_BUTTON
@@ -2952,35 +3129,41 @@
 			visible 			1
 											
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
+			{
 				setitemcolor		team1_button backcolor   0.25 0.25 0.25 0.8 ;
-				setitemcolor		team1_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		team1name	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1_count	forecolor 1 1 1 1 ;
+				setitemcolor		team1name	forecolor 1 1 1 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
+			{
 				setitemcolor		team1_button backcolor   0.1 0.1 0.1 0.45 ;
-				setitemcolor		team1_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		team1name	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1_count	forecolor 1 1 1 1 ;
+				setitemcolor		team1name	forecolor 1 1 1 1 ;
+				hide obp_word_hover ;
 			}
 			
 			// If you change this script, be sure to change	onteam1		
 			action 
-			{ 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				// show the class stuff, cause this uses class
 				show			class_button	
 				show			class_count	
 				show			classdescription
 
-				play "sound/interface/button1.wav" ;
+				
 				setcvar			ui_holdteam 1
 				uiscript		updatesiegeclasscnt      1
 				uiscript		updatesiegecvars
 				
 				// Darken the other team buttons				
 				setitemcolor		team_button backcolor   0.1 0.1 0.1 0.45 ;
-				setitemcolor		team_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		team2name	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team_count	forecolor 1 1 1 1 ;
+				setitemcolor		team2name	forecolor 1 1 1 1 ;
 				setitemcolor		autoteam  bordercolor 0 0 0 0 ;
 				
 				// turn on the other team buttons for input
@@ -2992,14 +3175,14 @@
 				
 				// highlight this team button
 				setitemcolor		team1_button backcolor 0.33 0.33 0.33 1 ;
-				setitemcolor		team1_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		team1name	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1_count	forecolor 1 1 1 1 ;
+				setitemcolor		team1name	forecolor 1 1 1 1 ;
 
 				// no more input for this guy
 				disable			team1_button	1
 				
 				show			grey_button
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		class_button	forecolor 1 1 1 1 ;
 								
 				setitemtext		class1_count "*ui_tm1_c0_cnt"
 				setitemtext		class2_count "*ui_tm1_c1_cnt"
@@ -3007,18 +3190,6 @@
 				setitemtext		class4_count "*ui_tm1_c3_cnt"
 				setitemtext		class5_count "*ui_tm1_c4_cnt"
 				setitemtext		class6_count "*ui_tm1_c5_cnt"
-				setitemtext		class7_count "*ui_tm1_c6_cnt"
-				setitemtext		class8_count "*ui_tm1_c7_cnt"
-				setitemtext		class9_count "*ui_tm1_c8_cnt"
-				setitemtext		class10_count "*ui_tm1_c9_cnt"
-				setitemtext		class11_count "*ui_tm1_c10_cnt"
-				setitemtext		class12_count "*ui_tm1_c11_cnt"
-				setitemtext		class13_count "*ui_tm1_c12_cnt"
-				setitemtext		class14_count "*ui_tm1_c13_cnt"
-				setitemtext		class15_count "*ui_tm1_c14_cnt"
-				setitemtext		class16_count "*ui_tm1_c15_cnt"
-				setitemtext		class17_count "*ui_tm1_c16_cnt"
-				setitemtext		class18_count "*ui_tm1_c17_cnt"
 				hide			class_portrait
 				show			siegeclassconfigtitle
 				uiscript			resetsiegelistboxes
@@ -3027,7 +3198,7 @@
 				hide			forcepowerlevel
 				hide			stats
 				hide			classdescription
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		class_count	forecolor 1 1 1 1 ;
 				hide			itemdescription
 			}
 		}
@@ -3041,9 +3212,9 @@
 			cvar				ui_tm1_cnt
 			textalign				ITEM_ALIGN_CENTER
 			textalignx				48
-			font				3
-			textscale				0.56
-			forecolor				0.82 0.84 0.88 1
+			font				4
+			textscale				1.0
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
@@ -3057,7 +3228,7 @@
 			rect				36 68 48 48
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			45
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			action 
@@ -3070,15 +3241,15 @@
 //				setitemcolorcvar	feeders bordercolor "team1_coloron"				
 //				setitemcolorcvar	siegeclassconfigtitle forecolor "team1_coloron"				
 
-				play				"sound/interface/button1.wav" ;
+				
 				setcvar			ui_holdteam 1
 				uiscript		updatesiegeclasscnt      1
 				uiscript		updatesiegecvars
 				
 				// Darken the other team buttons				
 				setitemcolor		team_button backcolor   0.1 0.1 0.1 0.45 ;
-				setitemcolor		team_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		team2name	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team_count	forecolor 1 1 1 1 ;
+				setitemcolor		team2name	forecolor 1 1 1 1 ;
 				setitemcolor		autoteam  bordercolor 0 0 0 0 ;
 				
 				// turn on the other team buttons for input
@@ -3090,14 +3261,14 @@
 				
 				// highlight this team button
 				setitemcolor		team1_button backcolor 0.33 0.33 0.33 1 ;
-				setitemcolor		team1_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		team1name	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1_count	forecolor 1 1 1 1 ;
+				setitemcolor		team1name	forecolor 1 1 1 1 ;
 
 				// no more input for this guy
 				disable			team1_button	1
 				
 				show			grey_button
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		class_button	forecolor 1 1 1 1 ;
 								
 				setitemtext		class1_count "*ui_tm1_c0_cnt"
 				setitemtext		class2_count "*ui_tm1_c1_cnt"
@@ -3105,18 +3276,6 @@
 				setitemtext		class4_count "*ui_tm1_c3_cnt"
 				setitemtext		class5_count "*ui_tm1_c4_cnt"
 				setitemtext		class6_count "*ui_tm1_c5_cnt"
-				setitemtext		class7_count "*ui_tm1_c6_cnt"
-				setitemtext		class8_count "*ui_tm1_c7_cnt"
-				setitemtext		class9_count "*ui_tm1_c8_cnt"
-				setitemtext		class10_count "*ui_tm1_c9_cnt"
-				setitemtext		class11_count "*ui_tm1_c10_cnt"
-				setitemtext		class12_count "*ui_tm1_c11_cnt"
-				setitemtext		class13_count "*ui_tm1_c12_cnt"
-				setitemtext		class14_count "*ui_tm1_c13_cnt"
-				setitemtext		class15_count "*ui_tm1_c14_cnt"
-				setitemtext		class16_count "*ui_tm1_c15_cnt"
-				setitemtext		class17_count "*ui_tm1_c16_cnt"
-				setitemtext		class18_count "*ui_tm1_c17_cnt"
 				hide			class_portrait
 				show			siegeclassconfigtitle
 				uiscript			resetsiegelistboxes
@@ -3125,7 +3284,7 @@
 				hide			forcepowerlevel
 				hide			stats
 				hide			classdescription
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		class_count	forecolor 1 1 1 1 ;
 				hide			itemdescription
 			}
 		}
@@ -3137,9 +3296,9 @@
 			cvar				cg_siegeTeam2Name
 			textalign				ITEM_ALIGN_CENTER
 			textalignx				48
-			font				3
-			textscale				0.56
-			forecolor				0.82 0.84 0.88 1
+			font				4
+			textscale				1.0
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
@@ -3148,7 +3307,7 @@
 			name				team2_button			
 			bordercolor				.33 .33 .33 1
 			border				1
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			group				team_button			
 			rect				36 154 48 48
 			type 				ITEM_TYPE_BUTTON
@@ -3158,35 +3317,41 @@
 			visible 			1
 			
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
+			{
 				setitemcolor		team2_button backcolor   0.25 0.25 0.25 0.8 ;
-				setitemcolor		team2_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		team2name	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2_count	forecolor 1 1 1 1 ;
+				setitemcolor		team2name	forecolor 1 1 1 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
+			{
 				setitemcolor		team2_button backcolor   0.1 0.1 0.1 0.45 ;
-				setitemcolor		team2_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		team2name	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2_count	forecolor 1 1 1 1 ;
+				setitemcolor		team2name	forecolor 1 1 1 1 ;
+				hide obp_word_hover ;
 			}
 			
 			// If you change this script, be sure to change	onteam2
 			action 
-			{ 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				// show the class stuff, cause this uses class
 				show			class_button	
 				show			class_count	
 				show			classdescription
 								
-				play "sound/interface/button1.wav" ;
+				
 				setcvar			ui_holdteam 2
 				uiscript		updatesiegeclasscnt      2
 				uiscript		updatesiegecvars
 
 				// Darken the other team buttons				
 				setitemcolor		team_button backcolor   0.1 0.1 0.1 0.45 ;
-				setitemcolor		team_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		team1name	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team_count	forecolor 1 1 1 1 ;
+				setitemcolor		team1name	forecolor 1 1 1 1 ;
 				setitemcolor		autoteam  bordercolor 0 0 0 0 ;
 				// turn on the other team buttons for input
 				disable			team_button	0
@@ -3197,31 +3362,20 @@
 				
 				// highlight this team button
 				setitemcolor		team2_button backcolor 0.33 0.33 0.33 1 ;
-				setitemcolor		team2_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		team2name	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2_count	forecolor 1 1 1 1 ;
+				setitemcolor		team2name	forecolor 1 1 1 1 ;
 				// no more input for this guy
 				disable			team2_button	1
 				
 				show			grey_button
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		class_button	forecolor 1 1 1 1 ;
 				setitemtext		class1_count "*ui_tm2_c0_cnt"
 				setitemtext		class2_count "*ui_tm2_c1_cnt"
 				setitemtext		class3_count "*ui_tm2_c2_cnt"
 				setitemtext		class4_count "*ui_tm2_c3_cnt"
 				setitemtext		class5_count "*ui_tm2_c4_cnt"
 				setitemtext		class6_count "*ui_tm2_c5_cnt"
-				setitemtext		class7_count "*ui_tm2_c6_cnt"
-				setitemtext		class8_count "*ui_tm2_c7_cnt"
-				setitemtext		class9_count "*ui_tm2_c8_cnt"
-				setitemtext		class10_count "*ui_tm2_c9_cnt"
-				setitemtext		class11_count "*ui_tm2_c10_cnt"
-				setitemtext		class12_count "*ui_tm2_c11_cnt"
-				setitemtext		class13_count "*ui_tm2_c12_cnt"
-				setitemtext		class14_count "*ui_tm2_c13_cnt"
-				setitemtext		class15_count "*ui_tm2_c14_cnt"
-				setitemtext		class16_count "*ui_tm2_c15_cnt"
-				setitemtext		class17_count "*ui_tm2_c16_cnt"
-				setitemtext		class18_count "*ui_tm2_c17_cnt"
+
 				hide			class_portrait
 				show			siegeclassconfigtitle
 				uiscript			resetsiegelistboxes
@@ -3230,7 +3384,7 @@
 				hide			forcepowerlevel
 				hide			stats
 				hide			classdescription
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		class_count	forecolor 1 1 1 1 ;
 				hide			itemdescription
 			}
 		}
@@ -3244,9 +3398,9 @@
 			cvar				ui_tm2_cnt
 			textalign				ITEM_ALIGN_CENTER
 			textalignx				48
-			font				3
-			textscale				0.56
-			forecolor				0.82 0.84 0.88 1
+			font				4
+			textscale				1.0
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
@@ -3260,7 +3414,7 @@
 			rect				36 154 48 48
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			45
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 			action 
@@ -3270,15 +3424,15 @@
 				show			class_count	
 				show			classdescription
 								
-				play				"sound/interface/button1.wav" ;
+				
 				setcvar			ui_holdteam 2
 				uiscript		updatesiegeclasscnt      2
 				uiscript		updatesiegecvars
 
 				// Darken the other team buttons				
 				setitemcolor		team_button backcolor   0.1 0.1 0.1 0.45 ;
-				setitemcolor		team_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		team1name	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team_count	forecolor 1 1 1 1 ;
+				setitemcolor		team1name	forecolor 1 1 1 1 ;
 				setitemcolor		autoteam  bordercolor 0 0 0 0 ;
 				// turn on the other team buttons for input
 				disable			team_button	0
@@ -3289,31 +3443,20 @@
 				
 				// highlight this team button
 				setitemcolor		team2_button backcolor 0.33 0.33 0.33 1 ;
-				setitemcolor		team2_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		team2name	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2_count	forecolor 1 1 1 1 ;
+				setitemcolor		team2name	forecolor 1 1 1 1 ;
 				// no more input for this guy
 				disable			team2_button	1
 				
 				show			grey_button
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		class_button	forecolor 1 1 1 1 ;
 				setitemtext		class1_count "*ui_tm2_c0_cnt"
 				setitemtext		class2_count "*ui_tm2_c1_cnt"
 				setitemtext		class3_count "*ui_tm2_c2_cnt"
 				setitemtext		class4_count "*ui_tm2_c3_cnt"
 				setitemtext		class5_count "*ui_tm2_c4_cnt"
 				setitemtext		class6_count "*ui_tm2_c5_cnt"
-				setitemtext		class7_count "*ui_tm2_c6_cnt"
-				setitemtext		class8_count "*ui_tm2_c7_cnt"
-				setitemtext		class9_count "*ui_tm2_c8_cnt"
-				setitemtext		class10_count "*ui_tm2_c9_cnt"
-				setitemtext		class11_count "*ui_tm2_c10_cnt"
-				setitemtext		class12_count "*ui_tm2_c11_cnt"
-				setitemtext		class13_count "*ui_tm2_c12_cnt"
-				setitemtext		class14_count "*ui_tm2_c13_cnt"
-				setitemtext		class15_count "*ui_tm2_c14_cnt"
-				setitemtext		class16_count "*ui_tm2_c15_cnt"
-				setitemtext		class17_count "*ui_tm2_c16_cnt"
-				setitemtext		class18_count "*ui_tm2_c17_cnt"
+
 				hide			class_portrait
 				show			siegeclassconfigtitle
 				uiscript			resetsiegelistboxes
@@ -3322,7 +3465,7 @@
 				hide			forcepowerlevel
 				hide			stats
 				hide			classdescription
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		class_count	forecolor 1 1 1 1 ;
 				hide			itemdescription
 			}
 		}
@@ -3332,12 +3475,12 @@
 			name				team3name
 			group				none
 			rect				12 300 96 14
-			text				@MENUS_SPECTATOR
+			text				"@OBP_UI_SPECTATOR_5CCDA7F08F"
 			textalign				ITEM_ALIGN_CENTER
 			textalignx				48
-			font				3
-			textscale				0.56
-			forecolor				0.82 0.84 0.88 1
+			font				4
+			textscale				1.0
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
@@ -3347,7 +3490,7 @@
 			name				spectator_symbol
 			bordercolor				.33 .33 .33 1
 			border				1
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			group				none			
 			rect				36 250 48 48
 			type 				ITEM_TYPE_BUTTON
@@ -3358,24 +3501,29 @@
 			background			"gfx/2d/mp_spec_symbol"
 			
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
+			{
 				setitemcolor		spectator_symbol backcolor   0.33 0.33 0.33 1 ;
-				setitemcolor		team3name	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team3name	forecolor 1 1 1 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
+			{
 				setitemcolor		spectator_symbol backcolor   0.1 0.1 0.1 0.45 ;
-				setitemcolor		team3name	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team3name	forecolor 1 1 1 1 ;
+				hide obp_word_hover ;
 			}
 			action 
-			{ 
-				play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
 				setcvar			ui_holdteam 3
 				exec			"cmd team s"
 				close			ingame_siegeclass
 				uiScript		closeingame
 				close 			all
-			
 			}
 		}
 	
@@ -3389,7 +3537,7 @@
 			name				autoteam_symbol
 			bordercolor				.33 .33 .33 1
 			border				1
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_SHADER
 			descText			@MENUS_AUTO_JOIN_DESC
@@ -3399,30 +3547,35 @@
 			background			"gfx/2d/mp_autoteam_symbol"
 			
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
+			{
 				setitemcolor		autoteam_symbol backcolor   0.33 0.33 0.33 1 ;
-				setitemcolor		autoteamname	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		autoteamname	forecolor 1 1 1 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
+			{
 				setitemcolor		autoteam_symbol backcolor   0.1 0.1 0.1 0.45 ;
-				setitemcolor		autoteamname	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		autoteamname	forecolor 1 1 1 1 ;
+				hide obp_word_hover ;
 			}
 			action 
-			{ 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				// hide the class stuff, cause this doesn't use class
 				hide			class_button	
 				hide			class_count	
 				hide			feeders
 				hide			stats
 				hide			classdescription
-				setitemcolor		siegeclassconfigtitle	forecolor 0.82 0.84 0.88 1 ;
-				play "sound/interface/button1.wav" ;
+				setitemcolor		siegeclassconfigtitle	forecolor 1 1 1 1 ;
+				
 				exec			"cmd team free"
 				close			ingame_siegeclass
 				uiScript		closeingame
 				close 			all
-			
 			}
 		}
 
@@ -3432,12 +3585,12 @@
 			name				autoteamname
 			group				none
 			rect				12 384 96 14
-			text				@MENUS_CAP_AUTO_JOIN
+			text				"@OBP_UI_AUTO_JOIN_303595D088"
 			textalign				ITEM_ALIGN_CENTER
 			textalignx				48
-			font				3
-			textscale				0.56
-			forecolor				0.82 0.84 0.88 1
+			font				4
+			textscale				1.0
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
@@ -3454,13 +3607,13 @@
 			rect				128 6 506 22
 			style				WINDOW_STYLE_FILLED
 			backcolor				0.08 0.08 0.08 0.72
-			text 				@MENUS_CHOOSE_CLASS
-			font				3
-			textscale				0.82
+			text 				"@OBP_UI_CHOOSE_A_CLASS_C9CC5C1B88"
+			font				4
+			textscale				1.25
 			textalign				ITEM_ALIGN_CENTER
 			textalignx				253
 			textaligny				-2
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
@@ -3474,7 +3627,7 @@
 			group				none
 			type 				ITEM_TYPE_TEXT
 			rect				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			visible				0
 			border				1
 			bordercolor				.33 .33 .33 1
@@ -3483,9 +3636,7 @@
 
 
 //----------------------------------------------------------------------------------------------
-
-//----------------------------------------------------------------------------------------------
-// CLASS 1 - ASSAULT
+// CLASS 1 - INFANTRY
 //----------------------------------------------------------------------------------------------
 		itemDef 
 		{
@@ -3493,13 +3644,13 @@
 			textaligny				0
 			group				class_count
 			type 				ITEM_TYPE_TEXT
-			rect				139 54 78 14
-			text				"Assault"
+			rect				139 84 78 14
+			text				"@OBP_UI_ASSAULT_DC5520573A"
 			textalign				ITEM_ALIGN_CENTER
 			textalignx				39
-			font				3
-			textscale				0.38
-			forecolor				0.82 0.84 0.88 1
+			font				4
+			textscale				1.0
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
@@ -3513,54 +3664,61 @@
 			group				class_button
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_SHADER
-			background			"gfx/mp/c_icon_assault"
-			rect				157 74 42 42
-			forecolor				0.82 0.84 0.88 1
+			background			"gfx/mp/c_icon_infantry"
+			rect				157 104 42 42
+			forecolor				1 1 1 1
 			visible				1 
 			descText			@MENUS_CLASS_CHOICE_DESC
-			cvartest			"ui_siege_classslot0_cnt"
+			cvartest			"ui_infantry_cnt"
 			disablecvar			{ "0" }
 			
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		class1_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class1_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class1_desc	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		class1_button	forecolor 1 1 1 1 ;
+				setitemcolor		class1_count	forecolor 1 1 1 1 ;
+				setitemcolor		class1_desc	forecolor 1 1 1 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
-				setitemcolor		class1_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class1_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class1_desc	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		class1_button	forecolor 1 1 1 1 ;
+				setitemcolor		class1_count	forecolor 1 1 1 1 ;
+				setitemcolor		class1_desc	forecolor 1 1 1 1 ;
+				hide obp_word_hover ;
 			}
 			
 			action 
-			{ 
-				play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				
-				setcvar			ui_siege_classslot 0
-				uiscript		updatesiegeclassslotcvars
+				
+				setcvar			ui_siege_class 0
+				uiscript		updatesiegecvars
 				
 				// Turn other buttons on
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		class_button	forecolor 1 1 1 1 ;
 				disable			class_button	0
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		class_count	forecolor 1 1 1 1 ;
 				
-				// Highlight this button and disable it
-				setitemcolor		class1_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class1_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class1_desc	forecolor 0.82 0.84 0.88 1 ;
+				// High light this button and disable it
+				setitemcolor		class1_button	forecolor 1 1 1 1 ;
+				setitemcolor		class1_count	forecolor 1 1 1 1 ;
+				setitemcolor		class1_desc	forecolor 1 1 1 1 ;
 				disable			class1_button	1			
 				
+//		setitemtext		description 	"*ui_classdesc"
 				show			class_portrait
 				setitembackground	class_portrait	"*ui_classportrait"
-				setitemrect		class_portrait	157 74 42 42
+				setitemrect		class_portrait	157 104 42 42
 
 				uiscript			resetsiegelistboxes
 				uiscript			resetitemdescription
 				show			description
 				hide			itemdescription
-				setitemcolor		stats	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		stats	forecolor 1 1 1 1 ;
 				show			feeders
 				show			stats
 				show			forcepowerlevel
@@ -3572,12 +3730,12 @@
 			name				class1_count
 			group				class_count
 			type 				ITEM_TYPE_TEXT
-			rect				139 119 78 14
+			rect				139 149 78 14
 			textalign				ITEM_ALIGN_CENTER
 			textalignx				39
-			font				3
-			textscale				0.50
-			forecolor				0.82 0.84 0.88 1
+			font				4
+			textscale				1.0
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
@@ -3589,18 +3747,17 @@
 			border				1
 			group				grey_button
 			style				WINDOW_STYLE_SHADER
-			rect				157 74 42 42
-			forecolor				0.82 0.84 0.88 1
+			rect				157 104 42 42
+			forecolor				1 1 1 1
 			backcolor				0.1 0.1 0.1 0.45
 			visible				1 
-			cvartest			"ui_siege_classslot0_cnt"
+			cvartest			"ui_infantry_cnt"
 			showcvar			{ "0" }
 			decoration
 		}
 
-
 //----------------------------------------------------------------------------------------------
-// CLASS 2 - SUPPORT
+// CLASS 2
 //----------------------------------------------------------------------------------------------
 		itemDef 
 		{
@@ -3608,13 +3765,13 @@
 			textaligny				0
 			group				class_count
 			type 				ITEM_TYPE_TEXT
-			rect				220 54 78 14
-			text				"Support"
+			rect				220 84 78 14
+			text				"@OBP_UI_HEAVY_CAABA84670"
 			textalign				ITEM_ALIGN_CENTER
 			textalignx				39
-			font				3
-			textscale				0.38
-			forecolor				0.82 0.84 0.88 1
+			font				4
+			textscale				1.0
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
@@ -3628,54 +3785,61 @@
 			group				class_button
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_SHADER
-			background			"gfx/mp/c_icon_support"
-			rect				238 74 42 42
-			forecolor				0.82 0.84 0.88 1
+			background			"gfx/mp/c_icon_heavy_weapons"
+			rect				238 104 42 42
+			forecolor				1 1 1 1
 			visible				1 
 			descText			@MENUS_CLASS_CHOICE_DESC
-			cvartest			"ui_siege_classslot1_cnt"
+			cvartest			"ui_heavy_cnt"
 			disablecvar			{ "0" }
 			
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		class2_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class2_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class2_desc	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		class2_button	forecolor 1 1 1 1 ;
+				setitemcolor		class2_count	forecolor 1 1 1 1 ;
+				setitemcolor		class2_desc	forecolor 1 1 1 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
-				setitemcolor		class2_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class2_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class2_desc	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		class2_button	forecolor 1 1 1 1 ;
+				setitemcolor		class2_count	forecolor 1 1 1 1 ;
+				setitemcolor		class2_desc	forecolor 1 1 1 1 ;
+				hide obp_word_hover ;
 			}
 			
 			action 
-			{ 
-				play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				
-				setcvar			ui_siege_classslot 1
-				uiscript		updatesiegeclassslotcvars
+				
+				setcvar			ui_siege_class 5
+				uiscript		updatesiegecvars
 				
 				// Turn other buttons on
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		class_button	forecolor 1 1 1 1 ;
 				disable			class_button	0
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		class_count	forecolor 1 1 1 1 ;
 				
-				// Highlight this button and disable it
-				setitemcolor		class2_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class2_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class2_desc	forecolor 0.82 0.84 0.88 1 ;
+				// High light this button and disable it
+				setitemcolor		class2_button	forecolor 1 1 1 1 ;
+				setitemcolor		class2_count	forecolor 1 1 1 1 ;
+				setitemcolor		class2_desc	forecolor 1 1 1 1 ;
 				disable			class2_button	1			
 				
+//		setitemtext		description 	"*ui_classdesc"
 				show			class_portrait
 				setitembackground	class_portrait	"*ui_classportrait"
-				setitemrect		class_portrait	238 74 42 42
-
+				setitemrect		class_portrait	237 104 42 42
+				
 				uiscript			resetsiegelistboxes
 				uiscript			resetitemdescription
 				show			description
 				hide			itemdescription
-				setitemcolor		stats	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		stats	forecolor 1 1 1 1 ;
 				show			feeders
 				show			stats
 				show			forcepowerlevel
@@ -3687,12 +3851,12 @@
 			name				class2_count
 			group				class_count
 			type 				ITEM_TYPE_TEXT
-			rect				220 119 78 14
+			rect				220 149 78 14
 			textalign				ITEM_ALIGN_CENTER
 			textalignx				39
-			font				3
-			textscale				0.50
-			forecolor				0.82 0.84 0.88 1
+			font				4
+			textscale				1.0
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
@@ -3704,18 +3868,17 @@
 			border				1
 			group				grey_button
 			style				WINDOW_STYLE_SHADER
-			rect				238 74 42 42
-			forecolor				0.82 0.84 0.88 1
+			rect				237 104 42 42
+			forecolor				1 1 1 1
 			backcolor				0.1 0.1 0.1 0.45
 			visible				1 
-			cvartest			"ui_siege_classslot1_cnt"
+			cvartest			"ui_heavy_cnt"
 			showcvar			{ "0" }
 			decoration
 		}
 
-
 //----------------------------------------------------------------------------------------------
-// CLASS 3 - OFFICER
+// CLASS 3
 //----------------------------------------------------------------------------------------------
 		itemDef 
 		{
@@ -3723,17 +3886,18 @@
 			textaligny				0
 			group				class_count
 			type 				ITEM_TYPE_TEXT
-			rect				301 54 78 14
-			text				"Officer"
+			rect				301 84 78 14
+			text				"@OBP_UI_DEMOLITION_1457DC554F"
 			textalign				ITEM_ALIGN_CENTER
 			textalignx				39
-			font				3
-			textscale				0.38
-			forecolor				0.82 0.84 0.88 1
+			font				4
+			textscale				1.0
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
 
+		// The actual button
 		itemDef 
 		{
 			name				class3_button
@@ -3743,54 +3907,62 @@
 			group				class_button
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_SHADER
-			background			"gfx/mp/c_icon_officer"
-			rect				319 74 42 42
-			forecolor				0.82 0.84 0.88 1
+			background			"gfx/mp/c_icon_demolitionist"
+			rect				319 104 42 42
+			forecolor				1 1 1 1
 			visible				1 
 			descText			@MENUS_CLASS_CHOICE_DESC
-			cvartest			"ui_siege_classslot2_cnt"
+			cvartest			"ui_demo_cnt"
 			disablecvar			{ "0" }
 			
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		class3_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class3_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class3_desc	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		class3_button	forecolor 1 1 1 1 ;
+				setitemcolor		class3_count	forecolor 1 1 1 1 ;
+				setitemcolor		class3_desc	forecolor 1 1 1 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
-				setitemcolor		class3_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class3_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class3_desc	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		class3_button	forecolor 1 1 1 1 ;
+				setitemcolor		class3_count	forecolor 1 1 1 1 ;
+				setitemcolor		class3_desc	forecolor 1 1 1 1 ;
+				hide obp_word_hover ;
 			}
 			
 			action 
-			{ 
-				play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				
-				setcvar			ui_siege_classslot 2
-				uiscript		updatesiegeclassslotcvars
+				
+				setcvar			ui_siege_class 4
+				uiscript		updatesiegecvars
 				
 				// Turn other buttons on
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		class_button	forecolor 1 1 1 1 ;
 				disable			class_button	0
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		class_count	forecolor 1 1 1 1 ;
 				
-				// Highlight this button and disable it
-				setitemcolor		class3_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class3_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class3_desc	forecolor 0.82 0.84 0.88 1 ;
+				// High light this button and disable it
+				setitemcolor		class3_button	forecolor 1 1 1 1 ;
+				setitemcolor		class3_count	forecolor 1 1 1 1 ;
+				setitemcolor		class3_desc	forecolor 1 1 1 1 ;
 				disable			class3_button	1			
 				
+//		setitemtext		description 	"*ui_classdesc"
 				show			class_portrait
 				setitembackground	class_portrait	"*ui_classportrait"
-				setitemrect		class_portrait	319 74 42 42
+				setitemrect		class_portrait	317 104 42 42
 
 				uiscript			resetsiegelistboxes
 				uiscript			resetitemdescription
+				
 				show			description
 				hide			itemdescription
-				setitemcolor		stats	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		stats	forecolor 1 1 1 1 ;
 				show			feeders
 				show			stats
 				show			forcepowerlevel
@@ -3802,12 +3974,12 @@
 			name				class3_count
 			group				class_count
 			type 				ITEM_TYPE_TEXT
-			rect				301 119 78 14
+			rect				301 149 78 14
 			textalign				ITEM_ALIGN_CENTER
 			textalignx				39
-			font				3
-			textscale				0.50
-			forecolor				0.82 0.84 0.88 1
+			font				4
+			textscale				1.0
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
@@ -3819,18 +3991,17 @@
 			border				1
 			group				grey_button
 			style				WINDOW_STYLE_SHADER
-			rect				319 74 42 42
-			forecolor				0.82 0.84 0.88 1
+			rect				317 104 42 42
+			forecolor				1 1 1 1
 			backcolor				0.1 0.1 0.1 0.45
 			visible				1 
-			cvartest			"ui_siege_classslot2_cnt"
+			cvartest			"ui_demo_cnt"
 			showcvar			{ "0" }
 			decoration
 		}
-
-
+		
 //----------------------------------------------------------------------------------------------
-// CLASS 4 - SPECIALIST
+// CLASS 4
 //----------------------------------------------------------------------------------------------
 		itemDef 
 		{
@@ -3838,17 +4009,18 @@
 			textaligny				0
 			group				class_count
 			type 				ITEM_TYPE_TEXT
-			rect				382 54 78 14
-			text				"Specialist"
+			rect				382 84 78 14
+			text				"@OBP_UI_SCOUT_8A1DB462BE"
 			textalign				ITEM_ALIGN_CENTER
 			textalignx				39
-			font				3
-			textscale				0.38
-			forecolor				0.82 0.84 0.88 1
+			font				4
+			textscale				1.0
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
 
+		// The actual button
 		itemDef 
 		{
 			name				class4_button
@@ -3858,54 +4030,61 @@
 			group				class_button
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_SHADER
-			background			"gfx/mp/c_icon_specialist"
-			rect				400 74 42 42
-			forecolor				0.82 0.84 0.88 1
+			background			"gfx/mp/c_icon_vanguard"
+			rect				400 104 42 42
+			forecolor				1 1 1 1
 			visible				1 
 			descText			@MENUS_CLASS_CHOICE_DESC
-			cvartest			"ui_siege_classslot3_cnt"
+			cvartest			"ui_vanguard_cnt"
 			disablecvar			{ "0" }
 			
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		class4_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class4_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class4_desc	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		class4_button	forecolor 1 1 1 1 ;
+				setitemcolor		class4_count	forecolor 1 1 1 1 ;
+				setitemcolor		class4_desc	forecolor 1 1 1 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
-				setitemcolor		class4_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class4_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class4_desc	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		class4_button	forecolor 1 1 1 1 ;
+				setitemcolor		class4_count	forecolor 1 1 1 1 ;
+				setitemcolor		class4_desc	forecolor 1 1 1 1 ;
+				hide obp_word_hover ;
 			}
-			
 			action 
-			{ 
-				play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				
-				setcvar			ui_siege_classslot 3
-				uiscript		updatesiegeclassslotcvars
+				
+				setcvar			ui_siege_class 1
+				uiscript		updatesiegecvars
 				
 				// Turn other buttons on
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		class_button	forecolor 1 1 1 1 ;
 				disable			class_button	0
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		class_count	forecolor 1 1 1 1 ;
 				
-				// Highlight this button and disable it
-				setitemcolor		class4_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class4_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class4_desc	forecolor 0.82 0.84 0.88 1 ;
-				disable			class4_button	1			
+				// High light this button and disable it
+				setitemcolor		class4_button	forecolor 1 1 1 1 ;
+				setitemcolor		class4_count	forecolor 1 1 1 1 ;
+				setitemcolor		class4_desc	forecolor 1 1 1 1 ;
+				disable			class4_button	1				
 				
+//		setitemtext		description 	"*ui_classdesc"
 				show			class_portrait
 				setitembackground	class_portrait	"*ui_classportrait"
-				setitemrect		class_portrait	400 74 42 42
+				setitemrect		class_portrait	397 104 42 42
 
 				uiscript			resetsiegelistboxes
 				uiscript			resetitemdescription
+
 				show			description
 				hide			itemdescription
-				setitemcolor		stats	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		stats	forecolor 1 1 1 1 ;
 				show			feeders
 				show			stats
 				show			forcepowerlevel
@@ -3917,16 +4096,16 @@
 			name				class4_count
 			group				class_count
 			type 				ITEM_TYPE_TEXT
-			rect				382 119 78 14
+			rect				382 149 78 14
 			textalign				ITEM_ALIGN_CENTER
 			textalignx				39
-			font				3
-			textscale				0.50
-			forecolor				0.82 0.84 0.88 1
+			font				4
+			textscale				1.0
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
-		
+
 		itemDef 
 		{
 			name				class4_greybutton
@@ -3934,18 +4113,17 @@
 			border				1
 			group				grey_button
 			style				WINDOW_STYLE_SHADER
-			rect				400 74 42 42
-			forecolor				0.82 0.84 0.88 1
+			rect				397 104 42 42
+			forecolor				1 1 1 1
 			backcolor				0.1 0.1 0.1 0.45
 			visible				1 
-			cvartest			"ui_siege_classslot3_cnt"
+			cvartest			"ui_vanguard_cnt"
 			showcvar			{ "0" }
 			decoration
 		}
-
-
+		
 //----------------------------------------------------------------------------------------------
-// CLASS 5 - AERIAL
+// CLASS 5
 //----------------------------------------------------------------------------------------------
 		itemDef 
 		{
@@ -3953,17 +4131,18 @@
 			textaligny				0
 			group				class_count
 			type 				ITEM_TYPE_TEXT
-			rect				463 54 78 14
-			text				"Aerial"
+			rect				463 84 78 14
+			text				"@OBP_UI_TECH_D0DA7AB8BC"
 			textalign				ITEM_ALIGN_CENTER
 			textalignx				39
-			font				3
-			textscale				0.38
-			forecolor				0.82 0.84 0.88 1
+			font				4
+			textscale				1.0
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
-
+		
+		// The actual button
 		itemDef 
 		{
 			name				class5_button
@@ -3973,54 +4152,61 @@
 			group				class_button
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_SHADER
-			background			"gfx/mp/c_icon_aerial"
-			rect				481 74 42 42
-			forecolor				0.82 0.84 0.88 1
+			background			"gfx/mp/c_icon_support"
+			rect				481 104 42 42
+			forecolor				1 1 1 1
 			visible				1 
 			descText			@MENUS_CLASS_CHOICE_DESC
-			cvartest			"ui_siege_classslot4_cnt"
+			cvartest			"ui_support_cnt"
 			disablecvar			{ "0" }
 			
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		class5_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class5_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class5_desc	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		class5_button	forecolor 1 1 1 1 ;
+				setitemcolor		class5_count	forecolor 1 1 1 1 ;
+				setitemcolor		class5_desc	forecolor 1 1 1 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
-				setitemcolor		class5_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class5_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class5_desc	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		class5_button	forecolor 1 1 1 1 ;
+				setitemcolor		class5_count	forecolor 1 1 1 1 ;
+				setitemcolor		class5_desc	forecolor 1 1 1 1 ;
+				hide obp_word_hover ;
 			}
-			
 			action 
-			{ 
-				play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				
-				setcvar			ui_siege_classslot 4
-				uiscript		updatesiegeclassslotcvars
+				
+				setcvar			ui_siege_class 2
+				uiscript		updatesiegecvars
 				
 				// Turn other buttons on
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		class_button	forecolor 1 1 1 1 ;
 				disable			class_button	0
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		class_count	forecolor 1 1 1 1 ;
 				
-				// Highlight this button and disable it
-				setitemcolor		class5_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class5_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class5_desc	forecolor 0.82 0.84 0.88 1 ;
-				disable			class5_button	1			
+				// High light this button and disable it
+				setitemcolor		class5_button	forecolor 1 1 1 1 ;
+				setitemcolor		class5_count	forecolor 1 1 1 1 ;
+				setitemcolor		class5_desc	forecolor 1 1 1 1 ;
+				disable			class5_button	1				
 				
+//		setitemtext		description 	"*ui_classdesc"
 				show			class_portrait
 				setitembackground	class_portrait	"*ui_classportrait"
-				setitemrect		class_portrait	481 74 42 42
+				setitemrect		class_portrait	477 104 42 42
 
 				uiscript			resetsiegelistboxes
 				uiscript			resetitemdescription
+				
 				show			description
 				hide			itemdescription
-				setitemcolor		stats	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		stats	forecolor 1 1 1 1 ;
 				show			feeders
 				show			stats
 				show			forcepowerlevel
@@ -4032,12 +4218,12 @@
 			name				class5_count
 			group				class_count
 			type 				ITEM_TYPE_TEXT
-			rect				463 119 78 14
+			rect				463 149 78 14
 			textalign				ITEM_ALIGN_CENTER
 			textalignx				39
-			font				3
-			textscale				0.50
-			forecolor				0.82 0.84 0.88 1
+			font				4
+			textscale				1.0
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
@@ -4049,36 +4235,36 @@
 			border				1
 			group				grey_button
 			style				WINDOW_STYLE_SHADER
-			rect				481 74 42 42
-			forecolor				0.82 0.84 0.88 1
+			rect				477 104 42 42
+			forecolor				1 1 1 1
 			backcolor				0.1 0.1 0.1 0.45
 			visible				1 
-			cvartest			"ui_siege_classslot4_cnt"
+			cvartest			"ui_support_cnt"
 			showcvar			{ "0" }
 			decoration
 		}
-
-
-//----------------------------------------------------------------------------------------------
-// CLASS 6 - GUNNER
-//----------------------------------------------------------------------------------------------
+		
+//--------------------------------------------------
+// CLASS 6
+//--------------------------------------------------
 		itemDef 
 		{
 			name				class6_desc
 			textaligny				0
 			group				class_count
 			type 				ITEM_TYPE_TEXT
-			rect				544 54 78 14
-			text				"Gunner"
+			rect				544 84 78 14
+			text				"@OBP_UI_JEDI_0B0E487470"
 			textalign				ITEM_ALIGN_CENTER
 			textalignx				39
-			font				3
-			textscale				0.38
-			forecolor				0.82 0.84 0.88 1
+			font				4
+			textscale				1.0
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
 
+		// The actual button
 		itemDef 
 		{
 			name				class6_button
@@ -4088,54 +4274,61 @@
 			group				class_button
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_SHADER
-			background			"gfx/mp/c_icon_gunner"
-			rect				562 74 42 42
-			forecolor				0.82 0.84 0.88 1
+			background			"gfx/mp/c_icon_jedi_general"
+			rect				562 104 42 42
+			forecolor				1 1 1 1
 			visible				1 
 			descText			@MENUS_CLASS_CHOICE_DESC
-			cvartest			"ui_siege_classslot5_cnt"
+			cvartest			"ui_jedi_cnt"
 			disablecvar			{ "0" }
-			
 			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		class6_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class6_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class6_desc	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		class6_button	forecolor 1 1 1 1 ;
+				setitemcolor		class6_count	forecolor 1 1 1 1 ;
+				setitemcolor		class6_desc	forecolor 1 1 1 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
-				setitemcolor		class6_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class6_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class6_desc	forecolor 0.82 0.84 0.88 1 ;
+			{
+				setitemcolor		class6_button	forecolor 1 1 1 1 ;
+				setitemcolor		class6_count	forecolor 1 1 1 1 ;
+				setitemcolor		class6_desc	forecolor 1 1 1 1 ;
+				hide obp_word_hover ;
 			}
 			
 			action 
-			{ 
-				play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
 				
-				setcvar			ui_siege_classslot 5
-				uiscript		updatesiegeclassslotcvars
+				
+				setcvar			ui_siege_class 3
+				uiscript		updatesiegecvars
 				
 				// Turn other buttons on
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		class_button	forecolor 1 1 1 1 ;
 				disable			class_button	0
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		class_count	forecolor 1 1 1 1 ;
 				
-				// Highlight this button and disable it
-				setitemcolor		class6_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class6_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class6_desc	forecolor 0.82 0.84 0.88 1 ;
-				disable			class6_button	1			
+				// High light this button and disable it
+				setitemcolor		class6_button	forecolor 1 1 1 1 ;
+				setitemcolor		class6_count	forecolor 1 1 1 1 ;
+				setitemcolor		class6_desc	forecolor 1 1 1 1 ;
+				disable			class6_button	1				
 				
+//		setitemtext		description 	"*ui_classdesc"
 				show			class_portrait
 				setitembackground	class_portrait	"*ui_classportrait"
-				setitemrect		class_portrait	562 74 42 42
+				setitemrect		class_portrait	557 104 42 42
 
 				uiscript			resetsiegelistboxes
 				uiscript			resetitemdescription
+				
 				show			description
 				hide			itemdescription
-				setitemcolor		stats	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		stats	forecolor 1 1 1 1 ;
 				show			feeders
 				show			stats
 				show			forcepowerlevel
@@ -4147,12 +4340,12 @@
 			name				class6_count
 			group				class_count
 			type 				ITEM_TYPE_TEXT
-			rect				544 119 78 14
+			rect				544 149 78 14
 			textalign				ITEM_ALIGN_CENTER
 			textalignx				39
-			font				3
-			textscale				0.50
-			forecolor				0.82 0.84 0.88 1
+			font				4
+			textscale				1.0
+			forecolor				1 1 1 1
 			visible				1
 			decoration
 		}
@@ -4164,1396 +4357,178 @@
 			border				1
 			group				grey_button
 			style				WINDOW_STYLE_SHADER
-			rect				562 74 42 42
-			forecolor				0.82 0.84 0.88 1
+			rect				557 104 42 42
+			forecolor				1 1 1 1
 			backcolor				0.1 0.1 0.1 0.45
 			visible				1 
-			cvartest			"ui_siege_classslot5_cnt"
+			cvartest			"ui_jedi_cnt"
 			showcvar			{ "0" }
-			decoration
-		}
-
-
-//----------------------------------------------------------------------------------------------
-// CLASS 7 - INFILTRATOR
-//----------------------------------------------------------------------------------------------
-		itemDef 
-		{
-			name				class7_desc
-			textaligny				0
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				139 144 78 14
-			text				"Infiltrator"
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.38
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				class7_button
-			bordercolor				.33 .33 .33 1
-			border				1
-			backcolor				0.1 0.1 0.1 0.45
-			group				class_button
-			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/mp/c_icon_infiltrator"
-			rect				157 164 42 42
-			forecolor				0.82 0.84 0.88 1
-			visible				1 
-			descText			@MENUS_CLASS_CHOICE_DESC
-			cvartest			"ui_siege_classslot6_cnt"
-			disablecvar			{ "0" }
-			
-			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		class7_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class7_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class7_desc	forecolor 0.82 0.84 0.88 1 ;
-			}
-			mouseExit 
-			{ 
-				setitemcolor		class7_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class7_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class7_desc	forecolor 0.82 0.84 0.88 1 ;
-			}
-			
-			action 
-			{ 
-				play "sound/interface/button1.wav" ;
-				
-				setcvar			ui_siege_classslot 6
-				uiscript		updatesiegeclassslotcvars
-				
-				// Turn other buttons on
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
-				disable			class_button	0
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
-				
-				// Highlight this button and disable it
-				setitemcolor		class7_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class7_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class7_desc	forecolor 0.82 0.84 0.88 1 ;
-				disable			class7_button	1			
-				
-				show			class_portrait
-				setitembackground	class_portrait	"*ui_classportrait"
-				setitemrect		class_portrait	157 164 42 42
-
-				uiscript			resetsiegelistboxes
-				uiscript			resetitemdescription
-				show			description
-				hide			itemdescription
-				setitemcolor		stats	forecolor 0.82 0.84 0.88 1 ;
-				show			feeders
-				show			stats
-				show			forcepowerlevel
-			}
-		}
-
-		itemDef 
-		{
-			name				class7_count
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				139 209 78 14
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.50
-			forecolor				0.82 0.84 0.88 1
-			visible				1
 			decoration
 		}
 		
+//--------------------------------------------------
+// CLASS PORTRAIT - this gets its background value from ui_classportrait
+//--------------------------------------------------
 		itemDef 
 		{
-			name				class7_greybutton
-			bordercolor				.33 .33 .33 1
+			name				class_portrait
+			style				WINDOW_STYLE_FILLED
+			rect				157 104 42 42
+			backcolor				0.33 0.33 0.33 1
+			visible				0
+			decoration
+		}
+
+//-----------------------------------------------
+//
+// DISPLAY HEALTH, SHIELD, SPEED
+//
+//-----------------------------------------------
+
+		itemDef 
+		{
+			name 				health_disp
+			group				stats
+			rect				145 176 140 16
+			type				ITEM_TYPE_EDITFIELD
+			text				"@OBP_UI_HEALTH_55898449EB"
+			cvar				"ui_class_health"
+			textalign			ITEM_ALIGN_LEFT		
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale				1.0
+			visible 			0
+			forecolor				1 1 1 1
+			decoration
+		}
+
+		itemDef 
+		{
+			name 				armor_disp
+			group				stats
+			rect				305 176 140 16
+			type				ITEM_TYPE_EDITFIELD
+			text				"@OBP_UI_SHIELDS_36786280D5"
+			cvar				"ui_class_armor"
+			textalign			ITEM_ALIGN_LEFT		
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale				1.0
+			forecolor				1 1 1 1
+			visible 			0
+			decoration
+		}
+
+		itemDef 
+		{
+			name 				speed_disp
+			group				stats
+			rect				465 176 140 16
+			type				ITEM_TYPE_EDITFIELD
+			text				"@OBP_UI_SPEED_C372FEE9B4"
+			cvar				"ui_class_speed"
+			textalign			ITEM_ALIGN_LEFT		
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale				1.0
+			visible 			0
+			forecolor				1 1 1 1
+			decoration
+		}
+
+//--------------------------------------------------
+// BASE CLASS WEAPONS FEEDER
+//--------------------------------------------------
+		itemDef 
+		{
+			name				base_class_weapons_feed
+			group				feeders
+			type 				ITEM_TYPE_LISTBOX
+			desctext			@MENUS_CLASS_WEAPONS
+			style 				WINDOW_STYLE_FILLED
+			elementwidth				32
+			elementheight				32
+			elementtype 			LISTBOX_IMAGE
+			feeder 				FEEDER_SIEGE_CLASS_WEAPONS
+			rect				145 202 230 46
+			horizontalscroll
+			backcolor				0.1 0.1 0.1 0.35
 			border				1
-			group				grey_button
-			style				WINDOW_STYLE_SHADER
-			rect				157 164 42 42
-			forecolor				0.82 0.84 0.88 1
-			backcolor				0.1 0.1 0.1 0.45
-			visible				1 
-			cvartest			"ui_siege_classslot6_cnt"
-			showcvar			{ "0" }
-			decoration
-		}
-
-
-//----------------------------------------------------------------------------------------------
-// CLASS 8 - HUNTER
-//----------------------------------------------------------------------------------------------
-		itemDef 
-		{
-			name				class8_desc
-			textaligny				0
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				220 144 78 14
-			text				"Hunter"
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.38
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				class8_button
 			bordercolor				.33 .33 .33 1
-			border				1
-			backcolor				0.1 0.1 0.1 0.45
-			group				class_button
-			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/mp/c_icon_hunter"
-			rect				238 164 42 42
-			forecolor				0.82 0.84 0.88 1
-			visible				1 
-			descText			@MENUS_CLASS_CHOICE_DESC
-			cvartest			"ui_siege_classslot7_cnt"
-			disablecvar			{ "0" }
-			
-			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		class8_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class8_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class8_desc	forecolor 0.82 0.84 0.88 1 ;
+			forecolor				1 1 1 1
+			visible 			1
+			textscale				0.65
+			action
+			{
+				hide obp_word_hover ;
+				hide			description
+				show			itemdescription
+				uiscript		updatesiegeweapondesc
+				uiscript		resetitemdescription
 			}
-			mouseExit 
-			{ 
-				setitemcolor		class8_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class8_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class8_desc	forecolor 0.82 0.84 0.88 1 ;
-			}
-			
-			action 
-			{ 
-				play "sound/interface/button1.wav" ;
-				
-				setcvar			ui_siege_classslot 7
-				uiscript		updatesiegeclassslotcvars
-				
-				// Turn other buttons on
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
-				disable			class_button	0
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
-				
-				// Highlight this button and disable it
-				setitemcolor		class8_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class8_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class8_desc	forecolor 0.82 0.84 0.88 1 ;
-				disable			class8_button	1			
-				
-				show			class_portrait
-				setitembackground	class_portrait	"*ui_classportrait"
-				setitemrect		class_portrait	238 164 42 42
 
-				uiscript			resetsiegelistboxes
-				uiscript			resetitemdescription
-				show			description
-				hide			itemdescription
-				setitemcolor		stats	forecolor 0.82 0.84 0.88 1 ;
-				show			feeders
-				show			stats
-				show			forcepowerlevel
-			}
-		}
-
-		itemDef 
-		{
-			name				class8_count
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				220 209 78 14
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.50
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
 		
-		itemDef 
-		{
-			name				class8_greybutton
-			bordercolor				.33 .33 .33 1
-			border				1
-			group				grey_button
-			style				WINDOW_STYLE_SHADER
-			rect				238 164 42 42
-			forecolor				0.82 0.84 0.88 1
-			backcolor				0.1 0.1 0.1 0.45
-			visible				1 
-			cvartest			"ui_siege_classslot7_cnt"
-			showcvar			{ "0" }
-			decoration
-		}
-
-
-//----------------------------------------------------------------------------------------------
-// CLASS 9 - ENFORCER
-//----------------------------------------------------------------------------------------------
-		itemDef 
-		{
-			name				class9_desc
-			textaligny				0
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				301 144 78 14
-			text				"Enforcer"
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.38
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				class9_button
-			bordercolor				.33 .33 .33 1
-			border				1
-			backcolor				0.1 0.1 0.1 0.45
-			group				class_button
-			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/mp/c_icon_enforcer"
-			rect				319 164 42 42
-			forecolor				0.82 0.84 0.88 1
-			visible				1 
-			descText			@MENUS_CLASS_CHOICE_DESC
-			cvartest			"ui_siege_classslot8_cnt"
-			disablecvar			{ "0" }
-			
-			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		class9_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class9_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class9_desc	forecolor 0.82 0.84 0.88 1 ;
+			mouseenter
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
 			}
-			mouseExit 
-			{ 
-				setitemcolor		class9_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class9_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class9_desc	forecolor 0.82 0.84 0.88 1 ;
-			}
-			
-			action 
-			{ 
-				play "sound/interface/button1.wav" ;
-				
-				setcvar			ui_siege_classslot 8
-				uiscript		updatesiegeclassslotcvars
-				
-				// Turn other buttons on
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
-				disable			class_button	0
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
-				
-				// Highlight this button and disable it
-				setitemcolor		class9_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class9_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class9_desc	forecolor 0.82 0.84 0.88 1 ;
-				disable			class9_button	1			
-				
-				show			class_portrait
-				setitembackground	class_portrait	"*ui_classportrait"
-				setitemrect		class_portrait	319 164 42 42
-
-				uiscript			resetsiegelistboxes
-				uiscript			resetitemdescription
-				show			description
-				hide			itemdescription
-				setitemcolor		stats	forecolor 0.82 0.84 0.88 1 ;
-				show			feeders
-				show			stats
-				show			forcepowerlevel
-			}
-		}
-
-		itemDef 
-		{
-			name				class9_count
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				301 209 78 14
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.50
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
 		
-		itemDef 
-		{
-			name				class9_greybutton
-			bordercolor				.33 .33 .33 1
-			border				1
-			group				grey_button
-			style				WINDOW_STYLE_SHADER
-			rect				319 164 42 42
-			forecolor				0.82 0.84 0.88 1
-			backcolor				0.1 0.1 0.1 0.45
-			visible				1 
-			cvartest			"ui_siege_classslot8_cnt"
-			showcvar			{ "0" }
-			decoration
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
-
-
-//----------------------------------------------------------------------------------------------
-// CLASS 10 - DEMOLITION
-//----------------------------------------------------------------------------------------------
-		itemDef 
-		{
-			name				class10_desc
-			textaligny				0
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				382 144 78 14
-			text				"Demolition"
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.38
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				class10_button
-			bordercolor				.33 .33 .33 1
-			border				1
-			backcolor				0.1 0.1 0.1 0.45
-			group				class_button
-			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/mp/c_icon_demolition"
-			rect				400 164 42 42
-			forecolor				0.82 0.84 0.88 1
-			visible				1 
-			descText			@MENUS_CLASS_CHOICE_DESC
-			cvartest			"ui_siege_classslot9_cnt"
-			disablecvar			{ "0" }
 			
-			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		class10_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class10_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class10_desc	forecolor 0.82 0.84 0.88 1 ;
-			}
-			mouseExit 
-			{ 
-				setitemcolor		class10_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class10_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class10_desc	forecolor 0.82 0.84 0.88 1 ;
-			}
-			
-			action 
-			{ 
-				play "sound/interface/button1.wav" ;
-				
-				setcvar			ui_siege_classslot 9
-				uiscript		updatesiegeclassslotcvars
-				
-				// Turn other buttons on
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
-				disable			class_button	0
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
-				
-				// Highlight this button and disable it
-				setitemcolor		class10_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class10_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class10_desc	forecolor 0.82 0.84 0.88 1 ;
-				disable			class10_button	1			
-				
-				show			class_portrait
-				setitembackground	class_portrait	"*ui_classportrait"
-				setitemrect		class_portrait	400 164 42 42
 
-				uiscript			resetsiegelistboxes
-				uiscript			resetitemdescription
-				show			description
-				hide			itemdescription
-				setitemcolor		stats	forecolor 0.82 0.84 0.88 1 ;
-				show			feeders
-				show			stats
-				show			forcepowerlevel
-			}
-		}
-
+//--------------------------------------------------
+// BASE CLASS INVENTORY FEEDER
+//--------------------------------------------------
 		itemDef 
 		{
-			name				class10_count
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				382 209 78 14
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.50
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
+			name				base_class_inventory_feed
+			group				feeders
+			desctext			@MENUS_CLASS_INVENTORY
+			type 				ITEM_TYPE_LISTBOX
+			style 				WINDOW_STYLE_FILLED
+			elementwidth				32
+			elementheight				32
+			elementtype 			LISTBOX_IMAGE
+			feeder 				FEEDER_SIEGE_CLASS_INVENTORY
+			rect				385 202 230 46
+			horizontalscroll
+			backcolor				0.1 0.1 0.1 0.35
+			border				1
+			bordercolor				.33 .33 .33 1
+			forecolor				1 1 1 1
+			visible 			1
+			textscale				0.65
+			action
+			{
+				hide obp_word_hover ;
+				hide			description
+				show			itemdescription
+				uiscript		updatesiegeinventorydesc
+				uiscript		resetitemdescription
+			}
+
 		
-		itemDef 
-		{
-			name				class10_greybutton
-			bordercolor				.33 .33 .33 1
-			border				1
-			group				grey_button
-			style				WINDOW_STYLE_SHADER
-			rect				400 164 42 42
-			forecolor				0.82 0.84 0.88 1
-			backcolor				0.1 0.1 0.1 0.45
-			visible				1 
-			cvartest			"ui_siege_classslot9_cnt"
-			showcvar			{ "0" }
-			decoration
-		}
-
-
-//----------------------------------------------------------------------------------------------
-// CLASS 11 - GRENADIER
-//----------------------------------------------------------------------------------------------
-		itemDef 
-		{
-			name				class11_desc
-			textaligny				0
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				463 144 78 14
-			text				"Grenadier"
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.38
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				class11_button
-			bordercolor				.33 .33 .33 1
-			border				1
-			backcolor				0.1 0.1 0.1 0.45
-			group				class_button
-			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/mp/c_icon_grenadier"
-			rect				481 164 42 42
-			forecolor				0.82 0.84 0.88 1
-			visible				1 
-			descText			@MENUS_CLASS_CHOICE_DESC
-			cvartest			"ui_siege_classslot10_cnt"
-			disablecvar			{ "0" }
-			
-			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		class11_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class11_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class11_desc	forecolor 0.82 0.84 0.88 1 ;
+			mouseenter
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
 			}
-			mouseExit 
-			{ 
-				setitemcolor		class11_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class11_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class11_desc	forecolor 0.82 0.84 0.88 1 ;
-			}
-			
-			action 
-			{ 
-				play "sound/interface/button1.wav" ;
-				
-				setcvar			ui_siege_classslot 10
-				uiscript		updatesiegeclassslotcvars
-				
-				// Turn other buttons on
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
-				disable			class_button	0
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
-				
-				// Highlight this button and disable it
-				setitemcolor		class11_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class11_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class11_desc	forecolor 0.82 0.84 0.88 1 ;
-				disable			class11_button	1			
-				
-				show			class_portrait
-				setitembackground	class_portrait	"*ui_classportrait"
-				setitemrect		class_portrait	481 164 42 42
-
-				uiscript			resetsiegelistboxes
-				uiscript			resetitemdescription
-				show			description
-				hide			itemdescription
-				setitemcolor		stats	forecolor 0.82 0.84 0.88 1 ;
-				show			feeders
-				show			stats
-				show			forcepowerlevel
-			}
-		}
-
-		itemDef 
-		{
-			name				class11_count
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				463 209 78 14
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.50
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
 		
-		itemDef 
-		{
-			name				class11_greybutton
-			bordercolor				.33 .33 .33 1
-			border				1
-			group				grey_button
-			style				WINDOW_STYLE_SHADER
-			rect				481 164 42 42
-			forecolor				0.82 0.84 0.88 1
-			backcolor				0.1 0.1 0.1 0.45
-			visible				1 
-			cvartest			"ui_siege_classslot10_cnt"
-			showcvar			{ "0" }
-			decoration
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
-
-
-//----------------------------------------------------------------------------------------------
-// CLASS 12 - INCINERATOR
-//----------------------------------------------------------------------------------------------
-		itemDef 
-		{
-			name				class12_desc
-			textaligny				0
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				544 144 78 14
-			text				"Incinerator"
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.38
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				class12_button
-			bordercolor				.33 .33 .33 1
-			border				1
-			backcolor				0.1 0.1 0.1 0.45
-			group				class_button
-			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/mp/c_icon_incinerator"
-			rect				562 164 42 42
-			forecolor				0.82 0.84 0.88 1
-			visible				1 
-			descText			@MENUS_CLASS_CHOICE_DESC
-			cvartest			"ui_siege_classslot11_cnt"
-			disablecvar			{ "0" }
 			
-			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		class12_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class12_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class12_desc	forecolor 0.82 0.84 0.88 1 ;
-			}
-			mouseExit 
-			{ 
-				setitemcolor		class12_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class12_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class12_desc	forecolor 0.82 0.84 0.88 1 ;
-			}
-			
-			action 
-			{ 
-				play "sound/interface/button1.wav" ;
-				
-				setcvar			ui_siege_classslot 11
-				uiscript		updatesiegeclassslotcvars
-				
-				// Turn other buttons on
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
-				disable			class_button	0
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
-				
-				// Highlight this button and disable it
-				setitemcolor		class12_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class12_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class12_desc	forecolor 0.82 0.84 0.88 1 ;
-				disable			class12_button	1			
-				
-				show			class_portrait
-				setitembackground	class_portrait	"*ui_classportrait"
-				setitemrect		class_portrait	562 164 42 42
-
-				uiscript			resetsiegelistboxes
-				uiscript			resetitemdescription
-				show			description
-				hide			itemdescription
-				setitemcolor		stats	forecolor 0.82 0.84 0.88 1 ;
-				show			feeders
-				show			stats
-				show			forcepowerlevel
-			}
-		}
-
-		itemDef 
-		{
-			name				class12_count
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				544 209 78 14
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.50
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
-		
-		itemDef 
-		{
-			name				class12_greybutton
-			bordercolor				.33 .33 .33 1
-			border				1
-			group				grey_button
-			style				WINDOW_STYLE_SHADER
-			rect				562 164 42 42
-			forecolor				0.82 0.84 0.88 1
-			backcolor				0.1 0.1 0.1 0.45
-			visible				1 
-			cvartest			"ui_siege_classslot11_cnt"
-			showcvar			{ "0" }
-			decoration
-		}
-
-
-//----------------------------------------------------------------------------------------------
-// CLASS 13 - PESTIFIER
-//----------------------------------------------------------------------------------------------
-		itemDef 
-		{
-			name				class13_desc
-			textaligny				0
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				139 234 78 14
-			text				"Pestifier"
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.38
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				class13_button
-			bordercolor				.33 .33 .33 1
-			border				1
-			backcolor				0.1 0.1 0.1 0.45
-			group				class_button
-			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/mp/c_icon_pestifier"
-			rect				157 254 42 42
-			forecolor				0.82 0.84 0.88 1
-			visible				1 
-			descText			@MENUS_CLASS_CHOICE_DESC
-			cvartest			"ui_siege_classslot12_cnt"
-			disablecvar			{ "0" }
-			
-			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		class13_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class13_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class13_desc	forecolor 0.82 0.84 0.88 1 ;
-			}
-			mouseExit 
-			{ 
-				setitemcolor		class13_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class13_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class13_desc	forecolor 0.82 0.84 0.88 1 ;
-			}
-			
-			action 
-			{ 
-				play "sound/interface/button1.wav" ;
-				
-				setcvar			ui_siege_classslot 12
-				uiscript		updatesiegeclassslotcvars
-				
-				// Turn other buttons on
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
-				disable			class_button	0
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
-				
-				// Highlight this button and disable it
-				setitemcolor		class13_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class13_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class13_desc	forecolor 0.82 0.84 0.88 1 ;
-				disable			class13_button	1			
-				
-				show			class_portrait
-				setitembackground	class_portrait	"*ui_classportrait"
-				setitemrect		class_portrait	157 254 42 42
-
-				uiscript			resetsiegelistboxes
-				uiscript			resetitemdescription
-				show			description
-				hide			itemdescription
-				setitemcolor		stats	forecolor 0.82 0.84 0.88 1 ;
-				show			feeders
-				show			stats
-				show			forcepowerlevel
-			}
-		}
-
-		itemDef 
-		{
-			name				class13_count
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				139 299 78 14
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.50
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
-		
-		itemDef 
-		{
-			name				class13_greybutton
-			bordercolor				.33 .33 .33 1
-			border				1
-			group				grey_button
-			style				WINDOW_STYLE_SHADER
-			rect				157 254 42 42
-			forecolor				0.82 0.84 0.88 1
-			backcolor				0.1 0.1 0.1 0.45
-			visible				1 
-			cvartest			"ui_siege_classslot12_cnt"
-			showcvar			{ "0" }
-			decoration
-		}
-
-
-//----------------------------------------------------------------------------------------------
-// CLASS 14 - FREEZER
-//----------------------------------------------------------------------------------------------
-		itemDef 
-		{
-			name				class14_desc
-			textaligny				0
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				220 234 78 14
-			text				"Freezer"
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.38
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				class14_button
-			bordercolor				.33 .33 .33 1
-			border				1
-			backcolor				0.1 0.1 0.1 0.45
-			group				class_button
-			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/mp/c_icon_freezer"
-			rect				238 254 42 42
-			forecolor				0.82 0.84 0.88 1
-			visible				1 
-			descText			@MENUS_CLASS_CHOICE_DESC
-			cvartest			"ui_siege_classslot13_cnt"
-			disablecvar			{ "0" }
-			
-			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		class14_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class14_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class14_desc	forecolor 0.82 0.84 0.88 1 ;
-			}
-			mouseExit 
-			{ 
-				setitemcolor		class14_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class14_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class14_desc	forecolor 0.82 0.84 0.88 1 ;
-			}
-			
-			action 
-			{ 
-				play "sound/interface/button1.wav" ;
-				
-				setcvar			ui_siege_classslot 13
-				uiscript		updatesiegeclassslotcvars
-				
-				// Turn other buttons on
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
-				disable			class_button	0
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
-				
-				// Highlight this button and disable it
-				setitemcolor		class14_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class14_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class14_desc	forecolor 0.82 0.84 0.88 1 ;
-				disable			class14_button	1			
-				
-				show			class_portrait
-				setitembackground	class_portrait	"*ui_classportrait"
-				setitemrect		class_portrait	238 254 42 42
-
-				uiscript			resetsiegelistboxes
-				uiscript			resetitemdescription
-				show			description
-				hide			itemdescription
-				setitemcolor		stats	forecolor 0.82 0.84 0.88 1 ;
-				show			feeders
-				show			stats
-				show			forcepowerlevel
-			}
-		}
-
-		itemDef 
-		{
-			name				class14_count
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				220 299 78 14
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.50
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
-		
-		itemDef 
-		{
-			name				class14_greybutton
-			bordercolor				.33 .33 .33 1
-			border				1
-			group				grey_button
-			style				WINDOW_STYLE_SHADER
-			rect				238 254 42 42
-			forecolor				0.82 0.84 0.88 1
-			backcolor				0.1 0.1 0.1 0.45
-			visible				1 
-			cvartest			"ui_siege_classslot13_cnt"
-			showcvar			{ "0" }
-			decoration
-		}
-
-
-//----------------------------------------------------------------------------------------------
-// CLASS 15 - PILOT
-//----------------------------------------------------------------------------------------------
-		itemDef 
-		{
-			name				class15_desc
-			textaligny				0
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				301 234 78 14
-			text				"Pilot"
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.38
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				class15_button
-			bordercolor				.33 .33 .33 1
-			border				1
-			backcolor				0.1 0.1 0.1 0.45
-			group				class_button
-			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/mp/c_icon_pilot"
-			rect				319 254 42 42
-			forecolor				0.82 0.84 0.88 1
-			visible				1 
-			descText			@MENUS_CLASS_CHOICE_DESC
-			cvartest			"ui_siege_classslot14_cnt"
-			disablecvar			{ "0" }
-			
-			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		class15_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class15_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class15_desc	forecolor 0.82 0.84 0.88 1 ;
-			}
-			mouseExit 
-			{ 
-				setitemcolor		class15_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class15_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class15_desc	forecolor 0.82 0.84 0.88 1 ;
-			}
-			
-			action 
-			{ 
-				play "sound/interface/button1.wav" ;
-				
-				setcvar			ui_siege_classslot 14
-				uiscript		updatesiegeclassslotcvars
-				
-				// Turn other buttons on
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
-				disable			class_button	0
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
-				
-				// Highlight this button and disable it
-				setitemcolor		class15_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class15_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class15_desc	forecolor 0.82 0.84 0.88 1 ;
-				disable			class15_button	1			
-				
-				show			class_portrait
-				setitembackground	class_portrait	"*ui_classportrait"
-				setitemrect		class_portrait	319 254 42 42
-
-				uiscript			resetsiegelistboxes
-				uiscript			resetitemdescription
-				show			description
-				hide			itemdescription
-				setitemcolor		stats	forecolor 0.82 0.84 0.88 1 ;
-				show			feeders
-				show			stats
-				show			forcepowerlevel
-			}
-		}
-
-		itemDef 
-		{
-			name				class15_count
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				301 299 78 14
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.50
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
-		
-		itemDef 
-		{
-			name				class15_greybutton
-			bordercolor				.33 .33 .33 1
-			border				1
-			group				grey_button
-			style				WINDOW_STYLE_SHADER
-			rect				319 254 42 42
-			forecolor				0.82 0.84 0.88 1
-			backcolor				0.1 0.1 0.1 0.45
-			visible				1 
-			cvartest			"ui_siege_classslot14_cnt"
-			showcvar			{ "0" }
-			decoration
-		}
-
-
-//----------------------------------------------------------------------------------------------
-// CLASS 16 - WARRIOR
-//----------------------------------------------------------------------------------------------
-		itemDef 
-		{
-			name				class16_desc
-			textaligny				0
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				382 234 78 14
-			text				"Warrior"
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.38
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				class16_button
-			bordercolor				.33 .33 .33 1
-			border				1
-			backcolor				0.1 0.1 0.1 0.45
-			group				class_button
-			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/mp/c_icon_warrior"
-			rect				400 254 42 42
-			forecolor				0.82 0.84 0.88 1
-			visible				1 
-			descText			@MENUS_CLASS_CHOICE_DESC
-			cvartest			"ui_siege_classslot15_cnt"
-			disablecvar			{ "0" }
-			
-			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		class16_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class16_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class16_desc	forecolor 0.82 0.84 0.88 1 ;
-			}
-			mouseExit 
-			{ 
-				setitemcolor		class16_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class16_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class16_desc	forecolor 0.82 0.84 0.88 1 ;
-			}
-			
-			action 
-			{ 
-				play "sound/interface/button1.wav" ;
-				
-				setcvar			ui_siege_classslot 15
-				uiscript		updatesiegeclassslotcvars
-				
-				// Turn other buttons on
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
-				disable			class_button	0
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
-				
-				// Highlight this button and disable it
-				setitemcolor		class16_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class16_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class16_desc	forecolor 0.82 0.84 0.88 1 ;
-				disable			class16_button	1			
-				
-				show			class_portrait
-				setitembackground	class_portrait	"*ui_classportrait"
-				setitemrect		class_portrait	400 254 42 42
-
-				uiscript			resetsiegelistboxes
-				uiscript			resetitemdescription
-				show			description
-				hide			itemdescription
-				setitemcolor		stats	forecolor 0.82 0.84 0.88 1 ;
-				show			feeders
-				show			stats
-				show			forcepowerlevel
-			}
-		}
-
-		itemDef 
-		{
-			name				class16_count
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				382 299 78 14
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.50
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
-		
-		itemDef 
-		{
-			name				class16_greybutton
-			bordercolor				.33 .33 .33 1
-			border				1
-			group				grey_button
-			style				WINDOW_STYLE_SHADER
-			rect				400 254 42 42
-			forecolor				0.82 0.84 0.88 1
-			backcolor				0.1 0.1 0.1 0.45
-			visible				1 
-			cvartest			"ui_siege_classslot15_cnt"
-			showcvar			{ "0" }
-			decoration
-		}
-
-
-//----------------------------------------------------------------------------------------------
-// CLASS 17 - JEDI I
-//----------------------------------------------------------------------------------------------
-		itemDef 
-		{
-			name				class17_desc
-			textaligny				0
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				463 234 78 14
-			text				"Jedi I"
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.38
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				class17_button
-			bordercolor				.33 .33 .33 1
-			border				1
-			backcolor				0.1 0.1 0.1 0.45
-			group				class_button
-			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/mp/c_icon_jedi_i"
-			rect				481 254 42 42
-			forecolor				0.82 0.84 0.88 1
-			visible				1 
-			descText			@MENUS_CLASS_CHOICE_DESC
-			cvartest			"ui_siege_classslot16_cnt"
-			disablecvar			{ "0" }
-			
-			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		class17_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class17_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class17_desc	forecolor 0.82 0.84 0.88 1 ;
-			}
-			mouseExit 
-			{ 
-				setitemcolor		class17_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class17_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class17_desc	forecolor 0.82 0.84 0.88 1 ;
-			}
-			
-			action 
-			{ 
-				play "sound/interface/button1.wav" ;
-				
-				setcvar			ui_siege_classslot 16
-				uiscript		updatesiegeclassslotcvars
-				
-				// Turn other buttons on
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
-				disable			class_button	0
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
-				
-				// Highlight this button and disable it
-				setitemcolor		class17_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class17_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class17_desc	forecolor 0.82 0.84 0.88 1 ;
-				disable			class17_button	1			
-				
-				show			class_portrait
-				setitembackground	class_portrait	"*ui_classportrait"
-				setitemrect		class_portrait	481 254 42 42
-
-				uiscript			resetsiegelistboxes
-				uiscript			resetitemdescription
-				show			description
-				hide			itemdescription
-				setitemcolor		stats	forecolor 0.82 0.84 0.88 1 ;
-				show			feeders
-				show			stats
-				show			forcepowerlevel
-			}
-		}
-
-		itemDef 
-		{
-			name				class17_count
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				463 299 78 14
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.50
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
-		
-		itemDef 
-		{
-			name				class17_greybutton
-			bordercolor				.33 .33 .33 1
-			border				1
-			group				grey_button
-			style				WINDOW_STYLE_SHADER
-			rect				481 254 42 42
-			forecolor				0.82 0.84 0.88 1
-			backcolor				0.1 0.1 0.1 0.45
-			visible				1 
-			cvartest			"ui_siege_classslot16_cnt"
-			showcvar			{ "0" }
-			decoration
-		}
-
-
-//----------------------------------------------------------------------------------------------
-// CLASS 18 - JEDI II
-//----------------------------------------------------------------------------------------------
-		itemDef 
-		{
-			name				class18_desc
-			textaligny				0
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				544 234 78 14
-			text				"Jedi II"
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.38
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				class18_button
-			bordercolor				.33 .33 .33 1
-			border				1
-			backcolor				0.1 0.1 0.1 0.45
-			group				class_button
-			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/mp/c_icon_jedi_ii"
-			rect				562 254 42 42
-			forecolor				0.82 0.84 0.88 1
-			visible				1 
-			descText			@MENUS_CLASS_CHOICE_DESC
-			cvartest			"ui_siege_classslot17_cnt"
-			disablecvar			{ "0" }
-			
-			mouseEnter 
-			{ play "sound/interface/button2.wav" ; 
-				setitemcolor		class18_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class18_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class18_desc	forecolor 0.82 0.84 0.88 1 ;
-			}
-			mouseExit 
-			{ 
-				setitemcolor		class18_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class18_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class18_desc	forecolor 0.82 0.84 0.88 1 ;
-			}
-			
-			action 
-			{ 
-				play "sound/interface/button1.wav" ;
-				
-				setcvar			ui_siege_classslot 17
-				uiscript		updatesiegeclassslotcvars
-				
-				// Turn other buttons on
-				setitemcolor		class_button	forecolor 0.82 0.84 0.88 1 ;
-				disable			class_button	0
-				setitemcolor		class_count	forecolor 0.82 0.84 0.88 1 ;
-				
-				// Highlight this button and disable it
-				setitemcolor		class18_button	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class18_count	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		class18_desc	forecolor 0.82 0.84 0.88 1 ;
-				disable			class18_button	1			
-				
-				show			class_portrait
-				setitembackground	class_portrait	"*ui_classportrait"
-				setitemrect		class_portrait	562 254 42 42
-
-				uiscript			resetsiegelistboxes
-				uiscript			resetitemdescription
-				show			description
-				hide			itemdescription
-				setitemcolor		stats	forecolor 0.82 0.84 0.88 1 ;
-				show			feeders
-				show			stats
-				show			forcepowerlevel
-			}
-		}
-
-		itemDef 
-		{
-			name				class18_count
-			group				class_count
-			type 				ITEM_TYPE_TEXT
-			rect				544 299 78 14
-			textalign				ITEM_ALIGN_CENTER
-			textalignx				39
-			font				3
-			textscale				0.50
-			forecolor				0.82 0.84 0.88 1
-			visible				1
-			decoration
-		}
-		
-		itemDef 
-		{
-			name				class18_greybutton
-			bordercolor				.33 .33 .33 1
-			border				1
-			group				grey_button
-			style				WINDOW_STYLE_SHADER
-			rect				562 254 42 42
-			forecolor				0.82 0.84 0.88 1
-			backcolor				0.1 0.1 0.1 0.45
-			visible				1 
-			cvartest			"ui_siege_classslot17_cnt"
-			showcvar			{ "0" }
-			decoration
-		}
-
-
+//--------------------------------------------------
 // BASE CLASS FORCE POWER FEEDER
 //--------------------------------------------------
 		itemDef 
@@ -5572,17 +4547,29 @@
 			backcolor				0.1 0.1 0.1 0.35
 			border				1
 			bordercolor				.33 .33 .33 1
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			visible 			1
 			textscale				0.65
 			action
 			{
+				hide obp_word_hover ;
 				hide			description
 				show			itemdescription
 				uiscript		updatesiegeforcedesc
 				uiscript		resetitemdescription
 			}
 
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 			
 		itemDef 
@@ -5597,9 +4584,9 @@
 			text				"   "
 			cvar				ui_classdesc
 			font				4
-			textscale				0.52
+			textscale				0.75
 			textalign 			ITEM_ALIGN_LEFT
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			visible 			0
 			lineHeight				11
 		}
@@ -5611,9 +4598,9 @@
 			rect				158 278 30 20
 			type				ITEM_TYPE_TEXT
 			font				4
-			textscale				0.43
+			textscale				1.0
 			textalign 			ITEM_ALIGN_LEFT
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			cvar				ui_class_powerlevelslot0
 			cvartest			ui_class_powerlevelslot0
@@ -5631,9 +4618,9 @@
 			type				ITEM_TYPE_TEXT
 			cvar				ui_itemforceinvdesc
 			font				4
-			textscale				0.43
+			textscale				1.0
 			textalign 			ITEM_ALIGN_LEFT
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			cvar				ui_class_powerlevelslot1
 			cvartest			ui_class_powerlevelslot1
@@ -5651,9 +4638,9 @@
 			type				ITEM_TYPE_TEXT
 			cvar				ui_itemforceinvdesc
 			font				4
-			textscale				0.43
+			textscale				1.0
 			textalign 			ITEM_ALIGN_LEFT
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			cvar				ui_class_powerlevelslot2
 			cvartest			ui_class_powerlevelslot2
@@ -5671,9 +4658,9 @@
 			type				ITEM_TYPE_TEXT
 			cvar				ui_itemforceinvdesc
 			font				4
-			textscale				0.43
+			textscale				1.0
 			textalign 			ITEM_ALIGN_LEFT
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			cvar				ui_class_powerlevelslot3
 			cvartest			ui_class_powerlevelslot3
@@ -5691,9 +4678,9 @@
 			type				ITEM_TYPE_TEXT
 			cvar				ui_itemforceinvdesc
 			font				4
-			textscale				0.43
+			textscale				1.0
 			textalign 			ITEM_ALIGN_LEFT
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			cvar				ui_class_powerlevelslot4
 			cvartest			ui_class_powerlevelslot4
@@ -5711,9 +4698,9 @@
 			type				ITEM_TYPE_TEXT
 			cvar				ui_itemforceinvdesc
 			font				4
-			textscale				0.43
+			textscale				1.0
 			textalign 			ITEM_ALIGN_LEFT
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			cvar				ui_class_powerlevelslot5
 			cvartest			ui_class_powerlevelslot5
@@ -5731,9 +4718,9 @@
 			type				ITEM_TYPE_TEXT
 			cvar				ui_itemforceinvdesc
 			font				4
-			textscale				0.43
+			textscale				1.0
 			textalign 			ITEM_ALIGN_LEFT
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			cvar				ui_class_powerlevelslot6
 			cvartest			ui_class_powerlevelslot6
@@ -5751,9 +4738,9 @@
 			type				ITEM_TYPE_TEXT
 			cvar				ui_itemforceinvdesc
 			font				4
-			textscale				0.43
+			textscale				1.0
 			textalign 			ITEM_ALIGN_LEFT
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			cvar				ui_class_powerlevelslot7
 			cvartest			ui_class_powerlevelslot7
@@ -5771,9 +4758,9 @@
 			type				ITEM_TYPE_TEXT
 			cvar				ui_itemforceinvdesc
 			font				4
-			textscale				0.43
+			textscale				1.0
 			textalign 			ITEM_ALIGN_LEFT
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			cvar				ui_class_powerlevelslot8
 			cvartest			ui_class_powerlevelslot8
@@ -5795,9 +4782,9 @@
 			text				"   "
 			cvar				ui_itemforceinvdesc
 			font				4
-			textscale				0.52
+			textscale				0.75
 			textalign 			ITEM_ALIGN_LEFT
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			visible 			0
 			lineHeight				11
 		}
@@ -5808,19 +4795,19 @@
 		itemDef 
 		{
 			name 				cancel
-			textaligny			-2
+			textaligny			-1
 			style			WINDOW_STYLE_EMPTY
 			bordercolor				.33 .33 .33 1
 			border				0
-			font				2
-			text 				@MENUS_CANCEL
+			font				4
+			text 				"@OBP_UI_CANCEL_19766ED6CC"
 			type 				1
-			textscale				1
+			textscale				1.0
 			group 				grpControlbutton
 			type 				ITEM_TYPE_BUTTON
-			rect				320 405 105 32
+			rect				482 409 152 26
 			textalign 			ITEM_ALIGN_CENTER
-			textalignx				52
+			textalignx				76
 			forecolor				0.8 0.8 0.8 1
 			backcolor				0 0 0 0
 			visible 			1
@@ -5828,11 +4815,24 @@
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				
+				
 				play "sound/interface/button2.wav" ;
+			
+show obp_word_154 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
 			}
 action 
-			{ 
-				play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
 				hide			stats
 				hide			forcepowerlevel
 				close 			all
@@ -5848,15 +4848,15 @@ action
 			style			WINDOW_STYLE_EMPTY
 			bordercolor				.33 .33 .33 1
 			border				0
-			font				2
-			text 				@MENUS_OKAY
+			font				4
+			text 				"@OBP_UI_OKAY_16584052FD"
 			type 				1
-			textscale				1
+			textscale				1.0
 			group 				grpControlbutton
 			type 				ITEM_TYPE_BUTTON
-			rect				5 405 105 32
+			rect				5 409 152 26
 			textalign 			ITEM_ALIGN_CENTER
-			textalignx				53
+			textalignx				76
 			forecolor				0.8 0.8 0.8 1
 			backcolor				0 0 0 0
 			visible 			1
@@ -5864,11 +4864,24 @@ action
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				
+				
 				play "sound/interface/button2.wav" ;
+			
+show obp_word_155 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
 			}
 action 
-			{ 
-				play "sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
 				uiScript		setsiegeclassandteam
 				hide			stats
 				hide			forcepowerlevel
@@ -5878,5 +4891,358 @@ action
 			}
 		}
 		
+	
+
+		// Shared hover glow for text buttons that use dynamic setitemrect.
+		
+
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+			name obp_word_9
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect -1000 -1000 1 1
+			text "1"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_10
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect -1000 -1000 1 1
+			text "2"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_11
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect -1000 -1000 1 1
+			text "3"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_12
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect -1000 -1000 1 1
+			text "4"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_13
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect -1000 -1000 1 1
+			text "5"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_14
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect -1000 -1000 1 1
+			text "6"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_15
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect -1000 -1000 1 1
+			text "7"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_16
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect -1000 -1000 1 1
+			text "8"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_25
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect -1000 -1000 1 1
+			text "1"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_26
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect -1000 -1000 1 1
+			text "2"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_27
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect -1000 -1000 1 1
+			text "3"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_28
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect -1000 -1000 1 1
+			text "4"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_29
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect -1000 -1000 1 1
+			text "5"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_30
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect -1000 -1000 1 1
+			text "6"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_31
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect -1000 -1000 1 1
+			text "7"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_32
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect -1000 -1000 1 1
+			text "8"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+		name obp_word_94
+		group obp_word_hover
+		type ITEM_TYPE_EDITFIELD
+		style WINDOW_STYLE_EMPTY
+		rect 145 38 230 16
+		text "@OBP_UI_NAME_2683CAD48A"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_LEFT
+		textalignx 0
+		textaligny 0
+		cvar name
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			name obp_word_154
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 482 409 152 26
+			text "@OBP_UI_CANCEL_19766ED6CC"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 76
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_155
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 5 409 152 26
+			text "@OBP_UI_OKAY_16584052FD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 76
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
 	}
 }

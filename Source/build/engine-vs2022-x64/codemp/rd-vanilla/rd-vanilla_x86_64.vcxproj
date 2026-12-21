@@ -1,0 +1,464 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <PreferredToolArchitecture>x64</PreferredToolArchitecture>
+  </PropertyGroup>
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="MinSizeRel|x64">
+      <Configuration>MinSizeRel</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="RelWithDebInfo|x64">
+      <Configuration>RelWithDebInfo</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{917EE6C2-C6A9-3241-B6BE-8BEEFFE2A0B6}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+    <Platform>x64</Platform>
+    <ProjectName>MP Vanilla Renderer</ProjectName>
+    <VCProjectUpgraderObjectName>NoUpgrade</VCProjectUpgraderObjectName>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <CharacterSet>MultiByte</CharacterSet>
+    <PlatformToolset>v143</PlatformToolset>
+    <UseDebugLibraries>true</UseDebugLibraries>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <CharacterSet>MultiByte</CharacterSet>
+    <PlatformToolset>v143</PlatformToolset>
+    <UseDebugLibraries>false</UseDebugLibraries>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <CharacterSet>MultiByte</CharacterSet>
+    <PlatformToolset>v143</PlatformToolset>
+    <UseDebugLibraries>false</UseDebugLibraries>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <CharacterSet>MultiByte</CharacterSet>
+    <PlatformToolset>v143</PlatformToolset>
+    <UseDebugLibraries>false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <_ProjectFileVersion>10.0.20506.1</_ProjectFileVersion>
+    <OutDir Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\</OutDir>
+    <IntDir Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">rd-vanilla_x86_64.dir\Debug\</IntDir>
+    <TargetName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">rd-vanilla_x86_64</TargetName>
+    <TargetExt Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">.dll</TargetExt>
+    <LinkIncremental Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</LinkIncremental>
+    <GenerateManifest Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</GenerateManifest>
+    <OutDir Condition="'$(Configuration)|$(Platform)'=='Release|x64'">E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\</OutDir>
+    <IntDir Condition="'$(Configuration)|$(Platform)'=='Release|x64'">rd-vanilla_x86_64.dir\Release\</IntDir>
+    <TargetName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">rd-vanilla_x86_64</TargetName>
+    <TargetExt Condition="'$(Configuration)|$(Platform)'=='Release|x64'">.dll</TargetExt>
+    <LinkIncremental Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</LinkIncremental>
+    <GenerateManifest Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</GenerateManifest>
+    <OutDir Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|x64'">E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\</OutDir>
+    <IntDir Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|x64'">rd-vanilla_x86_64.dir\MinSizeRel\</IntDir>
+    <TargetName Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|x64'">rd-vanilla_x86_64</TargetName>
+    <TargetExt Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|x64'">.dll</TargetExt>
+    <LinkIncremental Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|x64'">false</LinkIncremental>
+    <GenerateManifest Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|x64'">true</GenerateManifest>
+    <OutDir Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|x64'">E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\</OutDir>
+    <IntDir Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|x64'">rd-vanilla_x86_64.dir\RelWithDebInfo\</IntDir>
+    <TargetName Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|x64'">rd-vanilla_x86_64</TargetName>
+    <TargetExt Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|x64'">.dll</TargetExt>
+    <LinkIncremental Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|x64'">true</LinkIncremental>
+    <GenerateManifest Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|x64'">true</GenerateManifest>
+  </PropertyGroup>
+  <PropertyGroup />
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\gsl-lite\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\jpeg-9a\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\libpng\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\zlib\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\minizip\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AssemblerListingLocation>$(IntDir)</AssemblerListingLocation>
+      <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <EnableEnhancedInstructionSet>StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <ForceConformanceInForLoopScope></ForceConformanceInForLoopScope>
+      <InlineFunctionExpansion>Disabled</InlineFunctionExpansion>
+      <MinimalRebuild></MinimalRebuild>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <Optimization>Disabled</Optimization>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <RemoveUnreferencedCodeData></RemoveUnreferencedCodeData>
+      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
+      <SupportJustMyCode></SupportJustMyCode>
+      <TreatWChar_tAsBuiltInType></TreatWChar_tAsBuiltInType>
+      <UseFullPaths>false</UseFullPaths>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_WINDOWS;WIN64;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_SCL_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;_DEBUG;CMAKE_INTDIR="Debug";rd_vanilla_x86_64_EXPORTS</PreprocessorDefinitions>
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+      <ProgramDataBaseFileName>E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\pdb\DEBUG\</ProgramDataBaseFileName>
+      <ScanSourceForModuleDependencies>false</ScanSourceForModuleDependencies>
+    </ClCompile>
+    <ResourceCompile>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_DEBUG;_WINDOWS;WIN64;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_SCL_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;CMAKE_INTDIR=\"Debug\";rd_vanilla_x86_64_EXPORTS</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\gsl-lite\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\jpeg-9a\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\libpng\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\zlib\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\minizip\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ResourceCompile>
+    <Midl>
+      <AdditionalIncludeDirectories>E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\gsl-lite\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\jpeg-9a\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\libpng\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\zlib\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\minizip\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <OutputDirectory>$(ProjectDir)/$(IntDir)</OutputDirectory>
+      <HeaderFileName>%(Filename).h</HeaderFileName>
+      <TypeLibraryName>%(Filename).tlb</TypeLibraryName>
+      <InterfaceIdentifierFileName>%(Filename)_i.c</InterfaceIdentifierFileName>
+      <ProxyFileName>%(Filename)_p.c</ProxyFileName>
+    </Midl>
+    <Link>
+      <AdditionalDependencies>..\..\lib\jpeg-9a\Debug\bundled_libjpeg.lib;..\..\lib\libpng\Debug\bundled_libpng.lib;..\..\lib\zlib\Debug\bundled_zlib.lib;..\..\lib\minizip\Debug\bundled_minizip.lib;opengl32.lib;glu32.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;comdlg32.lib;advapi32.lib</AdditionalDependencies>
+      <AdditionalLibraryDirectories>%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalOptions>%(AdditionalOptions) /machine:x64</AdditionalOptions>
+      <DataExecutionPrevention></DataExecutionPrevention>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <IgnoreSpecificDefaultLibraries>%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
+      <ImageHasSafeExceptionHandlers></ImageHasSafeExceptionHandlers>
+      <ImportLibrary>E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/codemp/rd-vanilla/Debug/rd-vanilla_x86_64.lib</ImportLibrary>
+      <LinkErrorReporting></LinkErrorReporting>
+      <ProgramDataBaseFile>E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/pdb/DEBUG/rd-vanilla_x86_64.pdb</ProgramDataBaseFile>
+      <RandomizedBaseAddress></RandomizedBaseAddress>
+      <SubSystem></SubSystem>
+    </Link>
+    <ProjectReference>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\gsl-lite\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\jpeg-9a\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\libpng\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\zlib\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\minizip\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AssemblerListingLocation>$(IntDir)</AssemblerListingLocation>
+      <BasicRuntimeChecks>Default</BasicRuntimeChecks>
+      <EnableEnhancedInstructionSet>StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <ForceConformanceInForLoopScope></ForceConformanceInForLoopScope>
+      <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
+      <MinimalRebuild></MinimalRebuild>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <Optimization>MaxSpeed</Optimization>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <RemoveUnreferencedCodeData></RemoveUnreferencedCodeData>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <SupportJustMyCode></SupportJustMyCode>
+      <TreatWChar_tAsBuiltInType></TreatWChar_tAsBuiltInType>
+      <UseFullPaths>false</UseFullPaths>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_WINDOWS;NDEBUG;WIN64;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_SCL_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;FINAL_BUILD;CMAKE_INTDIR="Release";rd_vanilla_x86_64_EXPORTS</PreprocessorDefinitions>
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+      <DebugInformationFormat>
+      </DebugInformationFormat>
+      <ProgramDataBaseFileName>E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\pdb\RELEASE\</ProgramDataBaseFileName>
+      <ScanSourceForModuleDependencies>false</ScanSourceForModuleDependencies>
+    </ClCompile>
+    <ResourceCompile>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_WINDOWS;NDEBUG;WIN64;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_SCL_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;FINAL_BUILD;CMAKE_INTDIR=\"Release\";rd_vanilla_x86_64_EXPORTS</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\gsl-lite\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\jpeg-9a\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\libpng\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\zlib\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\minizip\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ResourceCompile>
+    <Midl>
+      <AdditionalIncludeDirectories>E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\gsl-lite\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\jpeg-9a\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\libpng\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\zlib\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\minizip\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <OutputDirectory>$(ProjectDir)/$(IntDir)</OutputDirectory>
+      <HeaderFileName>%(Filename).h</HeaderFileName>
+      <TypeLibraryName>%(Filename).tlb</TypeLibraryName>
+      <InterfaceIdentifierFileName>%(Filename)_i.c</InterfaceIdentifierFileName>
+      <ProxyFileName>%(Filename)_p.c</ProxyFileName>
+    </Midl>
+    <Link>
+      <AdditionalDependencies>..\..\lib\jpeg-9a\Release\bundled_libjpeg.lib;..\..\lib\libpng\Release\bundled_libpng.lib;..\..\lib\zlib\Release\bundled_zlib.lib;..\..\lib\minizip\Release\bundled_minizip.lib;opengl32.lib;glu32.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;comdlg32.lib;advapi32.lib</AdditionalDependencies>
+      <AdditionalLibraryDirectories>%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalOptions>%(AdditionalOptions) /machine:x64</AdditionalOptions>
+      <DataExecutionPrevention></DataExecutionPrevention>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <IgnoreSpecificDefaultLibraries>%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
+      <ImageHasSafeExceptionHandlers></ImageHasSafeExceptionHandlers>
+      <ImportLibrary>E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/codemp/rd-vanilla/Release/rd-vanilla_x86_64.lib</ImportLibrary>
+      <LinkErrorReporting></LinkErrorReporting>
+      <ProgramDataBaseFile>E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/pdb/RELEASE/rd-vanilla_x86_64.pdb</ProgramDataBaseFile>
+      <RandomizedBaseAddress></RandomizedBaseAddress>
+      <SubSystem></SubSystem>
+    </Link>
+    <ProjectReference>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|x64'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\gsl-lite\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\jpeg-9a\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\libpng\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\zlib\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\minizip\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AssemblerListingLocation>$(IntDir)</AssemblerListingLocation>
+      <BasicRuntimeChecks>Default</BasicRuntimeChecks>
+      <EnableEnhancedInstructionSet>StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <ForceConformanceInForLoopScope></ForceConformanceInForLoopScope>
+      <InlineFunctionExpansion>OnlyExplicitInline</InlineFunctionExpansion>
+      <MinimalRebuild></MinimalRebuild>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <Optimization>MinSpace</Optimization>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <RemoveUnreferencedCodeData></RemoveUnreferencedCodeData>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <SupportJustMyCode></SupportJustMyCode>
+      <TreatWChar_tAsBuiltInType></TreatWChar_tAsBuiltInType>
+      <UseFullPaths>false</UseFullPaths>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_WINDOWS;NDEBUG;WIN64;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_SCL_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;FINAL_BUILD;CMAKE_INTDIR="MinSizeRel";rd_vanilla_x86_64_EXPORTS</PreprocessorDefinitions>
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+      <DebugInformationFormat>
+      </DebugInformationFormat>
+      <ProgramDataBaseFileName>E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\pdb\MINSIZEREL\</ProgramDataBaseFileName>
+      <ScanSourceForModuleDependencies>false</ScanSourceForModuleDependencies>
+    </ClCompile>
+    <ResourceCompile>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_WINDOWS;NDEBUG;WIN64;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_SCL_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;FINAL_BUILD;CMAKE_INTDIR=\"MinSizeRel\";rd_vanilla_x86_64_EXPORTS</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\gsl-lite\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\jpeg-9a\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\libpng\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\zlib\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\minizip\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ResourceCompile>
+    <Midl>
+      <AdditionalIncludeDirectories>E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\gsl-lite\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\jpeg-9a\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\libpng\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\zlib\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\minizip\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <OutputDirectory>$(ProjectDir)/$(IntDir)</OutputDirectory>
+      <HeaderFileName>%(Filename).h</HeaderFileName>
+      <TypeLibraryName>%(Filename).tlb</TypeLibraryName>
+      <InterfaceIdentifierFileName>%(Filename)_i.c</InterfaceIdentifierFileName>
+      <ProxyFileName>%(Filename)_p.c</ProxyFileName>
+    </Midl>
+    <Link>
+      <AdditionalDependencies>..\..\lib\jpeg-9a\MinSizeRel\bundled_libjpeg.lib;..\..\lib\libpng\MinSizeRel\bundled_libpng.lib;..\..\lib\zlib\MinSizeRel\bundled_zlib.lib;..\..\lib\minizip\MinSizeRel\bundled_minizip.lib;opengl32.lib;glu32.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;comdlg32.lib;advapi32.lib</AdditionalDependencies>
+      <AdditionalLibraryDirectories>%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalOptions>%(AdditionalOptions) /machine:x64</AdditionalOptions>
+      <DataExecutionPrevention></DataExecutionPrevention>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <IgnoreSpecificDefaultLibraries>%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
+      <ImageHasSafeExceptionHandlers></ImageHasSafeExceptionHandlers>
+      <ImportLibrary>E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/codemp/rd-vanilla/MinSizeRel/rd-vanilla_x86_64.lib</ImportLibrary>
+      <LinkErrorReporting></LinkErrorReporting>
+      <ProgramDataBaseFile>E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/pdb/MINSIZEREL/rd-vanilla_x86_64.pdb</ProgramDataBaseFile>
+      <RandomizedBaseAddress></RandomizedBaseAddress>
+      <SubSystem></SubSystem>
+    </Link>
+    <ProjectReference>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|x64'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\gsl-lite\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\jpeg-9a\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\libpng\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\zlib\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\minizip\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AssemblerListingLocation>$(IntDir)</AssemblerListingLocation>
+      <BasicRuntimeChecks>Default</BasicRuntimeChecks>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <EnableEnhancedInstructionSet>StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <ForceConformanceInForLoopScope></ForceConformanceInForLoopScope>
+      <InlineFunctionExpansion>OnlyExplicitInline</InlineFunctionExpansion>
+      <MinimalRebuild></MinimalRebuild>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <Optimization>MaxSpeed</Optimization>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <RemoveUnreferencedCodeData></RemoveUnreferencedCodeData>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <SupportJustMyCode></SupportJustMyCode>
+      <TreatWChar_tAsBuiltInType></TreatWChar_tAsBuiltInType>
+      <UseFullPaths>false</UseFullPaths>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_WINDOWS;NDEBUG;WIN64;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_SCL_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;FINAL_BUILD;CMAKE_INTDIR="RelWithDebInfo";rd_vanilla_x86_64_EXPORTS</PreprocessorDefinitions>
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+      <ProgramDataBaseFileName>E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\pdb\RELWITHDEBINFO\</ProgramDataBaseFileName>
+      <ScanSourceForModuleDependencies>false</ScanSourceForModuleDependencies>
+    </ClCompile>
+    <ResourceCompile>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_WINDOWS;NDEBUG;WIN64;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_SCL_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;FINAL_BUILD;CMAKE_INTDIR=\"RelWithDebInfo\";rd_vanilla_x86_64_EXPORTS</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\gsl-lite\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\jpeg-9a\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\libpng\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\zlib\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\minizip\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ResourceCompile>
+    <Midl>
+      <AdditionalIncludeDirectories>E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\gsl-lite\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\jpeg-9a\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\libpng\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\zlib\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib\minizip\include;E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\lib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <OutputDirectory>$(ProjectDir)/$(IntDir)</OutputDirectory>
+      <HeaderFileName>%(Filename).h</HeaderFileName>
+      <TypeLibraryName>%(Filename).tlb</TypeLibraryName>
+      <InterfaceIdentifierFileName>%(Filename)_i.c</InterfaceIdentifierFileName>
+      <ProxyFileName>%(Filename)_p.c</ProxyFileName>
+    </Midl>
+    <Link>
+      <AdditionalDependencies>..\..\lib\jpeg-9a\RelWithDebInfo\bundled_libjpeg.lib;..\..\lib\libpng\RelWithDebInfo\bundled_libpng.lib;..\..\lib\zlib\RelWithDebInfo\bundled_zlib.lib;..\..\lib\minizip\RelWithDebInfo\bundled_minizip.lib;opengl32.lib;glu32.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;comdlg32.lib;advapi32.lib</AdditionalDependencies>
+      <AdditionalLibraryDirectories>%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalOptions>%(AdditionalOptions) /machine:x64</AdditionalOptions>
+      <DataExecutionPrevention></DataExecutionPrevention>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <IgnoreSpecificDefaultLibraries>%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
+      <ImageHasSafeExceptionHandlers></ImageHasSafeExceptionHandlers>
+      <ImportLibrary>E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/codemp/rd-vanilla/RelWithDebInfo/rd-vanilla_x86_64.lib</ImportLibrary>
+      <LinkErrorReporting></LinkErrorReporting>
+      <ProgramDataBaseFile>E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/pdb/RELWITHDEBINFO/rd-vanilla_x86_64.pdb</ProgramDataBaseFile>
+      <RandomizedBaseAddress></RandomizedBaseAddress>
+      <SubSystem></SubSystem>
+    </Link>
+    <ProjectReference>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <CustomBuild Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\CMakeLists.txt">
+      <UseUtf8Encoding>Always</UseUtf8Encoding>
+      <Message Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Building Custom Rule E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/codemp/rd-vanilla/CMakeLists.txt</Message>
+      <Command Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">setlocal
+"C:\Program Files\CMake\bin\cmake.exe" "-SE:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source" "-BE:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64" --check-stamp-file "E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/codemp/rd-vanilla/CMakeFiles/generate.stamp"
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal &amp; call :cmErrorLevel %errorlevel% &amp; goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd</Command>
+      <AdditionalInputs Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">C:\Program Files\CMake\share\cmake-4.1\Modules\FindOpenGL.cmake;C:\Program Files\CMake\share\cmake-4.1\Modules\FindPackageHandleStandardArgs.cmake;C:\Program Files\CMake\share\cmake-4.1\Modules\FindPackageMessage.cmake;%(AdditionalInputs)</AdditionalInputs>
+      <Outputs Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\codemp\rd-vanilla\CMakeFiles\generate.stamp</Outputs>
+      <LinkObjects Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</LinkObjects>
+      <Message Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Building Custom Rule E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/codemp/rd-vanilla/CMakeLists.txt</Message>
+      <Command Condition="'$(Configuration)|$(Platform)'=='Release|x64'">setlocal
+"C:\Program Files\CMake\bin\cmake.exe" "-SE:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source" "-BE:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64" --check-stamp-file "E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/codemp/rd-vanilla/CMakeFiles/generate.stamp"
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal &amp; call :cmErrorLevel %errorlevel% &amp; goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd</Command>
+      <AdditionalInputs Condition="'$(Configuration)|$(Platform)'=='Release|x64'">C:\Program Files\CMake\share\cmake-4.1\Modules\FindOpenGL.cmake;C:\Program Files\CMake\share\cmake-4.1\Modules\FindPackageHandleStandardArgs.cmake;C:\Program Files\CMake\share\cmake-4.1\Modules\FindPackageMessage.cmake;%(AdditionalInputs)</AdditionalInputs>
+      <Outputs Condition="'$(Configuration)|$(Platform)'=='Release|x64'">E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\codemp\rd-vanilla\CMakeFiles\generate.stamp</Outputs>
+      <LinkObjects Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</LinkObjects>
+      <Message Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|x64'">Building Custom Rule E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/codemp/rd-vanilla/CMakeLists.txt</Message>
+      <Command Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|x64'">setlocal
+"C:\Program Files\CMake\bin\cmake.exe" "-SE:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source" "-BE:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64" --check-stamp-file "E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/codemp/rd-vanilla/CMakeFiles/generate.stamp"
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal &amp; call :cmErrorLevel %errorlevel% &amp; goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd</Command>
+      <AdditionalInputs Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|x64'">C:\Program Files\CMake\share\cmake-4.1\Modules\FindOpenGL.cmake;C:\Program Files\CMake\share\cmake-4.1\Modules\FindPackageHandleStandardArgs.cmake;C:\Program Files\CMake\share\cmake-4.1\Modules\FindPackageMessage.cmake;%(AdditionalInputs)</AdditionalInputs>
+      <Outputs Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|x64'">E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\codemp\rd-vanilla\CMakeFiles\generate.stamp</Outputs>
+      <LinkObjects Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|x64'">false</LinkObjects>
+      <Message Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|x64'">Building Custom Rule E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/codemp/rd-vanilla/CMakeLists.txt</Message>
+      <Command Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|x64'">setlocal
+"C:\Program Files\CMake\bin\cmake.exe" "-SE:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source" "-BE:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64" --check-stamp-file "E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/codemp/rd-vanilla/CMakeFiles/generate.stamp"
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal &amp; call :cmErrorLevel %errorlevel% &amp; goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd</Command>
+      <AdditionalInputs Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|x64'">C:\Program Files\CMake\share\cmake-4.1\Modules\FindOpenGL.cmake;C:\Program Files\CMake\share\cmake-4.1\Modules\FindPackageHandleStandardArgs.cmake;C:\Program Files\CMake\share\cmake-4.1\Modules\FindPackageMessage.cmake;%(AdditionalInputs)</AdditionalInputs>
+      <Outputs Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|x64'">E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\codemp\rd-vanilla\CMakeFiles\generate.stamp</Outputs>
+      <LinkObjects Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|x64'">false</LinkObjects>
+    </CustomBuild>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\glext.h" />
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\qgl.h" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\G2_API.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\G2_bolts.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\G2_bones.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\G2_misc.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\G2_surfaces.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_arb.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_backend.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_bsp.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_cmds.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_curve.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_decals.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_ghoul2.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_image.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_init.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_light.cpp" />
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_local.h" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_main.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_marks.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_mesh.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_model.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_quicksprite.cpp" />
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_quicksprite.h" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_scene.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_shade.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_shade_calc.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_shader.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_shadows.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_skin.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_sky.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_subs.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_surface.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_surfacesprites.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_world.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_WorldEffects.cpp" />
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-vanilla\tr_WorldEffects.h" />
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\ghoul2\g2_local.h" />
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\ghoul2\ghoul2_shared.h" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\ghoul2\G2_gore.cpp" />
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\ghoul2\G2_gore.h" />
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\mdx_format.h" />
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\tr_common.h" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\tr_font.cpp" />
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\tr_font.h" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\tr_image_load.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\tr_image_jpg.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\tr_image_tga.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\tr_image_png.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\tr_noise.cpp" />
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\tr_public.h" />
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\rd-common\tr_types.h" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\qcommon\matcomp.cpp" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\codemp\qcommon\q_shared.cpp" />
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\q_color.h" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\q_color.c" />
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\q_math.h" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\q_math.c" />
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\q_string.h" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\q_string.c" />
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\q_platform.h" />
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\shared\qcommon\q_version.h" />
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\safe\gsl.h" />
+    <ClCompile Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\safe\string.cpp" />
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\safe\string.h" />
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\safe\sscanf.h" />
+    <ClInclude Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\shared\qcommon\safe\limited_vector.h" />
+  </ItemGroup>
+  <ItemGroup />
+  <ItemGroup>
+    <ProjectReference Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\ZERO_CHECK.vcxproj">
+      <Project>{6BF821AE-7A8E-397D-97B8-8EB9F569EA16}</Project>
+      <Name>ZERO_CHECK</Name>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </ProjectReference>
+    <ProjectReference Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\lib\jpeg-9a\bundled_libjpeg.vcxproj">
+      <Project>{7CD70DE0-2FBA-3224-B82A-8ECC87E38718}</Project>
+      <Name>bundled_libjpeg</Name>
+    </ProjectReference>
+    <ProjectReference Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\lib\libpng\bundled_libpng.vcxproj">
+      <Project>{7B486715-D51C-3DCA-9D1B-FEA3663809CF}</Project>
+      <Name>bundled_libpng</Name>
+    </ProjectReference>
+    <ProjectReference Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\lib\minizip\bundled_minizip.vcxproj">
+      <Project>{F9EA098F-300E-33E9-BA45-B9949C5B18EE}</Project>
+      <Name>bundled_minizip</Name>
+    </ProjectReference>
+    <ProjectReference Include="E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\lib\zlib\bundled_zlib.vcxproj">
+      <Project>{DF567B22-A165-365C-901A-069D7C248801}</Project>
+      <Name>bundled_zlib</Name>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

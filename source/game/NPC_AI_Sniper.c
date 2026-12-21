@@ -733,7 +733,7 @@ void NPC_BSSniper_Attack( void )
 
 	Sniper_UpdateEnemyPos();
 	//can we see our target?
-	if ( NPC_ClearLOS4( NPC->enemy ) )//|| (NPCInfo->stats.aim >= 5 && gi.inPVS( NPC->client->renderInfo.eyePoint, NPC->enemy->currentOrigin )) )
+	if ( NPC_OBPSpecializedClearLOS4( NPC->enemy ) )//|| (NPCInfo->stats.aim >= 5 && gi.inPVS( NPC->client->renderInfo.eyePoint, NPC->enemy->currentOrigin )) )
 	{
 		float maxShootDist;
 
@@ -912,3 +912,11 @@ void NPC_BSSniper_Default( void )
 		NPC_BSSniper_Attack();
 	}
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_AI_Sniper
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_AI_Sniper
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

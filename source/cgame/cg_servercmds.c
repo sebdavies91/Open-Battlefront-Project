@@ -27,121 +27,123 @@ CG_ParseScores
 //Needed to make it one more bigger to hold if we are wanted or not.
 #define SCOREUPDATEARGS		15
 //[/ExpSys]
+static void CG_ParseScoreEntry( int scoreIndex, int argBase ) {
+	int powerups;
+
+	if ( scoreIndex < 0 || scoreIndex >= MAX_CLIENTS ) {
+		return;
+	}
+
+	cg.scores[scoreIndex].client = atoi( CG_Argv( argBase + 0 ) );
+	cg.scores[scoreIndex].score = atoi( CG_Argv( argBase + 1 ) );
+	cg.scores[scoreIndex].ping = atoi( CG_Argv( argBase + 2 ) );
+	cg.scores[scoreIndex].time = atoi( CG_Argv( argBase + 3 ) );
+	cg.scores[scoreIndex].scoreFlags = atoi( CG_Argv( argBase + 4 ) );
+	powerups = atoi( CG_Argv( argBase + 5 ) );
+	cg.scores[scoreIndex].accuracy = atoi( CG_Argv( argBase + 6 ) );
+	cg.scores[scoreIndex].impressiveCount = atoi( CG_Argv( argBase + 7 ) );
+	cg.scores[scoreIndex].excellentCount = atoi( CG_Argv( argBase + 8 ) );
+	cg.scores[scoreIndex].guantletCount = atoi( CG_Argv( argBase + 9 ) );
+	cg.scores[scoreIndex].defendCount = atoi( CG_Argv( argBase + 10 ) );
+	cg.scores[scoreIndex].assistCount = atoi( CG_Argv( argBase + 11 ) );
+	cg.scores[scoreIndex].perfect = atoi( CG_Argv( argBase + 12 ) );
+	cg.scores[scoreIndex].captures = atoi( CG_Argv( argBase + 13 ) );
+	cg.scores[scoreIndex].skill = atoi( CG_Argv( argBase + 14 ) );
+
+	if ( cg.scores[scoreIndex].client < 0 ||
+		cg.scores[scoreIndex].client >= MAX_CLIENTS ) {
+		cg.scores[scoreIndex].client = 0;
+	}
+
+	cgs.clientinfo[cg.scores[scoreIndex].client].score = cg.scores[scoreIndex].score;
+	cgs.clientinfo[cg.scores[scoreIndex].client].powerups = powerups;
+	cg.scores[scoreIndex].team = cgs.clientinfo[cg.scores[scoreIndex].client].team;
+}
+
+/* Legacy single-command parser retained for old demos. */
 static void CG_ParseScores( void ) {
-	int		i, powerups, readScores;
+	int i;
+	int readScores = atoi( CG_Argv( 1 ) );
+	int available = (trap_Argc() - 4) / SCOREUPDATEARGS;
 
-	cg.numScores = atoi( CG_Argv( 1 ) );
-
-	readScores = cg.numScores;
-
-	if (readScores > MAX_CLIENT_SCORE_SEND)
-	{
-		readScores = MAX_CLIENT_SCORE_SEND;
-	}
-
-	if ( cg.numScores > MAX_CLIENTS ) {
-		cg.numScores = MAX_CLIENTS;
-	}
+	if ( readScores < 0 ) readScores = 0;
+	if ( readScores > MAX_CLIENT_SCORE_SEND ) readScores = MAX_CLIENT_SCORE_SEND;
+	if ( readScores > available ) readScores = available;
 
 	cg.numScores = readScores;
-
 	cg.teamScores[0] = atoi( CG_Argv( 2 ) );
 	cg.teamScores[1] = atoi( CG_Argv( 3 ) );
+	memset( cg.scores, 0, sizeof(cg.scores) );
 
-	memset( cg.scores, 0, sizeof( cg.scores ) );
-	for ( i = 0 ; i < readScores ; i++ ) {
-		//
-		//[ExpSys]
-		//added skill points as an item on the scoreboard
-		cg.scores[i].client = atoi( CG_Argv( i * SCOREUPDATEARGS + 4 ) );
-		cg.scores[i].score = atoi( CG_Argv( i * SCOREUPDATEARGS + 5 ) );
-		cg.scores[i].ping = atoi( CG_Argv( i * SCOREUPDATEARGS + 6 ) );
-		cg.scores[i].time = atoi( CG_Argv( i * SCOREUPDATEARGS + 7 ) );
-		cg.scores[i].scoreFlags = atoi( CG_Argv( i * SCOREUPDATEARGS + 8 ) );
-		powerups = atoi( CG_Argv( i * SCOREUPDATEARGS + 9 ) );
-		cg.scores[i].accuracy = atoi(CG_Argv(i * SCOREUPDATEARGS + 10));
-		cg.scores[i].impressiveCount = atoi(CG_Argv(i * SCOREUPDATEARGS + 11));
-		cg.scores[i].excellentCount = atoi(CG_Argv(i * SCOREUPDATEARGS + 12));
-		cg.scores[i].guantletCount = atoi(CG_Argv(i * SCOREUPDATEARGS + 13));
-		cg.scores[i].defendCount = atoi(CG_Argv(i * SCOREUPDATEARGS + 14));
-		cg.scores[i].assistCount = atoi(CG_Argv(i * SCOREUPDATEARGS + 15));
-		cg.scores[i].perfect = atoi(CG_Argv(i * SCOREUPDATEARGS + 16));
-		cg.scores[i].captures = atoi(CG_Argv(i * SCOREUPDATEARGS + 17));
-		cg.scores[i].skill = atoi(CG_Argv(i * SCOREUPDATEARGS + 18));
-
-		/* basejka code
-		cg.scores[i].client = atoi( CG_Argv( i * 14 + 4 ) );
-		cg.scores[i].score = atoi( CG_Argv( i * 14 + 5 ) );
-		cg.scores[i].ping = atoi( CG_Argv( i * 14 + 6 ) );
-		cg.scores[i].time = atoi( CG_Argv( i * 14 + 7 ) );
-		cg.scores[i].scoreFlags = atoi( CG_Argv( i * 14 + 8 ) );
-		powerups = atoi( CG_Argv( i * 14 + 9 ) );
-		cg.scores[i].accuracy = atoi(CG_Argv(i * 14 + 10));
-		cg.scores[i].impressiveCount = atoi(CG_Argv(i * 14 + 11));
-		cg.scores[i].excellentCount = atoi(CG_Argv(i * 14 + 12));
-		cg.scores[i].guantletCount = atoi(CG_Argv(i * 14 + 13));
-		cg.scores[i].defendCount = atoi(CG_Argv(i * 14 + 14));
-		cg.scores[i].assistCount = atoi(CG_Argv(i * 14 + 15));
-		cg.scores[i].perfect = atoi(CG_Argv(i * 14 + 16));
-		cg.scores[i].captures = atoi(CG_Argv(i * 14 + 17));
-		*/
-		//[/ExpSys]
-
-		if ( cg.scores[i].client < 0 || cg.scores[i].client >= MAX_CLIENTS ) {
-			cg.scores[i].client = 0;
-		}
-		cgs.clientinfo[ cg.scores[i].client ].score = cg.scores[i].score;
-		cgs.clientinfo[ cg.scores[i].client ].powerups = powerups;
-
-		cg.scores[i].team = cgs.clientinfo[cg.scores[i].client].team;
+	for ( i = 0; i < readScores; i++ ) {
+		CG_ParseScoreEntry( i, i * SCOREUPDATEARGS + 4 );
 	}
-	CG_SetScoreSelection(NULL);
+	CG_SetScoreSelection( NULL );
+}
+
+static void CG_ParseScoresBegin( void ) {
+	cg.numScores = atoi( CG_Argv( 1 ) );
+	if ( cg.numScores < 0 ) cg.numScores = 0;
+	if ( cg.numScores > MAX_CLIENTS ) cg.numScores = MAX_CLIENTS;
+	cg.teamScores[0] = atoi( CG_Argv( 2 ) );
+	cg.teamScores[1] = atoi( CG_Argv( 3 ) );
+	memset( cg.scores, 0, sizeof(cg.scores) );
+	CG_SetScoreSelection( NULL );
+}
+
+static void CG_ParseScoresChunk( void ) {
+	int first = atoi( CG_Argv( 1 ) );
+	int count = atoi( CG_Argv( 2 ) );
+	int available = (trap_Argc() - 3) / SCOREUPDATEARGS;
+	int i;
+
+	if ( first < 0 || first >= cg.numScores || count < 0 ) return;
+	if ( count > available ) count = available;
+	if ( first + count > cg.numScores ) count = cg.numScores - first;
+
+	for ( i = 0; i < count; i++ ) {
+		CG_ParseScoreEntry( first + i, i * SCOREUPDATEARGS + 3 );
+	}
+	CG_SetScoreSelection( NULL );
 }
 
 /*
 =================
 CG_ParseTeamInfo
-
 =================
 */
+static void CG_ParseTeamInfoBegin( void ) {
+	numSortedTeamPlayers = 0;
+	memset( sortedTeamPlayers, 0, sizeof(sortedTeamPlayers) );
+}
+
 static void CG_ParseTeamInfo( void ) {
-	int		i;
-	int		client;
-	//[BugFix34]
-	//changed the function to handle the new "delta" based team overlay updates.
-	int		transNumber;  //number of players updated in this data packet.
-	int		x;
+	int i;
+	int transNumber = atoi( CG_Argv( 1 ) );
+	int available = (trap_Argc() - 2) / 6;
 
-	transNumber = atoi( CG_Argv( 1 ) );
-	//numSortedTeamPlayers = atoi( CG_Argv( 1 ) );
+	if ( transNumber < 0 ) return;
+	if ( transNumber > available ) transNumber = available;
+	if ( transNumber > TEAM_MAXOVERLAY ) transNumber = TEAM_MAXOVERLAY;
 
-	for ( i = 0 ; i < transNumber ; i++ ) {
-	//for ( i = 0 ; i < numSortedTeamPlayers ; i++ ) {
-	//[/BugFix34]
-		client = atoi( CG_Argv( i * 6 + 2 ) );
+	for ( i = 0; i < transNumber; i++ ) {
+		int x;
+		int argBase = i * 6 + 2;
+		int client = atoi( CG_Argv( argBase ) );
 
-		//[BugFix34]
-		//figure out if this player is on the overlay or not yet.
-		for(x = 0; x < numSortedTeamPlayers; x++)
-		{
-			if(sortedTeamPlayers[x] == client)
-			{//found ourself
-				break;
-			}
+		if ( client < 0 || client >= MAX_CLIENTS ) continue;
+		for ( x = 0; x < numSortedTeamPlayers; x++ ) {
+			if ( sortedTeamPlayers[x] == client ) break;
 		}
-		if(x == numSortedTeamPlayers)
-		{//this player isn't in the sorted listed, add them
-			sortedTeamPlayers[x] = client;
-			numSortedTeamPlayers++;
+		if ( x == numSortedTeamPlayers && numSortedTeamPlayers < TEAM_MAXOVERLAY ) {
+			sortedTeamPlayers[numSortedTeamPlayers++] = client;
 		}
-		//sortedTeamPlayers[i] = client;
-		//[BugFix34]
 
-		cgs.clientinfo[ client ].location = atoi( CG_Argv( i * 6 + 3 ) );
-		cgs.clientinfo[ client ].health = atoi( CG_Argv( i * 6 + 4 ) );
-		cgs.clientinfo[ client ].armor = atoi( CG_Argv( i * 6 + 5 ) );
-		cgs.clientinfo[ client ].curWeapon = atoi( CG_Argv( i * 6 + 6 ) );
-		cgs.clientinfo[ client ].powerups = atoi( CG_Argv( i * 6 + 7 ) );
+		cgs.clientinfo[client].location = atoi( CG_Argv( argBase + 1 ) );
+		cgs.clientinfo[client].health = atoi( CG_Argv( argBase + 2 ) );
+		cgs.clientinfo[client].armor = atoi( CG_Argv( argBase + 3 ) );
+		cgs.clientinfo[client].curWeapon = atoi( CG_Argv( argBase + 4 ) );
+		cgs.clientinfo[client].powerups = atoi( CG_Argv( argBase + 5 ) );
 	}
 }
 
@@ -187,7 +189,7 @@ void CG_ParseServerinfo( void ) {
 	cgs.duel_fraglimit = atoi( Info_ValueForKey( info, "duel_fraglimit" ) );
 	cgs.capturelimit = atoi( Info_ValueForKey( info, "capturelimit" ) );
 	cgs.timelimit = atoi( Info_ValueForKey( info, "timelimit" ) );
-	cgs.maxclients = atoi( Info_ValueForKey( info, "sv_maxclients" ) );
+	cgs.maxclients = Com_Clampi( 0, MAX_CLIENTS, atoi( Info_ValueForKey( info, "sv_maxclients" ) ) );
 	//[MapURLs]
 	Q_strncpyz( cgs.mapURL, Info_ValueForKey( info, "mapURL" ), sizeof( cgs.mapURL ) );
 	//[/MapURLs]
@@ -223,7 +225,7 @@ void CG_ParseServerinfo( void ) {
 	//trap_Cvar_Set("cg_siegeTeam2", Info_ValueForKey(info, "g_siegeTeam2"));
 	//[/SIEGECVARFIX]
 
-	tinfo = CG_ConfigString( CS_TERRAINS + 1 );
+	tinfo = CG_ConfigString( CS_TERRAINS );
 	if ( !tinfo || !*tinfo )
 	{
 		cg.mInRMG = qfalse;
@@ -569,7 +571,7 @@ void CG_HandleNPCSounds(centity_t *cent)
 	//standard
 	if (cent->currentState.csSounds_Std)
 	{
-		const char *s = CG_ConfigString( CS_SOUNDS + cent->currentState.csSounds_Std );
+		const char *s = CG_GameSoundConfigStringForIndex(cent->currentState.csSounds_Std);
 
 		if (s && s[0])
 		{
@@ -598,7 +600,7 @@ void CG_HandleNPCSounds(centity_t *cent)
 	//combat
 	if (cent->currentState.csSounds_Combat)
 	{
-		const char *s = CG_ConfigString( CS_SOUNDS + cent->currentState.csSounds_Combat );
+		const char *s = CG_GameSoundConfigStringForIndex(cent->currentState.csSounds_Combat);
 
 		if (s && s[0])
 		{
@@ -627,7 +629,7 @@ void CG_HandleNPCSounds(centity_t *cent)
 	//extra
 	if (cent->currentState.csSounds_Extra)
 	{
-		const char *s = CG_ConfigString( CS_SOUNDS + cent->currentState.csSounds_Extra );
+		const char *s = CG_GameSoundConfigStringForIndex(cent->currentState.csSounds_Extra);
 
 		if (s && s[0])
 		{
@@ -656,7 +658,7 @@ void CG_HandleNPCSounds(centity_t *cent)
 	//jedi
 	if (cent->currentState.csSounds_Jedi)
 	{
-		const char *s = CG_ConfigString( CS_SOUNDS + cent->currentState.csSounds_Jedi );
+		const char *s = CG_GameSoundConfigStringForIndex(cent->currentState.csSounds_Jedi);
 
 		if (s && s[0])
 		{
@@ -747,7 +749,6 @@ extern void CG_ParseSiegeState(const char *str); //cg_main.c
 extern int cg_beatingSiegeTime;
 extern int cg_siegeWinTeam;
 //[CoOp]
-void CG_CameraParse( void );
 //[/CoOp]
 static void CG_ConfigStringModified( void ) {
 	const char	*str;
@@ -876,11 +877,16 @@ static void CG_ConfigStringModified( void ) {
 		*/
 		//rww - removed and replaced with CS_G2BONES
 // Ghoul2 Insert end
+	} else if ( num >= CS_ICONS && num < CS_ICONS + MAX_ICONS ) {
+		cgs.gameIcons[num - CS_ICONS] = str[0] ? trap_R_RegisterShaderNoMip( str ) : 0;
 	} else if ( num >= CS_SOUNDS && num < CS_SOUNDS+MAX_SOUNDS ) {
-		if ( str[0] != '*' ) {	// player specific sounds don't register here
+		// A checkpoint can remove sounds registered after its save. Empty and
+		// player/NPC-specific slots have no ordinary sound handle to retain.
+		cgs.gameSounds[num - CS_SOUNDS] = 0;
+		if ( str[0] && str[0] != '*' ) {	// player specific sounds don't register here
 			cgs.gameSounds[ num-CS_SOUNDS] = trap_S_RegisterSound( str );
 		}
-		else if (str[1] == '$')
+		else if (str[0] == '*' && str[1] == '$')
 		{ //an NPC soundset
 			CG_PrecacheNPCSounds(str);
 		}
@@ -936,12 +942,8 @@ static void CG_ConfigStringModified( void ) {
 	{
 		CG_SetLightstyle(num - CS_LIGHT_STYLES);
 	}
-	//[CoOp]
-	else if ( num == CS_CAMERA )
-	{
-		CG_CameraParse();
-	}
-	//[/CoOp]
+	else if (num == CS_CAMPAIGN_STATUS) CG_CampaignConfigChanged();
+	// Camera operations use the reliable spCam stream; CS_CAMERA is legacy.
 		
 }
 
@@ -1028,6 +1030,61 @@ void CG_KillCEntityG2(int entNum)
 	cent->localAnimIndex = 0;
 }
 
+/* A checkpoint keeps the cgame/media VM alive. Discard entity animation and
+ * event history, retaining the BG_Alloc-backed NPC/vehicle storage for reuse.
+ * Client model templates belong to cgs, not to these transient instances. */
+void CG_ResetEntitiesForSnapshotEpoch(void)
+{
+    int i;
+    /* This epoch reset also zeroes every per-entity receipt index below. */
+    CG_OBP_ResetProjectileVisibility();
+    for (i = 0; i < MAX_GENTITIES; ++i) {
+        centity_t *cent = &cg_entities[i];
+        Vehicle_t *vehicle = cent->m_pVehicle;
+        clientInfo_t *npc = cent->npcClient;
+        if (i >= MAX_CLIENTS && npc) {
+            int j;
+            /* The NPC body pointer aliases cent->ghoul2. Custom weapons are
+             * separately owned; release even empty wrappers before resetting
+             * their reusable BG_Alloc-backed clientinfo. */
+            npc->ghoul2Model = NULL;
+            for (j = 0; j < MAX_SABERS; ++j) {
+                if (npc->ghoul2Weapons[j])
+                    trap_G2API_CleanGhoul2Models(&npc->ghoul2Weapons[j]);
+                if (npc->ghoul2HolsterWeapons[j])
+                    trap_G2API_CleanGhoul2Models(&npc->ghoul2HolsterWeapons[j]);
+            }
+            CG_DestroyNPCClient(&cent->npcClient);
+        }
+        if (cent->ghoul2) {
+            if (i < MAX_CLIENTS && cent->ghoul2 == cgs.clientinfo[i].ghoul2Model) {
+                /* A template is owned by cgs and will be duplicated below. */
+                if (trap_G2_HaveWeGhoul2Models(cent->ghoul2))
+                    trap_G2API_SetRagDoll(cent->ghoul2, NULL);
+            } else {
+                trap_G2API_CleanGhoul2Models(&cent->ghoul2);
+            }
+        }
+        if (cent->grip_arm)
+            trap_G2API_CleanGhoul2Models(&cent->grip_arm);
+        if (cent->frame_hold)
+            trap_G2API_CleanGhoul2Models(&cent->frame_hold);
+        memset(cent, 0, sizeof(*cent));
+        cent->npcClient = npc;
+        cent->m_pVehicle = vehicle;
+        if (vehicle) {
+            /* Keep the parsed vehicle type valid until its new model creates
+             * the restored vehicle instance in this same storage. */
+            vehicleInfo_t *info = vehicle->m_pVehicleInfo;
+            float *orientation = vehicle->m_vOrientation;
+            memset(vehicle, 0, sizeof(*vehicle));
+            vehicle->m_pVehicleInfo = info;
+            vehicle->m_vOrientation = orientation;
+            vehicle->m_pParentEntity = (bgEntity_t *)cent;
+        }
+    }
+}
+
 void CG_KillCEntityInstances(void)
 {
 	int i = 0;
@@ -1090,12 +1147,18 @@ require a reload of all the media
 ===============
 */
 static void CG_MapRestart( void ) {
+	CG_CampaignReset(qtrue);
 	if ( cg_showmiss.integer ) {
 		CG_Printf( "CG_MapRestart\n" );
 	}
 
 	trap_R_ClearDecals ( );
-	//FIXME: trap_FX_Reset?
+	/* Drop old scheduled/bolted effects, retaining registered templates. */
+	trap_FX_Reset();
+	CG_ResetScreenEffects();
+	CG_ResetWeaponEffects();
+	CG_OBP_ResetProjectileVisibility();
+	CG_ResetViewEffects();
 
 	CG_InitLocalEntities();
 	CG_InitMarkPolys();
@@ -1120,7 +1183,8 @@ static void CG_MapRestart( void ) {
 	// we really should clear more parts of cg here and stop sounds
 
 	// play the "fight" sound if this is a restart without warmup
-	if ( cg.warmup == 0 && cgs.gametype != GT_SIEGE && cgs.gametype != GT_POWERDUEL/* && cgs.gametype == GT_DUEL */) {
+	if ( cg.warmup == 0 && !BG_IsCooperativeGametype(cgs.gametype) &&
+	     cgs.gametype != GT_SIEGE && cgs.gametype != GT_POWERDUEL ) {
 		trap_S_StartLocalSound( cgs.media.countFightSound, CHAN_ANNOUNCER );
 		CG_CenterPrint( CG_GetStringEdString("MP_SVGAME", "BEGIN_DUEL"), 120, GIANTCHAR_WIDTH*2 );
 	}
@@ -1160,6 +1224,14 @@ void CG_CheckSVStringEdRef(char *buf, const char *str)
 	int b = 0;
 	int strLen = 0;
 	qboolean gotStrip = qfalse;
+    if (str && !strncmp(str, "@@@OBP_EVENTS_", 14) && strlen(str + 3) < 256) {
+        buf[0] = 0;
+        trap_SP_GetStringTextString(str + 3, buf, MAX_STRINGED_SV_STRING);
+        if (!buf[0] || !strncmp(buf, "??", 2))
+            Q_strncpyz(buf, str + 3, MAX_STRINGED_SV_STRING);
+        return;
+    }
+
 
 	if (!str || !str[0])
 	{
@@ -1369,8 +1441,7 @@ int CG_PlayCinematic(const char *name, float x, float y, float w, float h);
 void CGCam_Fade( vec4_t source, vec4_t dest, float duration );
 qboolean InBriefing = qfalse;	//flag to let the client know that we're showing a briefing
 								//menu
-qboolean InCinematic = qfalse;	//flag to indicate we're watching a ROQ.
-int CinematicNum;
+
 //[/CoOp]
 void CG_SiegeBriefingDisplay(int team, int dontshow);
 void CG_ParseSiegeExtendedData(void);
@@ -1381,6 +1452,7 @@ static void CG_ServerCommand( void ) {
 	qboolean	IRCG = qfalse;
 
 	cmd = CG_Argv(0);
+	if (CG_CampaignServerCommand(cmd)) return;
 
 	if ( !cmd[0] ) {
 		// server claimed the command
@@ -1422,7 +1494,7 @@ static void CG_ServerCommand( void ) {
 
 	if (!strcmp(cmd, "sb"))
 	{ //siege briefing display
-		CG_SiegeBriefingDisplay(atoi(CG_Argv(1)), 0);
+		CG_SiegeBriefingDisplay(atoi(CG_Argv(1)), 1);
 		return;
 	}
 
@@ -1465,6 +1537,30 @@ static void CG_ServerCommand( void ) {
 		{
 			trap_OpenUIMenu(UIMENU_PLAYERCONFIG); //UIMENU_CLASSSEL
 		}
+		return;
+	}
+
+	if ( !strcmp( cmd, "obpmapreset" ) )
+	{
+		/* A recorded map-start command describes the recorded player; it must
+		 * not overwrite the viewer's live profile or saber preferences. */
+		char loading[16];
+		trap_Cvar_VariableStringBuffer("g_campaignLoading", loading, sizeof(loading));
+		if (cg.demoPlayback || CG_CampaignCheckpointProfilePending() || atoi(loading))
+		{
+			return;
+		}
+		/* R97: map/map_restart loadouts are intentionally not persistent.
+		 * Progression is delivered separately by nfr; this command only clears
+		 * the old map's chosen profile and saber selection, and asks the UI VM to
+		 * rebuild its cached uiRank[] snapshot from the cleared forcepowers cvar. */
+		trap_Cvar_Set("forcepowers", DEFAULT_FORCEPOWERS);
+		trap_Cvar_Set("saber1", DEFAULT_SABER);
+		trap_Cvar_Set("saber2", "none");
+		trap_Cvar_Set("ui_saber_type", "single");
+		trap_Cvar_Set("ui_saber", DEFAULT_SABER);
+		trap_Cvar_Set("ui_saber2", "none");
+		trap_Cvar_Set("ui_loadoutReset", "1");
 		return;
 	}
 
@@ -1772,8 +1868,23 @@ static void CG_ServerCommand( void ) {
 		return;
 	}
 
+	if ( !strcmp( cmd, "scores_begin" ) ) {
+		CG_ParseScoresBegin();
+		return;
+	}
+
+	if ( !strcmp( cmd, "scores_chunk" ) ) {
+		CG_ParseScoresChunk();
+		return;
+	}
+
 	if ( !strcmp( cmd, "scores" ) ) {
 		CG_ParseScores();
+		return;
+	}
+
+	if ( !strcmp( cmd, "tinfo_begin" ) ) {
+		CG_ParseTeamInfoBegin();
 		return;
 	}
 
@@ -1825,28 +1936,11 @@ static void CG_ServerCommand( void ) {
 		return;
 	}
 
-	//[ROQFILES]
-	if ( !strcmp( cmd, "inGameCinematic" ) )
-	{
-		fileHandle_t file;
-		char name[MAX_STRING_CHARS];
-		Q_strncpyz( name, va("video/%s.roq", CG_Argv(1)), sizeof(name) );
-		//precashe the file?
-		trap_FS_FOpenFile( name, &file, FS_READ );	// trigger the file copy
-		if (file)
-		{
-			trap_FS_FCloseFile( file );
-		}
-		
-		
-		CinematicNum = trap_CIN_PlayCinematic(name, 0, 0, 0, 0, 0);
-		trap_CIN_RunCinematic(CinematicNum);
-		trap_CIN_SetExtents(CinematicNum, 0, 0, 640, 480);
- 		trap_CIN_DrawCinematic(CinematicNum);
-		InCinematic = qtrue;
+	// Uncorrelated legacy movie commands cannot pause a campaign session.
+	if (!strcmp(cmd, "inGameCinematic")) {
+		CG_Printf("Ignored legacy cinematic command; server must use spVideo.\n");
 		return;
 	}
-	//[/ROQFILES]
 
 	//[LastManStanding]
 	if ( !strcmp( cmd, "LMSWin" ) )

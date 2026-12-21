@@ -562,7 +562,7 @@ bool ValidateBoard( Vehicle_t *pVeh, bgEntity_t *pEnt )
 
 	if ( pVeh->m_pPilot != NULL )
 	{//already have a driver!
-		if ( pVeh->m_pVehicleInfo->type == VH_FIGHTER )
+		if ( pVeh->m_pVehicleInfo->type == VH_FIGHTER || pVeh->m_pVehicleInfo->type == VH_FLOATER )
 		{//I know, I know, this should by in the fighters's validateboard()
 			//can never steal a fighter from it's pilot
 			if ( pVeh->m_iNumPassengers < pVeh->m_pVehicleInfo->maxPassengers )
@@ -588,7 +588,7 @@ bool ValidateBoard( Vehicle_t *pVeh, bgEntity_t *pEnt )
 	}
 	// Yes, you shouldn't have put this here (you 'should' have made an 'overriden' ValidateBoard func), but in this
 	// instance it's more than adequate (which is why I do it too :-). Making a whole other function for this is silly.
-	else if ( pVeh->m_pVehicleInfo->type == VH_FIGHTER )
+	else if ( pVeh->m_pVehicleInfo->type == VH_FIGHTER || pVeh->m_pVehicleInfo->type == VH_FLOATER )
 	{
 		// If you're a fighter, you allow everyone to enter you from all directions.
 		return true;
@@ -684,6 +684,12 @@ bool Board( Vehicle_t *pVeh, bgEntity_t *pEnt )
 	vec3_t vPlayerDir;
 	gentity_t *ent = (gentity_t *)pEnt;
 	gentity_t *parent = (gentity_t *)pVeh->m_pParentEntity;
+
+	/* A special character is its owner's body, not a stealable map vehicle. */
+	if (parent->specialCharacterMaxShields > 0 && parent->originalactivator != ent)
+	{
+		return false;
+	}
 
 	// If it's not a valid entity, OR if the vehicle is blowing up (it's dead), OR it's not
 	// empty, OR we're already being boarded, OR the person trying to get on us is already
@@ -1113,11 +1119,19 @@ bool Eject( Vehicle_t *pVeh, bgEntity_t *pEnt, qboolean forceEject )
 	{
 		return false;
 	}
-	if (ent->client->skillLevel[SK_SPECIALCHARACTER] >= FORCE_LEVEL_1 && ent->health > 0)
+	parent = (gentity_t *)pVeh->m_pParentEntity;
+	if (parent && parent->specialCharacterMaxShields > 0 &&
+		parent->originalactivator == ent && ent->client && ent->health > 0 &&
+		parent->health > 0 && !pVeh->m_iDieTime &&
+		ent->client->SpecialCharacter == parent)
 	{
+		/* This is the player's body: neither use/jump nor Force-driven
+		 * vehicle ejection may separate a living character. Explicit
+		 * retirement clears SpecialCharacter before invoking Eject. */
 		return false;
 	}
-	else if (ent->client->skillLevel[SK_SPECIALCHARACTER] >= FORCE_LEVEL_1 && ent->health <= 0)
+	else if (parent && parent->specialCharacterMaxShields > 0 &&
+		parent->originalactivator == ent && ent->health <= 0 && !pVeh->m_iDieTime)
 	{
 		pVeh->m_pVehicleInfo->StartDeathDelay( pVeh, -1/* -1 causes instant death */);
 
@@ -1168,7 +1182,7 @@ bool Eject( Vehicle_t *pVeh, bgEntity_t *pEnt, qboolean forceEject )
 		if ( pVeh->m_EjectDir == firstEjectDir )
 		{//they all failed
 #ifdef _JK2MP
-			if (!deadRider)
+			if (!deadRider && !(forceEject && parent->specialCharacterMaxShields > 0))
 			{ //if he's dead.. just shove him in solid, who cares.
 				return false;
 			}
@@ -1317,9 +1331,13 @@ getItOutOfMe:
 	//[/BugFix24]
 	{
 #endif
-		if ( pVeh->m_pVehicleInfo->hideRider )
+		if ( pVeh->m_pVehicleInfo->hideRider || parent->specialCharacterMaxShields > 0 )
 		{
 			pVeh->m_pVehicleInfo->UnGhost( pVeh, (bgEntity_t *)ent );
+		}
+		if (parent->specialCharacterMaxShields > 0 && ent->client)
+		{
+			ent->client->ps.stats[STAT_SPECIAL_CHARACTER] = 0;
 		}
 #ifdef _JK2MP
 	}
@@ -1328,6 +1346,11 @@ getItOutOfMe:
 	// If the vehicle now has no pilot...
 	if ( pVeh->m_pPilot == NULL  )
 	{
+		if ( pVeh->m_pVehicleInfo->type == VH_FLOATER && pVeh->m_pVehicleInfo->soundOff
+			&& parent->health > 0 && !pVeh->m_iDieTime )
+		{
+			G_Sound( parent, CHAN_AUTO, pVeh->m_pVehicleInfo->soundOff );
+		}
 #ifdef _JK2MP
 		parent->client->ps.loopSound = parent->s.loopSound = 0;
 #else
@@ -1462,11 +1485,21 @@ bool EjectAll( Vehicle_t *pVeh )
 #endif
 		pVeh->m_pVehicleInfo->Eject( pVeh, pVeh->m_pPilot, qtrue );
 #ifdef QAGAME
-		if ( pVeh->m_pVehicleInfo->killRiderOnDeath && pilot )
+		if ( pilot && (pVeh->m_pVehicleInfo->killRiderOnDeath ||
+			((gentity_t *)pVeh->m_pParentEntity)->specialCharacterMaxShields > 0) )
 		{//Kill them, too
 			//FIXME: proper origin, MOD and attacker (for credit/death message)?  Get from vehicle?
 			G_MuteSound(pilot->s.number, CHAN_VOICE);
-			G_Damage( pilot, NULL, NULL, NULL, pilot->s.origin, 10000, 0, MOD_SUICIDE );
+			if (((gentity_t *)pVeh->m_pParentEntity)->specialCharacterMaxShields > 0)
+			{
+				gentity_t *body = (gentity_t *)pVeh->m_pParentEntity;
+				G_Damage(pilot, body, body, NULL, pilot->s.origin, 10000,
+					DAMAGE_NO_PROTECTION | DAMAGE_NO_ARMOR, MOD_SUICIDE);
+			}
+			else
+			{
+				G_Damage( pilot, NULL, NULL, NULL, pilot->s.origin, 10000, 0, MOD_SUICIDE );
+			}
 		}
 #endif
 	}
@@ -1849,6 +1882,7 @@ static bool Update( Vehicle_t *pVeh, const usercmd_t *pUmcd )
 	qboolean linkHeld = qfalse;
 	//ROP VEHICLE_IMP START
 	int iShieldCheck;
+	int maxShields;
 	qboolean bShieldsDisabled = qfalse;
 	//ROP VEHICLE_IMP END
 
@@ -1902,6 +1936,8 @@ static bool Update( Vehicle_t *pVeh, const usercmd_t *pUmcd )
 	}
 
 	//ROP VEHICLE_IMP START
+	maxShields = parent->specialCharacterMaxShields > 0 ?
+		parent->specialCharacterMaxShields : pVeh->m_pVehicleInfo->shields;
 	bShieldsDisabled = pVeh->m_pVehicleInfo->MBFdisableshields & pVeh->eCurrentMode;
 	if(bShieldsDisabled)
 	{
@@ -1917,14 +1953,14 @@ static bool Update( Vehicle_t *pVeh, const usercmd_t *pUmcd )
 	//increment shields for rechargable shields
 	if ( pVeh->m_pVehicleInfo->shieldRechargeMS
 		&& (iShieldCheck > 0 || pVeh->m_pVehicleInfo->CantKnockoutShields) //still have some shields left
-		&& iShieldCheck < pVeh->m_pVehicleInfo->shields//its below max
+		&& iShieldCheck < maxShields//its below this instance's max
 		&& pUmcd->serverTime-pVeh->lastShieldInc >= pVeh->m_pVehicleInfo->shieldRechargeMS )//enough time has passed
 	{
 		iShieldCheck++;
 		pVeh->lastShieldInc = pUmcd->serverTime;
-		if ( iShieldCheck > pVeh->m_pVehicleInfo->shields )
+		if ( iShieldCheck > maxShields )
 		{
-			iShieldCheck = pVeh->m_pVehicleInfo->shields;
+			iShieldCheck = maxShields;
 		}
 
 		if(bShieldsDisabled)
@@ -2249,7 +2285,8 @@ static bool Update( Vehicle_t *pVeh, const usercmd_t *pUmcd )
 			}
 		}
 #ifdef _JK2MP
-		else if ( (pVeh->m_ucmd.buttons&BUTTON_USE_HOLDABLE) ) 
+		else if ( (pVeh->m_ucmd.buttons&BUTTON_USE_HOLDABLE) &&
+			parent->specialCharacterMaxShields <= 0 )
 #else
 		//FIXME: implement... just a console command bound to a key?
 		else if ( 0 )
@@ -2505,6 +2542,11 @@ static bool UpdateRider( Vehicle_t *pVeh, bgEntity_t *pRider, usercmd_t *pUmcd )
 		rider->client->ps.rocketTargetTime = parent->client->ps.rocketTargetTime;
 	}
 #endif
+	if (rider && G_IsSpecialCharacterPilot(rider))
+	{
+		/* Use/jump/crouch are character inputs, never dismount animations. */
+		return true;
+	}
 	// Regular exit (edge-triggered). Some animal mounts have very short boarding times; if the
 	// rider is still holding +use when boarding completes, the continuous BUTTON_USE would
 	// immediately eject them. Require a fresh press to dismount.
@@ -2514,7 +2556,7 @@ static bool UpdateRider( Vehicle_t *pVeh, bgEntity_t *pRider, usercmd_t *pUmcd )
 		usePressed = ( (pUmcd->buttons & BUTTON_USE) && !(rider->client->oldbuttons & BUTTON_USE) ) ? qtrue : qfalse;
 	}
 
-	if ( usePressed && pVeh->m_pVehicleInfo->type!=VH_SPEEDER )
+	if ( usePressed && pVeh->m_pVehicleInfo->type != VH_SPEEDER && pVeh->m_pVehicleInfo->type != VH_FLOATER )
 	{
 		if ( pVeh->m_pVehicleInfo->type == VH_WALKER )
 		{//just get the fuck out
@@ -2628,8 +2670,7 @@ static bool UpdateRider( Vehicle_t *pVeh, bgEntity_t *pRider, usercmd_t *pUmcd )
 		}
 	}
 
-	if ( pVeh->m_pVehicleInfo->type != VH_FIGHTER 
-		&& pVeh->m_pVehicleInfo->type != VH_WALKER  )
+	if ( !BG_VehicleOwnsWeapons( pVeh->m_pVehicleInfo->type ) )
 	{
 		// Jump off.
 		if ( pUmcd->upmove > 0 )
@@ -3426,16 +3467,30 @@ anotherImpact:
 
 void G_VehUpdateShields( gentity_t *targ )
 {
+	int maxShields;
 	if ( !targ || !targ->client 
 		|| !targ->m_pVehicle || !targ->m_pVehicle->m_pVehicleInfo )
 	{
 		return;
 	}
-	if ( targ->m_pVehicle->m_pVehicleInfo->shields <= 0 )
+	maxShields = targ->specialCharacterMaxShields > 0 ?
+		targ->specialCharacterMaxShields : targ->m_pVehicle->m_pVehicleInfo->shields;
+	if ( maxShields <= 0 )
 	{//doesn't have shields, so don't have to send it
 		return;
 	}
-	targ->client->ps.activeForcePass = floor(((float)targ->m_pVehicle->m_iShields/(float)targ->m_pVehicle->m_pVehicleInfo->shields)*10.0f);
+	targ->client->ps.activeForcePass = floor(((float)targ->m_pVehicle->m_iShields/(float)maxShields)*10.0f);
+	if (targ->specialCharacterMaxShields > 0)
+	{
+		if (targ->client->ps.activeForcePass < 0)
+		{
+			targ->client->ps.activeForcePass = 0;
+		}
+		else if (targ->client->ps.activeForcePass > 10)
+		{
+			targ->client->ps.activeForcePass = 10;
+		}
+	}
 }
 #endif
 
@@ -3535,3 +3590,11 @@ void G_ToggleVehicleCloak(playerState_t *ps)
 	}
 }
 //[/CloakingVehicles]
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_vehicles
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_vehicles
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

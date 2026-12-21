@@ -8,6 +8,7 @@
  *****************************************************************************/
 
 
+#include <float.h>
 #include "g_local.h"
 #include "q_shared.h"
 #include "botlib.h"		//bot lib interface
@@ -32,6 +33,15 @@
 #include "inv.h"
 #include "syn.h"
 
+extern void G_ApplyCrowdGroundMoveLimit(gentity_t *self, usercmd_t *cmd);
+extern qboolean G_CrowdGroundCommand(gentity_t *self, vec3_t direction, float *maxSpeed, qboolean *duck);
+extern qboolean G_AIVerticalLift(const gentity_t *mover);
+extern qboolean G_AILiftBoardingPoint(gentity_t *self, gentity_t *mover, vec3_t target);
+extern qboolean G_AILiftPathClear(gentity_t *self, const vec3_t target);
+extern qboolean G_AILiftPathClearAt(gentity_t *self, const vec3_t origin, const vec3_t target);
+extern void G_AIRegisterLiftWaypoint(int clientNum, const vec3_t waypoint, const vec3_t goal);
+extern qboolean G_AILiftOwnsClient(int clientNum);
+
 /*
 #define BOT_CTF_DEBUG	1
 */
@@ -48,6 +58,66 @@
 
 //bot states
 bot_state_t	*botstates[MAX_CLIENTS];
+
+unsigned int obp_aiBotThinkCalls = 0;
+unsigned int obp_aiBotThinkPeakPerFrame = 0;
+unsigned int obp_aiBotThinkLoopFrames = 0;
+unsigned int obp_aiBotThinkLoopMsec = 0;
+unsigned int obp_aiBotThinkLoopPeakMsec = 0;
+unsigned int obp_aiBotInputLoopFrames = 0;
+unsigned int obp_aiBotInputLoopMsec = 0;
+unsigned int obp_aiBotInputLoopPeakMsec = 0;
+unsigned int obp_aiNearestWaypointQueries = 0;
+unsigned int obp_aiNearestWaypointCandidates = 0;
+unsigned int obp_aiNearestWaypointTraces = 0;
+unsigned int obp_aiTrailDistanceQueries = 0;
+unsigned int obp_aiTrailDistanceCacheHits = 0;
+unsigned int obp_aiTrailDistanceCacheRebuilds = 0;
+unsigned int obp_aiTrailDistanceStepsAvoided = 0;
+
+static double obp_trailDistancePrefix[MAX_WPARRAY_SIZE + 1];
+static unsigned int obp_trailInvalidPrefix[MAX_WPARRAY_SIZE + 1];
+static unsigned int obp_trailOneWayBackPrefix[MAX_WPARRAY_SIZE + 1];
+static unsigned int obp_trailOneWayForwardPrefix[MAX_WPARRAY_SIZE + 1];
+static int obp_trailCacheWaypointCount = -1;
+static int obp_trailCacheEditorFrame = -1;
+static qboolean obp_trailCacheValid = qfalse;
+
+void BotAI_ResetOptimizationStats(void)
+{
+	obp_aiBotThinkLoopFrames = 0;
+	obp_aiBotThinkLoopMsec = 0;
+	obp_aiBotThinkLoopPeakMsec = 0;
+	obp_aiBotInputLoopFrames = 0;
+	obp_aiBotInputLoopMsec = 0;
+	obp_aiBotInputLoopPeakMsec = 0;
+	obp_aiNearestWaypointQueries = 0;
+	obp_aiNearestWaypointCandidates = 0;
+	obp_aiNearestWaypointTraces = 0;
+	obp_aiTrailDistanceQueries = 0;
+	obp_aiTrailDistanceCacheHits = 0;
+	obp_aiTrailDistanceCacheRebuilds = 0;
+	obp_aiTrailDistanceStepsAvoided = 0;
+	obp_trailCacheValid = qfalse;
+	obp_trailCacheWaypointCount = -1;
+	obp_trailCacheEditorFrame = -1;
+}
+
+qboolean BotAI_IsValidClientIndex(int clientNum)
+{
+	return (clientNum >= 0 && clientNum < MAX_CLIENTS) ? qtrue : qfalse;
+}
+
+bot_state_t *BotAI_GetState(int clientNum)
+{
+	if (!BotAI_IsValidClientIndex(clientNum))
+	{
+		return NULL;
+	}
+
+	return botstates[clientNum];
+}
+
 //number of bots
 int numbots;
 //floating point time
@@ -58,13 +128,141 @@ float regularupdate_time;
 static vec3_t botLastPos[MAX_CLIENTS];
 static int    botLastSampleTime[MAX_CLIENTS];
 static int    botStuckTime[MAX_CLIENTS];
+// A timed-out lift is a temporary route constraint, private to this bot. The
+// existing botRoute array holds only an accepted authored detour, so neither
+// playerState nor native-save/public bot-state layouts need to change.
+#define BOT_LIFT_MASK_WORDS ((MAX_WPARRAY_SIZE + 31) / 32)
+typedef struct {
+    int avoidIndex, avoidUntil, routeCount, routeCursor, routeGoal, retryAt;
+    int waitDeadline, waitMoverPlusOne, waitWaypointPlusOne, waitDirection;
+    int clearanceUntil;
+    float clearanceDistance;
+    qboolean trafficDetour; // accepted ordinary-route alternative; lift waits retain their own ownership
+    qboolean localContinuation; // no strategic destination was assigned when this route was accepted
+    int localDirection; // resume the original roaming direction after reaching its local target
+    vec3_t waitOrigin;
+    unsigned int avoidMask[BOT_LIFT_MASK_WORDS];
+} botLiftDetour_t;
+static botLiftDetour_t botLiftDetours[MAX_CLIENTS];
+// Only a command checked against the live lift may use its short, fully
+// supported boarding seam. This is private input state, never a saved route.
+static int botLiftCommandTime[MAX_CLIENTS];
+static int botLiftCommandMover[MAX_CLIENTS];
+static vec3_t botLiftCommandOrigin[MAX_CLIENTS];
+static vec3_t botLiftCommandDirection[MAX_CLIENTS];
+typedef struct {
+	int until, mover, waypoint, spawnCount, mapStart;
+	vec3_t corner, exit;
+} botLiftExitLane_t;
+static botLiftExitLane_t botLiftExitLanes[MAX_CLIENTS];
+static qboolean BotApplyLiftMovement(bot_state_t *bs, bot_input_t *bi);
+static qboolean BotLiftCommandPath(const bot_state_t *bs, const vec3_t direction, float distance);
+static int botLiftMovers[MAX_GENTITIES], botLiftMoverCount;
+static int botLiftMoverScanTime = -1, botLiftMoverMapStart = -1;
+static unsigned int botLiftSearchMask[BOT_LIFT_MASK_WORDS];
+typedef struct {
+    int moverPlusOne, time, mapStart, waypointCount;
+    unsigned int mask[BOT_LIFT_MASK_WORDS];
+} botLiftMaskCache_t;
+static botLiftMaskCache_t botLiftMaskCache[8];
+static unsigned int botLiftMaskCacheCursor;
+// Failed optional waypoint handoffs are not retraced every AI tick while a
+// crowd is stationary. Positive handoffs are never delayed or cached.
+typedef struct {
+    const wpobject_t *waypoint;
+    vec3_t origin;
+    int nextIndex, sampleTime, retryAt;
+} botWaypointPassProbe_t;
+static botWaypointPassProbe_t botWaypointPassProbes[MAX_CLIENTS];
+// A final ground brake must not reacquire the same visible node across a
+// shaft forever. Only that observed failure enables this local entry repair;
+// ordinary waypoint acquisition and authored ability/mover travel stay intact.
+typedef struct {
+    int until, retryAt, candidate, afterIndex;
+    int progressAt, progressWaypoint, pauseUntil;
+    int directVetoAt, directVetoSince;
+    float afterDistance;
+    vec3_t origin, progressOrigin, directVetoOrigin;
+} botGroundEntryProbe_t;
+static botGroundEntryProbe_t botGroundEntryProbes[MAX_CLIENTS];
+// Local collision waits must not erase the longer route-progress deadline.
+// This state is private to the bot instance and never enters a save/network layout.
+#define BOT_ROUTE_STALL_MS 5000
+#define BOT_ROUTE_AVOID_MS 20000
+#define BOT_ROUTE_BLOCKED_EDGES 8
+#define BOT_ROUTE_MAX_EXTRA_DISTANCE 2048.0f
+typedef struct {
+    int lastTime, lastAttempt, stalledMS, goalPlusOne, observedPlusOne, lastReachedPlusOne;
+    int retryAt, afterIndex, localDirection, localVisitUntil, localPauseUntil;
+    int blockedFrom[BOT_ROUTE_BLOCKED_EDGES], blockedTo[BOT_ROUTE_BLOCKED_EDGES];
+    int blockedUntil[BOT_ROUTE_BLOCKED_EDGES];
+    float bestDistance, afterDistance;
+    vec3_t reachedOrigin, scanOrigin;
+    qboolean searching, localGoal;
+} botRouteProgress_t;
+static botRouteProgress_t botRouteProgress[MAX_CLIENTS];
+static int botTrafficSearchRoute[MAX_WPARRAY_SIZE];
+static void BotObserveRouteProgress(bot_state_t *bs, const bot_input_t *bi, qboolean held);
+static qboolean BotDetourFromStalledRoute(bot_state_t *bs);
+static qboolean BotLiftRouteActive(const bot_state_t *bs);
+static qboolean BotLiftWaypointBlocked(int client, int index);
+static qboolean BotAdvanceLiftDetour(bot_state_t *bs, const wpobject_t *touched);
 static int    botCTFRoleUpdateTime[TEAM_NUM_TEAMS];
+// OBP R70: role assignment still has a calm cadence, but flag-state changes
+// invalidate it immediately so teams react to steals/drops/captures at once.
+static int    botR70CTFRoleSignature[TEAM_NUM_TEAMS];
 static int    botTeamRoleUpdateTime[TEAM_NUM_TEAMS];
 static int    botLastEnemyTarget[MAX_CLIENTS];
 static int    botLastEnemyTargetTime[MAX_CLIENTS];
+static int    botNextEnemyScanTime[MAX_CLIENTS];
+
+// Map-local objective discovery is shared by all bots. Per-bot route ownership
+// lets a pickup/owner change invalidate only the old objective's destination.
+static int botObjectiveEntityPlusOne[MAX_CLIENTS];
+static wpobject_t *botObjectiveWaypoint[MAX_CLIENTS];
+static int botHolocronEntities[MAX_GENTITIES];
+static int botHolocronCount;
+static int botHolocronCacheTime = -1;
+static void BotResetObjectiveCaches(void);
 
 static int    botMoveCommitUntil[MAX_CLIENTS];
 static int    botMoveCommitFlags[MAX_CLIENTS];
+
+extern vmCvar_t bot_fps;
+
+int BotAI_GetEffectiveThinkMsec(void)
+{
+	int fps = bot_fps.integer;
+
+	/* Keep the archived cvar useful without allowing a zero divisor or a
+	 * sub-millisecond think interval.  The normal/default value remains 20. */
+	if (fps < 1)
+	{
+		fps = 1;
+	}
+	else if (fps > 125)
+	{
+		fps = 125;
+	}
+
+	return 1000 / fps;
+}
+
+int BotAI_GetActiveBotCount(void)
+{
+	int i;
+	int count = 0;
+
+	for (i = 0; i < MAX_CLIENTS; i++)
+	{
+		if (botstates[i] && botstates[i]->inuse)
+		{
+			count++;
+		}
+	}
+
+	return count;
+}
 
 
 extern qboolean G_ValidSaberStyle(gentity_t *ent, int saberStyle);
@@ -190,6 +388,43 @@ static qboolean BotForceIsOffensive(int forcePower)
     }
 }
 
+static qboolean CarryingCapObjective(const bot_state_t *bs)
+{
+	// PW_* are enum values, not preprocessor macros.
+	return bs && (bs->cur_ps.powerups[PW_REDFLAG] ||
+		bs->cur_ps.powerups[PW_BLUEFLAG] || bs->cur_ps.powerups[PW_NEUTRALFLAG]);
+}
+
+static qboolean BotNeedsHealing(const bot_state_t *bs)
+{
+	return bs && bs->client >= 0 && bs->client < MAX_CLIENTS &&
+		g_entities[bs->client].health > 0 &&
+		g_entities[bs->client].health < bs->cur_ps.stats[STAT_MAX_HEALTH];
+}
+
+static qboolean BotMayAcceptPrivateDuel(const bot_state_t *bs, const gentity_t *challenger)
+{
+	return bs && challenger && challenger->inuse && challenger->client &&
+		challenger->health > 0 && challenger->s.number >= 0 && challenger->s.number < level.maxclients &&
+		bot_honorableduelacceptance.integer && g_privateDuel.integer &&
+		g_gametype.integer != GT_DUEL && g_gametype.integer != GT_POWERDUEL &&
+		bs->botOrder == BOTORDER_NONE && !CarryingCapObjective(bs) &&
+		!bs->cur_ps.duelInProgress && !challenger->client->ps.duelInProgress &&
+		challenger->client->ps.duelIndex == bs->client && challenger->client->ps.duelTime > level.time;
+}
+
+static qboolean BotForceActionAvailable(bot_state_t *bs, int power)
+{
+	if (!bs || power < 0 || power >= NUM_FORCE_POWERS ||
+		!bot_forcepowers.integer || (g_forcePowerDisable.integer & (1 << power)))
+	{
+		return qfalse;
+	}
+	// Includes CTY carrier immunity, private-duel restrictions and other
+	// authoritative gameplay restrictions. It does not grant powers or weights.
+	return BG_CanUseFPNow(g_gametype.integer, &bs->cur_ps, level.time, power);
+}
+
 /*
  * Legacy entry points: TAB/AOTC/HYBRID used to live in separate .c files.
  * We keep the symbols so the rest of the code (and project files) don't need
@@ -203,8 +438,10 @@ void StandardBotAI(bot_state_t *bs, float thinktime);
 
 int BotGetWeaponRange(bot_state_t *bs);
 
-static int    botCliffBrakeUntil[MAX_CLIENTS];
-static int    botCliffBrakeFlags[MAX_CLIENTS];
+static int    botCliffJumpUntil[MAX_CLIENTS];
+static int    botCliffJumpHoldUntil[MAX_CLIENTS];
+static int    botCliffJumpScale[MAX_CLIENTS];
+static vec3_t botCliffJumpDirection[MAX_CLIENTS];
 static int    botLedgeHangStart[MAX_CLIENTS];
 static int    botLedgeLastZ[MAX_CLIENTS];
 static int    botLedgeForceDropUntil[MAX_CLIENTS];
@@ -238,14 +475,47 @@ static int    botItemCoverUntil[MAX_CLIENTS];
 // Helps them feel less like perfect aimbots and more like Battlefront-style suppression.
 static int    botBurstFireUntil[MAX_CLIENTS];
 static int    botBurstFireCooldownUntil[MAX_CLIENTS];
+/* A cached EA command may outlive its vehicle occupant between AI thinks. */
+static qboolean botVehicleFireSuppressed[MAX_CLIENTS];
 
 // Timestamp of last time this bot took damage (separate from bs->lastHurt pointer).
 static int    botLastHurtTime[MAX_CLIENTS];
 
+// OBP R66 combat-awareness state. Kept external to bot_state_t to avoid ABI/protocol churn.
+// Danger scans are cached and staggered so 64 bots do not walk the entire entity list every frame.
+static int    botR66DangerScanNext[MAX_CLIENTS];
+static int    botR66DangerEntityPlusOne[MAX_CLIENTS]; // 0 = none; otherwise entityNum + 1
+
+// OBP R68 combat-navigation state. External arrays preserve bot_state_t ABI.
+// The +1 encoding keeps entity 0 distinguishable from the uninitialized state.
+static int    botR68CombatEnemyPlusOne[MAX_CLIENTS];
+
+// OBP R69 navigation-recovery/congestion state. External arrays preserve bot_state_t ABI.
+// Congestion is sampled once and shared by both cluster and personal-space responses.
+static int    botR69CongestionScanNext[MAX_CLIENTS];
+static int    botR69NearestMatePlusOne[MAX_CLIENTS];
+static int    botR69NearbyMateCount[MAX_CLIENTS];
+static vec3_t botR69ClusterCenter[MAX_CLIENTS];
+static int    botR69StuckWpIndex[MAX_CLIENTS];
+static float  botR69StuckWpDist[MAX_CLIENTS];
+static int    botR69EscapeSide[MAX_CLIENTS]; // -1 = left, +1 = right
+static int    botR69EscapeUntil[MAX_CLIENTS];
+
+// OBP R71 squad cooperation.  The nearest combat mate is sampled inside the
+// existing R69 staggered teammate walk; there is no second client-table scan.
+static int    botR71CombatMatePlusOne[MAX_CLIENTS];
+
+// OBP R72 local fireteam tactics.  The same R69 walk now remembers the second
+// nearest combat-capable teammate as well.  This expands local cooperation to
+// a three-bot fireteam without adding another MAX_CLIENTS scan or ABI fields.
+static int    botR72SecondCombatMatePlusOne[MAX_CLIENTS];
+static int    botR72CombatMateCount[MAX_CLIENTS];
+
 
 // -----------------------------------------------------------------
-// Forward declarations for style patching helpers (avoid implicit externs)
+// Forward declarations for style/R66 helpers (avoid implicit externs)
 // -----------------------------------------------------------------
+static gentity_t *BotR66_GetCachedDanger(bot_state_t *bs, qboolean allowScan);
 
 // -----------------------------------------------------------------
 // Style variance (does NOT touch loadouts/weights)
@@ -276,12 +546,13 @@ static float BotStyle_GetPersonalityScalar(bot_state_t *bs)
         return botStylePersonalityScalar[clientNum];
     }
 
-    // Default bots: keep fully deterministic/stock.
+    // Default bots remain deterministic, but alternate their preferred combat lane
+    // by client number so a whole team does not sidestep in the same direction.
     if ((bs && bs->settings.botType == BOT_DEFAULT))
     {
         botStylePersonalityInit[clientNum] = qtrue;
         botStylePersonalityScalar[clientNum] = 1.0f;
-        botStyleCircleDir[clientNum] = 0;
+        botStyleCircleDir[clientNum] = (clientNum & 1);
         return 1.0f;
     }
 
@@ -315,21 +586,31 @@ static float BotStyle_GetPersonalityScalar(bot_state_t *bs)
     return scalar;
 }
 
-static int BotStyle_CountNearbyClients(const bot_state_t *bs, float radius, qboolean countFriendlies)
+/*
+ * OBP R92: the custom bot combat styles used to walk all 64 client slots twice
+ * in immediate succession: once for nearby friendlies and once for enemies.
+ * Count both sides from the same live snapshot instead.  This keeps the exact
+ * 700-unit/team/death/spectator rules while halving this per-bot O(MAX_CLIENTS)
+ * work in the TAB/AOTC/HYBRID combat path.
+ */
+static void BotStyle_CountNearbyClientsBySide(const bot_state_t *bs, float radius, int *friendsNear, int *enemiesNear)
 {
     int i;
-    int count = 0;
     float r2;
     team_t myTeam;
     vec3_t d;
     const gentity_t *me;
 
-    if (!bs)
-        return 0;
+    if (friendsNear)
+        *friendsNear = 0;
+    if (enemiesNear)
+        *enemiesNear = 0;
+
+    if (!bs || !friendsNear || !enemiesNear)
+        return;
 
     me = &g_entities[bs->client];
     myTeam = me->client ? me->client->sess.sessionTeam : TEAM_FREE;
-
     r2 = radius * radius;
 
     for (i = 0; i < level.maxclients; i++)
@@ -345,27 +626,25 @@ static int BotStyle_CountNearbyClients(const bot_state_t *bs, float radius, qboo
         if (ent->client->sess.sessionTeam == TEAM_SPECTATOR)
             continue;
 
-        if (myTeam != TEAM_FREE)
+        VectorSubtract(ent->client->ps.origin, bs->origin, d);
+        if (VectorLengthSquared(d) > r2)
+            continue;
+
+        if (myTeam == TEAM_FREE)
         {
-            qboolean sameTeam = (ent->client->sess.sessionTeam == myTeam);
-            if (countFriendlies && !sameTeam)
-                continue;
-            if (!countFriendlies && sameTeam)
-                continue;
+            /* Preserve the old FFA rule: everyone else is an enemy and there
+             * are no friendlies. */
+            (*enemiesNear)++;
         }
-        // TEAM_FREE: treat everyone else as enemy for "enemy count", none as friendly.
+        else if (ent->client->sess.sessionTeam == myTeam)
+        {
+            (*friendsNear)++;
+        }
         else
         {
-            if (countFriendlies)
-                continue;
+            (*enemiesNear)++;
         }
-
-        VectorSubtract(ent->client->ps.origin, bs->origin, d);
-        if (VectorLengthSquared(d) <= r2)
-            count++;
     }
-
-    return count;
 }
 
 
@@ -410,7 +689,7 @@ static int BotFindNearbyCoverWaypoint(bot_state_t *bs, const vec3_t enemyOrg)
         // Cover check: LOS from waypoint to enemy must be blocked.
         VectorCopy(wp->origin, start);
         VectorCopy(enemyOrg, end);
-        trap_Trace(&tr, start, NULL, NULL, end, bs->client, MASK_PLAYERSOLID);
+        trap_Trace(&tr, start, NULL, NULL, end, bs->client, MASK_SOLID);
         if (tr.fraction > 0.85f)
             continue;
 
@@ -429,423 +708,165 @@ static int BotFindNearbyCoverWaypoint(bot_state_t *bs, const vec3_t enemyOrg)
     return best;
 }
 
-static void BotStyle_ApplyCombatPositioning(bot_state_t *bs, float personality)
+static void BotStyle_ChooseCover(bot_state_t *bs, float personality)
 {
-    vec3_t eorg, toEnemy, side, up;
-    float dist;
-    float desired;
-    float retreatBand;
-    float chaseBand;
-    float orbit;
-    int friendsNear, enemiesNear, odds;
-    int myHP;
-
-    if (!bs || !bs->currentEnemy)
-        return;
-
-    // Keep BOT_DEFAULT behaviour intact.
-    if ((bs && bs->settings.botType == BOT_DEFAULT))
-        return;
-
-    // Only when we can actually see the target; otherwise normal navigation should prevail.
-    if (!bs->frame_Enemy_Vis)
-        return;
-
-    // Don't fight the camping system or explicit "be still" states.
-    if (bs->wpCamping || bs->beStill > level.time)
-        return;
-
-    myHP = g_entities[bs->client].health;
-
-    // Establish enemy origin (prefer playerstate if available).
-    if (bs->currentEnemy->client)
-        VectorCopy(bs->currentEnemy->client->ps.origin, eorg);
-    else
-        VectorCopy(bs->currentEnemy->r.currentOrigin, eorg);
-
-    VectorSubtract(eorg, bs->origin, toEnemy);
-    dist = VectorLength(toEnemy);
-    if (dist < 1.0f)
-        return;
-    VectorScale(toEnemy, 1.0f / dist, toEnemy);
-
-    // Local team pressure: simple, cheap heuristic (no weights/loadouts affected).
-    friendsNear = BotStyle_CountNearbyClients(bs, 700.0f, qtrue);
-    enemiesNear = BotStyle_CountNearbyClients(bs, 700.0f, qfalse);
-    odds = enemiesNear - friendsNear;
-
-
-    // -----------------------------------------------------------------
-    // AOTC/HYBRID: basic cover-seek + peek rhythm (trooper flavour)
-    // Uses existing snipe/camp waypoints as cover proxies.
-    // Carefully scoped: no BOT_DEFAULT, no saber behaviour.
-    // -----------------------------------------------------------------
-    if ((bs->settings.botType == BOT_AOTC || bs->settings.botType == BOT_HYBRID) && bs->cur_ps.weapon != WP_SABER)
-    {
-        int clientNum = bs->client;
-        int pressure = 0;
-
-        if (odds >= 1)
-            pressure++;
-        if (myHP > 0 && myHP < 40)
-            pressure++;
-        if (botLastHurtTime[clientNum] > level.time - 1200)
-            pressure++;
-
-        // Expire cover state if we lost visibility or enemy changed.
-        if (!bs->frame_Enemy_Vis)
-        {
-            botCoverUntil[clientNum] = 0;
-            botPeekUntil[clientNum] = 0;
-            botPeekState[clientNum] = 0;
-            botCoverWpIndex[clientNum] = -1;
-        }
-
-        // If we are currently in cover mode, alternate between hiding and peeking.
-        if (botCoverUntil[clientNum] > level.time && botCoverWpIndex[clientNum] >= 0)
-        {
-            wpobject_t *cwp = gWPArray[botCoverWpIndex[clientNum]];
-            if (cwp && cwp->inuse)
-            {
-                // Toggle peek state on timer.
-                if (botPeekUntil[clientNum] <= level.time)
-                {
-                    if (botPeekState[clientNum])
-                    {
-                        botPeekState[clientNum] = 0;
-                        botPeekUntil[clientNum] = level.time + 450 + (int)(200.0f * personality);
-                    }
-                    else
-                    {
-                        botPeekState[clientNum] = 1;
-                        botPeekUntil[clientNum] = level.time + 280 + (int)(140.0f * personality);
-                    }
-                }
-
-                if (!botPeekState[clientNum])
-                {
-                    // Stay tucked in cover.
-                    VectorCopy(cwp->origin, bs->goalPosition);
-                }
-                else
-                {
-                    // Peek: step a little out toward the enemy from cover point.
-                    vec3_t peekGoal;
-                    VectorCopy(cwp->origin, peekGoal);
-                    peekGoal[0] += toEnemy[0] * 120.0f;
-                    peekGoal[1] += toEnemy[1] * 120.0f;
-                    VectorCopy(peekGoal, bs->goalPosition);
-                }
-                return; // while in cover mode, do not apply other positioning.
-            }
-            else
-            {
-                botCoverUntil[clientNum] = 0;
-                botCoverWpIndex[clientNum] = -1;
-            }
-        }
-
-        // Consider taking cover when pressured and not already extremely close.
-        if (pressure >= 2 && dist > 360.0f && dist < 1400.0f)
-        {
-            // Throttle cover searches.
-            if (botCoverUntil[clientNum] <= level.time)
-            {
-                int cwp = BotFindNearbyCoverWaypoint(bs, eorg);
-                if (cwp >= 0)
-                {
-                    botCoverWpIndex[clientNum] = cwp;
-                    botCoverUntil[clientNum] = level.time + 2200 + (int)(600.0f * personality);
-                    botPeekUntil[clientNum] = level.time + 350;
-                    botPeekState[clientNum] = 0;
-
-                    // Drive toward cover immediately.
-                    VectorCopy(gWPArray[cwp]->origin, bs->goalPosition);
-                    return;
-                }
-            }
-        }
-    }
-
-    VectorSet(up, 0, 0, 1);
-    CrossProduct(toEnemy, up, side);
-    if (VectorNormalize(side) == 0.0f)
-        return;
-    if (!botStyleCircleDir[bs->client])
-        VectorScale(side, -1.0f, side);
-
-    // -----------------------------------------------------------------
-    // TAB (Force Unleashed flavour): relentless pressure + orbiting
-    // -----------------------------------------------------------------
-    if ((bs && bs->settings.botType == BOT_TAB))
-    {
-        // Prefer close range even with non-saber weapons (we do NOT change weapons).
-        desired = (bs->cur_ps.weapon == WP_SABER) ? 160.0f : 260.0f;
-        desired *= personality;
-
-        // TAB almost never "kites"; even outnumbered it presses.
-        retreatBand = desired * 0.55f;
-        chaseBand   = desired * 1.60f;
-
-        orbit = (bs->cur_ps.weapon == WP_SABER) ? (210.0f * personality) : (140.0f * personality);
-
-        // Hard pressure when outside band.
-        if (dist > chaseBand)
-        {
-            VectorCopy(eorg, bs->goalPosition);
-            return;
-        }
-
-        // Orbit aggressively inside band (keeps engagement dynamic).
-        VectorCopy(eorg, bs->goalPosition);
-        bs->goalPosition[0] += side[0] * orbit;
-        bs->goalPosition[1] += side[1] * orbit;
-
-        // If extremely close, pull back a touch to avoid sticking on the target.
-        if (dist < retreatBand)
-        {
-            bs->goalPosition[0] -= toEnemy[0] * 80.0f;
-            bs->goalPosition[1] -= toEnemy[1] * 80.0f;
-        }
-        // TAB wall avoidance: if our orbit goal is blocked, flip orbit direction and fall back to a simple pressure point.
-        {
-            trace_t tr;
-            trap_Trace(&tr, bs->origin, g_entities[bs->client].r.mins, g_entities[bs->client].r.maxs, bs->goalPosition, bs->client, MASK_PLAYERSOLID);
-            if (tr.fraction < 0.90f)
-            {
-                botStyleCircleDir[bs->client] = botStyleCircleDir[bs->client] ? 0 : 1;
-                VectorCopy(eorg, bs->goalPosition);
-                bs->goalPosition[0] += side[0] * (orbit * 0.60f);
-                bs->goalPosition[1] += side[1] * (orbit * 0.60f);
-            }
-        }
-        return;
-    }
-
-    // -----------------------------------------------------------------
-    // AOTC (Battlefront trooper flavour): range discipline + reposition
-    // -----------------------------------------------------------------
-    if ((bs && bs->settings.botType == BOT_AOTC))
-    {
-        // Strong preference for mid/long engagement distances.
-        desired = 620.0f * personality;
-
-        // If we're outnumbered or weak, increase space + disengage more.
-        if (odds >= 1)
-            desired *= 1.12f;
-        if (myHP > 0 && myHP < 40)
-            desired *= 1.15f;
-
-        retreatBand = desired * 0.92f;  // retreat earlier
-        chaseBand   = desired * 1.38f;  // chase reluctantly
-        orbit       = 110.0f * personality; // small lateral "lane shift" rather than circling
-
-        if (dist < retreatBand)
-        {
-            // Back off hard + drift laterally (Battlefront "kite + strafe").
-            float backStep = 170.0f;
-            float sideStep = orbit;
-
-            if (odds >= 1)
-                backStep += 40.0f;
-            if (myHP > 0 && myHP < 40)
-                backStep += 40.0f;
-
-            VectorCopy(bs->origin, bs->goalPosition);
-            bs->goalPosition[0] -= toEnemy[0] * backStep;
-            bs->goalPosition[1] -= toEnemy[1] * backStep;
-            bs->goalPosition[0] += side[0] * sideStep;
-            bs->goalPosition[1] += side[1] * sideStep;
-
-            // AOTC wall avoidance: if the suggested retreat+lane goal is blocked, try the opposite lane,
-            // then fall back to a straight retreat. This prevents AOTC bots from getting stuck on walls.
-            {
-                trace_t tr;
-                trap_Trace(&tr, bs->origin, g_entities[bs->client].r.mins, g_entities[bs->client].r.maxs, bs->goalPosition, bs->client, MASK_PLAYERSOLID);
-                if (tr.fraction < 0.90f)
-                {
-                    vec3_t alt;
-                    VectorCopy(bs->goalPosition, alt);
-                    alt[0] -= side[0] * (sideStep * 2.0f);
-                    alt[1] -= side[1] * (sideStep * 2.0f);
-                    trap_Trace(&tr, bs->origin, g_entities[bs->client].r.mins, g_entities[bs->client].r.maxs, alt, bs->client, MASK_PLAYERSOLID);
-                    if (tr.fraction >= 0.90f)
-                    {
-                        VectorCopy(alt, bs->goalPosition);
-                    }
-                    else
-                    {
-                        // Still blocked: remove the lane shift, keep only the backstep.
-                        bs->goalPosition[0] -= side[0] * sideStep;
-                        bs->goalPosition[1] -= side[1] * sideStep;
-
-                        // If even the straight-back retreat point is blocked (we're pinned to geometry),
-                        // slide along the wall instead of continuously pushing into it.
-                        {
-                            trace_t tr2;
-                            vec3_t backOnly;
-                            VectorCopy(bs->origin, backOnly);
-                            backOnly[0] -= toEnemy[0] * backStep;
-                            backOnly[1] -= toEnemy[1] * backStep;
-                            trap_Trace(&tr2, bs->origin, g_entities[bs->client].r.mins, g_entities[bs->client].r.maxs, backOnly, bs->client, MASK_PLAYERSOLID);
-                            if (tr2.fraction < 0.40f)
-                            {
-                                // Try sliding along side instead.
-                                VectorCopy(bs->origin, bs->goalPosition);
-                                bs->goalPosition[0] += side[0] * 140.0f;
-                                bs->goalPosition[1] += side[1] * 140.0f;
-                                botStyleCircleDir[bs->client] = botStyleCircleDir[bs->client] ? 0 : 1;
-                            }
-                        }
-                    }
-                }
-            }
-            return;
-        }
-
-        if (dist > chaseBand)
-        {
-            // Close slightly to get back into range, but don't hard-charge.
-            float fwdStep = 88.0f;
-            if (odds >= 1)
-                fwdStep = 64.0f;
-
-            VectorCopy(bs->origin, bs->goalPosition);
-            bs->goalPosition[0] += toEnemy[0] * fwdStep;
-            bs->goalPosition[1] += toEnemy[1] * fwdStep;
-            // add slight lateral so it doesn't feel like a straight line march
-            bs->goalPosition[0] += side[0] * (orbit * 0.35f);
-            bs->goalPosition[1] += side[1] * (orbit * 0.35f);
-
-            // AOTC wall avoidance: if closing-in goal is blocked, drop the lateral offset first, then give up.
-            {
-                trace_t tr;
-                trap_Trace(&tr, bs->origin, g_entities[bs->client].r.mins, g_entities[bs->client].r.maxs, bs->goalPosition, bs->client, MASK_PLAYERSOLID);
-                if (tr.fraction < 0.90f)
-                {
-                    bs->goalPosition[0] -= side[0] * (orbit * 0.35f);
-                    bs->goalPosition[1] -= side[1] * (orbit * 0.35f);
-                }
-            }
-            return;
-        }
-
-        // In-band: small lane shift/strafe to feel like a trooper "working angles".
-        if (Q_irand(0, 100) < 55)
-        {
-            VectorCopy(bs->origin, bs->goalPosition);
-            bs->goalPosition[0] += side[0] * (orbit * 0.75f);
-            bs->goalPosition[1] += side[1] * (orbit * 0.75f);
-
-            // AOTC wall avoidance for in-band lane shifting: flip lane direction if blocked.
-            {
-                trace_t tr;
-                trap_Trace(&tr, bs->origin, g_entities[bs->client].r.mins, g_entities[bs->client].r.maxs, bs->goalPosition, bs->client, MASK_PLAYERSOLID);
-                if (tr.fraction < 0.90f)
-                {
-                    bs->goalPosition[0] -= side[0] * (orbit * 1.50f);
-                    bs->goalPosition[1] -= side[1] * (orbit * 1.50f);
-                    // also flip persistence so the next frames keep trying the free side
-                    botStyleCircleDir[bs->client] = botStyleCircleDir[bs->client] ? 0 : 1;
-                }
-            }
-            return;
-        }
-
-        return;
-    }
-
-    // -----------------------------------------------------------------
-    // HYBRID: between TAB and AOTC (adaptive)
-    // -----------------------------------------------------------------
-    if ((bs && bs->settings.botType == BOT_HYBRID))
-    {
-        int wr = BotGetWeaponRange(bs);
-
-        // If they're in saber/melee posture, behave more like TAB; otherwise more like AOTC.
-        if (bs->cur_ps.weapon == WP_SABER || wr == BWEAPONRANGE_MELEE || wr == BWEAPONRANGE_SABER)
-            desired = 260.0f;
-        else
-            desired = 470.0f;
-
-        desired *= personality;
-
-        // Hybrid respects odds: pushes when advantaged, repositions when not.
-        if (odds >= 2)
-            desired *= 1.10f;
-        else if (odds <= -1)
-            desired *= 0.92f;
-
-        retreatBand = desired * 0.78f;
-        chaseBand   = desired * 1.45f;
-        orbit       = 150.0f * personality;
-
-        if (dist < retreatBand)
-        {
-            float backStep = 120.0f;
-            float sideStep = orbit;
-
-            if (odds >= 1)
-                backStep += 30.0f;
-
-            VectorCopy(bs->origin, bs->goalPosition);
-            bs->goalPosition[0] -= toEnemy[0] * backStep;
-            bs->goalPosition[1] -= toEnemy[1] * backStep;
-            bs->goalPosition[0] += side[0] * sideStep;
-            bs->goalPosition[1] += side[1] * sideStep;
-
-            // HYBRID wall avoidance: flip lane if blocked.
-            {
-                trace_t tr;
-                trap_Trace(&tr, bs->origin, g_entities[bs->client].r.mins, g_entities[bs->client].r.maxs, bs->goalPosition, bs->client, MASK_PLAYERSOLID);
-                if (tr.fraction < 0.90f)
-                {
-                    bs->goalPosition[0] -= side[0] * (sideStep * 2.0f);
-                    bs->goalPosition[1] -= side[1] * (sideStep * 2.0f);
-                    botStyleCircleDir[bs->client] = botStyleCircleDir[bs->client] ? 0 : 1;
-                }
-            }
-            return;
-        }
-
-        if (dist > chaseBand)
-        {
-            float fwdStep = 110.0f;
-            if (odds >= 1)
-                fwdStep = 90.0f;
-
-            VectorCopy(bs->origin, bs->goalPosition);
-            bs->goalPosition[0] += toEnemy[0] * fwdStep;
-            bs->goalPosition[1] += toEnemy[1] * fwdStep;
-            return;
-        }
-
-        // In-band: occasional orbit to feel "heroic" but not constant.
-        if (Q_irand(0, 100) < 35)
-        {
-            VectorCopy(eorg, bs->goalPosition);
-            bs->goalPosition[0] += side[0] * orbit;
-            bs->goalPosition[1] += side[1] * orbit;
-
-            // If orbit goal blocked, flip direction.
-            {
-                trace_t tr;
-                trap_Trace(&tr, bs->origin, g_entities[bs->client].r.mins, g_entities[bs->client].r.maxs, bs->goalPosition, bs->client, MASK_PLAYERSOLID);
-                if (tr.fraction < 0.90f)
-                {
-                    botStyleCircleDir[bs->client] = botStyleCircleDir[bs->client] ? 0 : 1;
-                    bs->goalPosition[0] -= side[0] * (orbit * 1.50f);
-                    bs->goalPosition[1] -= side[1] * (orbit * 1.50f);
-                }
-            }
-            return;
-        }
-
-        return;
-    }
-
-    // Any other bot types: no special handling.
+	int n = bs->client;
+	if (!bs->currentEnemy || bs->wpCamping || bs->beStill > level.time ||
+		(bs->wpCurrent && bs->frame_Waypoint_Vis) || bs->botOrder != BOTORDER_NONE ||
+		(bs->settings.botType != BOT_AOTC && bs->settings.botType != BOT_HYBRID) ||
+		BotGetWeaponRange(bs) == BWEAPONRANGE_MELEE || bs->cur_ps.weapon == WP_SABER) {
+		botCoverUntil[n] = 0;
+		return;
+	}
+	if (bs->coverTarget != bs->currentEnemy->s.number)
+		botCoverUntil[n] = 0;
+	if (botCoverUntil[n] > level.time) {
+		int index = botCoverWpIndex[n];
+		if (index < 0 || index >= gWPNum || !gWPArray[index] || !gWPArray[index]->inuse) {
+			botCoverUntil[n] = 0;
+			return;
+		}
+		VectorCopy(gWPArray[index]->origin, bs->goalPosition);
+		if (DistanceSquared(bs->origin, bs->goalPosition) > 40*40)
+			return;
+		if (botPeekUntil[n] <= level.time) {
+			botPeekState[n] = !botPeekState[n];
+			botPeekUntil[n] = level.time + (botPeekState[n] ? 280 : 450) + (int)(140 * personality);
+		}
+		if (botPeekState[n]) {
+			vec3_t side, toward;
+			VectorSubtract(bs->lastEnemySpotted, bs->origin, toward);
+			VectorSet(side, toward[1], -toward[0], 0);
+			if (VectorNormalize(side)) {
+				if (!botStyleCircleDir[n]) VectorScale(side, -1, side);
+				if (G_FindCrowdStep(&g_entities[n], side, 32, STEPSIZE * 2))
+					VectorMA(bs->origin, 32, side, bs->goalPosition);
+			}
+		}
+		return;
+	}
+	if (!bs->frame_Enemy_Vis || bs->coverSearchTime > level.time || !gWPNum ||
+		bs->frame_Enemy_Len <= 360 || bs->frame_Enemy_Len >= 1400)
+		return;
+	bs->coverSearchTime = level.time + 850 + (n % 13) * 43;
+	int friends, enemies;
+	BotStyle_CountNearbyClientsBySide(bs, 700, &friends, &enemies);
+	int pressure = (enemies > friends) + (g_entities[n].health < 40) + (botLastHurtTime[n] > level.time - 1200);
+	if (pressure < 2)
+		return;
+	int index = BotFindNearbyCoverWaypoint(bs, bs->currentEnemy->r.currentOrigin);
+	if (index >= 0) {
+		bs->coverTarget = bs->currentEnemy->s.number;
+		botCoverWpIndex[n] = index;
+		botCoverUntil[n] = level.time + 2200 + (int)(600 * personality);
+		botPeekUntil[n] = level.time + 350;
+		botPeekState[n] = 0;
+		VectorCopy(gWPArray[index]->origin, bs->goalPosition);
+	}
 }
+
+// Translate the selected loadout and the current fight into ground movement.
+// Shooting, ability selection and inventory remain in their existing handlers.
+static void BotStyle_CombatFootwork(bot_state_t *bs, bot_input_t *bi)
+{
+	gentity_t *self = &g_entities[bs->client], *enemy = bs->currentEnemy;
+	int type = bs->settings.botType;
+	if (type == BOT_DEFAULT || !enemy || !enemy->inuse || enemy->health <= 0 || !bs->frame_Enemy_Vis ||
+		!self->client || self->health <= 0 || bs->cur_ps.pm_type != PM_NORMAL ||
+		bs->cur_ps.groundEntityNum != ENTITYNUM_WORLD || bs->cur_ps.m_iVehicleNum || bs->wpCamping ||
+		bs->beStill > level.time || botCoverUntil[bs->client] > level.time ||
+		bs->botOrder != BOTORDER_NONE || bs->state_Forced || bs->ctfState == CTFSTATE_GETFLAGHOME ||
+		bs->siegeState != SIEGESTATE_NONE || bs->teamplayState == TEAMPLAYSTATE_FOLLOWING ||
+		bs->cur_ps.powerups[PW_REDFLAG] || bs->cur_ps.powerups[PW_BLUEFLAG] ||
+		bs->forceMove_Up || bs->forceMove_Forward || bs->forceMove_Right ||
+		self->client->passUsedUntil > level.time || (bs->wpCurrent && bs->wpCurrent->flags) ||
+		bs->cur_ps.saberLockTime > level.time || bs->cur_ps.forceHandExtend == HANDEXTEND_KNOCKDOWN ||
+		(bs->cur_ps.pm_flags & PMF_STUCK_TO_WALL) || bs->forceJumping > level.time) {
+		bs->combatStepUntil = 0;
+		return;
+	}
+
+	int range = BotGetWeaponRange(bs);
+	qboolean melee = (range == BWEAPONRANGE_MELEE || range == BWEAPONRANGE_SABER);
+	qboolean channel = (bs->cur_ps.fd.forcePowersActive & ((1 << FP_GRIP) | (1 << FP_LIGHTNING) | (1 << FP_DRAIN))) != 0;
+	int stance = channel ? 2 : melee ? 1 : 0;
+	if (bs->combatStepUntil <= level.time || bs->combatStepTarget != enemy->s.number || bs->combatStepStance != stance) {
+		bs->combatStepUntil = level.time + 220 + (bs->client % 11) * 17;
+		bs->combatStepTarget = enemy->s.number;
+		bs->combatStepStance = stance;
+		bs->combatStepSpeed = -1;
+		vec3_t forward, right, direction;
+		VectorSubtract(enemy->r.currentOrigin, bs->origin, forward);
+		if (fabsf(forward[2]) > 120)
+			return;
+		forward[2] = 0;
+		float distance = VectorNormalize(forward);
+		if (distance < 1 || distance > 1100)
+			return;
+		VectorSet(right, forward[1], -forward[0], 0);
+		// Offset the attack cycles so a whole firing line does not move at once.
+		int beat = (level.time + bs->client * 137) % 1600;
+		float approach = 0, lateral = 0;
+		int speed = 300;
+		if (channel && type != BOT_AOTC) {
+			// Keep a facing lane while the chosen sustained power is active.
+			approach = distance > 225 ? 1 : distance < 84 ? -0.7f : 0;
+			lateral = 0.55f;
+			speed = 215;
+		} else if (melee || type == BOT_TAB) {
+			// Close on an angle, then circle in contact range. A ranged TAB
+			// loadout presses closer without running into the target.
+			float reach = melee ? 80 : 180;
+			approach = distance > reach ? 1 : distance < reach * 0.5f ? -0.45f : 0.22f;
+			lateral = distance > reach ? 0.25f : 0.95f;
+			speed = distance > reach ? 400 : 275;
+		} else if (type == BOT_AOTC) {
+			// Rifle line: advance in bounds, plant for a burst, step off the
+			// line under pressure. Inside the minimum range, withdraw at speed.
+			float standOff = range == BWEAPONRANGE_LONG ? 580 : 410;
+			approach = distance < standOff * 0.72f ? -1 : distance > standOff * 1.45f ? 1 : 0;
+			qboolean reposition = beat > 1060 || bs->combatLaneBlockedUntil > level.time ||
+				botLastHurtTime[bs->client] > level.time - 550;
+			lateral = approach != 0 ? 0.28f : (float)reposition;
+			speed = approach != 0 ? 350 : 220;
+		} else if (type == BOT_HYBRID) {
+			// A gun-equipped hybrid flanks at intermediate range. A vulnerable
+			// opponent offers a brief opportunity to advance with that same gun.
+			qboolean opening = enemy->client && enemy->client->ps.forceHandExtend == HANDEXTEND_KNOCKDOWN;
+			approach = opening || distance > 440 ? 1 : distance < 160 ? -0.65f : 0.10f;
+			lateral = opening ? 0.20f : 0.9f;
+			speed = opening ? 380 : 285;
+		} else {
+			return;
+		}
+		if (approach == 0 && lateral == 0) {
+			bs->combatStepSpeed = 0;
+			VectorClear(bs->combatStepDir);
+		} else {
+			int sign = botStyleCircleDir[bs->client] ? 1 : -1;
+			for (int i = 0; i < 2; ++i, sign = -sign) {
+				VectorScale(forward, approach, direction);
+				VectorMA(direction, lateral * sign, right, direction);
+				VectorNormalize(direction);
+				if (G_FindCrowdStep(self, direction, 40, STEPSIZE * 2)) {
+					VectorCopy(direction, bs->combatStepDir);
+					bs->combatStepSpeed = speed;
+					botStyleCircleDir[bs->client] = sign > 0;
+					break;
+				}
+			}
+		}
+	}
+	if (bs->combatStepSpeed < 0)
+		return;
+	bi->actionflags &= ~(ACTION_MOVEFORWARD | ACTION_MOVEBACK | ACTION_MOVELEFT | ACTION_MOVERIGHT);
+	if (!bs->doWalk && bs->combatStepSpeed >= 275)
+		bi->actionflags &= ~ACTION_WALK;
+	VectorCopy(bs->combatStepDir, bi->dir);
+	bi->speed = bs->combatStepSpeed;
+}
+
+
 
 //
 // ---- Bot movement & mobility tunables ------------------------------------
@@ -856,7 +877,6 @@ static void BotStyle_ApplyCombatPositioning(bot_state_t *bs, float personality)
 #define BOT_MAX_SAFE_DROP             64.0f   // anything deeper is considered dangerous
 #define BOT_DROP_TRACE_DEPTH  1024.0f   // how far down we trace for ground
 #define BOT_FATAL_DROP        320.0f   // treat as fatal unless mobility
-#define BOT_CLIFF_BRAKE_TIME         900      // ms to bias away from drop once detected
 #define BOT_LEDGE_MAX_HANG_MS        2200   // ms before forcing escape from ledge hang
 #define BOT_LEDGE_PROGRESS_EPS_Z        6      // minimal Z progress to count as climbing
 #define BOT_LEDGE_FORCE_DROP_MS         600    // ms to hold drop input
@@ -868,6 +888,8 @@ static void BotStyle_ApplyCombatPositioning(bot_state_t *bs, float personality)
 #define BOT_WP_PROGRESS_CHECK_MS       900    // ms between progress checks
 #define BOT_WP_PROGRESS_EPS           64.0f   // distance improvement threshold to count as progress
 #define BOT_WP_REROUTE_PENALTY_MS     1400    // ignore current dest briefly after reroute
+#define BOT_R68_COMBAT_DEST_REFRESH_MS 600    // stable high-level destination while fighting
+#define BOT_R68_COMBAT_BRANCH_HOLD_MS  900    // keep a chosen combat lane long enough to clear a corner
 
 // ---------------------------------------------------------------------------
 // Navigation profiles per botType (movement/pathing only).
@@ -944,6 +966,31 @@ static bot_nav_profile_t BotNavProfile(const bot_state_t *bs)
 #define BOT_PERSONAL_RADIUS           64.0f   // if teammates are closer than this, separate
 #define BOT_SEPARATION_SLOWSPEED     140.0f   // only separate when slower than this
 
+// OBP R69 shared congestion/recovery tuning.
+#define BOT_R69_CONGESTION_SCAN_BASE_MS  160
+#define BOT_R69_CONGESTION_SCAN_JITTER    61
+#define BOT_R69_ROUTE_PROGRESS_EPS        6.0f
+#define BOT_R69_ESCAPE_HOLD_MS           700
+
+// OBP R71 squad/fireteam cooperation.  These tune only decisions made from
+// teammate state already collected by the R69 cache.
+#define BOT_R71_FIRETEAM_RADIUS          560.0f
+#define BOT_R71_SUPPORT_DELTA             72.0f
+#define BOT_R71_SUPPORT_MIN_ENEMY_DIST   320.0f
+#define BOT_R71_SUPPORT_MAX_ENEMY_DIST   950.0f
+#define BOT_R71_FORMATION_BACK            96.0f
+#define BOT_R71_FORMATION_SIDE           112.0f
+
+// OBP R72 fireteam pressure/cover tuning.  These operate only on the cached
+// R69/R71 teammate snapshot and existing combat state.
+#define BOT_R72_SPEARHEAD_HURT_PENALTY    260.0f
+#define BOT_R72_SPEARHEAD_TIE_BAND          64.0f
+#define BOT_R72_HURT_HANDOFF_MS             900
+#define BOT_R72_ADVANCE_MIN_ENEMY_DIST     480.0f
+#define BOT_R72_ADVANCE_MAX_ENEMY_DIST    1120.0f
+#define BOT_R72_SUPPORT_MIN_ENEMY_DIST     340.0f
+#define BOT_R72_SUPPORT_MAX_ENEMY_DIST    1080.0f
+
 // Door / jam handling
 #define BOT_DOOR_CLUSTER_RADIUS       96.0f   // how far around a door we look for teammates
 #define BOT_DOOR_YIELD_TOLERANCE       8.0f   // distance tolerance when deciding who is "closest"
@@ -980,22 +1027,6 @@ static bot_nav_profile_t BotNavProfile(const bot_state_t *bs)
 // Minimum vertical difference for a valid hook point (prefer climbing)
 #define BOT_GRAPPLE_MIN_HOOK_DZ       256.0f   // hook must be at least this much above eyes
 #define BOT_GRAPPLE_GAP_HOOK_DZ       420.0f   // fatal-gap grapple must hook high enough to pull the bot upward
-
-
-// Thermal grenade tunables
-#define BOT_THERMAL_DECIDE_INTERVAL   50      // logic tick for throw decisions
-#define BOT_THERMAL_USE_COOLDOWN     5000      // ms between actual throws
-#define BOT_THERMAL_CHARGE_MS         1500      // how long we "hold" before releasing
-#define BOT_THERMAL_MIN_DIST  650.0f    // min range for throwing
-#define BOT_THERMAL_MAX_DIST        1200.0f    // max range for throwing
-#define BOT_THERMAL_RANDOM_CHANCE     150      // 6% per think when in perfect conditions
-
-// Backpack rocket tunables
-#define BOT_BACKPACKROCKET_DECIDE_INTERVAL   120      // logic tick for rocket decisions
-#define BOT_BACKPACKROCKET_USE_COOLDOWN     6500      // extra AI cooldown; w_force also enforces backpackrocketTime
-#define BOT_BACKPACKROCKET_MIN_DIST         700.0f    // avoid suicide/splash at close range
-#define BOT_BACKPACKROCKET_MAX_DIST        2200.0f    // matches the long-range nature of the backpack rocket
-#define BOT_BACKPACKROCKET_RANDOM_CHANCE     90      // small chance per decision so it is not spammed
 
 
 //for siege:
@@ -1129,7 +1160,7 @@ void BotSelectWeapon(int client, int weapon)
 
 void BotReportStatus(bot_state_t *bs)
 {
-	if (g_gametype.integer == GT_TEAM)
+	if (g_gametype.integer == GT_TEAM || g_gametype.integer == GT_COOPERATIVE)
 	{
 		trap_EA_SayTeam(bs->client, teamplayStateDescriptions[bs->teamplayState]);
 	}
@@ -1152,15 +1183,20 @@ void BotOrder(gentity_t *ent, int clientnum, int ordernum)
 	int stateMin = 0;
 	int stateMax = 0;
 	int i = 0;
+	bot_state_t *targetBot = NULL;
 
 	if (!ent || !ent->client || !ent->client->sess.teamLeader)
 	{
 		return;
 	}
 
-	if (clientnum != -1 && !botstates[clientnum])
+	if (clientnum != -1)
 	{
-		return;
+		targetBot = BotAI_GetState(clientnum);
+		if (!targetBot)
+		{
+			return;
+		}
 	}
 
 	if (clientnum != -1 && !OnSameTeam(ent, &g_entities[clientnum]))
@@ -1173,7 +1209,7 @@ void BotOrder(gentity_t *ent, int clientnum, int ordernum)
 //			&& g_gametype.integer != GT_SIEGE && g_gametype.integer != GT_TEAM)
 
 	if (g_gametype.integer != GT_CTF && g_gametype.integer != GT_CTY && g_gametype.integer != GT_SIEGE &&
-		g_gametype.integer != GT_TEAM )
+		g_gametype.integer != GT_TEAM && g_gametype.integer != GT_COOPERATIVE )
 	//[/NewGameTypes][/EnhancedImpliment]
 	{
 		return;
@@ -1192,7 +1228,7 @@ void BotOrder(gentity_t *ent, int clientnum, int ordernum)
 		stateMin = SIEGESTATE_NONE;
 		stateMax = SIEGESTATE_MAXSIEGESTATES;
 	}
-	else if (g_gametype.integer == GT_TEAM)
+	else if (g_gametype.integer == GT_TEAM || g_gametype.integer == GT_COOPERATIVE)
 	{
 		stateMin = TEAMPLAYSTATE_NONE;
 		stateMax = TEAMPLAYSTATE_MAXTPSTATES;
@@ -1207,17 +1243,17 @@ void BotOrder(gentity_t *ent, int clientnum, int ordernum)
 	{
 		if (ordernum == -1)
 		{
-			BotReportStatus(botstates[clientnum]);
+			BotReportStatus(targetBot);
 		}
 		else
 		{
-			BotStraightTPOrderCheck(ent, ordernum, botstates[clientnum]);
-			botstates[clientnum]->state_Forced = ordernum;
-			botstates[clientnum]->chatObject = ent;
-			botstates[clientnum]->chatAltObject = NULL;
-			if (BotDoChat(botstates[clientnum], "OrderAccepted", 1))
+			BotStraightTPOrderCheck(ent, ordernum, targetBot);
+			targetBot->state_Forced = ordernum;
+			targetBot->chatObject = ent;
+			targetBot->chatAltObject = NULL;
+			if (BotDoChat(targetBot, "OrderAccepted", 1))
 			{
-				botstates[clientnum]->chatTeam = 1;
+				targetBot->chatTeam = 1;
 			}
 		}
 	}
@@ -1252,50 +1288,10 @@ void BotOrder(gentity_t *ent, int clientnum, int ordernum)
 //See if bot is mindtricked by the client in question
 int BotMindTricked(int botClient, int enemyClient)
 {
-	forcedata_t *fd;
-
-	if (!g_entities[enemyClient].client)
-	{
+	if (!BotAI_IsValidClientIndex(botClient) || !BotAI_IsValidClientIndex(enemyClient) ||
+		!g_entities[enemyClient].client)
 		return 0;
-	}
-	
-	fd = &g_entities[enemyClient].client->ps.fd;
-
-	if (!fd)
-	{
-		return 0;
-	}
-
-	if (botClient > 47)
-	{
-		if (fd->forceMindtrickTargetIndex4 & (1 << (botClient-48)))
-		{
-			return 1;
-		}
-	}
-	else if (botClient > 31)
-	{
-		if (fd->forceMindtrickTargetIndex3 & (1 << (botClient-32)))
-		{
-			return 1;
-		}
-	}
-	else if (botClient > 15)
-	{
-		if (fd->forceMindtrickTargetIndex2 & (1 << (botClient-16)))
-		{
-			return 1;
-		}
-	}
-	else
-	{
-		if (fd->forceMindtrickTargetIndex & (1 << botClient))
-		{
-			return 1;
-		}
-	}
-
-	return 0;
+	return OBP_ClientMaskContains(g_entities[enemyClient].client->ps.fd.mindTrickTargets, botClient);
 }
 int PassLovedOneCheck(bot_state_t *bs, gentity_t *ent);
 
@@ -1307,15 +1303,7 @@ qboolean WP_ForcePowerUsable( gentity_t *self, forcePowers_t forcePower );
 
 int IsTeamplay(void)
 {
-	//[NewGameTypes][EnhancedImpliment]
-	//if ( g_gametype.integer < GT_TEAM || g_gametype.integer == GT_RPG)
-	if ( g_gametype.integer < GT_TEAM )
-	//[/NewGameTypes][EnhancedImpliment]
-	{
-		return 0;
-	}
-
-	return 1;
+	return BG_IsTeamGametype(g_gametype.integer);
 }
 
 /*
@@ -1636,42 +1624,33 @@ void BotInputToUserCommand(bot_input_t *bi, usercmd_t *ucmd, int delta_angles[3]
 		u *= bi->speed / m;
 	}
 
-	ucmd->forwardmove = f;
-	ucmd->rightmove = r;
-	ucmd->upmove = u;
-	//normal keyboard movement
-	if (bi->actionflags & ACTION_MOVEFORWARD) ucmd->forwardmove += 127;
-	if (bi->actionflags & ACTION_MOVEBACK) ucmd->forwardmove -= 127;
-	if (bi->actionflags & ACTION_MOVELEFT) ucmd->rightmove -= 127;
-	if (bi->actionflags & ACTION_MOVERIGHT) ucmd->rightmove += 127;
-	//jump/moveup
-	if (bi->actionflags & ACTION_JUMP) ucmd->upmove += 127;
-	//crouch/movedown
-	if (bi->actionflags & ACTION_CROUCH) ucmd->upmove -= 127;
-
-	//[TABBot]
-	//Make walking work for bots.
-	if (bi->actionflags & ACTION_WALK)
 	{
-		if (ucmd->forwardmove > 46)
-		{
-			ucmd->forwardmove = 46;	
+		int forwardMove = (int)f;
+		int rightMove = (int)r;
+		int upMove = (int)u;
+
+		// Compose botlib route movement and explicit action movement in ints.
+		// usercmd_t movement fields are signed chars; direct +=127 can wrap a
+		// valid forward command into reverse movement on Win32.
+		if (bi->actionflags & ACTION_MOVEFORWARD) forwardMove += 127;
+		if (bi->actionflags & ACTION_MOVEBACK) forwardMove -= 127;
+		if (bi->actionflags & ACTION_MOVELEFT) rightMove -= 127;
+		if (bi->actionflags & ACTION_MOVERIGHT) rightMove += 127;
+		if (bi->actionflags & ACTION_JUMP) upMove += 127;
+		if (bi->actionflags & ACTION_CROUCH) upMove -= 127;
+
+		// Scale both axes together so that slowing down preserves the steering angle.
+		int cap = (bi->actionflags & ACTION_WALK) ? 46 : 127;
+		int peak = abs(forwardMove) > abs(rightMove) ? abs(forwardMove) : abs(rightMove);
+		if (peak > cap) {
+			forwardMove = (int)roundf((float)forwardMove * cap / peak);
+			rightMove = (int)roundf((float)rightMove * cap / peak);
 		}
-		else if (ucmd->forwardmove < -46)
-		{
-			ucmd->forwardmove = -46;
-		}
-		
-		if (ucmd->rightmove > 46)
-		{
-			ucmd->rightmove = 46;
-		}
-		else if ( ucmd->rightmove < -46)
-		{
-			ucmd->rightmove = -46;
-		}
+
+		ucmd->forwardmove = ClampChar(forwardMove);
+		ucmd->rightmove = ClampChar(rightMove);
+		ucmd->upmove = ClampChar(upMove);
 	}
-	//[/TABBot]
 
 	//[BugFix20]
 	//fixed problem with a bot's force power select not being treating properly by the pm code.
@@ -1684,305 +1663,867 @@ void BotInputToUserCommand(bot_input_t *bi, usercmd_t *ucmd, int delta_angles[3]
 }
 
 
+// Read movement without issuing another botlib command or running button/RNG
+// side effects. Keep the same direction/flag composition as the converter.
+static qboolean BotInputHorizontalDirection(const bot_input_t *bi, vec3_t direction)
+{
+	vec3_t angles = {bi->dir[2] ? bi->viewangles[PITCH] : 0, bi->viewangles[YAW], 0};
+	vec3_t forward, right;
+	AngleVectors(angles, forward, right, NULL);
+	float f = DotProduct(forward, bi->dir), r = DotProduct(right, bi->dir);
+	const float u = fabsf(forward[2]) * bi->dir[2];
+	const float magnitude = fmaxf(fabsf(f), fmaxf(fabsf(r), fabsf(u)));
+	if (magnitude > 0) {
+		f *= bi->speed * 127.0f / (400.0f * magnitude);
+		r *= bi->speed * 127.0f / (400.0f * magnitude);
+	}
+	int fm = (int)f, rm = (int)r;
+	if (bi->actionflags & ACTION_MOVEFORWARD) fm += 127;
+	if (bi->actionflags & ACTION_MOVEBACK) fm -= 127;
+	if (bi->actionflags & ACTION_MOVELEFT) rm -= 127;
+	if (bi->actionflags & ACTION_MOVERIGHT) rm += 127;
+	const int peak = abs(fm) > abs(rm) ? abs(fm) : abs(rm);
+	const int cap = bi->actionflags & ACTION_WALK ? 46 : 127;
+	if (peak > cap) {
+		fm = (int)roundf((float)fm * cap / peak);
+		rm = (int)roundf((float)rm * cap / peak);
+	}
+	angles[PITCH] = 0;
+	AngleVectors(angles, forward, right, NULL);
+	VectorScale(forward, ClampChar(fm), direction);
+	VectorMA(direction, ClampChar(rm), right, direction);
+	return VectorNormalize(direction) > 0.0f;
+}
+
+// ---------------------------------------------------------------------------
+// OBP R69 shared teammate-congestion cache.
+//
+// R65 used two independent throttled level.maxclients scans: one for cluster
+// spacing and one for personal space.  R69 performs one staggered scan and
+// shares the result between both responses.  This also gives choke-point
+// recovery a stable nearest teammate instead of two potentially different
+// snapshots in the same input frame.
+// ---------------------------------------------------------------------------
+static void BotR69_UpdateCongestionCache(bot_state_t *bs)
+{
+    int clientNum;
+    int i;
+    int count = 0;
+    int closestNum = -1;
+    int combatClosestNum = -1;
+    int combatSecondNum = -1;
+    int combatCount = 0;
+    float closestDistSq = 999999999.0f;
+    float combatClosestDistSq = 999999999.0f;
+    float combatSecondDistSq = 999999999.0f;
+    vec3_t center;
+    gentity_t *self;
+
+    if (!bs)
+        return;
+
+    clientNum = bs->client;
+    if (clientNum < 0 || clientNum >= MAX_CLIENTS)
+        return;
+    if (level.time < botR69CongestionScanNext[clientNum])
+        return;
+
+    // Stagger scans so 50-64 bots do not all walk the client table together.
+    botR69CongestionScanNext[clientNum] = level.time +
+        BOT_R69_CONGESTION_SCAN_BASE_MS +
+        ((clientNum * 29) % BOT_R69_CONGESTION_SCAN_JITTER);
+
+    botR69NearestMatePlusOne[clientNum] = 0;
+    botR71CombatMatePlusOne[clientNum] = 0;
+    botR72SecondCombatMatePlusOne[clientNum] = 0;
+    botR72CombatMateCount[clientNum] = 0;
+    botR69NearbyMateCount[clientNum] = 0;
+    VectorClear(botR69ClusterCenter[clientNum]);
+
+    self = &g_entities[clientNum];
+    if (!self->inuse || !self->client)
+        return;
+
+    VectorClear(center);
+    for (i = 0; i < level.maxclients; i++)
+    {
+        gentity_t *other = &g_entities[i];
+        vec3_t d;
+        float distSq;
+
+        if (i == clientNum)
+            continue;
+        if (!other->inuse || !other->client)
+            continue;
+        if (other->health <= 0 || other->client->sess.sessionTeam == TEAM_SPECTATOR)
+            continue;
+        if (!OnSameTeam(self, other))
+            continue;
+
+        VectorSubtract(other->r.currentOrigin, bs->origin, d);
+        d[2] = 0.0f;
+        distSq = d[0] * d[0] + d[1] * d[1];
+
+        // R71: reuse this exact teammate walk for fireteam awareness.  Dead
+        // teammates are irrelevant to combat cooperation but remain excluded
+        // only from this wider cache, preserving R69's close-spacing semantics.
+        if (other->health > 0 &&
+            distSq <= (BOT_R71_FIRETEAM_RADIUS * BOT_R71_FIRETEAM_RADIUS))
+        {
+            combatCount++;
+            if (distSq < combatClosestDistSq)
+            {
+                combatSecondDistSq = combatClosestDistSq;
+                combatSecondNum = combatClosestNum;
+                combatClosestDistSq = distSq;
+                combatClosestNum = i;
+            }
+            else if (distSq < combatSecondDistSq)
+            {
+                combatSecondDistSq = distSq;
+                combatSecondNum = i;
+            }
+        }
+
+        if (distSq > (BOT_CLUSTER_RADIUS * BOT_CLUSTER_RADIUS))
+            continue;
+
+        VectorAdd(center, other->r.currentOrigin, center);
+        count++;
+
+        if (distSq < closestDistSq)
+        {
+            closestDistSq = distSq;
+            closestNum = i;
+        }
+    }
+
+    botR69NearbyMateCount[clientNum] = count;
+    if (count > 0)
+    {
+        VectorScale(center, 1.0f / (float)count, botR69ClusterCenter[clientNum]);
+    }
+    if (closestNum >= 0)
+    {
+        botR69NearestMatePlusOne[clientNum] = closestNum + 1;
+    }
+    if (combatClosestNum >= 0)
+    {
+        botR71CombatMatePlusOne[clientNum] = combatClosestNum + 1;
+    }
+    if (combatSecondNum >= 0)
+    {
+        botR72SecondCombatMatePlusOne[clientNum] = combatSecondNum + 1;
+    }
+    botR72CombatMateCount[clientNum] = combatCount;
+}
+
+// ---------------------------------------------------------------------------
+// OBP R71 fireteam helper.  It consumes the wider mate result produced by the
+// R69 congestion scan above.  No PVS/LOS/trace or additional client walk.
+// ---------------------------------------------------------------------------
+static gentity_t *BotR71_GetCombatMate(bot_state_t *bs, qboolean refreshCache)
+{
+    int clientNum;
+    int mateNum;
+    gentity_t *self;
+    gentity_t *mate;
+
+    if (!bs)
+        return NULL;
+
+    clientNum = bs->client;
+    if (clientNum < 0 || clientNum >= MAX_CLIENTS)
+        return NULL;
+
+    if (refreshCache)
+        BotR69_UpdateCongestionCache(bs);
+
+    mateNum = botR71CombatMatePlusOne[clientNum] - 1;
+    if (mateNum < 0 || mateNum >= level.maxclients || mateNum == clientNum)
+        return NULL;
+
+    self = &g_entities[clientNum];
+    mate = &g_entities[mateNum];
+    if (!self->inuse || !self->client || !mate->inuse || !mate->client ||
+        mate->health <= 0 || !OnSameTeam(self, mate) ||
+        DistanceSquared(bs->origin, mate->r.currentOrigin) >
+            (BOT_R71_FIRETEAM_RADIUS * BOT_R71_FIRETEAM_RADIUS))
+    {
+        return NULL;
+    }
+
+    return mate;
+}
+
+// R71 movement cooperation: when two nearby bots have the same visible target,
+// the nearer one remains the spearhead while the farther one keeps a lateral
+// firing lane instead of both occupying the same forward line.  Existing R65
+// weapon spacing still decides whether the spearhead advances; R66 danger and
+// cliff handling run after this helper and therefore remain authoritative.
+static qboolean BotR71_ApplySquadCombatCooperation(bot_state_t *bs, bot_input_t *bi,
+    const vec3_t fwd, const vec3_t right)
+{
+    gentity_t *mate;
+    bot_state_t *mateBs;
+    vec3_t toMate;
+    float mateSep;
+    float mateForward;
+    float mateRight;
+    float selfEnemyDist;
+    float mateEnemyDist;
+    qboolean support;
+    int mateNum;
+
+    if (!bs || !bi || !BG_IsTeamGametype(g_gametype.integer) ||
+        bs->client < 0 || bs->client >= MAX_CLIENTS ||
+        !bs->currentEnemy || !bs->currentEnemy->client || !bs->frame_Enemy_Vis ||
+        bs->beStill > level.time || bs->wpCamping ||
+        bs->cur_ps.weapon == WP_SABER || bs->cur_ps.weapon == WP_MELEE ||
+        bs->cur_ps.weapon == WP_STUN_BATON)
+    {
+        return qfalse;
+    }
+
+    // Recent damage should keep the bot fully evasive; R66 then handles danger.
+    if (botLastHurtTime[bs->client] > level.time - 650)
+        return qfalse;
+
+    mate = BotR71_GetCombatMate(bs, qtrue);
+    if (!mate)
+        return qfalse;
+
+    mateNum = mate->s.number;
+    if (mateNum < 0 || mateNum >= MAX_CLIENTS)
+        return qfalse;
+    mateBs = botstates[mateNum];
+    if (!mateBs || !mateBs->inuse || mateBs->currentEnemy != bs->currentEnemy)
+        return qfalse;
+
+    selfEnemyDist = Distance(bs->origin, bs->currentEnemy->client->ps.origin);
+    mateEnemyDist = Distance(mate->r.currentOrigin, bs->currentEnemy->client->ps.origin);
+
+    // First keep the pair from firing/moving out of the same exact lane.
+    VectorSubtract(mate->r.currentOrigin, bs->origin, toMate);
+    toMate[2] = 0.0f;
+    mateSep = VectorNormalize(toMate);
+    if (mateSep > 0.1f && mateSep < 180.0f)
+    {
+        mateForward = DotProduct(toMate, fwd);
+        mateRight = DotProduct(toMate, right);
+        if (mateForward > 0.45f)
+        {
+            if (mateSep < 104.0f)
+                bi->actionflags &= ~ACTION_MOVEFORWARD;
+
+            if (mateRight > 0.05f || (fabs(mateRight) <= 0.05f && bs->client > mateNum))
+            {
+                bi->actionflags |= ACTION_MOVELEFT;
+                bi->actionflags &= ~ACTION_MOVERIGHT;
+            }
+            else
+            {
+                bi->actionflags |= ACTION_MOVERIGHT;
+                bi->actionflags &= ~ACTION_MOVELEFT;
+            }
+        }
+    }
+
+    // Farther bot covers; close ties use client number for a stable assignment.
+    support = (selfEnemyDist > mateEnemyDist + BOT_R71_SUPPORT_DELTA) ? qtrue : qfalse;
+    if (fabs(selfEnemyDist - mateEnemyDist) <= BOT_R71_SUPPORT_DELTA)
+        support = (bs->client > mateNum) ? qtrue : qfalse;
+
+    if (support && selfEnemyDist >= BOT_R71_SUPPORT_MIN_ENEMY_DIST &&
+        selfEnemyDist <= BOT_R71_SUPPORT_MAX_ENEMY_DIST)
+    {
+        int side = ((bs->client ^ mateNum) & 1) ? 1 : -1;
+        bi->actionflags &= ~ACTION_MOVEFORWARD;
+        if (side > 0)
+        {
+            bi->actionflags |= ACTION_MOVERIGHT;
+            bi->actionflags &= ~ACTION_MOVELEFT;
+        }
+        else
+        {
+            bi->actionflags |= ACTION_MOVELEFT;
+            bi->actionflags &= ~ACTION_MOVERIGHT;
+        }
+        return qtrue;
+    }
+
+    return qfalse;
+}
+
+// ---------------------------------------------------------------------------
+// OBP R72 second cached fireteam mate.  This reads only state produced by the
+// existing R69 congestion walk.  No client loop, trace, PVS or LOS work.
+// ---------------------------------------------------------------------------
+static gentity_t *BotR72_GetSecondCombatMate(bot_state_t *bs)
+{
+    int clientNum;
+    int mateNum;
+    gentity_t *self;
+    gentity_t *mate;
+
+    if (!bs)
+        return NULL;
+
+    clientNum = bs->client;
+    if (clientNum < 0 || clientNum >= MAX_CLIENTS)
+        return NULL;
+
+    mateNum = botR72SecondCombatMatePlusOne[clientNum] - 1;
+    if (mateNum < 0 || mateNum >= level.maxclients || mateNum == clientNum)
+        return NULL;
+
+    self = &g_entities[clientNum];
+    mate = &g_entities[mateNum];
+    if (!self->inuse || !self->client || !mate->inuse || !mate->client ||
+        mate->health <= 0 || !OnSameTeam(self, mate) ||
+        DistanceSquared(bs->origin, mate->r.currentOrigin) >
+            (BOT_R71_FIRETEAM_RADIUS * BOT_R71_FIRETEAM_RADIUS))
+    {
+        return NULL;
+    }
+
+    return mate;
+}
+
+static qboolean BotR72_IsRangedFireteamMember(bot_state_t *memberBs, gentity_t *enemy)
+{
+    if (!memberBs || !memberBs->inuse || !enemy || !enemy->client ||
+        memberBs->currentEnemy != enemy || !memberBs->frame_Enemy_Vis ||
+        memberBs->cur_ps.weapon == WP_SABER || memberBs->cur_ps.weapon == WP_MELEE ||
+        memberBs->cur_ps.weapon == WP_STUN_BATON)
+    {
+        return qfalse;
+    }
+    return qtrue;
+}
+
+/*
+ * OBP R72 local fireteam pressure.
+ *
+ * Up to three ranged bots that already share the same visible target divide
+ * themselves into one spearhead and one/two support lanes.  The spearhead is
+ * chosen from existing distance/damage state; a recently hurt point bot gets
+ * a temporary score penalty so a healthier support bot can take over rather
+ * than all bots exposing simultaneously.  The spearhead only receives an
+ * extra advance pulse while at least one support bot was actually firing in
+ * the previous command, which creates a cheap cover/advance rhythm without a
+ * visibility test or another teammate scan.
+ */
+static qboolean BotR72_ApplyFireteamPressure(bot_state_t *bs, bot_input_t *bi,
+    const vec3_t right)
+{
+    gentity_t *mates[2];
+    bot_state_t *memberBs[3];
+    int memberNum[3];
+    int memberCount = 1;
+    int i;
+    int selfSlot = 0;
+    int spearheadSlot = 0;
+    float spearheadScore;
+    float selfEnemyDist;
+    qboolean coveringFire = qfalse;
+    int supportNums[2];
+    int supportCount = 0;
+    int side = 0;
+
+    (void)right;
+
+    if (!bs || !bi || !BG_IsTeamGametype(g_gametype.integer) ||
+        bs->client < 0 || bs->client >= MAX_CLIENTS ||
+        !bs->currentEnemy || !bs->currentEnemy->client || !bs->frame_Enemy_Vis ||
+        bs->beStill > level.time || bs->wpCamping ||
+        bs->cur_ps.weapon == WP_SABER || bs->cur_ps.weapon == WP_MELEE ||
+        bs->cur_ps.weapon == WP_STUN_BATON)
+    {
+        return qfalse;
+    }
+
+    // Refresh only the existing staggered R69 cache.  Usually R71 has already
+    // done this earlier in the same input frame, so this is O(1).
+    BotR69_UpdateCongestionCache(bs);
+    if (botR72CombatMateCount[bs->client] <= 0)
+        return qfalse;
+
+    memberBs[0] = bs;
+    memberNum[0] = bs->client;
+    mates[0] = BotR71_GetCombatMate(bs, qfalse);
+    mates[1] = BotR72_GetSecondCombatMate(bs);
+
+    for (i = 0; i < 2; i++)
+    {
+        int num;
+        bot_state_t *mbs;
+
+        if (!mates[i])
+            continue;
+        num = mates[i]->s.number;
+        if (num < 0 || num >= MAX_CLIENTS || num == bs->client)
+            continue;
+        mbs = botstates[num];
+        if (!BotR72_IsRangedFireteamMember(mbs, bs->currentEnemy))
+            continue;
+
+        memberBs[memberCount] = mbs;
+        memberNum[memberCount] = num;
+        memberCount++;
+    }
+
+    if (memberCount < 2)
+        return qfalse;
+
+    // Pick the point bot.  Distance is primary, recent damage temporarily
+    // hands the point role to a healthier squadmate, and a 64-unit tie band
+    // falls back to client number for stable non-oscillating assignment.
+    spearheadScore = Distance(memberBs[0]->origin, bs->currentEnemy->client->ps.origin);
+    if (botLastHurtTime[memberNum[0]] > level.time - BOT_R72_HURT_HANDOFF_MS)
+        spearheadScore += BOT_R72_SPEARHEAD_HURT_PENALTY;
+
+    for (i = 1; i < memberCount; i++)
+    {
+        float score = Distance(memberBs[i]->origin, bs->currentEnemy->client->ps.origin);
+        if (botLastHurtTime[memberNum[i]] > level.time - BOT_R72_HURT_HANDOFF_MS)
+            score += BOT_R72_SPEARHEAD_HURT_PENALTY;
+
+        if (score < spearheadScore - BOT_R72_SPEARHEAD_TIE_BAND ||
+            (fabs(score - spearheadScore) <= BOT_R72_SPEARHEAD_TIE_BAND &&
+             memberNum[i] < memberNum[spearheadSlot]))
+        {
+            spearheadScore = score;
+            spearheadSlot = i;
+        }
+    }
+
+    for (i = 0; i < memberCount; i++)
+    {
+        if (memberNum[i] == bs->client)
+            selfSlot = i;
+        if (i == spearheadSlot)
+            continue;
+
+        supportNums[supportCount++] = memberNum[i];
+        if (memberBs[i]->lastucmd.buttons & (BUTTON_ATTACK | BUTTON_ALT_ATTACK))
+            coveringFire = qtrue;
+    }
+
+    selfEnemyDist = Distance(bs->origin, bs->currentEnemy->client->ps.origin);
+
+    if (selfSlot == spearheadSlot)
+    {
+        // Do not create a suicidal charge.  R65 weapon spacing still owns the
+        // close range; R72 only adds a bounded advance when a wing is firing.
+        if (coveringFire &&
+            botLastHurtTime[bs->client] <= level.time - BOT_R72_HURT_HANDOFF_MS &&
+            selfEnemyDist >= BOT_R72_ADVANCE_MIN_ENEMY_DIST &&
+            selfEnemyDist <= BOT_R72_ADVANCE_MAX_ENEMY_DIST)
+        {
+            bi->actionflags |= ACTION_MOVEFORWARD;
+            bi->actionflags &= ~ACTION_MOVEBACK;
+            return qtrue;
+        }
+        return qfalse;
+    }
+
+    if (selfEnemyDist < BOT_R72_SUPPORT_MIN_ENEMY_DIST ||
+        selfEnemyDist > BOT_R72_SUPPORT_MAX_ENEMY_DIST)
+    {
+        return qfalse;
+    }
+
+    // Support lanes are deterministic.  With two supports the lower client
+    // number takes the left lane and the other takes the right.  With one
+    // support, parity against the spearhead keeps the pair stable.
+    if (supportCount >= 2)
+    {
+        int low = supportNums[0] < supportNums[1] ? supportNums[0] : supportNums[1];
+        side = (bs->client == low) ? -1 : 1;
+    }
+    else
+    {
+        side = ((bs->client ^ memberNum[spearheadSlot]) & 1) ? 1 : -1;
+    }
+
+    bi->actionflags &= ~ACTION_MOVEFORWARD;
+    if (side < 0)
+    {
+        bi->actionflags |= ACTION_MOVELEFT;
+        bi->actionflags &= ~ACTION_MOVERIGHT;
+    }
+    else
+    {
+        bi->actionflags |= ACTION_MOVERIGHT;
+        bi->actionflags &= ~ACTION_MOVELEFT;
+    }
+
+    return qtrue;
+}
+
 // ---------------------------------------------------------------------------
 // Cluster-level spacing: move away from the center of a blob of teammates.
-// Plays nicely with normal movement and BotAvoidTeammates.
+// R69 consumes the shared cache instead of scanning all clients again.
 // ---------------------------------------------------------------------------
 qboolean BotAvoidTeamCluster(bot_state_t* bs, bot_input_t* bi,
-	const vec3_t fwd, const vec3_t right)
+    const vec3_t fwd, const vec3_t right)
 {
-	int        clientNum;
-	gentity_t* self;
-	int        i;
-	int        count = 0;
-	vec3_t     center;
-	vec3_t     horizVel;
-	float      speed;
+    int clientNum;
+    vec3_t horizVel;
+    float speed;
+    vec3_t away;
+    float dotF, dotR;
 
-	if (!bs || !bi)
-		return qfalse;
+    if (!bs || !bi)
+        return qfalse;
+    if ((bs->cur_ps.pm_flags & PMF_STUCK_TO_WALL) && BG_InLedgeMove(bs->cur_ps.legsAnim))
+        return qfalse;
 
-	// Avoidance must not strafe while hanging/climbing a ledge.
-	if ((bs->cur_ps.pm_flags & PMF_STUCK_TO_WALL) && BG_InLedgeMove(bs->cur_ps.legsAnim))
-		return qfalse;
+    clientNum = bs->client;
+    if (clientNum < 0 || clientNum >= MAX_CLIENTS)
+        return qfalse;
 
-	clientNum = bs->client;
-	if (clientNum < 0 || clientNum >= MAX_CLIENTS)
-		return qfalse;
+    VectorCopy(bs->cur_ps.velocity, horizVel);
+    horizVel[2] = 0.0f;
+    speed = VectorLength(horizVel);
+    if (speed > BOT_SEPARATION_SLOWSPEED)
+        return qfalse;
 
-	self = &g_entities[clientNum];
-	if (!self || !self->client)
-		return qfalse;
+    BotR69_UpdateCongestionCache(bs);
+    if (botR69NearbyMateCount[clientNum] < BOT_CLUSTER_MIN_TEAMMATES)
+        return qfalse;
 
-	// Only bother when moving slowly → more likely stuck / clumped.
-	VectorCopy(bs->cur_ps.velocity, horizVel);
-	horizVel[2] = 0.0f;
-	speed = VectorLength(horizVel);
-	if (speed > BOT_SEPARATION_SLOWSPEED)
-		return qfalse;
+    VectorSubtract(bs->origin, botR69ClusterCenter[clientNum], away);
+    away[2] = 0.0f;
+    if (VectorNormalize(away) < 0.1f)
+        return qfalse;
 
-	// Light throttling: not every frame
-	if (((level.time / 120) + clientNum) & 1)
-		return qfalse;
+    dotF = DotProduct(away, fwd);
+    dotR = DotProduct(away, right);
 
-	if ((bs->cur_ps.pm_flags & PMF_STUCK_TO_WALL) &&
-		BG_InLedgeMove(bs->cur_ps.legsAnim))
-	{
-		return qfalse;
-	}
+    if (dotF < -0.2f)
+    {
+        bi->actionflags |= ACTION_MOVEBACK;
+        bi->actionflags &= ~ACTION_MOVEFORWARD;
+    }
+    else if (dotF > 0.3f && !(bi->actionflags & ACTION_MOVEBACK))
+    {
+        bi->actionflags |= ACTION_MOVEFORWARD;
+    }
 
+    if (dotR > 0.2f)
+    {
+        bi->actionflags |= ACTION_MOVERIGHT;
+        bi->actionflags &= ~ACTION_MOVELEFT;
+    }
+    else if (dotR < -0.2f)
+    {
+        bi->actionflags |= ACTION_MOVELEFT;
+        bi->actionflags &= ~ACTION_MOVERIGHT;
+    }
 
-	VectorClear(center);
-
-	for (i = 0; i < level.maxclients; i++)
-	{
-		gentity_t* other = &g_entities[i];
-		vec3_t     d;
-		float      distSq;
-
-		if (i == clientNum)
-			continue;
-		if (!other->inuse || !other->client)
-			continue;
-		if (!OnSameTeam(self, other))
-			continue;
-
-		VectorSubtract(other->r.currentOrigin, bs->origin, d);
-		d[2] = 0.0f;
-		distSq = d[0] * d[0] + d[1] * d[1];
-
-		if (distSq > (BOT_CLUSTER_RADIUS * BOT_CLUSTER_RADIUS))
-			continue;
-
-		VectorAdd(center, other->r.currentOrigin, center);
-		count++;
-	}
-
-	if (count < BOT_CLUSTER_MIN_TEAMMATES)
-		return qfalse; // not a real cluster
-
-	// Compute cluster center (excluding self)
-	VectorScale(center, 1.0f / (float)count, center);
-
-	// Vector from cluster center -> us
-	{
-		vec3_t away;
-		float  dotF, dotR;
-
-		VectorSubtract(bs->origin, center, away);
-		away[2] = 0.0f;
-		if (VectorNormalize(away) < 0.1f)
-			return qfalse;
-
-		// Project "away" onto our local axes
-		dotF = DotProduct(away, fwd);
-		dotR = DotProduct(away, right);
-
-		// Forward/back bias
-		if (dotF < -0.2f)
-		{
-			// Cluster center is in front of us -> back up
-			bi->actionflags |= ACTION_MOVEBACK;
-			bi->actionflags &= ~ACTION_MOVEFORWARD;
-		}
-		else if (dotF > 0.3f)
-		{
-			// Cluster center is behind us -> encourage moving forward out of it
-			if (!(bi->actionflags & ACTION_MOVEBACK))
-				bi->actionflags |= ACTION_MOVEFORWARD;
-		}
-
-		// Sideways bias
-		if (dotR > 0.2f)
-		{
-			// Cluster center to our right -> move left
-			bi->actionflags |= ACTION_MOVELEFT;
-			bi->actionflags &= ~ACTION_MOVERIGHT;
-		}
-		else if (dotR < -0.2f)
-		{
-			// Cluster center to our left -> move right
-			bi->actionflags |= ACTION_MOVERIGHT;
-			bi->actionflags &= ~ACTION_MOVELEFT;
-		}
-	}
-
-	return qtrue;
+    return qtrue;
 }
 
-
-
 // ---------------------------------------------------------------------------
-// Simple personal-space separation between teammates.
-// Sideways-only bias away from the closest teammate.
+// Personal-space / choke-point handling from the same R69 cache.
+// The bot closer to the shared waypoint receives right-of-way; the farther bot
+// yields.  A client-number tie-break keeps two equally placed bots from both
+// choosing to back up at the same time.
 // ---------------------------------------------------------------------------
 qboolean BotAvoidTeammates(bot_state_t* bs, bot_input_t* bi,
-	const vec3_t fwd, const vec3_t right)
+    const vec3_t fwd, const vec3_t right)
 {
-	int        clientNum;
-	gentity_t* self;
-	int        i;
-	gentity_t* closest = NULL;
-	float      closestDistSq = 999999.0f;
-	vec3_t     horizVel;
-	float      speed;
+    int clientNum;
+    int closestNum;
+    gentity_t *closest;
+    vec3_t horizVel;
+    vec3_t toMate;
+    vec3_t away;
+    float speed;
+    float dist;
+    float dotF, dotR;
+    qboolean shouldYield = qfalse;
 
-	if (!bs || !bi)
-		return qfalse;
+    if (!bs || !bi)
+        return qfalse;
+    if ((bs->cur_ps.pm_flags & PMF_STUCK_TO_WALL) && BG_InLedgeMove(bs->cur_ps.legsAnim))
+        return qfalse;
 
-	// Avoidance must not strafe while hanging/climbing a ledge.
-	if ((bs->cur_ps.pm_flags & PMF_STUCK_TO_WALL) && BG_InLedgeMove(bs->cur_ps.legsAnim))
-		return qfalse;
+    clientNum = bs->client;
+    if (clientNum < 0 || clientNum >= MAX_CLIENTS)
+        return qfalse;
 
-	clientNum = bs->client;
-	if (clientNum < 0 || clientNum >= MAX_CLIENTS)
-		return qfalse;
+    VectorCopy(bs->cur_ps.velocity, horizVel);
+    horizVel[2] = 0.0f;
+    speed = VectorLength(horizVel);
+    if (speed > BOT_SEPARATION_SLOWSPEED)
+        return qfalse;
 
-	self = &g_entities[clientNum];
-	if (!self || !self->client)
-		return qfalse;
+    BotR69_UpdateCongestionCache(bs);
+    closestNum = botR69NearestMatePlusOne[clientNum] - 1;
+    if (closestNum < 0 || closestNum >= level.maxclients || closestNum == clientNum)
+        return qfalse;
 
-	// Only bother if we're moving relatively slowly (more likely to be in a clump)
-	VectorCopy(bs->cur_ps.velocity, horizVel);
-	horizVel[2] = 0.0f;
-	speed = VectorLength(horizVel);
-	if (speed > BOT_SEPARATION_SLOWSPEED)
-		return qfalse;
+    closest = &g_entities[closestNum];
+    if (!closest->inuse || !closest->client ||
+        !OnSameTeam(&g_entities[clientNum], closest))
+        return qfalse;
 
-	// Light throttling so not every frame per bot (reduces jitter)
-	if (((level.time / 100) + clientNum) & 1)
-		return qfalse;
-	
-	
-	if ((bs->cur_ps.pm_flags & PMF_STUCK_TO_WALL) &&
-		BG_InLedgeMove(bs->cur_ps.legsAnim))
-	{
-		return qfalse;
-	}
+    VectorSubtract(closest->r.currentOrigin, bs->origin, toMate);
+    toMate[2] = 0.0f;
+    dist = VectorNormalize(toMate);
+    if (dist < 0.1f || dist > BOT_PERSONAL_RADIUS)
+        return qfalse;
 
+    dotF = DotProduct(toMate, fwd);
 
-	// Find the closest same-team bot
-	for (i = 0; i < level.maxclients; i++)
-	{
-		gentity_t* other = &g_entities[i];
-		vec3_t     d;
-		float      distSq;
+    // Choke-point right-of-way: only one of two nose-to-tail bots yields.
+    if (dotF > 0.35f && dist < 56.0f)
+    {
+        if (bs->wpCurrent)
+        {
+            float selfToWp = Distance(bs->origin, bs->wpCurrent->origin);
+            float mateToWp = Distance(closest->r.currentOrigin, bs->wpCurrent->origin);
 
-		if (i == clientNum)
-			continue;
-		if (!other->inuse || !other->client)
-			continue;
-		if (!OnSameTeam(self, other))
-			continue;
+            if (mateToWp + BOT_DOOR_YIELD_TOLERANCE < selfToWp)
+                shouldYield = qtrue;
+            else if (fabs(mateToWp - selfToWp) <= BOT_DOOR_YIELD_TOLERANCE &&
+                     clientNum > closestNum)
+                shouldYield = qtrue;
+        }
+        else if (clientNum > closestNum)
+        {
+            shouldYield = qtrue;
+        }
+    }
 
-		VectorSubtract(other->r.currentOrigin, bs->origin, d);
-		d[2] = 0.0f;
-		distSq = d[0] * d[0] + d[1] * d[1];
+    if (shouldYield)
+    {
+        bi->actionflags &= ~ACTION_MOVEFORWARD;
+        if (dist < 40.0f)
+            bi->actionflags |= ACTION_MOVEBACK;
+    }
 
-		if (distSq < closestDistSq)
-		{
-			closestDistSq = distSq;
-			closest = other;
-		}
-	}
+    VectorSubtract(bs->origin, closest->r.currentOrigin, away);
+    away[2] = 0.0f;
+    if (VectorNormalize(away) < 0.1f)
+        return shouldYield;
 
-	if (!closest)
-		return qfalse;
+    dotR = DotProduct(away, right);
+    if (dotR > 0.12f)
+    {
+        bi->actionflags |= ACTION_MOVERIGHT;
+        bi->actionflags &= ~ACTION_MOVELEFT;
+    }
+    else if (dotR < -0.12f)
+    {
+        bi->actionflags |= ACTION_MOVELEFT;
+        bi->actionflags &= ~ACTION_MOVERIGHT;
+    }
+    else if (clientNum > closestNum)
+    {
+        bi->actionflags |= ACTION_MOVERIGHT;
+        bi->actionflags &= ~ACTION_MOVELEFT;
+    }
+    else
+    {
+        bi->actionflags |= ACTION_MOVELEFT;
+        bi->actionflags &= ~ACTION_MOVERIGHT;
+    }
 
-	// Too far away to care
-	if (closestDistSq > (BOT_PERSONAL_RADIUS * BOT_PERSONAL_RADIUS))
-		return qfalse;
-
-	// Strafe away from the closest teammate
-	{
-		vec3_t away;
-		float  dotR;
-
-		VectorSubtract(bs->origin, closest->r.currentOrigin, away); // from teammate -> us
-		away[2] = 0.0f;
-
-		if (VectorNormalize(away) < 0.1f)
-			return qfalse;
-
-		dotR = DotProduct(away, right);
-
-		// Strafe away from them; no forward/back changes
-		if (dotR > 0.2f)
-		{
-			bi->actionflags |= ACTION_MOVERIGHT;
-			bi->actionflags &= ~ACTION_MOVELEFT;
-		}
-		else if (dotR < -0.2f)
-		{
-			bi->actionflags |= ACTION_MOVELEFT;
-			bi->actionflags &= ~ACTION_MOVERIGHT;
-		}
-	}
-
-	return qtrue;
+    return qtrue;
 }
 
+
+// OBP R66: immediate movement reaction using the already-cached danger entity.
+// No entity scan, PVS test or trace is performed here. Cliff safety runs later
+// in the input pipeline and can veto an unsafe dodge near a drop.
+static qboolean BotR66_ApplyDangerDodge(bot_state_t *bs, bot_input_t *bi,
+    const vec3_t fwd, const vec3_t right)
+{
+    gentity_t *danger;
+    vec3_t away;
+    float dist;
+    float dotF, dotR;
+
+    if (!bs || !bi)
+        return qfalse;
+    if ((bs->cur_ps.pm_flags & PMF_STUCK_TO_WALL) && BG_InLedgeMove(bs->cur_ps.legsAnim))
+        return qfalse;
+
+    danger = BotR66_GetCachedDanger(bs, qfalse);
+    if (!danger)
+        return qfalse;
+
+    VectorSubtract(bs->origin, danger->r.currentOrigin, away);
+    away[2] = 0.0f;
+    dist = VectorNormalize(away);
+    if (dist < 1.0f || dist > 700.0f)
+        return qfalse;
+
+    dotF = DotProduct(away, fwd);
+    dotR = DotProduct(away, right);
+
+    // Prefer a lateral dodge: it keeps the weapon generally pointed at the
+    // fight while moving out of a projectile/explosion line. Resolve an almost
+    // head-on threat deterministically so groups do not all dodge the same way.
+    if (dotR > 0.12f || (fabs(dotR) <= 0.12f && (((level.time / 500) + bs->client) & 1)))
+    {
+        bi->actionflags |= ACTION_MOVERIGHT;
+        bi->actionflags &= ~ACTION_MOVELEFT;
+    }
+    else
+    {
+        bi->actionflags |= ACTION_MOVELEFT;
+        bi->actionflags &= ~ACTION_MOVERIGHT;
+    }
+
+    // Inside the likely blast radius, also translate directly away.
+    if (dist < 300.0f)
+    {
+        if (dotF > 0.15f)
+        {
+            bi->actionflags |= ACTION_MOVEFORWARD;
+            bi->actionflags &= ~ACTION_MOVEBACK;
+        }
+        else if (dotF < -0.15f)
+        {
+            bi->actionflags |= ACTION_MOVEBACK;
+            bi->actionflags &= ~ACTION_MOVEFORWARD;
+        }
+    }
+
+    return qtrue;
+}
 
 #define BOT_STUCK_SAMPLE_MS     350
 #define BOT_STUCK_MINMOVE       10.0f
-#define BOT_STUCK_TRIGGER_MS   1200
-#define BOT_STUCK_HARD_MS      2500
+#define BOT_STUCK_TRIGGER_MS   1050
+#define BOT_STUCK_HARD_MS      2450
+
+static int BotR69_GetEscapeSide(bot_state_t *bs)
+{
+    int clientNum;
+
+    if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS)
+        return 1;
+
+    clientNum = bs->client;
+    if (level.time >= botR69EscapeUntil[clientNum] || botR69EscapeSide[clientNum] == 0)
+    {
+        int wpSalt = bs->wpCurrent ? bs->wpCurrent->index : 0;
+        botR69EscapeSide[clientNum] = ((clientNum + wpSalt + (level.time / 1000)) & 1) ? 1 : -1;
+        botR69EscapeUntil[clientNum] = level.time + BOT_R69_ESCAPE_HOLD_MS;
+    }
+
+    return botR69EscapeSide[clientNum];
+}
+
+static void BotR69_SetEscapeSide(bot_state_t *bs, bot_input_t *bi, int side)
+{
+    int clientNum;
+
+    if (!bs || !bi || bs->client < 0 || bs->client >= MAX_CLIENTS)
+        return;
+
+    clientNum = bs->client;
+    side = (side >= 0) ? 1 : -1;
+    botR69EscapeSide[clientNum] = side;
+    botR69EscapeUntil[clientNum] = level.time + BOT_R69_ESCAPE_HOLD_MS;
+
+    if (side > 0)
+    {
+        bi->actionflags |= ACTION_MOVERIGHT;
+        bi->actionflags &= ~ACTION_MOVELEFT;
+    }
+    else
+    {
+        bi->actionflags |= ACTION_MOVELEFT;
+        bi->actionflags &= ~ACTION_MOVERIGHT;
+    }
+}
 
 static void BotDetectAndRecoverStuck(bot_state_t *bs, bot_input_t *bi, const vec3_t fwd, const vec3_t right)
 {
-    const int clientNum = bs->client;
-    const int now = level.time;
+    int clientNum;
+    int now;
+    const int moveMask = (ACTION_MOVEFORWARD|ACTION_MOVEBACK|ACTION_MOVELEFT|ACTION_MOVERIGHT);
+    qboolean wantsMove;
 
-	// Don't fight ledge-hang logic here; it will be handled later by ledge-specific code.
-	if ((bs->cur_ps.pm_flags & PMF_STUCK_TO_WALL) && BG_InLedgeMove(bs->cur_ps.legsAnim))
-		return;
-
-	// Elevator / mover anti-block:
-	// If we're standing on a mover (elevator) and it's not moving for a while, step off to clear it.
-	if (bs->cur_ps.groundEntityNum != ENTITYNUM_NONE && bs->cur_ps.groundEntityNum < ENTITYNUM_MAX_NORMAL)
-	{
-		gentity_t *gnd = &g_entities[bs->cur_ps.groundEntityNum];
-		if (gnd && gnd->s.eType == ET_MOVER)
-		{
-			vec3_t hv;
-			VectorCopy(bs->cur_ps.velocity, hv);
-			hv[2] = 0.0f;
-			if (VectorLength(hv) < 10.0f && botStuckTime[clientNum] > 1200)
-			{
-				bi->actionflags &= ~(ACTION_MOVEFORWARD|ACTION_MOVELEFT|ACTION_MOVERIGHT);
-				bi->actionflags |= ACTION_MOVEBACK;
-				if (((now / 300) + clientNum) & 1) bi->actionflags |= ACTION_MOVELEFT;
-				else bi->actionflags |= ACTION_MOVERIGHT;
-				bs->wpDestIgnoreTime = now + 800;
-				bs->wpSeenTime = 0;
-				return;
-			}
-		}
-	}
-
-
-    // Only bother when we are trying to go somewhere OR we have movement intent in combat.
-// Some maps (tight corners/door frames) can trap bots even without an active wpDestination.
-{
-	const int moveMask = (ACTION_MOVEFORWARD|ACTION_MOVEBACK|ACTION_MOVELEFT|ACTION_MOVERIGHT);
-	qboolean wantsMove = (bi->actionflags & moveMask) ? qtrue : qfalse;
-
-	if ((!bs->wpCurrent || !bs->wpDestination) && !wantsMove)
-		return;
-}
-
-    // don't fight ledge logic / knockback / being dead
-    if (bs->cur_ps.pm_type == PM_DEAD)
-        return;
-    if ((bs->cur_ps.pm_flags & PMF_STUCK_TO_WALL) && BG_InLedgeMove(bs->cur_ps.legsAnim))
+    if (!bs || !bi)
         return;
 
-    // sample movement every BOT_STUCK_SAMPLE_MS
-    if (!botLastSampleTime[clientNum])
+    clientNum = bs->client;
+    now = level.time;
+    if (clientNum < 0 || clientNum >= MAX_CLIENTS)
+        return;
+
+    // Do not fight ledge-hang, death, camping, scripted waits, or deliberate
+    // R65 ranged-position holds.  The old route-presence test could call a bot
+    // "stuck" even when it intentionally had no movement input.
+    if (bs->cur_ps.pm_type == PM_DEAD ||
+        ((bs->cur_ps.pm_flags & PMF_STUCK_TO_WALL) && BG_InLedgeMove(bs->cur_ps.legsAnim)) ||
+        (bs->liftWaitWaypoint && bs->liftWaitUntil > now) ||
+        bs->beStill > now || bs->wpCamping)
+    {
+        botStuckTime[clientNum] = 0;
+        return;
+    }
+
+    wantsMove = ((bi->actionflags & moveMask) ||
+        (bi->speed > 1.0f && VectorLengthSquared(bi->dir) > 0.0001f)) ? qtrue : qfalse;
+    if (!wantsMove)
+    {
+        botStuckTime[clientNum] = 0;
+        botLastSampleTime[clientNum] = now;
+        VectorCopy(bs->origin, botLastPos[clientNum]);
+        if (bs->wpCurrent)
+        {
+            botR69StuckWpIndex[clientNum] = bs->wpCurrent->index;
+            botR69StuckWpDist[clientNum] = bs->frame_Waypoint_Len;
+        }
+        return;
+    }
+
+    // A moving elevator/lift is intentional lack of horizontal progress.  Do
+    // not jump or step off it while it is carrying the bot.
+    if (bs->cur_ps.groundEntityNum != ENTITYNUM_NONE &&
+        bs->cur_ps.groundEntityNum < ENTITYNUM_MAX_NORMAL)
+    {
+        gentity_t *gnd = &g_entities[bs->cur_ps.groundEntityNum];
+        if (gnd && gnd->s.eType == ET_MOVER)
+        {
+            if (gnd->s.pos.trType != TR_STATIONARY && VectorLength(gnd->s.pos.trDelta) > 1.0f)
+            {
+                botStuckTime[clientNum] = 0;
+                botLastSampleTime[clientNum] = now;
+                VectorCopy(bs->origin, botLastPos[clientNum]);
+                return;
+            }
+
+            // A stationary mover can genuinely be jammed.  After a short wait,
+            // step off with a stable side instead of alternating left/right.
+            if (botStuckTime[clientNum] >= BOT_STUCK_TRIGGER_MS)
+            {
+                bi->actionflags &= ~(ACTION_MOVEFORWARD|ACTION_MOVELEFT|ACTION_MOVERIGHT);
+                bi->actionflags |= ACTION_MOVEBACK;
+                BotR69_SetEscapeSide(bs, bi, BotR69_GetEscapeSide(bs));
+                bs->wpDestIgnoreTime = now + 800;
+                bs->wpSeenTime = 0;
+                return;
+            }
+        }
+    }
+
+    if (!botLastSampleTime[clientNum] || botLastSampleTime[clientNum] > now)
     {
         VectorCopy(bs->origin, botLastPos[clientNum]);
         botLastSampleTime[clientNum] = now;
         botStuckTime[clientNum] = 0;
+        botR69StuckWpIndex[clientNum] = bs->wpCurrent ? bs->wpCurrent->index : -1;
+        botR69StuckWpDist[clientNum] = bs->wpCurrent ? bs->frame_Waypoint_Len : 0.0f;
         return;
     }
 
@@ -1992,6 +2533,7 @@ static void BotDetectAndRecoverStuck(bot_state_t *bs, bot_input_t *bi, const vec
     {
         vec3_t d;
         float moved;
+        qboolean noRouteProgress = qfalse;
 
         VectorSubtract(bs->origin, botLastPos[clientNum], d);
         d[2] = 0.0f;
@@ -2000,8 +2542,39 @@ static void BotDetectAndRecoverStuck(bot_state_t *bs, bot_input_t *bi, const vec
         VectorCopy(bs->origin, botLastPos[clientNum]);
         botLastSampleTime[clientNum] = now;
 
-        // if we aren't moving much, accumulate "stuck time"
-        if (moved < BOT_STUCK_MINMOVE)
+        // Displacement alone misses a common failure: a bot can shuffle or
+        // strafe against geometry without getting any closer to its waypoint.
+        // Count that as a stall only when it is actually pressing forward and
+        // not deliberately orbiting a visible close-range combat target.
+        if (bs->wpCurrent)
+        {
+            const int wpIndex = bs->wpCurrent->index;
+            const float wpDist = bs->frame_Waypoint_Len;
+            const qboolean routeDriven =
+                (!bs->currentEnemy || !bs->frame_Enemy_Vis || bs->frame_Enemy_Len > 900.0f) ? qtrue : qfalse;
+
+            if (botR69StuckWpIndex[clientNum] != wpIndex)
+            {
+                botR69StuckWpIndex[clientNum] = wpIndex;
+                botR69StuckWpDist[clientNum] = wpDist;
+            }
+            else
+            {
+                if (routeDriven && wantsMove &&
+                    wpDist > (botR69StuckWpDist[clientNum] - BOT_R69_ROUTE_PROGRESS_EPS))
+                {
+                    noRouteProgress = qtrue;
+                }
+                botR69StuckWpDist[clientNum] = wpDist;
+            }
+        }
+        else
+        {
+            botR69StuckWpIndex[clientNum] = -1;
+            botR69StuckWpDist[clientNum] = 0.0f;
+        }
+
+        if (moved < BOT_STUCK_MINMOVE || noRouteProgress)
             botStuckTime[clientNum] += BOT_STUCK_SAMPLE_MS;
         else
             botStuckTime[clientNum] = 0;
@@ -2010,98 +2583,140 @@ static void BotDetectAndRecoverStuck(bot_state_t *bs, bot_input_t *bi, const vec
     if (botStuckTime[clientNum] < BOT_STUCK_TRIGGER_MS)
         return;
 
-    // --- Recovery tier 1: small de-jam (shuffle / hop / slight turn) ---
+    // --- Recovery tier 1: geometry-aware de-jam. ---
     if (botStuckTime[clientNum] < BOT_STUCK_HARD_MS)
     {
-        // strafe away from obstruction (alternate L/R by time & client)
-        if (((now / 300) + clientNum) & 1)
-            bi->actionflags |= ACTION_MOVELEFT;
-        else
-            bi->actionflags |= ACTION_MOVERIGHT;
+        trace_t tr;
+        vec3_t end;
+        int escapeSide = BotR69_GetEscapeSide(bs);
 
-        // short hop helps door lips / ramps
-        bi->actionflags |= ACTION_JUMP;
+        vec3_t travel;
+        if (!BotInputHorizontalDirection(bi, travel))
+            VectorCopy(fwd, travel);
+        BotR69_SetEscapeSide(bs, bi, escapeSide);
 
-		// If we're bumping into something interactive (doors/lifts/buttons), try USE before rerouting.
-		{
-			trace_t tr;
-			vec3_t end;
-			gentity_t *hit;
+        // Probe only after a genuine stall. Follow a walkable supporting
+        // slope so its floor does not hide the actor/door/wall ahead. Extra
+        // continuation traces are needed only when that floor is hit.
+        // Aim can face the enemy or away from the waypoint. Trace the
+        // incoming movement before recovery adds a strafe, so a teammate
+        // ahead of a backpedalling bot is still treated as temporary traffic.
+        VectorMA(bs->origin, 48.0f, travel, end);
+        G_TraceWalkableSlope(&g_entities[clientNum], bs->origin, end,
+                            MASK_PLAYERSOLID, &tr);
+        if (tr.fraction < 1.0f && tr.entityNum == ENTITYNUM_WORLD &&
+            tr.plane.normal[2] >= 0.0f && !(tr.contents & CONTENTS_BOTCLIP)) {
+            trace_t obstruction;
+            if (!G_FindCrowdStepWithTrace(&g_entities[clientNum], travel, 48, STEPSIZE * 2,
+                    &obstruction) && obstruction.entityNum >= 0 &&
+                obstruction.entityNum < ENTITYNUM_WORLD &&
+                g_entities[obstruction.entityNum].client &&
+                g_entities[obstruction.entityNum].health > 0) {
+                // A step face can hide the actual queued actor. Classify the
+                // obstruction reached by the real stepped hull, so recovery
+                // does not jump onto that actor or discard a good stair route.
+                tr = obstruction;
+            }
+        }
 
-			VectorMA(bs->origin, 48.0f, fwd, end);
-			trap_Trace(&tr, bs->origin,
-			           g_entities[clientNum].r.mins, g_entities[clientNum].r.maxs,
-			           end, clientNum, MASK_SOLID);
+        if (tr.fraction < 1.0f && tr.entityNum >= 0 && tr.entityNum < ENTITYNUM_MAX_NORMAL)
+        {
+            gentity_t *hit = &g_entities[tr.entityNum];
 
-			if (tr.fraction < 1.0f && tr.entityNum >= 0 && tr.entityNum < ENTITYNUM_MAX_NORMAL)
-			{
-				hit = &g_entities[tr.entityNum];
-				if (hit && hit->classname && !Q_strncmp(hit->classname, "func_", 5))
-				{
-					// If we are blocked by a mover (elevator/lift), prefer to USE and wait rather than hop/push.
-					// This avoids bots jumping off lifts or repeatedly rerouting.
-					if (!Q_strncmp(hit->classname, "func_plat", 9) || !Q_strncmp(hit->classname, "func_train", 10))
-					{
-						bi->actionflags |= ACTION_USE;
-						bi->actionflags &= ~(ACTION_JUMP|ACTION_MOVEFORWARD|ACTION_MOVEBACK);
-						bi->actionflags &= ~(ACTION_MOVELEFT|ACTION_MOVERIGHT);
-						return;
-					}
+            if (hit && hit->classname && !Q_strncmp(hit->classname, "func_", 5))
+            {
+                bi->actionflags |= ACTION_USE;
+                bi->actionflags &= ~ACTION_JUMP;
 
-					bi->actionflags |= ACTION_USE;
-				}
-				// If another client is blocking us (corridor congestion), sidestep harder.
-				else if (tr.entityNum < MAX_CLIENTS && tr.entityNum != clientNum)
-				{
-					bi->actionflags &= ~(ACTION_MOVEFORWARD|ACTION_MOVEBACK);
-					bi->actionflags |= (((now / 200) + clientNum) & 1) ? ACTION_MOVELEFT : ACTION_MOVERIGHT;
-					return;
-				}
-			}
-		}
+                // Platforms/trains should be called/waited for, not fought.
+                if (!Q_strncmp(hit->classname, "func_plat", 9) ||
+                    !Q_strncmp(hit->classname, "func_train", 10))
+                {
+                    bi->actionflags &= ~(ACTION_MOVEFORWARD|ACTION_MOVEBACK|ACTION_MOVELEFT|ACTION_MOVERIGHT);
+                    return;
+                }
+                // Doors/buttons: keep a stable side+forward pressure while USE
+                // is pressed; this avoids the old repeated jump-at-door look.
+            }
+            else if (hit->client && hit->health > 0 && tr.entityNum != clientNum)
+            {
+                // A live body is temporary traffic, including behind NPCs.
+                // The final shared solver owns its checked side/yield choice.
+                // Its preserved incoming trafficIntent must remain the flow
+                // direction: reporting this legacy layer's one-frame sidestep
+                // as a new route made parallel queues look like counterflow.
+                bi->actionflags &= ~(moveMask | ACTION_JUMP | ACTION_DELAYEDJUMP);
+                bi->speed = 0;
+                VectorClear(bi->dir);
+                botStuckTime[clientNum] = 0;
+                return;
+            }
+            else
+            {
+                // Static wall/corner: the collision-plane normal tells us which
+                // side is open along the obstacle.  Keep that side for 700 ms.
+                float wallSide = DotProduct(tr.plane.normal, right);
+                if (wallSide > 0.12f)
+                    escapeSide = 1;
+                else if (wallSide < -0.12f)
+                    escapeSide = -1;
+                BotR69_SetEscapeSide(bs, bi, escapeSide);
+            }
+        }
 
-        // force forward intent
         bi->actionflags |= ACTION_MOVEFORWARD;
         bi->actionflags &= ~ACTION_MOVEBACK;
 
-        // try to switch WP branch without losing destination
+        // Jump is now a late tier-1 tool rather than the first response to any
+        // wall or closed door.  This retains lip/ramp recovery without making
+        // bots repeatedly jump into vertical geometry.
+        if (botStuckTime[clientNum] >= (BOT_STUCK_TRIGGER_MS + 700))
+            bi->actionflags |= ACTION_JUMP;
+
         TrySwitchWPBranch(bs);
         return;
     }
 
-    // --- Recovery tier 2: hard reset route ---
-    // If we don't currently have a route, do a pure movement unstick:
-    // back up, strafe, and slightly turn to break out of corners/door frames.
+    // --- Recovery tier 2: route re-acquisition. ---
+    if (BotLiftRouteActive(bs) && botLiftDetours[clientNum].trafficDetour) {
+        // The independent five-second monitor retains the failed directed leg;
+        // do not discard its accepted path in this shorter local recovery tier.
+        botStuckTime[clientNum] = 0;
+        return;
+    }
+
     if (!bs->wpDestination || !bs->wpCurrent)
     {
         bi->actionflags &= ~(ACTION_MOVEFORWARD|ACTION_MOVELEFT|ACTION_MOVERIGHT);
         bi->actionflags |= ACTION_MOVEBACK;
-        bi->actionflags |= (((now / 250) + clientNum) & 1) ? ACTION_MOVELEFT : ACTION_MOVERIGHT;
+        BotR69_SetEscapeSide(bs, bi, BotR69_GetEscapeSide(bs));
         bi->actionflags |= ACTION_JUMP;
 
-        // Nudge view a bit so forward vectors change (helps when wedged).
-        bs->goalPosition[0] = bs->origin[0] + right[0] * ((((now / 250) + clientNum) & 1) ? 64.0f : -64.0f);
-        bs->goalPosition[1] = bs->origin[1] + right[1] * ((((now / 250) + clientNum) & 1) ? 64.0f : -64.0f);
+        bs->goalPosition[0] = bs->origin[0] + right[0] * (float)(BotR69_GetEscapeSide(bs) * 64);
+        bs->goalPosition[1] = bs->origin[1] + right[1] * (float)(BotR69_GetEscapeSide(bs) * 64);
         bs->goalPosition[2] = bs->origin[2];
 
         botStuckTime[clientNum] = 0;
         return;
     }
 
-    // mark this destination "ignore for a bit" so selection can change
     bs->wpDestIgnoreTime = now + 1500;
     bs->wpSeenTime = 0;
 
-    // if we can branch, do it; else drop current route entirely
     if (!TrySwitchWPBranch(bs))
     {
-        bs->wpDestination = NULL;
+        // Keep the strategic destination.  Drop only the bad local waypoint so
+        // next AI frame re-acquires a nearby visible WP and continues toward
+        // the same objective instead of forgetting the mission entirely.
         bs->wpCurrent = NULL;
+        bs->wpTravelTime = 0;
+        bs->destinationGrabTime = now + 800;
     }
 
     botStuckTime[clientNum] = 0;
+    botR69StuckWpIndex[clientNum] = -1;
+    botR69StuckWpDist[clientNum] = 0.0f;
 }
-
 
 
 // ---------------------------------------------------------------------------
@@ -2130,6 +2745,35 @@ static qboolean BotHasJetpack(const bot_state_t *bs)
 {
 	return (bs && (bs->cur_ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_JETPACK))) ? qtrue : qfalse;
 }
+// cur_ps is an AI snapshot and can lag a native item activation.
+static qboolean BotJetpackOwnsMovement(const bot_state_t *bs)
+{
+    if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS)
+        return qfalse;
+    const gclient_t *client = g_entities[bs->client].client;
+    return client && (client->jetPackOn || client->ps.pm_type == PM_JETPACK ||
+        (client->ps.eFlags & (EF_JETPACK_ACTIVE | EF_JETPACK_FLAMING)));
+}
+
+static qboolean BotJetpackCanStart(gentity_t *self)
+{
+    if (!self || !self->client || self->health <= 0)
+        return qfalse;
+    const gclient_t *client = self->client;
+    const playerState_t *ps = &client->ps;
+    // Match the native jetpack item handler and existing authored-route
+    // eligibility. BG_IsItemSelectable deliberately hides the jetpack from
+    // inventory cycling, so G_ItemUsable would reject every launch here.
+    // Native flight physics still uses the learned skill rank.
+    return (ps->stats[STAT_HOLDABLE_ITEMS] & (1 << HI_JETPACK)) &&
+        ps->stats[STAT_HEALTH] > 0 && ps->jetpackFuel >= 5 && !(ps->eFlags & EF_DEAD) &&
+        (ps->pm_type == PM_NORMAL || ps->pm_type == PM_JETPACK) &&
+        !client->noclip && !self->m_pVehicle && !ps->m_iVehicleNum &&
+        client->jetPackToggleTime < level.time &&
+        ps->fd.forceGripBeingGripped < level.time && !ps->fallingToDeath &&
+        !BG_InGrappleMove(ps->torsoAnim);
+}
+
 static qboolean BotHasGrapple(const bot_state_t *bs)
 {
 	return (bs && (bs->cur_ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_GRAPPLE))) ? qtrue : qfalse;
@@ -2139,6 +2783,43 @@ static qboolean BotHasForceJump(const bot_state_t *bs)
 	return (bs &&
 		(bs->cur_ps.fd.forcePowersKnown & (1 << FP_LEVITATION)) &&
 		bs->cur_ps.fd.forcePowerLevel[FP_LEVITATION] > 0) ? qtrue : qfalse;
+}
+
+// Preserve a real Force-jump request through ground steering without granting
+// a cliff exemption merely because the bot knows Levitation. The final swept
+// landing proof still decides whether a requested ground takeoff is safe.
+qboolean PM_InKnockDown(playerState_t *ps);
+static qboolean BotForceTraversalActive(const bot_state_t *bs)
+{
+    if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS)
+        return qfalse;
+    gentity_t *self = &g_entities[bs->client];
+    if (!self->client || self->health <= 0)
+        return qfalse;
+    playerState_t *ps = &self->client->ps;
+    const int rank = ps->fd.forcePowerLevel[FP_LEVITATION];
+    if (ps->pm_type != PM_NORMAL || ps->stats[STAT_HEALTH] <= 0 ||
+        !(ps->fd.forcePowersKnown & (1 << FP_LEVITATION)) ||
+        rank <= FORCE_LEVEL_0 || rank >= NUM_FORCE_POWER_LEVELS ||
+        self->client->noclip || self->m_pVehicle || ps->m_iVehicleNum ||
+        ps->gravity <= 0 || self->waterlevel > 1 ||
+        ps->fd.forceGripBeingGripped >= level.time ||
+        ps->forceHandExtend == HANDEXTEND_KNOCKDOWN ||
+        ps->forceHandExtend == HANDEXTEND_PRETHROWN ||
+        ps->forceHandExtend == HANDEXTEND_POSTTHROWN || PM_InKnockDown(ps) ||
+        BG_InRoll(ps, ps->legsAnim) ||
+        !BG_CanUseFPNow(g_gametype.integer, ps, level.time, FP_LEVITATION))
+        return qfalse;
+    if (ps->groundEntityNum == ENTITYNUM_NONE &&
+        ((ps->fd.forcePowersActive & (1 << FP_LEVITATION)) || ps->forceJumpFlip ||
+        ((ps->pm_flags & PMF_JUMP_HELD) && ps->velocity[2] > 0)))
+        return qtrue;
+    if (ps->fd.forcePower < FATIGUE_JUMP || BG_InSpecialJump(ps->legsAnim) ||
+        BG_SaberInSpecial(ps->saberMove) || BG_SaberInSpecialAttack(ps->legsAnim))
+        return qfalse;
+    return bs->jumpHoldTime > level.time || bs->forceJumpChargeTime > level.time ||
+        bs->forceJumping > level.time ||
+        (bs->jumpTime > level.time && bs->jDelay <= level.time);
 }
 
 static qboolean BotJetpackHasHorizontalIntent(const bot_input_t *bi)
@@ -2222,29 +2903,25 @@ static void BotJetpackEnsureRouteMovement(bot_state_t *bs, bot_input_t *bi)
 		bi->speed = 400.0f;
 }
 
-static void BotEnsureJetpackOn(bot_state_t *bs, gentity_t *self)
+static qboolean BotEnsureJetpackOn(bot_state_t *bs, gentity_t *self)
 {
-	int itemIndex;
+    if (!bs || !self || !self->client)
+        return qfalse;
+    if (self->client->jetPackOn)
+        return qtrue;
+    // First leave the floor using ordinary jumping. Starting PM_JETPACK on
+    // grounded feet makes native PM_GroundTrace switch it off before thrust.
+    if (self->client->ps.groundEntityNum != ENTITYNUM_NONE ||
+        !BotJetpackCanStart(self))
+        return qfalse;
 
-	if (!bs || !self || !self->client)
-		return;
-
-	/* Never blindly press USE while the pack is already on.  ItemUse_Jetpack()
-	 * is a toggle, so repeated bot USE pulses could switch the pack off exactly
-	 * when the bot is trying to start or sustain flight. */
-	if (self->client->jetPackOn)
-		return;
-
-	if (self->client->ps.jetpackFuel < 5)
-		return;
-
-	itemIndex = BG_GetItemIndexByTag(HI_JETPACK, IT_HOLDABLE);
-	if (itemIndex <= 0)
-		return;
-
-	self->client->ps.stats[STAT_HOLDABLE_ITEM] = itemIndex;
-	trap_EA_Use(bs->client);
+    // EA input was already retrieved for this update. Activate through the
+    // native item handler while airborne instead of emitting a late EA_Use
+    // pulse that can be reset by the next think. Observe actual success.
+    ItemUse_Jetpack(self);
+    return self->client->jetPackOn;
 }
+
 
 static float BotMeasureHeadroom(bot_state_t *bs, gentity_t *self)
 {
@@ -2256,14 +2933,17 @@ static float BotMeasureHeadroom(bot_state_t *bs, gentity_t *self)
 		return 0.0f;
 
 	clientNum = bs->client;
+	// Sweep the actual body hull from its origin. Moving a full hull to eye
+	// height first counts the upper body twice and can begin inside a ceiling.
 	VectorCopy(self->client->ps.origin, start);
-	start[2] += self->client->ps.viewheight;
 
 	VectorCopy(start, end);
 	end[2] += BOT_JP_UP_TRACE;
 
 	trap_Trace(&trUp, start, self->r.mins, self->r.maxs, end, clientNum, MASK_PLAYERSOLID);
 
+	if (trUp.startsolid || trUp.allsolid)
+		return 0.0f;
 	if (trUp.fraction < 1.0f)
 		return trUp.endpos[2] - start[2];
 
@@ -2351,19 +3031,43 @@ static qboolean BotIsCommittedToCurrentWP(bot_state_t *bs)
 
 
 // Returns true if the bot is standing on (or immediately over) a mover such as an elevator/lift.
-// Keep this cheap and conservative: prefer groundEntityNum, fall back to a short downward trace.
+// R53: groundEntityNum is authoritative while grounded.  Avoid a redundant 24-unit
+// box trace for the overwhelmingly common world/static-ground case; only fall back
+// to the trace while airborne or when the support entity is otherwise unresolved.
 static qboolean BotOnMover(bot_state_t *bs)
 {
+    int groundNum;
+
     if (!bs) return qfalse;
 
-    if (bs->cur_ps.groundEntityNum != ENTITYNUM_NONE &&
-        bs->cur_ps.groundEntityNum < ENTITYNUM_MAX_NORMAL)
+    groundNum = bs->cur_ps.groundEntityNum;
+
+    if (groundNum != ENTITYNUM_NONE)
     {
-        gentity_t *gnd = &g_entities[bs->cur_ps.groundEntityNum];
-        if (gnd && gnd->s.eType == ET_MOVER)
-            return qtrue;
+        // World geometry is never a mover.  This is the normal grounded-bot path
+        // and therefore avoids one collision trace per bot per server frame.
+        if (groundNum == ENTITYNUM_WORLD)
+            return qfalse;
+
+        if (groundNum >= 0 && groundNum < ENTITYNUM_MAX_NORMAL)
+        {
+            gentity_t *gnd = &g_entities[groundNum];
+
+            if (gnd->s.eType == ET_MOVER)
+                return qtrue;
+
+            // Preserve the legacy short-trace behavior for func_* supports whose
+            // entity type is not ET_MOVER.
+            if (gnd->classname && !Q_strncmp(gnd->classname, "func_", 5))
+                return qtrue;
+
+            // We already know exactly what supports the bot.  A second downward
+            // trace cannot improve the mover decision for this frame.
+            return qfalse;
+        }
     }
 
+    // Airborne/unresolved fallback: retain the proven R52 trace behavior.
     {
         trace_t tr;
         vec3_t start, end;
@@ -2382,10 +3086,10 @@ static qboolean BotOnMover(bot_state_t *bs)
             tr.entityNum < ENTITYNUM_MAX_NORMAL)
         {
             gentity_t *ent = &g_entities[tr.entityNum];
-            if (ent && ent->s.eType == ET_MOVER)
+            if (ent->s.eType == ET_MOVER)
                 return qtrue;
 
-            if (ent && ent->classname && !Q_strncmp(ent->classname, "func_", 5))
+            if (ent->classname && !Q_strncmp(ent->classname, "func_", 5))
                 return qtrue;
         }
     }
@@ -2426,20 +3130,24 @@ static qboolean BotWaypointProgressStalled(bot_state_t *bs)
 
     // Riding a lift/mover often looks like "no progress" in pure distance terms.
     // Do not treat this as a path stall; keep the commitment and wait it out.
-    if (BotOnMover(bs))
     {
-        botWPLastProgressTime[clientNum] = now;
-        botWPLastProgressDist[clientNum] = dist;
-        return qfalse;
-    }
-	// Vertical failure helper:
-	// If the current waypoint is significantly above us, and we're not gaining height,
-	// treat it as stalled sooner so we can branch/reroute (helps with jump/ledge failures).
-	{
-		const float wpZ = bs->wpCurrent->origin[2];
-		const float dz = fabs(bs->origin[2] - wpZ);
+        const qboolean onMover = BotOnMover(bs);
 
-		if (!BotOnMover(bs) && dz > 48.0f && bs->origin[2] < wpZ)
+        if (onMover)
+        {
+            botWPLastProgressTime[clientNum] = now;
+            botWPLastProgressDist[clientNum] = dist;
+            return qfalse;
+        }
+
+	    // Vertical failure helper:
+	    // If the current waypoint is significantly above us, and we're not gaining height,
+	    // treat it as stalled sooner so we can branch/reroute (helps with jump/ledge failures).
+	    {
+		    const float wpZ = bs->wpCurrent->origin[2];
+		    const float dz = fabs(bs->origin[2] - wpZ);
+
+		    if (dz > 48.0f && bs->origin[2] < wpZ)
 		{
 			// If we're not moving upward at all, we likely failed the jump/ledge.
 			if (fabs(bs->cur_ps.velocity[2]) < 10.0f)
@@ -2448,8 +3156,9 @@ static qboolean BotWaypointProgressStalled(bot_state_t *bs)
 				botWPLastProgressDist[clientNum] = dist;
 				return qtrue;
 			}
-		}
-	}
+		    }
+	    }
+    }
 
 	// If distance hasn't improved meaningfully, consider it stalled.
 	if (dist > (botWPLastProgressDist[clientNum] - navp.wpProgressEps))
@@ -2784,6 +3493,67 @@ static qboolean botGrappleActive[MAX_CLIENTS];   // currently being pulled to a 
 static vec3_t   botGrapplePoint[MAX_CLIENTS];    // stored hook point
 static int      botGrapplePassiveSince[MAX_CLIENTS]; // grounded/tight hook without real lift
 
+
+static int botNextGrappleGapDecision[MAX_CLIENTS];
+
+// A hook pointer can outlive its entity slot. Only a live, owned hook counts
+// as traversal; item ownership or an expired AI request does not reserve motion.
+static qboolean BotGrappleHasLiveHook(const gentity_t *self)
+{
+    if (!self || !self->client)
+        return qfalse;
+    const gentity_t *hook = self->client->hook;
+    if (!hook || !hook->inuse || !hook->classname || Q_stricmp(hook->classname, "hook"))
+        return qfalse;
+    // Prefer the authoritative parent backlink. A zero-initialized
+    // otherEntityNum must not make another client's hook belong to client 0.
+    if (hook->parent && hook->parent->inuse && hook->parent->client &&
+        hook->parent->client->hook == hook)
+        return hook->parent == self;
+    if (hook->r.ownerNum >= 0 && hook->r.ownerNum < level.num_entities) {
+        const gentity_t *owner = &g_entities[hook->r.ownerNum];
+        if (owner->inuse && owner->client && owner->client->hook == hook)
+            return owner == self;
+    }
+    if (hook->s.otherEntityNum >= 0 && hook->s.otherEntityNum < level.num_entities) {
+        const gentity_t *owner = &g_entities[hook->s.otherEntityNum];
+        if (owner->inuse && owner->client && owner->client->hook == hook)
+            return owner == self;
+    }
+    return qfalse;
+}
+
+static qboolean BotGrappleCanStart(const gentity_t *self)
+{
+    if (!self || !self->client || self->health <= 0)
+        return qfalse;
+    const gclient_t *client = self->client;
+    const playerState_t *ps = &client->ps;
+    // These are the native new-shot gates in ClientThink_real. A hook that
+    // is already flying/attached has a separate ownership check below.
+    return m_enable_grapple.integer == 1 &&
+        (ps->stats[STAT_HOLDABLE_ITEMS] & (1 << HI_GRAPPLE)) &&
+        client->skillLevel[SK_GRAPPLE] >= FORCE_LEVEL_1 &&
+        (ps->pm_type == PM_NORMAL || ps->pm_type == PM_JETPACK) && ps->stats[STAT_HEALTH] > 0 &&
+        !ps->emplacedIndex && !ps->duelInProgress && !BG_SaberInAttack(ps->saberMove) &&
+        !client->hookhasbeenfired && !client->fireHeld && !client->hook &&
+        client->hookDebounceTime <= level.time;
+}
+
+static qboolean BotGrappleTraversalActive(const bot_state_t *bs)
+{
+    if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS)
+        return qfalse;
+    const gentity_t *self = &g_entities[bs->client];
+    if (!self->client || self->health <= 0 || self->client->ps.pm_type != PM_NORMAL ||
+        self->client->ps.stats[STAT_HEALTH] <= 0 || self->client->ps.emplacedIndex)
+        return qfalse;
+    if (BotGrappleHasLiveHook(self) && self->client->fireHeld)
+        return qtrue;
+    const int elapsed = level.time - botGrappleStartTime[bs->client];
+    return botGrappleActive[bs->client] && elapsed >= 0 &&
+        elapsed <= BOT_GRAPPLE_FIRE_GRACE_MS && BotGrappleCanStart(self);
+}
 
 // ONE function: decides when to press (and briefly hold) the grapple button.
 // Behaviour:
@@ -3234,6 +4004,18 @@ static void BotStartGrapple(bot_state_t *bs, gentity_t *self, bot_input_t *bi,
 }
 
 
+// A proved Force arc depends on preserving its hold/release history. Native
+// PM_CheckJump clears Levitation/start height when GRAPPLE is pressed, even
+// before a hook attaches. Finish that bounded arc before starting a new hook;
+// existing hooks and uncommitted falling rescues keep their normal controller.
+static qboolean BotForceJumpArcCommitted(const bot_state_t *bs)
+{
+    const playerState_t *ps = &g_entities[bs->client].client->ps;
+    return ps->pm_type == PM_NORMAL && ps->groundEntityNum == ENTITYNUM_NONE &&
+        botCliffJumpUntil[bs->client] > ps->commandTime &&
+        botCliffJumpHoldUntil[bs->client] > 0;
+}
+
 void BotHandleGrapple(bot_state_t* bs, bot_input_t* bi, const vec3_t fwd)
 {
 	int        clientNum;
@@ -3254,11 +4036,18 @@ void BotHandleGrapple(bot_state_t* bs, bot_input_t* bi, const vec3_t fwd)
 	if (!self || !self->client)
 		return;
 
-	if (bs->cur_ps.pm_type == PM_DEAD)
-		return;
+    if (!BotGrappleHasLiveHook(self) && BotForceJumpArcCommitted(bs)) {
+        // Clear an EA request as well as avoiding a new local decision. Do not
+        // consume a hook cooldown for an action the current arc cannot use.
+        bi->actionflags &= ~ACTION_GRAPPLE;
+        BotStopGrappleAI(clientNum);
+        return;
+    }
 
-	// Must own grapple item
-	if (!(bs->cur_ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_GRAPPLE)))
+	if (self->health <= 0 || self->client->ps.pm_type == PM_DEAD ||
+        self->client->ps.emplacedIndex ||
+        (!BotGrappleHasLiveHook(self) && !BotGrappleCanStart(self)) ||
+        (botGrappleActive[clientNum] && botGrappleStartTime[clientNum] > level.time))
 	{
 		BotStopGrappleAI(clientNum);
 		return;
@@ -3594,32 +4383,10 @@ if (dropHeight > BOT_MAX_SAFE_DROP + 16.0f)
 }
 
 
-// Thermal handling
-static int botThermalChargeUntil[MAX_CLIENTS];        // while > now, we keep holding the throw button
-static int botThermalUseCooldownUntil[MAX_CLIENTS];   // global cooldown between throws
-static int botNextThermalDecision[MAX_CLIENTS];       // throttling the decision logic
-static int botBackpackRocketUseCooldownUntil[MAX_CLIENTS];
-static int botNextBackpackRocketDecision[MAX_CLIENTS];
-// ---------------------------------------------------------------------------
-// Thermal grenade handling
-// ---------------------------------------------------------------------------
-//
-// Behaviour:
-//  - We "charge" throws by holding ACTION_THERMALTHROW for BOT_THERMAL_CHARGE_MS.
-//  - We only start a new charge if:
-//       * we have an enemy in a good distance window,
-//       * we can see them,
-//       * our cooldown has expired,
-//       * and a small random chance hits (so they don't spam).
-//  - Once charging has started, we *always* hold the button until the charge
-//    duration is over, then release and set cooldown.
-//
-
 // ---------------------------------------------------------------------------
 // BotHandleCliffSafety
-// Prevent bots from stepping into fatal drops/shafts. Uses a small "fan" of
-// traces to catch cases where only a corner is over the void.
-// Run this late in BotUpdateInput so it overrides other injected movement.
+// Prevent unsupported route, combat and recovery movement. The check runs on
+// the finished usercmd, after every movement overlay and boarding wait.
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
@@ -3710,249 +4477,592 @@ static qboolean BotUnderLiftTrace(bot_state_t *bs)
 	return qfalse;
 }
 
-static int BotMoveFlagsAwayFromDir(const vec3_t avoidDir, const vec3_t fwd, const vec3_t right)
+// The final usercmd is the only authoritative horizontal intent: botlib's
+// world-space direction and ACTION_MOVE flags have already been combined and
+// clamped. Checking either input separately misses route movement or leaves a
+// forward vector cancelling a nominal back-away command.
+static float BotCliffCommandDirection(const usercmd_t *cmd, const vec3_t forward,
+	const vec3_t right, vec3_t direction)
 {
-	float fwdDot, rightDot;
-	int flags = 0;
-
-	fwdDot = DotProduct(avoidDir, fwd);
-	rightDot = DotProduct(avoidDir, right);
-
-	if (fwdDot > 0.25f)
-		flags |= ACTION_MOVEFORWARD;
-	else if (fwdDot < -0.25f)
-		flags |= ACTION_MOVEBACK;
-
-	if (rightDot > 0.25f)
-		flags |= ACTION_MOVERIGHT;
-	else if (rightDot < -0.25f)
-		flags |= ACTION_MOVELEFT;
-
-	if (!flags)
-	{
-		if (fwdDot >= 0.0f)
-			flags |= ACTION_MOVEFORWARD;
-		else
-			flags |= ACTION_MOVEBACK;
-	}
-
-	return flags;
+	for (int i = 0; i < 3; ++i)
+		direction[i] = forward[i] * cmd->forwardmove + right[i] * cmd->rightmove;
+	direction[2] = 0.0f;
+	return VectorNormalize(direction);
 }
 
-static void BotHandleCliffSafety(bot_state_t *bs, bot_input_t *bi, const vec3_t fwd, const vec3_t right)
+static void BotCliffSetMove(usercmd_t *cmd, const vec3_t direction,
+	const vec3_t forward, const vec3_t right, int cap)
 {
-	gentity_t *self;
-	int clientNum, now;
-	vec3_t dirs[5];
-	vec3_t mv;
-	int i;
+	const float f = DotProduct(direction, forward), r = DotProduct(direction, right);
+	const float peak = fmaxf(fabsf(f), fabsf(r));
+	cmd->forwardmove = peak > 0.0f ? ClampChar((int)roundf(f * cap / peak)) : 0;
+	cmd->rightmove = peak > 0.0f ? ClampChar((int)roundf(r * cap / peak)) : 0;
+}
 
-	if (!bs || !bi)
-		return;
+static qboolean BotCliffHasJumpRoute(const bot_state_t *bs)
+{
+	return bs->wpCurrent &&
+		((bs->wpCurrent->flags & WPFLAG_JUMP) || bs->wpCurrent->forceJumpTo ||
+		bs->forceJumping > level.time);
+}
 
-	clientNum = bs->client;
-	if (clientNum < 0 || clientNum >= MAX_CLIENTS)
-		return;
+static float BotCliffCommandSeconds(const gentity_t *self, const usercmd_t *cmd)
+{
+	int commandMsec = cmd->serverTime - self->client->ps.commandTime;
+	if (pmove_fixed.integer || self->client->pers.pmoveFixed)
+		commandMsec += fminf(33.0f, fmaxf(8.0f, pmove_msec.integer)) - 1;
+	return fminf(1.0f, fmaxf(0.001f, commandMsec * 0.001f));
+}
 
-	self = &g_entities[clientNum];
-	if (!self || !self->client)
-		return;
+static qboolean BotCliffLandingSafe(gentity_t *self, const trace_t *contact,
+	const vec3_t direction, const vec3_t velocity, float wishSpeed, float commandSeconds, int mask)
+{
+	const playerState_t *ps = &self->client->ps;
+	if (contact->plane.normal[2] < 0.7f ||
+		ps->origin[2] - contact->endpos[2] > BOT_MAX_SAFE_DROP ||
+		(contact->contents & (CONTENTS_BOTCLIP | CONTENTS_LAVA | CONTENTS_SLIME)) ||
+		(contact->entityNum != ENTITYNUM_WORLD && (contact->entityNum < 0 ||
+		contact->entityNum >= ENTITYNUM_WORLD || g_entities[contact->entityNum].client)))
+		return qfalse;
+	// Pmove first lands when the front of the hull reaches the bank. Verify
+	// a full-hull walk onto that bank and central support instead of rejecting
+	// a valid first corner contact or accepting an isolated wall/actor.
+	vec3_t inside, foot, below;
+	const vec3_t mins = {-2, -2, 0}, maxs = {2, 2, 0};
+	const float inward = fabsf(direction[0]) * fmaxf(-self->r.mins[0], self->r.maxs[0]) +
+		fabsf(direction[1]) * fmaxf(-self->r.mins[1], self->r.maxs[1]) + 3.0f;
+	VectorMA(contact->endpos, inward, direction, inside);
+	trace_t tr;
+	G_TraceWalkableSlope(self, contact->endpos, inside, mask, &tr);
+	if (tr.startsolid || tr.allsolid || tr.fraction < 1.0f)
+		return qfalse;
+	VectorCopy(tr.endpos, foot);
+	foot[2] += self->r.mins[2] + 1.0f;
+	if (trap_PointContents(foot, self->s.number) & (CONTENTS_LAVA | CONTENTS_SLIME))
+		return qfalse;
+	VectorCopy(foot, below);
+	below[2] -= STEPSIZE + 2.0f;
+	trap_Trace(&tr, foot, mins, maxs, below, self->s.number,
+		(mask | CONTENTS_LAVA | CONTENTS_SLIME) & ~(CONTENTS_BODY | CONTENTS_CORPSE));
+	if (tr.startsolid || tr.allsolid || tr.fraction >= 1.0f ||
+		tr.plane.normal[2] < 0.7f ||
+		(tr.contents & (CONTENTS_BOTCLIP | CONTENTS_LAVA | CONTENTS_SLIME)) ||
+		(tr.entityNum != ENTITYNUM_WORLD && (tr.entityNum < 0 ||
+		tr.entityNum >= ENTITYNUM_WORLD || g_entities[tr.entityNum].client)))
+		return qfalse;
+	// A late command keeps running after touchdown in the same Pmove call.
+	// Verify its landing runway and braking room, not only the first contact.
+	// Otherwise a perfectly valid hop can land and leave a nearby edge before
+	// the next bot update gets a chance to issue a ground brake.
+	vec3_t drift = {velocity[0], velocity[1], 0};
+	const float speed = VectorNormalize(drift);
+	const float runway = fmaxf(24.0f,
+		fmaxf(speed, wishSpeed) * commandSeconds + fmaxf(speed, wishSpeed) / 6.0f + 12.0f);
+	if (runway > 192.0f || !G_CheckGroundPathAt(self, inside, direction, runway, BOT_MAX_SAFE_DROP))
+		return qfalse;
+	return speed < 1.0f || DotProduct(direction, drift) > 0.999f ||
+		G_CheckGroundPathAt(self, inside, drift, runway, BOT_MAX_SAFE_DROP);
+}
 
-	now = level.time;
+static qboolean BotCliffCanForceJump(const bot_state_t *bs, const usercmd_t *cmd)
+{
+	playerState_t *ps = &g_entities[bs->client].client->ps;
+	const int jumpLevel = ps->fd.forcePowerLevel[FP_LEVITATION];
+	return !(cmd->buttons & BUTTON_GRAPPLE) && BotHasForceJump(bs) &&
+        jumpLevel > FORCE_LEVEL_0 && jumpLevel < NUM_FORCE_POWER_LEVELS &&
+		(!ps->fd.forceJumpCharge || (ps->fd.forcePowersActive & (1 << FP_LEVITATION))) &&
+		!BG_HasYsalamiri(g_gametype.integer, ps) &&
+		BG_CanUseFPNow(g_gametype.integer, ps, cmd->serverTime, FP_LEVITATION) &&
+		!BG_InSpecialJump(ps->legsAnim) && !BG_SaberInSpecial(ps->saberMove) &&
+		!BG_SaberInSpecialAttack(ps->legsAnim);
+}
 
-
-	// Don't fight ledge-hang pullups; let ledge logic drive MOVEFORWARD.
-	if (bs->cur_ps.pm_flags & PMF_STUCK_TO_WALL)
-		return;
-
-	// Do not exempt jetpack/grapple/Force Jump users from cliff checks.
-	// They still need the guard because route/combat steering can push them
-	// into voids before their mobility logic has actually recovered them.
-
-	// If braking window active, keep backing away.
-	if (botCliffBrakeUntil[clientNum] > now)
-	{
-		int brakeFlags = botCliffBrakeFlags[clientNum];
-
-		bi->actionflags &= ~(ACTION_MOVEFORWARD | ACTION_MOVEBACK | ACTION_MOVELEFT | ACTION_MOVERIGHT);
-		if (!BotHasJetpack(bs) && !BotHasGrapple(bs) && !BotHasForceJump(bs))
-			bi->actionflags &= ~ACTION_JUMP;
-
-		if (BotHasJetpack(bs))
-		{
-			float headroom = BotMeasureHeadroom(bs, self);
-			if (headroom > BOT_JP_MIN_HEADROOM)
-			{
-				botJetpackFlyUntil[clientNum] = now + 2500;
-				BotEnsureJetpackOn(bs, self);
-				bi->actionflags |= ACTION_JUMP;
-			}
-		}
-
-		if (!brakeFlags)
-			brakeFlags = ACTION_MOVEBACK;
-
-		bi->actionflags |= brakeFlags;
-		return;
-	}
-	if (botCliffBrakeUntil[clientNum] <= now)
-		botCliffBrakeFlags[clientNum] = 0;
-
-	// Only care if we're trying to move.
-	if (!(bi->actionflags & (ACTION_MOVEFORWARD|ACTION_MOVEBACK|ACTION_MOVELEFT|ACTION_MOVERIGHT)))
-		return;
-
-	// Build intended horizontal move vector
-	VectorClear(mv);
-	if (bi->actionflags & ACTION_MOVEFORWARD) VectorAdd(mv, fwd, mv);
-	if (bi->actionflags & ACTION_MOVEBACK)   VectorSubtract(mv, fwd, mv);
-	if (bi->actionflags & ACTION_MOVERIGHT)  VectorAdd(mv, right, mv);
-	if (bi->actionflags & ACTION_MOVELEFT)   VectorSubtract(mv, right, mv);
-	mv[2] = 0.0f;
-	if (VectorNormalize(mv) == 0.0f)
-		return;
-
-	// Fan directions: center, slight left, slight right
-	VectorCopy(mv, dirs[0]);
-	VectorMA(mv, 0.45f, right, dirs[1]);
-	VectorMA(mv, -0.45f, right, dirs[2]);
-	// Diagonals help catch thin lips around shafts/cliffs
-	VectorMA(dirs[1], 0.35f, fwd, dirs[3]);
-	VectorMA(dirs[2], 0.35f, fwd, dirs[4]);
-for (i = 0; i < 5; i++)
-	{
-		vec3_t checkOrigin, start, endDown;
-		trace_t trDrop;
-		float dropHeight;
-
-		dirs[i][2] = 0.0f;
-		VectorNormalize(dirs[i]);
-
-		VectorMA(bs->origin, BOT_DROP_CHECK_DIST, dirs[i], checkOrigin);
-		VectorCopy(checkOrigin, start);
-		start[2] += 16.0f;
-		VectorCopy(start, endDown);
-		endDown[2] -= BOT_DROP_TRACE_DEPTH;
-
-		trap_Trace(&trDrop, start, self->r.mins, self->r.maxs, endDown, clientNum, MASK_PLAYERSOLID);
-
-		if (trDrop.fraction == 1.0f)
-			dropHeight = BOT_DROP_TRACE_DEPTH;
-		else
-			dropHeight = start[2] - trDrop.endpos[2];
-
-		if (dropHeight >= BOT_FATAL_DROP)
-		{
-			vec3_t avoidDir;
-			float headroom;
-
-			/* Mobility is no longer exempt.  First try an actual recovery input
-			 * that preserves route movement; if that is not available/safe, brake
-			 * and back away just like an ordinary bot. */
-			headroom = BotMeasureHeadroom(bs, self);
-			if (BotHasJetpack(bs) && headroom > BOT_JP_MIN_HEADROOM)
-			{
-				botJetpackFlyUntil[clientNum] = now + 3500;
-				botJetpackRetryUntil[clientNum] = now + BOT_JP_RETRY_COOLDOWN;
-				BotEnsureJetpackOn(bs, self);
-				bi->actionflags |= ACTION_JUMP;
-				BotJetpackEnsureRouteMovement(bs, bi);
-				return;
-			}
-
-			if (BotHasGrapple(bs) && !(bi->actionflags & ACTION_GRAPPLE))
-			{
-				vec3_t hook;
-				if (BotSelectGrappleTarget(bs, self, bi, 360.0f, BOT_GRAPPLE_GAP_HOOK_DZ, hook))
-				{
-					BotStartGrapple(bs, self, bi, hook, 100, 1200, 250);
-					return;
+// Follow the held Force-jump rules used by PM_CheckJump, including its initial
+// lift, weapon-weight ceiling and release time. This is a geometry query only:
+// no Force is granted, spent or activated here. It runs only for a requested
+// takeoff, with at most 64 swept-hull traces over 6.4 seconds.
+static qboolean BotCliffForceJumpLanding(bot_state_t *bs, const usercmd_t *cmd,
+	const vec3_t direction, float wishSpeed, float *flightTime)
+{
+	gentity_t *self = &g_entities[bs->client];
+	playerState_t *ps = &self->client->ps;
+	const int jumpLevel = ps->fd.forcePowerLevel[FP_LEVITATION];
+	if (!BotCliffCanForceJump(bs, cmd))
+		return qfalse;
+	const int weightedWeapons[] = {WP_STUN_BATON, WP_BRYAR_PISTOL, WP_BLASTER,
+		WP_DISRUPTOR, WP_BOWCASTER, WP_REPEATER, WP_DEMP2, WP_FLECHETTE,
+		WP_ROCKET_LAUNCHER, WP_THERMAL, WP_TRIP_MINE, WP_DET_PACK,
+		WP_CONCUSSION, WP_BRYAR_OLD};
+	int weaponCount = 0;
+	for (int i = 0; i < (int)(sizeof(weightedWeapons) / sizeof(weightedWeapons[0])); ++i)
+		if (ps->stats[STAT_WEAPONS] & (1 << weightedWeapons[i])) ++weaponCount;
+	int deduction = 0;
+	for (int i = 0; i < weaponCount; ++i)
+		deduction += forceJumpHeight[jumpLevel] / 10;
+	if (weaponCount && BG_InBackFlip(ps->legsAnim)) deduction = 200;
+	const float maximumHeight = forceJumpHeight[jumpLevel] - deduction;
+	int holdUntil = cmd->serverTime;
+	if (bs->jumpHoldTime > holdUntil) holdUntil = bs->jumpHoldTime;
+	if (bs->jumpTime > holdUntil) holdUntil = bs->jumpTime;
+	const float holdSeconds = fminf(6.4f, fmaxf(0.0f, (holdUntil - ps->commandTime) * 0.001f));
+	vec3_t position, velocity, from, hullMaxs;
+	VectorCopy(ps->origin, position);
+	VectorCopy(ps->velocity, velocity);
+	velocity[2] = JUMP_VELOCITY;
+	VectorCopy(position, from);
+	VectorCopy(self->r.maxs, hullMaxs);
+	// Cover the small arc bulge between the 100ms collision samples.
+	hullMaxs[2] += fmaxf(2.0f, ps->gravity * 0.00125f);
+	float time = 0.0f, power = ps->fd.forcePower;
+	float drainAt = fmaxf(0.0f, (ps->fd.forcePowerDebounce[FP_LEVITATION] - ps->commandTime) * 0.001f);
+	const int mask = self->clipmask | MASK_PLAYERSOLID | CONTENTS_BOTCLIP;
+	for (int segment = 0; segment < 64; ++segment) {
+		for (int sample = 0; sample < 4; ++sample) {
+			const float step = 0.025f;
+			const float height = position[2] - ps->origin[2];
+			if (time < holdSeconds && velocity[2] > 0.0f) {
+				if (height < maximumHeight && (height <= forceJumpHeight[0] || power > 0.0f)) {
+					velocity[2] = (forceJumpHeight[jumpLevel] - height) /
+						forceJumpHeight[jumpLevel] * forceJumpStrength[jumpLevel] / 10.0f +
+						JUMP_VELOCITY + 150.0f;
+					if (height > forceJumpHeight[0] && time >= drainAt) {
+						power -= 1.0f;
+						drainAt = time + (jumpLevel >= FORCE_LEVEL_2 ? 0.3f : 0.2f);
+					}
+				} else if (velocity[2] > JUMP_VELOCITY) {
+					velocity[2] = JUMP_VELOCITY;
 				}
 			}
-
-			VectorScale(dirs[i], -1.0f, avoidDir);
-			botCliffBrakeUntil[clientNum] = now + BOT_CLIFF_BRAKE_TIME;
-			botCliffBrakeFlags[clientNum] = BotMoveFlagsAwayFromDir(avoidDir, fwd, right);
-
-			bi->actionflags &= ~(ACTION_MOVEFORWARD|ACTION_MOVEBACK|ACTION_MOVELEFT|ACTION_MOVERIGHT);
-			if (!BotHasJetpack(bs) && !BotHasGrapple(bs) && !BotHasForceJump(bs))
-				bi->actionflags &= ~ACTION_JUMP;
-			bi->actionflags |= botCliffBrakeFlags[clientNum];
-
-			// Nudge WP logic to re-evaluate
-			bs->wpDestIgnoreTime = now + 1200;
-			bs->wpSeenTime = 0;
-			return;
+			const float add = fmaxf(0.0f, wishSpeed - DotProduct(velocity, direction));
+			VectorMA(velocity, fminf(add, wishSpeed * step), direction, velocity);
+			VectorMA(position, step, velocity, position);
+			position[2] -= 0.5f * ps->gravity * step * step;
+			velocity[2] -= ps->gravity * step;
+			time += step;
 		}
+		trace_t tr;
+		trap_Trace(&tr, from, self->r.mins, hullMaxs, position, self->s.number, mask);
+		if (tr.startsolid || tr.allsolid)
+			return qfalse;
+		if (tr.fraction < 1.0f) {
+			if (velocity[2] >= 0.0f || !BotCliffLandingSafe(self, &tr, direction,
+				velocity, wishSpeed, BotCliffCommandSeconds(self, cmd), mask))
+				return qfalse;
+			*flightTime = time;
+			return qtrue;
+		}
+		if (position[2] < ps->origin[2] - BOT_MAX_SAFE_DROP)
+			return qfalse;
+		VectorCopy(position, from);
+	}
+	return qfalse;
+}
+
+// A route marker alone is not permission to walk off a destroyed bridge.
+// A real jump input must also have a collision-checked, supported landing.
+static qboolean BotCliffHasSafeJump(bot_state_t *bs, const usercmd_t *cmd,
+	const vec3_t direction, float wishSpeed, float *flightTime)
+{
+	gentity_t *self = &g_entities[bs->client];
+	const playerState_t *ps = &self->client->ps;
+	if (cmd->upmove < 10 || (ps->pm_flags & PMF_JUMP_HELD) ||
+		ps->gravity <= 0 || wishSpeed < 1.0f ||
+		(ps->fd.forcePowerLevel[FP_LEVITATION] > 0 && ps->fd.forcePower < FATIGUE_JUMP))
+		return qfalse;
+	vec3_t route, velocity, from, to;
+	if (BotCliffHasJumpRoute(bs)) {
+		VectorSubtract(bs->wpCurrent->origin, ps->origin, route);
+		route[2] = 0.0f;
+		if (VectorNormalize(route) < 1.0f || DotProduct(route, direction) < 0.8f)
+			return qfalse;
+	}
+	if (BotCliffCanForceJump(bs, cmd))
+		return BotCliffForceJumpLanding(bs, cmd, direction, wishSpeed, flightTime);
+	VectorCopy(ps->velocity, velocity);
+	velocity[2] = JUMP_VELOCITY;
+	const float along = DotProduct(velocity, direction);
+	// Ordinary PM_AirMove accelerates at 1 * wishspeed. Starting a jump
+	// does not instantly give a stationary bot full running speed.
+	const float addSpeed = fmaxf(0.0f, wishSpeed - along);
+	const float accelerateTime = addSpeed / wishSpeed;
+	VectorCopy(ps->origin, from);
+	const int mask = self->clipmask | MASK_PLAYERSOLID | CONTENTS_BOTCLIP;
+	const float duration = fminf(2.0f, 2.0f * JUMP_VELOCITY / ps->gravity + 0.25f);
+	for (int i = 1; i <= 16; ++i) {
+		const float t = duration * i / 16.0f;
+		VectorMA(ps->origin, t, velocity, to);
+		const float accelerating = fminf(t, accelerateTime);
+		const float advance = 0.5f * wishSpeed * accelerating * accelerating +
+			addSpeed * fmaxf(0.0f, t - accelerateTime);
+		VectorMA(to, advance, direction, to);
+		to[2] -= 0.5f * ps->gravity * t * t;
+		trace_t tr;
+		trap_Trace(&tr, from, self->r.mins, self->r.maxs, to, self->s.number, mask);
+		if (tr.startsolid || tr.allsolid)
+			return qfalse;
+		if (tr.fraction < 1.0f) {
+			vec3_t landingVelocity;
+			VectorMA(velocity, fminf(addSpeed, wishSpeed * t), direction, landingVelocity);
+			landingVelocity[2] -= ps->gravity * t;
+			if (landingVelocity[2] >= 0.0f ||
+				!BotCliffLandingSafe(self, &tr, direction, landingVelocity,
+					wishSpeed, BotCliffCommandSeconds(self, cmd), mask))
+				return qfalse;
+			*flightTime = t;
+			return qtrue;
+		}
+		VectorCopy(to, from);
+	}
+	return qfalse;
+}
+
+static void BotHandleCliffSafety(bot_state_t *bs, usercmd_t *cmd, qboolean jetpackLaunch)
+{
+	if (!bs || !cmd || bs->client < 0 || bs->client >= MAX_CLIENTS)
+		return;
+	gentity_t *self = &g_entities[bs->client];
+	if (!self->client || self->health <= 0)
+		return;
+	const playerState_t *ps = &self->client->ps;
+	if (ps->pm_type != PM_NORMAL || ps->gravity <= 0 ||
+		self->m_pVehicle || ps->m_iVehicleNum || self->client->noclip || self->waterlevel > 1 ||
+		(ps->pm_flags & (PMF_STUCK_TO_WALL | PMF_GRAPPLE_PULL)) ||
+		(ps->eFlags2 & (EF2_FLYING | EF2_HELD_BY_MONSTER)) || self->client->jetPackOn ||
+		(ps->eFlags & (EF_JETPACK_ACTIVE | EF_JETPACK_FLAMING)))
+		return;
+
+	vec3_t angles = {0, SHORT2ANGLE(cmd->angles[YAW] + ps->delta_angles[YAW]), 0};
+	vec3_t forward, right, direction, drift;
+	AngleVectors(angles, forward, right, NULL);
+	qboolean wantsMove = BotCliffCommandDirection(cmd, forward, right, direction) > 0.0f;
+	const qboolean grounded = ps->groundEntityNum != ENTITYNUM_NONE;
+	if (grounded)
+		botCliffJumpUntil[bs->client] = 0;
+	else if (botCliffJumpUntil[bs->client] > ps->commandTime) {
+		// The landing proof assumes this horizontal input throughout the arc.
+		// Finish that short movement commitment before resuming route/combat
+		// steering; even a small direction or speed change can miss a bank.
+		// Reproject the world direction so aiming remains independent.
+		BotCliffSetMove(cmd, botCliffJumpDirection[bs->client], forward, right,
+			botCliffJumpScale[bs->client]);
+		if (botCliffJumpHoldUntil[bs->client] >= cmd->serverTime)
+			cmd->upmove = 127;
+		else if (cmd->upmove > 0)
+			cmd->upmove = 0;
+		return;
+	}
+	VectorCopy(ps->velocity, drift);
+	drift[2] = 0.0f;
+	const float speed = VectorNormalize(drift);
+	if (!wantsMove && speed < 1.0f)
+		return;
+	int peak = abs(cmd->forwardmove) > abs(cmd->rightmove) ?
+		abs(cmd->forwardmove) : abs(cmd->rightmove);
+	const float moveSpeed = BG_CalculateClientSpeed(ps, cmd, cmd->serverTime,
+		ps->basespeed, grounded);
+	float wishSpeed = fmaxf(0.0f, moveSpeed * peak / 127.0f);
+	if (cmd->upmove < 0)
+		wishSpeed = fminf(wishSpeed, moveSpeed * 0.5f);
+	// Pmove consumes up to one second in short substeps, even though its
+	// individual move is capped separately. Bound the total travel after a
+	// stalled server frame to the same 192-unit corridor that was inspected.
+	const float dt = BotCliffCommandSeconds(self, cmd);
+	// An automatic hop has air acceleration rather than ground friction.
+	// Its momentum needs a longer warning than an ordinary walking stop.
+	const float stopDistance = grounded ? speed / 6.0f :
+		speed * speed / (2.0f * fmaxf(1.0f, moveSpeed));
+	// Bound both current momentum and the speed this command could acquire.
+	// A fresh Force-speed command must not exceed the inspected corridor just
+	// because the previous grounded/backward command reported a lower speed.
+	const float maxCommandSpeed = fmaxf(0.0f, fminf((180.0f - stopDistance) / dt,
+		180.0f / (dt + 1.0f / 6.0f)));
+	if (wantsMove && wishSpeed > maxCommandSpeed && moveSpeed > 0) {
+		peak = (int)floorf(127.0f * maxCommandSpeed / moveSpeed);
+		BotCliffSetMove(cmd, direction, forward, right, peak);
+		wantsMove = BotCliffCommandDirection(cmd, forward, right, direction) > 0.0f;
+		wishSpeed = moveSpeed * peak / 127.0f;
+	}
+	// A current private route has already capped its integer command and
+	// checked at least 24 units of support. Requiring an unrelated 32-unit
+	// minimum here can look beyond its next corner and reverse a safe approach.
+	// Only the matching grounded command shares that minimum; actual momentum,
+	// command duration and stopping distance still demand any longer corridor.
+	float minimumReach = 32.0f;
+	if (grounded && wantsMove && !jetpackLaunch && cmd->upmove <= 0) {
+		vec3_t routeDirection;
+		float routeSpeed;
+		qboolean routeDuck;
+		if (G_CrowdGroundCommand(self, routeDirection, &routeSpeed, &routeDuck) &&
+			routeSpeed > 0.0f && DotProduct(direction, routeDirection) > 0.99f)
+			minimumReach = 24.0f;
+	}
+	const float reach = fminf(192.0f, fmaxf(minimumReach,
+		fmaxf(speed, wishSpeed) * dt + fmaxf(stopDistance, wishSpeed / 6.0f) + 12.0f));
+	const qboolean safeIntent = !wantsMove ||
+		G_CheckGroundPath(self, direction, reach, BOT_MAX_SAFE_DROP) ||
+		BotLiftCommandPath(bs, direction, reach);
+	qboolean safeDrift = speed < 1.0f;
+	if (!safeDrift) {
+		if (wantsMove && DotProduct(direction, drift) > 0.99f)
+			safeDrift = safeIntent;
+		else
+			safeDrift = G_CheckGroundPath(self, drift,
+				fminf(192.0f, fmaxf(24.0f, speed * dt + stopDistance + 12.0f)), BOT_MAX_SAFE_DROP) ||
+				BotLiftCommandPath(bs, drift,
+				fminf(192.0f, fmaxf(24.0f, speed * dt + stopDistance + 12.0f)));
+	}
+    // Restore the old jetpack gap-assistance decision that Cliff/Crowd's
+    // guard replacement dropped. A pending launch only keeps upward input:
+    // unsupported horizontal ground travel stays blocked until real flight.
+    if ((!safeIntent || !safeDrift) && (!grounded || !(ps->pm_flags & PMF_JUMP_HELD)) &&
+        BotHasJetpack(bs) && BotMeasureHeadroom(bs, self) > BOT_JP_MIN_HEADROOM &&
+        BotJetpackCanStart(self)) {
+        botJetpackFlyUntil[bs->client] = level.time + 3500;
+        botJetpackRetryUntil[bs->client] = level.time + BOT_JP_RETRY_COOLDOWN;
+        cmd->upmove = 127;
+        if (BotEnsureJetpackOn(bs, self))
+            return;
+        jetpackLaunch = grounded;
+    }
+	float flightTime = 0.0f;
+	// Pmove removes ground-only fatigue/backpedal penalties after takeoff.
+	// Forecast its actual airborne speed while retaining the same command
+	// magnitude; reapplying a ground penalty in midair can miss a good bank.
+	const float jumpWishSpeed = grounded && cmd->upmove > 0 ?
+		BG_CalculateClientSpeed(ps, cmd, cmd->serverTime, ps->basespeed, qfalse) * peak / 127.0f : 0.0f;
+	if (grounded && !jetpackLaunch && wantsMove && BotCliffHasSafeJump(bs, cmd, direction, jumpWishSpeed, &flightTime)) {
+		// Store exactly the input used by the landing proof. An unrelated
+		// recovery hop cannot resume a different route direction in midair.
+		botCliffJumpUntil[bs->client] = ps->commandTime + (int)ceilf(1000.0f * flightTime) + 250;
+		botCliffJumpScale[bs->client] = peak;
+		botCliffJumpHoldUntil[bs->client] = 0;
+		if (BotCliffCanForceJump(bs, cmd)) {
+			int holdUntil = cmd->serverTime;
+			if (bs->jumpHoldTime > holdUntil) holdUntil = bs->jumpHoldTime;
+			if (bs->jumpTime > holdUntil) holdUntil = bs->jumpTime;
+			botCliffJumpHoldUntil[bs->client] = holdUntil;
+		}
+		VectorCopy(direction, botCliffJumpDirection[bs->client]);
+		return;
+	}
+	// An invalid jump can begin while its first walking step is supported.
+	// Recovery hops need the same landing proof: running momentum can carry
+	// them much farther than the ordinary walking warning distance. Retain
+	// unmarked wall/step hops where the whole short ground corridor is sound
+	// (the swept arc may hit the wall before Pmove rises over it).
+	if (grounded && !jetpackLaunch && cmd->upmove > 0) {
+		const float jumpSpan = fmaxf(speed, jumpWishSpeed) *
+			(2.0f * JUMP_VELOCITY / ps->gravity + 0.25f) + 12.0f;
+		if (BotCliffHasJumpRoute(bs) || jumpSpan > 192.0f ||
+			!G_CheckGroundPath(self, direction, fmaxf(32.0f, jumpSpan), BOT_MAX_SAFE_DROP))
+			cmd->upmove = 0;
+	}
+	if (safeIntent && safeDrift)
+		return;
+
+	// Change the finished command, not one of its two contributing inputs.
+	// Attack, use, weapon choice, view angles and crouch remain untouched.
+	cmd->forwardmove = cmd->rightmove = 0;
+	// An airborne up command can be Force-fall or jetpack rescue. The guard
+	// owns unsafe horizontal steering; it cancels only a new ground takeoff.
+	if (grounded && cmd->upmove > 0 && !jetpackLaunch)
+		cmd->upmove = 0;
+    if (grounded && jetpackLaunch)
+        return; // take off vertically; actual flight owns steering next update
+	if (!safeDrift) {
+		// Coasting can carry a bot over the lip even after its input stops.
+		// Apply an ordinary opposing movement command only over checked floor.
+		vec3_t back;
+		VectorScale(drift, -1.0f, back);
+		const float backReach = fmaxf(16.0f, fminf(64.0f, speed * dt));
+		BotCliffSetMove(cmd, back, forward, right, 127);
+		const float brakeSpeed = BG_CalculateClientSpeed(ps, cmd, cmd->serverTime,
+			ps->basespeed, grounded);
+		const int brakeCap = brakeSpeed > 0 ?
+			(int)fminf(127.0f, floorf(127.0f * backReach / (brakeSpeed * dt))) : 0;
+		BotCliffSetMove(cmd, back, forward, right, brakeCap);
+		BotCliffCommandDirection(cmd, forward, right, back);
+		if (!G_CheckGroundPath(self, back, backReach, BOT_MAX_SAFE_DROP))
+			cmd->forwardmove = cmd->rightmove = 0;
+	} else if (bs->wpCurrent && wantsMove) {
+		// Combat/avoidance can drift sideways off an otherwise sound bridge.
+		// Recover toward the authored route only if that exact command is safe.
+		vec3_t route;
+		VectorSubtract(bs->wpCurrent->origin, ps->origin, route);
+		route[2] = 0.0f;
+		if (VectorNormalize(route) > 1.0f && DotProduct(route, direction) < 0.99f) {
+			BotCliffSetMove(cmd, route, forward, right, peak);
+			const float routeSpeed = BG_CalculateClientSpeed(ps, cmd, cmd->serverTime,
+				ps->basespeed, grounded);
+			const int routeCap = routeSpeed > 0 ? (int)fminf(peak,
+				floorf(127.0f * maxCommandSpeed / routeSpeed)) : 0;
+			BotCliffSetMove(cmd, route, forward, right, routeCap);
+			BotCliffCommandDirection(cmd, forward, right, route);
+			const float routeWish = routeSpeed * routeCap / 127.0f;
+			const float routeReach = fminf(192.0f, fmaxf(32.0f,
+				fmaxf(speed, routeWish) * dt + fmaxf(stopDistance, routeWish / 6.0f) + 12.0f));
+			if (!G_CheckGroundPath(self, route, routeReach, BOT_MAX_SAFE_DROP))
+				cmd->forwardmove = cmd->rightmove = 0;
+		}
+	}
+	// The unchanged route planner can choose another approach to a missing
+	// deck. Never keep a blind 900ms backpedal that might cross a second edge.
+	if (!safeIntent && !cmd->forwardmove && !cmd->rightmove &&
+        !((cmd->buttons & BUTTON_GRAPPLE) && BotGrappleTraversalActive(bs))) {
+		if (grounded && bs->wpCurrent &&
+			!bs->wpCurrent->forceJumpTo &&
+			!(bs->wpCurrent->flags & (WPFLAG_JUMP | WPFLAG_WAITFORFUNC | WPFLAG_NOMOVEFUNC)) &&
+			!bs->forceMove_Forward && !bs->forceMove_Right && !bs->forceMove_Up &&
+			G_CrowdWalker(self))
+			botGroundEntryProbes[bs->client].until = level.time + 2000;
+		bs->wpDestIgnoreTime = level.time + 1200;
+		bs->wpSeenTime = 0;
 	}
 }
 
+// Let ordinary route followers and stationary firing actors share the same
+// temporary clearance requests as NPCs. Applying the result to the composed
+// command keeps attack/aim intact and prevents the old one-frame sidestep from
+// immediately collapsing back into a crowded pillar or doorway. A route's jump
+// marker alone does not reserve the ground around it: only an actual takeoff
+// or active Force-jump keeps ownership while approaching that waypoint.
+static qboolean BotCrowdOwnsGroundMove(const bot_state_t *bs, qboolean jumping)
+{
+	if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS ||
+		bs->forceMove_Forward || bs->forceMove_Right || bs->forceMove_Up ||
+		(BotCliffHasJumpRoute(bs) && jumping) ||
+		(bs->wpCurrent && (bs->wpCurrent->flags & WPFLAG_NOMOVEFUNC) && bs->beStill > level.time) ||
+		(bs->wpCurrent && bs->wpCurrent == bs->liftWaitWaypoint && bs->liftWaitUntil > level.time))
+		return qfalse;
+	// An upcoming lift marker does not own the whole approach corridor.
+	// Followers and stationary firing actors still need to request/answer
+	// clearance before boarding. Only a live boarding lease or active
+	// NOMOVEFUNC hold owns that command; G_CrowdWalker excludes actual riders.
+	return G_CrowdWalker(&g_entities[bs->client]);
+}
 
+// R189: when a fighting bot repeatedly sends the same ground movement but
+// makes no real displacement, stop advertising that as a *flowing* convoy.
+// Its physical command is unchanged; the shared crowd arbiter can then ask
+// it to clear a supported shoulder for the bots/NPCs queued behind it.
+// Ordinary authored route marchers keep their R188 column priority.
+typedef struct {
+    int mapStart, spawn, sampledAt, stillSince;
+    vec3_t position;
+} botTrafficPark_t;
+static botTrafficPark_t botTrafficPark[MAX_CLIENTS];
+
+static qboolean BotTrafficStationaryCombat(bot_state_t *bs)
+{
+    const int n = bs->client;
+    const playerState_t *ps = &g_entities[n].client->ps;
+    botTrafficPark_t *track = &botTrafficPark[n];
+    const int spawn = ps->persistant[PERS_SPAWN_COUNT];
+    if (track->mapStart != level.startTime || track->spawn != spawn ||
+        !track->sampledAt || track->sampledAt > level.time) {
+        memset(track, 0, sizeof(*track));
+        track->mapStart = level.startTime;
+        track->spawn = spawn;
+        track->sampledAt = track->stillSince = level.time ? level.time : 1;
+        VectorCopy(ps->origin, track->position);
+        return qfalse;
+    }
+    if (level.time - track->sampledAt >= 250) {
+        vec3_t delta;
+        VectorSubtract(ps->origin, track->position, delta);
+        if (delta[0]*delta[0] + delta[1]*delta[1] >= 100 ||
+            fabsf(delta[2]) > 24)
+            track->stillSince = level.time;
+        track->sampledAt = level.time;
+        VectorCopy(ps->origin, track->position);
+    }
+    return level.time - track->stillSince >= 1500;
+}
+
+static void BotHandleCrowdMove(bot_state_t *bs, usercmd_t *cmd, const vec3_t trafficIntent)
+{
+	if (!cmd || !BotCrowdOwnsGroundMove(bs, cmd->upmove > 0 ||
+		(bs && bs->forceJumping > level.time)))
+		return;
+	gentity_t *self = &g_entities[bs->client];
+	if (!self->client)
+		return;
+	const playerState_t *ps = &self->client->ps;
+	vec3_t angles = {0, SHORT2ANGLE(cmd->angles[YAW] + ps->delta_angles[YAW]), 0};
+	vec3_t forward, right, desired, goal, out;
+	AngleVectors(angles, forward, right, NULL);
+	if (BotCliffCommandDirection(cmd, forward, right, desired) == 0.0f) {
+		// The older body-recovery layer may safely stop this command when
+		// neither shoulder fits. Keep its original travel intent for the
+		// shared queue solver: treating this follower as voluntarily idle
+		// loses the blocker request and can park the entire narrow file.
+		VectorCopy(trafficIntent, desired);
+	}
+    // A close-combat shooter may keep trying to strafe in place while the
+    // actual player hull has not advanced for several seconds. The R188
+    // same-heading optimization otherwise treats it as an advancing leader
+    // and never sends it a clearance request. Update *traffic classification*
+    // only: do not remove its weapon fire or change its strategic waypoints.
+    if (!bs->wpCamping && bs->beStill <= level.time &&
+        bs->currentEnemy && bs->currentEnemy->health > 0 && bs->frame_Enemy_Vis &&
+        BotTrafficStationaryCombat(bs))
+        VectorClear(desired);
+	if (bs->wpCurrent)
+		VectorCopy(bs->wpCurrent->origin, goal);
+	else if (bs->wpDestination)
+		VectorCopy(bs->wpDestination->origin, goal);
+	else
+		VectorMA(ps->origin, 192, desired, goal);
+	if (!G_CrowdAvoidMove(self, desired, goal, out)) {
+		// A queued finite route repair can retain an already acquired crouch
+		// without claiming horizontal input. The limiter leaves native movement
+		// untouched when no current private command owns it.
+		G_ApplyCrowdGroundMoveLimit(self, cmd);
+		return;
+	}
+	int peak = abs(cmd->forwardmove) > abs(cmd->rightmove) ?
+		abs(cmd->forwardmove) : abs(cmd->rightmove);
+	if (!peak) peak = (cmd->buttons & BUTTON_WALKING) ? 46 : 80;
+	BotCliffSetMove(cmd, out, forward, right, peak);
+	if (cmd->upmove > 0) cmd->upmove = 0;
+	G_ApplyCrowdGroundMoveLimit(self, cmd);
+	// The native sampler must observe actual displacement. Repeatedly
+	// accepting a side/wait decision is not progress, and resetting its clock
+	// here used to hide a blocked detour forever. Its live-body branch keeps
+	// the strategic route while ordinary geometry stalls can still recover.
+	// A supported sideways clearance can make real progress without reducing
+	// distance to the original waypoint; accept measured movement, not the
+	// mere fact that another avoidance decision was returned.
+	vec3_t displacement;
+	VectorSubtract(ps->origin, botLastPos[bs->client], displacement);
+	displacement[2] = 0;
+	if (VectorLengthSquared(displacement) >= BOT_STUCK_MINMOVE * BOT_STUCK_MINMOVE)
+		botStuckTime[bs->client] = 0;
+}
 
 static qboolean BotDirectMoveWouldFatalDrop(bot_state_t *bs, const vec3_t dir)
 {
-	gentity_t *self;
-	int clientNum;
-	vec3_t moveDir, side, start, endDown, checkOrigin;
-	trace_t trDrop;
-	float dropHeight;
-	int i;
-	float sideOffsets[3] = { 0.0f, 16.0f, -16.0f };
-
-	if (!bs)
+	if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS)
 		return qfalse;
-
-	/* Final safety veto: do not exempt jetpack/grapple/Force Jump users here.
-	 * Direct EA movement helpers cannot guarantee that recovery actually starts,
-	 * so any direct move into a fatal drop is rejected for every bot. */
-
-	/* Do not fight ledge/wall pull-up movement. */
-	if (bs->cur_ps.pm_flags & PMF_STUCK_TO_WALL)
+	gentity_t *self = &g_entities[bs->client];
+	if (!self->client)
 		return qfalse;
-
-	clientNum = bs->client;
-	if (clientNum < 0 || clientNum >= MAX_CLIENTS)
+	const playerState_t *ps = &self->client->ps;
+	// Airborne steering and requested route jumps are checked after all bot
+	// inputs have been composed. Inventory alone never exempts a walking bot.
+	if (ps->pm_type != PM_NORMAL || ps->groundEntityNum == ENTITYNUM_NONE ||
+		ps->gravity <= 0 || self->m_pVehicle || ps->m_iVehicleNum || self->client->noclip ||
+		self->waterlevel > 1 || (ps->pm_flags & (PMF_STUCK_TO_WALL | PMF_GRAPPLE_PULL)) ||
+		(ps->eFlags2 & (EF2_FLYING | EF2_HELD_BY_MONSTER)) || self->client->jetPackOn ||
+		(ps->eFlags & (EF_JETPACK_ACTIVE | EF_JETPACK_FLAMING)) ||
+        BotForceTraversalActive(bs) || BotGrappleTraversalActive(bs) ||
+		(BotCliffHasJumpRoute(bs) && (bs->jumpTime > level.time ||
+		bs->jumpHoldTime > level.time || bs->forceJumping > level.time)))
 		return qfalse;
-
-	self = &g_entities[clientNum];
-	if (!self || !self->client)
+	vec3_t direction = {dir[0], dir[1], 0};
+	if (VectorNormalize(direction) == 0.0f)
 		return qfalse;
-
-	VectorCopy(dir, moveDir);
-	moveDir[2] = 0.0f;
-	if (VectorNormalize(moveDir) == 0.0f)
-		return qfalse;
-
-	/* If the bot is already airborne, do not let direct movement keep pushing
-	 * it farther into a void. */
-	if (bs->cur_ps.groundEntityNum == ENTITYNUM_NONE && bs->cur_ps.velocity[2] < -80.0f)
-		return qtrue;
-
-	VectorSet(side, -moveDir[1], moveDir[0], 0.0f);
-	VectorNormalize(side);
-
-	for (i = 0; i < 3; i++)
-	{
-		VectorMA(bs->origin, BOT_DROP_CHECK_DIST, moveDir, checkOrigin);
-		VectorMA(checkOrigin, sideOffsets[i], side, checkOrigin);
-
-		VectorCopy(checkOrigin, start);
-		start[2] += 16.0f;
-		VectorCopy(start, endDown);
-		endDown[2] -= BOT_DROP_TRACE_DEPTH;
-
-		trap_Trace(&trDrop, start, self->r.mins, self->r.maxs, endDown, clientNum, MASK_PLAYERSOLID);
-
-		if (trDrop.fraction == 1.0f)
-			dropHeight = BOT_DROP_TRACE_DEPTH;
-		else
-			dropHeight = start[2] - trDrop.endpos[2];
-
-		if (dropHeight >= BOT_FATAL_DROP)
-			return qtrue;
-	}
-
-	return qfalse;
+	return !G_CheckGroundPath(self, direction, BOT_DROP_CHECK_DIST, BOT_MAX_SAFE_DROP);
 }
 
 static qboolean BotDirectSafeMove(bot_state_t *bs, const vec3_t dir, float speed)
@@ -3961,14 +5071,64 @@ static qboolean BotDirectSafeMove(bot_state_t *bs, const vec3_t dir, float speed
 
 	if (!bs)
 		return qfalse;
-	if (BotDirectMoveWouldFatalDrop(bs, dir))
+	if (BotDirectMoveWouldFatalDrop(bs, dir)) {
+		/* R192: this earlier guard rejects the command before EA_Move. The
+		 * final cliff guard otherwise never sees the failed chase, especially
+		 * while a close visible enemy legitimately suppresses route liveness.
+		 * Record intent only; the composed-input observer below decides whether
+		 * this became a sustained idle rather than a valid alternate move. */
+		if (bs->client >= 0 && bs->client < MAX_CLIENTS)
+			botGroundEntryProbes[bs->client].directVetoAt = level.time;
 		return qfalse;
+	}
 
 	// trap_EA_Move takes a non-const vec3_t; copy the read-only direction
 	// locally to avoid MSVC C4090 without changing behavior.
 	VectorCopy(dir, moveDir);
 	trap_EA_Move(bs->client, moveDir, speed);
 	return qtrue;
+}
+
+/* A rejected direct chase is not an intentional firing/camping hold. After
+ * a bounded grounded pause, reuse the existing supported-entry search while
+ * preserving the enemy, strategic destination and normal attack decisions.
+ * No physical movement or new route is invented here. */
+static void BotObserveDirectGroundVeto(bot_state_t *bs, const bot_input_t *bi)
+{
+	if (!bs || !bi || bs->client < 0 || bs->client >= MAX_CLIENTS)
+		return;
+	botGroundEntryProbe_t *probe = &botGroundEntryProbes[bs->client];
+	gentity_t *self = &g_entities[bs->client];
+	vec3_t direction;
+	/* BotUpdateInput also runs between scheduled AI decisions. Keep that
+	 * decision valid at deliberately low bot_fps; BotAI clears it before
+	 * composing every new decision, including an intentional combat hold. */
+	int freshness = BotAI_GetEffectiveThinkMsec() + 100;
+	if (freshness < 350)
+		freshness = 350;
+	if (!probe->directVetoAt || probe->directVetoAt > level.time ||
+		level.time - probe->directVetoAt > freshness || !bs->wpCurrent ||
+		!bs->wpCurrent->inuse || bs->wpCamping || bs->beStill > level.time ||
+		bs->forceMove_Forward || bs->forceMove_Right || bs->forceMove_Up ||
+		bs->wpCurrent->forceJumpTo ||
+		(bs->wpCurrent->flags & (WPFLAG_JUMP | WPFLAG_WAITFORFUNC | WPFLAG_NOMOVEFUNC)) ||
+		!G_CrowdWalker(self) || BotForceTraversalActive(bs) ||
+		BotJetpackOwnsMovement(bs) || BotGrappleTraversalActive(bs) ||
+		G_AILiftOwnsClient(bs->client) || BotInputHorizontalDirection(bi, direction)) {
+		probe->directVetoSince = 0;
+		return;
+	}
+	if (!probe->directVetoSince ||
+		DistanceSquared(probe->directVetoOrigin, self->client->ps.origin) >= 8.0f * 8.0f) {
+		probe->directVetoSince = level.time ? level.time : 1;
+		VectorCopy(self->client->ps.origin, probe->directVetoOrigin);
+		return;
+	}
+	if (level.time - probe->directVetoSince < 750)
+		return;
+	probe->until = level.time + 2000;
+	probe->directVetoSince = 0;
+	bs->wpSeenTime = 0;
 }
 
 static qboolean BotDirectSafeButtonMove(bot_state_t *bs, int moveFlag)
@@ -4119,256 +5279,6 @@ static void BotHandleLedgeHold(bot_state_t *bs, bot_input_t *bi)
 	botLedgeLastZ[clientNum] = 0;
 }
 
-void BotHandleThermal(bot_state_t* bs, bot_input_t* bi)
-{
-    int        clientNum;
-    gentity_t* self;
-    int        now;
-
-    if (!bs || !bi)
-        return;
-
-    clientNum = bs->client;
-    if (clientNum < 0 || clientNum >= MAX_CLIENTS)
-        return;
-
-    self = &g_entities[clientNum];
-    if (!self || !self->client)
-        return;
-
-    now = level.time;
-
-    // ----------------------------------------------------
-    // 0) Already charging a throw? Keep holding the button
-    //    until the charge time is over.
-    // ----------------------------------------------------
-    if (botThermalChargeUntil[clientNum] > now)
-    {
-        // While charging, continuously re-check for suicide conditions.
-        // If the enemy closes in, or our throw arc would likely bounce, cancel the charge.
-        if (!bs->currentEnemy || !bs->currentEnemy->client || bs->currentEnemy->health <= 0)
-        {
-            botThermalChargeUntil[clientNum] = 0;
-            return;
-        }
-
-        {
-            vec3_t toEnemy;
-            float  dist;
-
-            VectorSubtract(bs->currentEnemy->r.currentOrigin, bs->origin, toEnemy);
-            dist = VectorLength(toEnemy);
-
-            // Enemy rushed us while charging: cancel to avoid self-detonation.
-            if (dist < 520.0f)
-            {
-                botThermalChargeUntil[clientNum] = 0;
-                return;
-            }
-
-            // If there is solid geometry near the throw direction, cancel to avoid bounce-back.
-            {
-                vec3_t startW, endW, fwdW;
-                trace_t trW;
-
-                VectorCopy(bs->origin, startW);
-                startW[2] += bs->cur_ps.viewheight;
-
-                AngleVectors(bs->viewangles, fwdW, NULL, NULL);
-                VectorMA(startW, 96.0f, fwdW, endW);
-                trap_Trace(&trW, startW, NULL, NULL, endW, clientNum, MASK_SOLID);
-
-                if (trW.fraction < 1.0f)
-                {
-                    botThermalChargeUntil[clientNum] = 0;
-                    return;
-                }
-            }
-        }
-
-        // Keep the "throw" button pressed
-        bi->actionflags |= ACTION_THERMALTHROW;
-        return;
-    }
-
-    // If we were charging but the time is now over, we simply
-    // stop setting ACTION_THERMALTHROW, and the weapon code
-    // will interpret that as "release & throw".
-    // No explicit extra code needed here.
-
-    // ----------------------------------------------------
-    // 1) Check basic preconditions to consider starting a new throw
-    // ----------------------------------------------------
-    if (!bs->currentEnemy || !bs->currentEnemy->client || bs->currentEnemy->health <= 0)
-        return;
-
-    // Must have thermals and ammo
-    if (!(bs->cur_ps.stats[STAT_WEAPONS] & (1 << WP_THERMAL)))
-        return;
-    if (bs->cur_ps.ammo[AMMO_THERMAL] <= 0)
-        return;
-
-    // Global cooldown between throws
-    if (botThermalUseCooldownUntil[clientNum] > now)
-        return;
-
-    // Throttle decision logic
-    if (botNextThermalDecision[clientNum] > now)
-        return;
-
-    botNextThermalDecision[clientNum] = now + BOT_THERMAL_DECIDE_INTERVAL;
-
-    // ----------------------------------------------------
-    // 2) Range / visibility checks
-    // ----------------------------------------------------
-    {
-        vec3_t toEnemy;
-        float  dist;
-
-        VectorSubtract(bs->currentEnemy->r.currentOrigin, bs->origin, toEnemy);
-        dist = VectorLength(toEnemy);
-
-		// Prevent thermal suicide: never snap-throw at close range, or into nearby geometry.
-		if (dist < BOT_THERMAL_MIN_DIST)
-			return;
-
-		// If there is solid geometry directly in front of us, a snap throw can bounce back.
-		{
-			vec3_t startW, endW, fwdW;
-			trace_t trW;
-
-			VectorCopy(bs->origin, startW);
-			startW[2] += bs->cur_ps.viewheight;
-
-			AngleVectors(bs->viewangles, fwdW, NULL, NULL);
-			VectorMA(startW, 96.0f, fwdW, endW);
-			trap_Trace(&trW, startW, NULL, NULL, endW, clientNum, MASK_SOLID);
-
-			if (trW.fraction < 1.0f)
-				return;
-		}
-
-		// If we are sprinting into danger at mid-close range, don't throw.
-		if (dist < 800.0f && VectorLengthSquared(bs->cur_ps.velocity) > (220.0f * 220.0f))
-			return;
-
-
-        if (dist < BOT_THERMAL_MIN_DIST || dist > BOT_THERMAL_MAX_DIST)
-            return;
-
-        // Use your existing visibility helper
-        if (!bs->frame_Enemy_Len && !bs->currentEnemy)
-            return;
-
-        // Small random chance so they don't carpet-bomb (more aggressive when closer)
-        {
-            int bonus = 0;
-            if (dist < 600.0f) bonus = 80; // +8% when closer
-            if (Q_irand(0, 1000) >= (BOT_THERMAL_RANDOM_CHANCE + bonus))
-                return;
-        }
-    }
-
-    // ----------------------------------------------------
-    // 3) Start charging a throw
-    // ----------------------------------------------------
-    botThermalChargeUntil[clientNum]      = now + BOT_THERMAL_CHARGE_MS;
-    botThermalUseCooldownUntil[clientNum] = now + BOT_THERMAL_USE_COOLDOWN;
-
-    // First frame of charge: press the throw button
-    bi->actionflags |= ACTION_THERMALTHROW;
-}
-
-
-
-
-
-
-
-
-
-void BotHandleBackpackRocket(bot_state_t* bs, bot_input_t* bi)
-{
-    int        clientNum;
-    gentity_t* self;
-    int        now;
-
-    if (!bs || !bi)
-        return;
-
-    clientNum = bs->client;
-    if (clientNum < 0 || clientNum >= MAX_CLIENTS)
-        return;
-
-    self = &g_entities[clientNum];
-    if (!self || !self->client)
-        return;
-
-    now = level.time;
-
-    if (self->client->skillLevel[SK_BACKPACKROCKET] < FORCE_LEVEL_1)
-        return;
-
-    if (self->client->backpackrocketTime > now)
-        return;
-
-    if (!bs->currentEnemy || !bs->currentEnemy->client || bs->currentEnemy->health <= 0)
-        return;
-
-    if (botBackpackRocketUseCooldownUntil[clientNum] > now)
-        return;
-
-    if (botNextBackpackRocketDecision[clientNum] > now)
-        return;
-
-    botNextBackpackRocketDecision[clientNum] = now + BOT_BACKPACKROCKET_DECIDE_INTERVAL;
-
-    {
-        vec3_t toEnemy;
-        float  dist;
-
-        VectorSubtract(bs->currentEnemy->r.currentOrigin, bs->origin, toEnemy);
-        dist = VectorLength(toEnemy);
-
-        if (dist < BOT_BACKPACKROCKET_MIN_DIST || dist > BOT_BACKPACKROCKET_MAX_DIST)
-            return;
-
-        // Do not launch a backpack rocket into a wall right in front of us.
-        {
-            vec3_t startW, endW, fwdW;
-            trace_t trW;
-
-            VectorCopy(bs->origin, startW);
-            startW[2] += bs->cur_ps.viewheight;
-
-            AngleVectors(bs->viewangles, fwdW, NULL, NULL);
-            VectorMA(startW, 96.0f, fwdW, endW);
-            trap_Trace(&trW, startW, NULL, NULL, endW, clientNum, MASK_SOLID);
-
-            if (trW.fraction < 1.0f)
-                return;
-        }
-
-        if (!bs->frame_Enemy_Len && !bs->currentEnemy)
-            return;
-
-        {
-            int bonus = 0;
-            if (dist > 1200.0f) bonus = 35;
-            if (self->client->skillLevel[SK_BACKPACKROCKET] >= FORCE_LEVEL_2) bonus += 25;
-            if (Q_irand(0, 1000) >= (BOT_BACKPACKROCKET_RANDOM_CHANCE + bonus))
-                return;
-        }
-    }
-
-    botBackpackRocketUseCooldownUntil[clientNum] = now + BOT_BACKPACKROCKET_USE_COOLDOWN;
-
-    // Backpack rocket is player-triggered by crouch + normal use.
-    // Use a dedicated bot action so we do not accidentally press BUTTON_USE_HOLDABLE.
-    bi->actionflags |= ACTION_BACKPACKROCKET;
-    bi->actionflags |= ACTION_CROUCH;
-}
-
 /*
 ==============
 BotUpdateInput
@@ -4431,10 +5341,156 @@ static qboolean BotStyle_IsBurstWeapon(int weap)
     return qfalse;
 }
 
+// ---------------------------------------------------------------------------
+// OBP R96 route liveness guard.
+//
+// A number of older AI branches can return after EA_ResetInput/without issuing
+// EA_Move for the current think.  When a bot still has a valid authored route,
+// is not in a legitimate wait/camp/close-combat state, and the retrieved botlib
+// input contains no movement vector, restore the route vector directly in the
+// current bot_input_t.  This is intentionally a liveness fallback only; it does
+// not choose destinations or bypass PassWayCheck/waypoint acquisition.
+// ---------------------------------------------------------------------------
+static void BotEnsureRouteLiveness(bot_state_t *bs, bot_input_t *bi)
+{
+    vec3_t routeDir;
+    gentity_t *self;
+
+    if (!bs || !bi || !bs->wpCurrent)
+        return;
+    if (bs->client < 0 || bs->client >= MAX_CLIENTS)
+        return;
+
+    self = &g_entities[bs->client];
+    if (!self->inuse || !self->client || self->health <= 0 || bs->cur_ps.pm_type == PM_DEAD)
+        return;
+
+    // Legitimate stationary states must remain stationary.
+    if (bs->wpCamping ||
+        (bs->liftWaitWaypoint && bs->liftWaitUntil > level.time) ||
+        (bs->wpCurrent->flags & (WPFLAG_WAITFORFUNC | WPFLAG_NOMOVEFUNC)) ||
+        ((bs->cur_ps.pm_flags & PMF_STUCK_TO_WALL) && BG_InLedgeMove(bs->cur_ps.legsAnim)) ||
+        (bs->cur_ps.groundEntityNum != ENTITYNUM_NONE &&
+         bs->cur_ps.groundEntityNum < ENTITYNUM_MAX_NORMAL &&
+         g_entities[bs->cur_ps.groundEntityNum].s.eType == ET_MOVER) ||
+        bs->jumpTime > level.time)
+    {
+        return;
+    }
+
+    // Close visible combat can intentionally own local locomotion.
+    if (bs->currentEnemy && bs->frame_Enemy_Vis && bs->frame_Enemy_Len < 192.0f)
+        return;
+
+    // The normal route command already exists; do not touch it.
+    if (bi->speed > 1.0f && VectorLengthSquared(bi->dir) > 0.0001f)
+        return;
+
+    // A stale generic beStill must not park a healthy route bot indefinitely.
+    if (bs->beStill > level.time)
+        bs->beStill = 0;
+
+    VectorSubtract(bs->wpCurrent->origin, bs->origin, routeDir);
+    routeDir[2] = 0.0f;
+    if (VectorNormalize(routeDir) < 0.01f)
+        return;
+
+    VectorCopy(routeDir, bi->dir);
+    bi->speed = 400.0f;
+}
+
+// Cliff/Crowd replaced the old late guard and dropped its high-hook rescue.
+// The main grapple handler looks along aim; this check follows the actual
+// composed travel direction, which can differ while strafing toward a route.
+// It only requests a native shot. Final cliff safety still brakes unsupported
+// ground travel until the real hook has attached and PMF_GRAPPLE_PULL is set.
+static qboolean BotTryGrappleGapTraversal(bot_state_t *bs, bot_input_t *bi)
+{
+    const int clientNum = bs->client;
+    gentity_t *self = &g_entities[clientNum];
+    if ((bi->actionflags & ACTION_GRAPPLE) || botGrappleActive[clientNum] ||
+        !BotGrappleCanStart(self) || botNextGrappleDecision[clientNum] > level.time ||
+        botNextGrappleGapDecision[clientNum] > level.time || botGrappleRetryUntil[clientNum] > level.time ||
+        botGrappleUseCooldownUntil[clientNum] > level.time ||
+        self->client->ps.groundEntityNum == ENTITYNUM_NONE ||
+        (self->client->ps.pm_flags & PMF_STUCK_TO_WALL))
+        return qfalse;
+    vec3_t direction, hook;
+    if (!BotInputHorizontalDirection(bi, direction))
+        return qfalse;
+    botNextGrappleGapDecision[clientNum] = level.time + BOT_GRAPPLE_DECIDE_INTERVAL;
+    if (G_CheckGroundPath(self, direction, BOT_DROP_CHECK_DIST, BOT_MAX_SAFE_DROP) ||
+        !BotSelectGrappleTarget(bs, self, bi, 360.0f, BOT_GRAPPLE_GAP_HOOK_DZ, hook))
+        return qfalse;
+    BotStartGrapple(bs, self, bi, hook, 100, 1200, 250);
+    return qtrue;
+}
+
+static qboolean BotInputOwnsAbilityMovement(const bot_state_t *bs, const bot_input_t *bi)
+{
+    const playerState_t *ps = &g_entities[bs->client].client->ps;
+    const qboolean forceInput = (bi->actionflags & (ACTION_JUMP | ACTION_DELAYEDJUMP)) ||
+        ((bi->actionflags & ACTION_FORCEPOWER) && ps->fd.forcePowerSelected == FP_LEVITATION) ||
+        (ps->groundEntityNum == ENTITYNUM_NONE &&
+        ((ps->fd.forcePowersActive & (1 << FP_LEVITATION)) || ps->forceJumpFlip));
+    return (forceInput && BotForceTraversalActive(bs)) ||
+        ((bi->actionflags & ACTION_GRAPPLE) && BotGrappleTraversalActive(bs));
+}
+
+static int BotVehicleAttackButtonMask(const bot_state_t *bs)
+{
+	const gentity_t *self = &g_entities[bs->client];
+	int mask = BUTTON_ATTACK | BUTTON_ALT_ATTACK | BUTTON_FORCEGRIP |
+		BUTTON_FORCE_LIGHTNING | BUTTON_FORCE_DRAIN | BUTTON_SABERTHROW | BUTTON_THERMALTHROW;
+	if (self->client &&
+		(self->client->ps.fd.forcePowerSelected == FP_PUSH ||
+		 self->client->ps.fd.forcePowerSelected == FP_PULL ||
+		 self->client->ps.fd.forcePowerSelected == FP_TELEPATHY ||
+		 self->client->ps.fd.forcePowerSelected == FP_GRIP ||
+		 self->client->ps.fd.forcePowerSelected == FP_LIGHTNING ||
+		 self->client->ps.fd.forcePowerSelected == FP_DRAIN))
+		mask |= BUTTON_FORCEPOWER;
+	return mask;
+}
+
+static qboolean BotDropInvalidVehicleEnemy(bot_state_t *bs)
+{
+	gentity_t *self;
+	if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS ||
+		!G_IsVehicleEntity(bs->currentEnemy) || PassStandardEnemyChecks(bs, bs->currentEnemy))
+		return qfalse;
+	self = &g_entities[bs->client];
+	if (self->health <= 0 || bs->cur_ps.pm_type == PM_DEAD) return qfalse;
+	bs->currentEnemy = NULL;
+	bs->frame_Enemy_Vis = 0;
+	bs->enemySeenTime = 0;
+	bs->doAttack = bs->doAltAttack = bs->doSaberThrow = 0;
+	bs->altChargeTime = 0;
+	bs->lastucmd.buttons &= ~BotVehicleAttackButtonMask(bs);
+	botBurstFireUntil[bs->client] = botBurstFireCooldownUntil[bs->client] = 0;
+	G_AIOrdnanceCancel(self);
+	G_CancelAIWeaponCharge(self);
+	return qtrue;
+}
+
+static void BotFilterVehicleFireInput(bot_state_t *bs, bot_input_t *input)
+{
+	if (BotDropInvalidVehicleEnemy(bs)) botVehicleFireSuppressed[bs->client] = qtrue;
+	if (botVehicleFireSuppressed[bs->client])
+	{
+		input->actionflags &= ~(ACTION_ATTACK | ACTION_ALT_ATTACK | ACTION_SABERTHROW |
+			ACTION_THERMALTHROW | ACTION_BACKPACKROCKET);
+		if (BotVehicleAttackButtonMask(bs) & BUTTON_FORCEPOWER)
+			input->actionflags &= ~ACTION_FORCEPOWER;
+	}
+}
+
 void BotUpdateInput(bot_state_t *bs, int time, int elapsed_time) {
 	bot_input_t bi;
+	qboolean liftMove = qfalse;
 	int j;
-	vec3_t fwd, right, up;
+	vec3_t fwd, right, up, trafficIntent;
+    qboolean jetpackLaunch = qfalse, jetpackMove = qfalse, abilityMove = qfalse;
 
 	memset(&bi, 0, sizeof(bi));
 
@@ -4458,9 +5514,11 @@ void BotUpdateInput(bot_state_t *bs, int time, int elapsed_time) {
 
 	//retrieve the bot input
 	trap_EA_GetInput(bs->client, (float) time / 1000, &bi);
+	BotFilterVehicleFireInput(bs, &bi);
 
-    // Never jump while standing on a mover/lift; it causes sliding/falling and looks dumb.
-    if (BotOnMover(bs))
+    // Suppress incidental hops while riding a lift, not a real Force/hook
+    // traversal already requested by the route or an attached hook.
+    if (BotOnMover(bs) && !BotInputOwnsAbilityMovement(bs, &bi))
     {
         bi.actionflags &= ~(ACTION_JUMP|ACTION_DELAYEDJUMP);
     }
@@ -4491,7 +5549,8 @@ void BotUpdateInput(bot_state_t *bs, int time, int elapsed_time) {
 				//[/VoiceEvents][EnhancedImpliment]
 
 				bi.actionflags |= ACTION_WALK;
-				walktime[bs->cur_ps.clientNum] = level.time + 2000;
+				if (DistanceSquared(bs->origin, bs->currentEnemy->r.currentOrigin) < 300.0f * 300.0f)
+					walktime[bs->cur_ps.clientNum] = level.time + 400;
 			}
 			else
 			{// Reset.
@@ -4548,7 +5607,9 @@ void BotUpdateInput(bot_state_t *bs, int time, int elapsed_time) {
     // ----------------------------------------------------
     // Bot trooper burst-fire gating (AOTC/HYBRID)
     // Battlefront-style bots should suppress in bursts instead of holding fire forever.
-    // Keep this lightweight and never touch BOT_DEFAULT.
+    // Keep this lightweight and never touch BOT_DEFAULT.  If the firing window
+    // closes mid three-round PM burst, releasing ATTACK intentionally cancels
+    // the remaining rounds just like releasing the trigger for a player.
     // ----------------------------------------------------
     if ((bs->settings.botType == BOT_AOTC || bs->settings.botType == BOT_HYBRID) &&
         (bi.actionflags & ACTION_ATTACK) && !(bi.actionflags & ACTION_ALT_ATTACK) &&
@@ -4601,22 +5662,107 @@ void BotUpdateInput(bot_state_t *bs, int time, int elapsed_time) {
 AngleVectors(bs->viewangles, fwd, right, up);
 
 BotHandleJetpack(bs, &bi, fwd);
+    // This ownership exists only for this composed input, not from inventory
+    // or an old timer alone. Recheck native eligibility and this frame's
+    // actual upward flight request so death, depleted fuel and low headroom
+    // cannot leave a stale exemption in the ground safety/controller layers.
+    if ((bi.actionflags & ACTION_JUMP) && botJetpackFlyUntil[bs->client] > level.time &&
+        !BotJetpackOwnsMovement(bs) && BotJetpackCanStart(&g_entities[bs->client])) {
+        jetpackLaunch = qtrue;
+        if (bs->cur_ps.groundEntityNum != ENTITYNUM_NONE &&
+            (bs->cur_ps.pm_flags & PMF_JUMP_HELD)) {
+            // Native jumping needs one release after a previous landing.
+            bi.actionflags &= ~(ACTION_JUMP | ACTION_DELAYEDJUMP);
+            jetpackLaunch = qfalse;
+        }
+    }
+    jetpackMove = jetpackLaunch || BotJetpackOwnsMovement(bs);
 BotHandleGrapple(bs, &bi, fwd);
-BotHandleThermal(bs, &bi);
-BotHandleBackpackRocket(bs, &bi);
 
-BotAvoidTeamCluster(bs, &bi, fwd, right);
-BotAvoidTeammates(bs, &bi, fwd, right);
+const qboolean routeHoldAtInput = bs->beStill > level.time;
+abilityMove = jetpackMove || BotInputOwnsAbilityMovement(bs, &bi);
+// Route repair and ground combat overlays must not replace the chosen flight,
+// Force jump, or hook direction. Aim/fire remain in their normal controllers.
+if (!abilityMove) {
+    BotEnsureRouteLiveness(bs, &bi);
+    BotStyle_CombatFootwork(bs, &bi);
+    BotR66_ApplyDangerDodge(bs, &bi, fwd, right);
+    if (BotTryGrappleGapTraversal(bs, &bi))
+        abilityMove = BotInputOwnsAbilityMovement(bs, &bi);
+}
 
-BotDetectAndRecoverStuck(bs, &bi, fwd, right);
+// Keep one recovery layer. It understands native bi.dir route movement and can
+// see CONTENTS_BODY blockers, but friendly traffic never invalidates a route.
+// Preserve its incoming intent locally, so an intentional short body wait
+// still participates in shared clearance rather than impersonating an idle bot.
+BotInputHorizontalDirection(&bi, trafficIntent);
+BotObserveDirectGroundVeto(bs, &bi);
+BotObserveRouteProgress(bs, &bi, abilityMove || routeHoldAtInput);
+if (!abilityMove)
+    BotDetectAndRecoverStuck(bs, &bi, fwd, right);
+else {
+    botStuckTime[bs->client] = 0;
+    botLastSampleTime[bs->client] = level.time;
+    VectorCopy(bs->origin, botLastPos[bs->client]);
+}
 
-
-
-
-BotApplyMoveCommit(bs, &bi);
-BotHandleCliffSafety(bs, &bi, fwd, right);
+	if (!abilityMove && bs->wpCurrent && bs->wpDestination && !bs->currentEnemy && !bs->wpCamping && bs->beStill <= level.time &&
+		!(bs->wpCurrent->flags & (WPFLAG_JUMP | WPFLAG_WAITFORFUNC | WPFLAG_NOMOVEFUNC | WPFLAG_DUCK)) &&
+		!bs->forceMove_Up && !bs->forceMove_Forward && !bs->forceMove_Right) {
+		vec3_t travel, steer;
+		VectorSubtract(bs->wpCurrent->origin, bs->origin, travel);
+		if (fabsf(travel[2]) <= STEPSIZE && G_PassageDirection(&g_entities[bs->client], travel, bs->wpDestination->origin, steer)) {
+			bi.actionflags &= ~(ACTION_MOVEFORWARD | ACTION_MOVEBACK | ACTION_MOVELEFT | ACTION_MOVERIGHT |
+				ACTION_JUMP | ACTION_DELAYEDJUMP);
+			VectorCopy(steer, bi.dir);
+			bi.speed = 260;
+		}
+	}
+// No stale 220 ms move-commit overlay on top of fresh route steering.
+	// Apply boarding waits after combat and stuck recovery compose their movement.
+	if (!abilityMove && bs->wpCurrent && bs->wpCurrent == bs->liftWaitWaypoint && bs->liftWaitUntil > level.time &&
+		bs->cur_ps.pm_type == PM_NORMAL && !(bs->cur_ps.pm_flags & PMF_STUCK_TO_WALL)) {
+		bi.actionflags &= ~(ACTION_MOVEFORWARD | ACTION_MOVEBACK | ACTION_MOVELEFT |
+			ACTION_MOVERIGHT | ACTION_JUMP | ACTION_DELAYEDJUMP);
+		VectorCopy(bs->liftWaitDir, bi.dir);
+		bi.speed = VectorLengthSquared(bi.dir) > 0 ? 200 : 0;
+	}
+	botLiftCommandTime[bs->client] = -1;
+	if (!abilityMove)
+		liftMove = BotApplyLiftMovement(bs, &bi);
 	//convert the bot input to a usercmd
 	BotInputToUserCommand(&bi, &bs->lastucmd, bs->cur_ps.delta_angles, time, bs->noUseTime);
+    // ACTION_USE also maps to BUTTON_USE for doors. Remove only the
+    // holdable-toggle half when it would switch off the selected jetpack
+    // during an intentional launch/flight; other items remain untouched.
+    if (jetpackMove && (bs->lastucmd.buttons & BUTTON_USE_HOLDABLE) &&
+        g_entities[bs->client].client->ps.stats[STAT_HOLDABLE_ITEM] ==
+            BG_GetItemIndexByTag(HI_JETPACK, IT_HOLDABLE))
+        bs->lastucmd.buttons &= ~BUTTON_USE_HOLDABLE;
+    if (!abilityMove && !liftMove)
+	    BotHandleCrowdMove(bs, &bs->lastucmd, trafficIntent);
+	BotHandleCliffSafety(bs, &bs->lastucmd, jetpackLaunch);
+    /* Run ordnance after every movement overlay. The shared planner owns a
+     * short aim reservation and preserves world movement while turning; it
+     * launches through the native weapon helpers instead of holding a fake
+     * grenade-charge button or mixing rocket fire with door-use input. */
+    if (gDeactivated || bot_forgimmick.integer) {
+        G_AIOrdnanceCancel(&g_entities[bs->client]);
+    } else {
+        gentity_t *ordnanceEnemy = PassStandardEnemyChecks(bs, bs->currentEnemy)
+            ? bs->currentEnemy : NULL;
+        if (G_AIOrdnanceUpdate(&g_entities[bs->client], ordnanceEnemy, &bs->lastucmd)) {
+            for (j = 0; j < 3; ++j) {
+                bs->viewangles[j] = AngleMod(SHORT2ANGLE(bs->lastucmd.angles[j]) +
+                    SHORT2ANGLE(bs->cur_ps.delta_angles[j]));
+                bs->ideal_viewangles[j] = bs->viewangles[j];
+            }
+        }
+    }
+	// An ordnance controller must not restore a queued trigger after the
+	// vehicle became empty/allied while this EA command was cached.
+	if (botVehicleFireSuppressed[bs->client])
+		bs->lastucmd.buttons &= ~BotVehicleAttackButtonMask(bs);
 	//subtract the delta angles
 	for (j = 0; j < 3; j++) {
 		bs->viewangles[j] = AngleMod(bs->viewangles[j] - SHORT2ANGLE(bs->cur_ps.delta_angles[j]));
@@ -4675,14 +5821,24 @@ int BotAI(int client, float thinktime) {
 	int end = 0;
 #endif
 
+	if (!BotAI_IsValidClientIndex(client))
+	{
+		BotAI_Print(PRT_FATAL, "BotAI: invalid client index %d\n", client);
+		return qfalse;
+	}
+
 	trap_EA_ResetInput(client);
+	botVehicleFireSuppressed[client] = qfalse;
 
 	// Get bot state
-	bs = botstates[client];
+	bs = BotAI_GetState(client);
 	if (!bs || !bs->inuse) {
 		BotAI_Print(PRT_FATAL, "BotAI: client %d is not setup\n", client);
 		return qfalse;
 	}
+	/* The preceding decision may have tried an unsafe direct chase. Only
+	 * a fresh rejection in this decision can carry that intent forward. */
+	botGroundEntryProbes[client].directVetoAt = 0;
 
 	// Retrieve the current client state into bs->cur_ps
 	BotAI_GetClientState(client, &bs->cur_ps);
@@ -4792,15 +5948,26 @@ BotScheduleBotThink
 */
 void BotScheduleBotThink(void) {
 	int i, botnum;
+	int activeBots;
+	int thinkMsec;
 
+	activeBots = BotAI_GetActiveBotCount();
+	if (activeBots <= 0)
+	{
+		return;
+	}
+
+	thinkMsec = BotAI_GetEffectiveThinkMsec();
 	botnum = 0;
 
 	for( i = 0; i < MAX_CLIENTS; i++ ) {
 		if( !botstates[i] || !botstates[i]->inuse ) {
 			continue;
 		}
-		//initialize the bot think residual time
-		botstates[i]->botthink_residual = BOT_THINK_TIME * botnum / numbots;
+		/* Spread the expensive AI calls evenly across server frames.  Use the
+		 * actual active state count instead of the bookkeeping counter so a
+		 * transient add/remove mismatch cannot bunch all 64 bots together. */
+		botstates[i]->botthink_residual = thinkMsec * botnum / activeBots;
 		botnum++;
 	}
 }
@@ -4856,13 +6023,38 @@ int BotAISetupClient(int client, struct bot_settings_s *settings, qboolean resta
 		}
 	}
 
+	G_AIOrdnanceReset(&g_entities[c]);
 	memset(botstates[c], 0, sizeof(bot_state_t));
 
-	// Reset per-client style throttles (global arrays).
+	// Reset per-client style/threat throttles (global arrays).
 	if (client >= 0 && client < MAX_CLIENTS)
 	{
 		botForceCoverUntil[c] = 0;
+		botObjectiveEntityPlusOne[c] = 0;
+		botObjectiveWaypoint[c] = NULL;
 		botItemCoverUntil[c] = 0;
+		botLastHurtTime[c] = 0;
+		botStylePersonalityInit[c] = qfalse;
+		botCoverUntil[c] = 0;
+		botCoverWpIndex[c] = -1;
+		botPeekUntil[c] = botPeekState[c] = 0;
+		botCliffJumpUntil[c] = 0;
+        // Per-instance flight windows must not survive bot-slot/map reuse.
+        botJetpackFlyUntil[c] = botJetpackRetryUntil[c] = botNextJetpackJump[c] = 0;
+        BotStopGrappleAI(c);
+        botGrappleStartTime[c] = botNextGrappleDecision[c] = botNextGrappleGapDecision[c] = 0;
+        botGrappleUseCooldownUntil[c] = botGrappleRetryUntil[c] = 0;
+		memset(&botLiftDetours[c], 0, sizeof(botLiftDetours[c]));
+		memset(&botWaypointPassProbes[c], 0, sizeof(botWaypointPassProbes[c]));
+		memset(&botGroundEntryProbes[c], 0, sizeof(botGroundEntryProbes[c]));
+		memset(&botRouteProgress[c], 0, sizeof(botRouteProgress[c]));
+		botR66DangerScanNext[c] = 0;
+		botR66DangerEntityPlusOne[c] = 0;
+		botR69CongestionScanNext[c] = 0;
+		botR69NearestMatePlusOne[c] = 0;
+		botR71CombatMatePlusOne[c] = 0;
+		botR72SecondCombatMatePlusOne[c] = 0;
+		botR72CombatMateCount[c] = 0;
 	}
 
 
@@ -4976,9 +6168,21 @@ int BotAISetupClient(int client, struct bot_settings_s *settings, qboolean resta
 	bs->botItemTypeWeights[HT_JETPACKA] = 0;
 	bs->botItemTypeWeights[HT_JETPACKB] = 0;
 	bs->botItemTypeWeights[HT_JETPACKC] = 0;
+	bs->botItemTypeWeights[HT_JETPACKD] = 0;
+	bs->botItemTypeWeights[HT_JETPACKE] = 0;
+	bs->botItemTypeWeights[HT_JETPACKF] = 0;
 	bs->botItemTypeWeights[HT_SQUADTEAMA] = 0;
 	bs->botItemTypeWeights[HT_SQUADTEAMB] = 0;
 	bs->botItemTypeWeights[HT_SQUADTEAMC] = 0;
+	bs->botItemTypeWeights[HT_SQUADTEAMD] = 0;
+	bs->botItemTypeWeights[HT_SQUADTEAME] = 0;
+	bs->botItemTypeWeights[HT_SQUADTEAMF] = 0;
+	bs->botItemTypeWeights[HT_SQUADTEAMG] = 0;
+	bs->botItemTypeWeights[HT_SQUADTEAMH] = 0;
+	bs->botItemTypeWeights[HT_SQUADTEAMI] = 0;
+	bs->botItemTypeWeights[HT_SQUADTEAMJ] = 0;
+	bs->botItemTypeWeights[HT_SQUADTEAMK] = 0;
+	bs->botItemTypeWeights[HT_SQUADTEAML] = 0;
 	//[BotTweaks] UNIQUEFIXME - wha?
 //	bs->botWeaponWeights[WP_TRIP_MINE] = 3;
 //	bs->botWeaponWeights[WP_TRIP_MINE] = 10;
@@ -5082,15 +6286,32 @@ int BotAIShutdownClient(int client, qboolean restart) {
 		return qfalse;
 	}
 
-	// Reset per-client style throttles (global arrays).
+	G_AIOrdnanceReset(&g_entities[client]);
+
+	// Reset per-client style/threat throttles (global arrays).
 	{
 		botForceCoverUntil[client] = 0;
+		botObjectiveEntityPlusOne[client] = 0;
+		botObjectiveWaypoint[client] = NULL;
 		botItemCoverUntil[client] = 0;
+		botLastHurtTime[client] = 0;
+		botCliffJumpUntil[client] = 0;
+		memset(&botLiftDetours[client], 0, sizeof(botLiftDetours[client]));
+		memset(&botWaypointPassProbes[client], 0, sizeof(botWaypointPassProbes[client]));
+		memset(&botGroundEntryProbes[client], 0, sizeof(botGroundEntryProbes[client]));
+		memset(&botRouteProgress[client], 0, sizeof(botRouteProgress[client]));
+		botR66DangerScanNext[client] = 0;
+		botR66DangerEntityPlusOne[client] = 0;
+		botR69CongestionScanNext[client] = 0;
+		botR69NearestMatePlusOne[client] = 0;
+		botR71CombatMatePlusOne[client] = 0;
+		botR72SecondCombatMatePlusOne[client] = 0;
+		botR72CombatMateCount[client] = 0;
 	}
 
 	bot_state_t *bs;
 
-	bs = botstates[client];
+	bs = BotAI_GetState(client);
 	if (!bs || !bs->inuse) {
 		//BotAI_Print(PRT_ERROR, "BotAIShutdownClient: client %d already shutdown\n", client);
 		return qfalse;
@@ -5138,6 +6359,16 @@ void BotResetState(bot_state_t *bs) {
 	weaponstate = bs->ws;
 	entergame_time = bs->entergame_time;
 	//reset the whole state
+    if (client >= 0 && client < MAX_CLIENTS) {
+        G_AIOrdnanceReset(&g_entities[client]);
+        memset(&botGroundEntryProbes[client], 0, sizeof(botGroundEntryProbes[client]));
+        memset(&botRouteProgress[client], 0, sizeof(botRouteProgress[client]));
+        // Per-instance flight windows must not survive bot-slot/map reuse.
+        botJetpackFlyUntil[client] = botJetpackRetryUntil[client] = botNextJetpackJump[client] = 0;
+        BotStopGrappleAI(client);
+        botGrappleStartTime[client] = botNextGrappleDecision[client] = botNextGrappleGapDecision[client] = 0;
+        botGrappleUseCooldownUntil[client] = botGrappleRetryUntil[client] = 0;
+    }
 	memset(bs, 0, sizeof(bot_state_t));
 	//copy back some state stuff that should not be reset
 	bs->ms = movestate;
@@ -5166,7 +6397,36 @@ BotAILoadMap
 int BotAILoadMap( int restart ) {
 	int			i;
 
+	/* Map-local bot route data must behave exactly like a fresh DLL load. */
+	BotWaypoint_ResetMapState();
+	BotResetObjectiveCaches();
+	flagRed = NULL;
+	oFlagRed = NULL;
+	flagBlue = NULL;
+	oFlagBlue = NULL;
+	eFlagRed = NULL;
+	droppedRedFlag = NULL;
+	eFlagBlue = NULL;
+	droppedBlueFlag = NULL;
+
+	/* Client entity numbers may still be zero during map setup. Reset the
+	 * complete map-local planner independently of client-slot construction. */
+	G_AIOrdnanceReset(NULL);
 	for (i = 0; i < MAX_CLIENTS; i++) {
+		botNextEnemyScanTime[i] = 0;
+		botLastHurtTime[i] = 0;
+		botCliffJumpUntil[i] = 0;
+		memset(&botLiftDetours[i], 0, sizeof(botLiftDetours[i]));
+		memset(&botWaypointPassProbes[i], 0, sizeof(botWaypointPassProbes[i]));
+		memset(&botGroundEntryProbes[i], 0, sizeof(botGroundEntryProbes[i]));
+		memset(&botRouteProgress[i], 0, sizeof(botRouteProgress[i]));
+		botR66DangerScanNext[i] = 0;
+		botR66DangerEntityPlusOne[i] = 0;
+		botR69CongestionScanNext[i] = 0;
+		botR69NearestMatePlusOne[i] = 0;
+		botR71CombatMatePlusOne[i] = 0;
+		botR72SecondCombatMatePlusOne[i] = 0;
+		botR72CombatMateCount[i] = 0;
 		if (botstates[i] && botstates[i]->inuse) {
 			BotResetState( botstates[i] );
 			botstates[i]->setupcount = 4;
@@ -5251,93 +6511,623 @@ int OrgVisibleBox(vec3_t org1, vec3_t mins, vec3_t maxs, vec3_t org2, int ignore
 	return 0;
 }
 
-//see if there's a func_* ent under the given pos.
-//kind of badly done, but this shouldn't happen
-//often.
+static qboolean BotDetourFromLift(bot_state_t *bs);
+static qboolean BotWaitForPlatform(bot_state_t *bs);
+static qboolean BotTrafficApproachReachable(bot_state_t *bs, const wpobject_t *wp);
 
-// --- Lift/door WAITFORFUNC anti-cluster helpers ---
-static int bot_waitfunc_since[MAX_CLIENTS];
-static int bot_waitfunc_backoff_until[MAX_CLIENTS];
-static int bot_waitfunc_last_wp[MAX_CLIENTS];
-
-static void BotWaitFunc_Reset(int clientNum)
+static qboolean BotLiftWaypointBlocked(int client, int index)
 {
-	bot_waitfunc_since[clientNum] = 0;
-	bot_waitfunc_backoff_until[clientNum] = 0;
-	bot_waitfunc_last_wp[clientNum] = 0;
+	return client >= 0 && client < MAX_CLIENTS &&
+		index >= 0 && index < MAX_WPARRAY_SIZE &&
+		botLiftDetours[client].avoidUntil > level.time &&
+		(botLiftDetours[client].avoidMask[index >> 5] & (1U << (index & 31))) != 0;
 }
 
-// Returns qtrue if we should actively back away from the wait point to avoid clogging
-static qboolean BotWaitFunc_ShouldBackoff(bot_state_t *bs, const vec3_t wpOrg)
+static qboolean BotLiftTrailBlocked(const bot_state_t *bs, int first, int last)
 {
-	const int cn = bs->client;
-	vec3_t d;
-	float dist2;
-
-	VectorSubtract(bs->origin, wpOrg, d);
-	dist2 = d[0]*d[0] + d[1]*d[1];
-
-	// Too close to the wait origin (often inside lift shaft mouth / door trigger volume)
-	if (dist2 < (64.0f*64.0f))
-	{
-		return qtrue;
+	if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS ||
+		botLiftDetours[bs->client].avoidUntil <= level.time)
+		return qfalse;
+	for (int word = first >> 5; word <= (last >> 5); ++word) {
+		unsigned int mask = botLiftDetours[bs->client].avoidMask[word];
+		if (word == (first >> 5)) mask &= ~0U << (first & 31);
+		if (word == (last >> 5)) mask &= ~0U >> (31 - (last & 31));
+		if (mask) return qtrue;
 	}
-	// If we're below the wait origin while platform isn't present, we may be under an elevator.
-	if (bs->origin[2] < wpOrg[2] - 24.0f)
-	{
+	return qfalse;
+}
+
+static qboolean BotLiftRouteActive(const bot_state_t *bs)
+{
+	if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS || !bs->wpCurrent)
+		return qfalse;
+	const botLiftDetour_t *route = &botLiftDetours[bs->client];
+	return route->routeCount > 0 && route->routeCount <= MAX_WPARRAY_SIZE &&
+		route->routeCursor >= 0 && route->routeCursor < route->routeCount &&
+		(bs->wpDestination ? route->routeGoal == bs->wpDestination->index :
+		 route->trafficDetour && route->localContinuation) &&
+		bs->botRoute[route->routeCursor] == bs->wpCurrent->index;
+}
+
+static void BotReleaseLiftCommand(bot_state_t *bs)
+{
+	bs->liftWaitWaypoint = NULL;
+	bs->liftWaitUntil = 0;
+	VectorClear(bs->liftWaitDir);
+}
+
+static void BotClearLiftWait(bot_state_t *bs)
+{
+	BotReleaseLiftCommand(bs);
+	bs->liftDetourTime = 0;
+	botLiftDetours[bs->client].waitDeadline = 0;
+	botLiftDetours[bs->client].waitMoverPlusOne = 0;
+	botLiftDetours[bs->client].waitWaypointPlusOne = 0;
+	botLiftDetours[bs->client].retryAt = 0;
+	botLiftDetours[bs->client].clearanceUntil = 0;
+}
+
+static qboolean BotLiftIsVerticalMover(const gentity_t *mover)
+{
+	return G_AIVerticalLift(mover);
+}
+
+static qboolean BotLiftColumnContains(const gentity_t *mover, const vec3_t point)
+{
+	if (point[0] < mover->r.absmin[0] - 8 || point[0] > mover->r.absmax[0] + 8 ||
+		point[1] < mover->r.absmin[1] - 8 || point[1] > mover->r.absmax[1] + 8)
+		return qfalse;
+	float low = fminf(mover->pos1[2], fminf(mover->pos2[2], mover->r.currentOrigin[2]));
+	float high = fmaxf(mover->pos1[2], fmaxf(mover->pos2[2], mover->r.currentOrigin[2]));
+	if (!Q_stricmp(mover->classname, "func_train")) {
+		const gentity_t *first = mover->nextTrain, *stop = first;
+		for (int i = 0; stop && i < 64; ++i) {
+			low = fminf(low, stop->s.origin[2]);
+			high = fmaxf(high, stop->s.origin[2]);
+			stop = stop->nextTrain;
+			if (stop == first) break;
+		}
+	}
+	return point[2] >= low + mover->r.maxs[2] - 48 &&
+		point[2] <= high + mover->r.maxs[2] + 96;
+}
+
+/* R191: final crowd/cliff processing may legitimately zero a bot's input
+ * before the shared lift controller sees it. The live route still carries
+ * its intent to board. Read that intent without changing the route, using
+ * the current waypoint only; a distant strategic goal or looking at a car
+ * does not authorize boarding. Physical availability remains ai_util's job. */
+qboolean BotTrafficWantsLift(int clientNum, const gentity_t *mover)
+{
+	const bot_state_t *bs;
+	const gentity_t *self;
+	const wpobject_t *wp;
+	if (clientNum < 0 || clientNum >= MAX_CLIENTS ||
+		gDeactivated || gBotEdit || bot_forgimmick.integer ||
+		!BotLiftIsVerticalMover(mover))
+		return qfalse;
+	bs = BotAI_GetState(clientNum);
+	self = &g_entities[clientNum];
+	if (!bs || !bs->inuse || !self->inuse || !self->client || self->NPC ||
+		!(self->r.svFlags & SVF_BOT) || self->health <= 0 ||
+		self->client->ps.pm_type != PM_NORMAL ||
+		self->client->sess.sessionTeam == TEAM_SPECTATOR ||
+		bs->wpCamping || bs->forceMove_Forward || bs->forceMove_Right ||
+		bs->forceMove_Up || BotJetpackOwnsMovement(bs) ||
+		BotForceTraversalActive(bs) || BotGrappleTraversalActive(bs))
+		return qfalse;
+	wp = bs->wpCurrent;
+	if (!wp || !wp->inuse || wp->index < 0 || wp->index >= gWPNum ||
+		wp->index >= MAX_WPARRAY_SIZE || gWPArray[wp->index] != wp ||
+		wp->forceJumpTo || (wp->flags & WPFLAG_JUMP) ||
+		BotLiftWaypointBlocked(clientNum, wp->index))
+		return qfalse;
+	/* An explicit stationary order keeps ownership. An actual authored lift
+ 	 * wait is allowed to be stationary while requesting the arrived car. */
+	if (bs->beStill > level.time && bs->liftWaitWaypoint != wp &&
+		!(wp->flags & (WPFLAG_WAITFORFUNC | WPFLAG_NOMOVEFUNC)))
+		return qfalse;
+	/* The column helper permits an eight-unit route tolerance. This fallback
+ 	 * is stricter: adjacent corridor waypoints must not trigger boarding. */
+	if (wp->origin[0] < mover->r.absmin[0] || wp->origin[0] > mover->r.absmax[0] ||
+		wp->origin[1] < mover->r.absmin[1] || wp->origin[1] > mover->r.absmax[1])
+		return qfalse;
+	return BotLiftColumnContains(mover, wp->origin);
+}
+
+// Unflagged route points still describe real lifts. Cache only the small mover
+// inventory, never their changing positions/availability, once per half second.
+static int BotLiftMoverAtWaypoint(const wpobject_t *wp)
+{
+	if (botLiftMoverScanTime < 0 || botLiftMoverScanTime > level.time ||
+		level.time - botLiftMoverScanTime >= 500 || botLiftMoverMapStart != level.startTime) {
+		botLiftMoverCount = 0;
+		for (int i = level.maxclients; i < level.num_entities && i < ENTITYNUM_WORLD; ++i)
+			if (BotLiftIsVerticalMover(&g_entities[i]))
+				botLiftMovers[botLiftMoverCount++] = i;
+		botLiftMoverScanTime = level.time;
+		botLiftMoverMapStart = level.startTime;
+	}
+	for (int i = 0; i < botLiftMoverCount; ++i) {
+		const int number = botLiftMovers[i];
+		if (BotLiftIsVerticalMover(&g_entities[number]) &&
+			BotLiftColumnContains(&g_entities[number], wp->origin))
+			return number;
+	}
+	return ENTITYNUM_NONE;
+}
+
+// Every passenger need not stand on the same centre point. A real support
+// contact on the authored car at this stop is the completed boarding link.
+static qboolean BotLiftWaypointReached(const bot_state_t *bs)
+{
+	const gentity_t *self = &g_entities[bs->client];
+	const int ground = self->client->ps.groundEntityNum;
+	return bs->wpCurrent && ground >= 0 && ground < ENTITYNUM_WORLD &&
+		BotLiftIsVerticalMover(&g_entities[ground]) &&
+		BotLiftColumnContains(&g_entities[ground], bs->wpCurrent->origin) &&
+		fabsf(bs->wpCurrent->origin[2] - self->client->ps.origin[2]) <= STEPSIZE * 2;
+}
+
+static qboolean BotLiftCommandPath(const bot_state_t *bs, const vec3_t direction, float distance)
+{
+	if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS ||
+		botLiftCommandTime[bs->client] != level.time || !(distance > 0 && distance <= 192))
+		return qfalse;
+	gentity_t *self = &g_entities[bs->client];
+	const int mover = botLiftCommandMover[bs->client];
+	if (mover < 0 || mover >= ENTITYNUM_WORLD || !BotLiftIsVerticalMover(&g_entities[mover]) ||
+		DistanceSquared(self->client->ps.origin, botLiftCommandOrigin[bs->client]) > .01f ||
+		DotProduct(direction, botLiftCommandDirection[bs->client]) < .99f)
+		return qfalse;
+	vec3_t above, below, target;
+	trace_t support;
+	VectorMA(self->client->ps.origin, distance, direction, above);
+	VectorCopy(above, below);
+	above[2] += STEPSIZE + .5f;
+	below[2] -= STEPSIZE * 2;
+	trap_Trace(&support, above, self->r.mins, self->r.maxs, below, bs->client,
+		self->clipmask | MASK_SOLID | CONTENTS_BODY | CONTENTS_BOTCLIP | CONTENTS_LAVA | CONTENTS_SLIME);
+	if (support.startsolid || support.allsolid || support.fraction >= 1 ||
+		support.plane.normal[2] < .7f)
+		return qfalse;
+	VectorCopy(support.endpos, target);
+	target[2] += .125f;
+	return G_AILiftPathClear(self, target);
+}
+
+// Riders need to pass one another too. Accept a short side-step only after
+// proving both legs to the landing, and retain that corner until it is reached
+// instead of choosing a different side on every AI input.
+static qboolean BotLiftExitLane(bot_state_t *bs, gentity_t *car, const vec3_t exit, vec3_t target)
+{
+	gentity_t *self = &g_entities[bs->client];
+	const playerState_t *ps = &self->client->ps;
+	botLiftExitLane_t *lane = &botLiftExitLanes[bs->client];
+	if (lane->until > level.time && lane->mapStart == level.startTime &&
+		lane->mover == car->s.number && lane->waypoint == bs->wpCurrent->index &&
+		lane->spawnCount == ps->persistant[PERS_SPAWN_COUNT]) {
+		lane->corner[2] = ps->origin[2];
+		const float dx = lane->corner[0] - ps->origin[0];
+		const float dy = lane->corner[1] - ps->origin[1];
+		if (dx * dx + dy * dy > 6 * 6 && G_AILiftPathClear(self, lane->corner) &&
+			G_AILiftPathClearAt(self, lane->corner, lane->exit)) {
+			VectorCopy(lane->corner, target);
+			return qtrue;
+		}
+		if (G_AILiftPathClear(self, lane->exit)) {
+			VectorCopy(lane->exit, target);
+			return qtrue;
+		}
+	}
+	lane->until = 0;
+	const int major = fabsf(exit[0] - ps->origin[0]) >= fabsf(exit[1] - ps->origin[1]) ? 0 : 1;
+	const int side = 1 - major;
+	const float low = car->r.absmin[side] - self->r.mins[side] + 8;
+	const float high = car->r.absmax[side] - self->r.maxs[side] - 8;
+	const float clearance = self->r.maxs[side] - self->r.mins[side] + 12;
+	if (low > high) return qfalse;
+	for (int attempt = 0; attempt < 4; ++attempt) {
+		vec3_t corner, landing;
+		VectorCopy(ps->origin, corner);
+		const qboolean positive = ((bs->client & 1) ^ (attempt & 1)) != 0;
+		corner[side] = attempt < 2 ?
+			Com_Clamp(low, high, ps->origin[side] + (positive ? clearance : -clearance)) :
+			positive ? high : low;
+		if (fabsf(corner[side] - ps->origin[side]) < 8) continue;
+		VectorCopy(exit, landing);
+		landing[side] = corner[side];
+		if (!G_AILiftPathClear(self, corner) || !G_AILiftPathClearAt(self, corner, landing))
+			continue;
+		lane->until = level.time + 2000;
+		lane->mover = car->s.number;
+		lane->waypoint = bs->wpCurrent->index;
+		lane->spawnCount = ps->persistant[PERS_SPAWN_COUNT];
+		lane->mapStart = level.startTime;
+		VectorCopy(corner, lane->corner);
+		VectorCopy(landing, lane->exit);
+		VectorCopy(corner, target);
 		return qtrue;
 	}
 	return qfalse;
 }
 
-// Apply movement keys to move away from the WP origin (with slight side bias for dispersal).
-static void BotWaitFunc_DoBackoff(bot_state_t *bs, const vec3_t wpOrg)
+// An arrived car requires a positive boarding command. The ordinary route's
+// destination may be at the opposite stop, and its full-speed lookahead may
+// extend past a small deck. Own only this short, live checked connection;
+// attacks/aim, authored destinations and traversal abilities keep their owners.
+static qboolean BotApplyLiftMovement(bot_state_t *bs, bot_input_t *bi)
 {
-	vec3_t away, fwd, right;
-	float fDot, rDot;
-	int cn = bs->client;
-
-	VectorSubtract(bs->origin, wpOrg, away);
-	away[2] = 0;
-
-	// If we're exactly at the origin, just use facing.
-	if (VectorNormalize(away) < 0.001f)
-	{
-		AngleVectors(bs->viewangles, fwd, right, NULL);
-		VectorScale(fwd, -1.0f, away);
+	if (!bs || !bi || !bs->wpCurrent || bs->client < 0 || bs->client >= MAX_CLIENTS ||
+		gDeactivated || gBotEdit || bot_forgimmick.integer || bs->wpCamping ||
+		bs->forceMove_Forward || bs->forceMove_Right || bs->forceMove_Up ||
+		BotJetpackOwnsMovement(bs) || BotForceTraversalActive(bs) || BotGrappleTraversalActive(bs))
+		return qfalse;
+	gentity_t *self = &g_entities[bs->client];
+	playerState_t *ps = &self->client->ps;
+	if (!self->inuse || self->health <= 0 || ps->pm_type != PM_NORMAL ||
+		ps->groundEntityNum == ENTITYNUM_NONE || ps->gravity <= 0 ||
+		self->client->sess.sessionTeam == TEAM_SPECTATOR || self->m_pVehicle || ps->m_iVehicleNum ||
+		self->client->noclip || self->waterlevel > 1 || (ps->userInt1 & LOCK_ALL_MASK) ||
+		(ps->pm_flags & (PMF_STUCK_TO_WALL | PMF_GRAPPLE_PULL | PMF_TIME_KNOCKBACK)) ||
+		ps->forceHandExtend != HANDEXTEND_NONE || ps->saberLockTime > level.time ||
+		PM_InKnockDown(ps) || BG_InRoll(ps, ps->legsAnim) || ps->forceGripChangeMovetype ||
+		ps->emplacedIndex || (ps->legsAnim >= BOTH_PAIN1 && ps->legsAnim <= BOTH_PAIN18 && ps->legsTimer > 0) ||
+		(ps->eFlags2 & (EF2_FLYING | EF2_HELD_BY_MONSTER)) || ps->heldByClient ||
+		(self->r.svFlags & SVF_ICARUS_FREEZE) || self->next_roff_time > level.time)
+		return qfalse;
+	const int ground = ps->groundEntityNum;
+	const qboolean riding = ground >= 0 && ground < ENTITYNUM_WORLD &&
+		BotLiftIsVerticalMover(&g_entities[ground]);
+	const int mover = riding ? ground : BotLiftMoverAtWaypoint(bs->wpCurrent);
+	if (mover == ENTITYNUM_NONE || bs->beStill > level.time)
+		return qfalse;
+	if (!riding && (!G_CrowdWalker(self) || bs->wpCurrent->forceJumpTo ||
+		(bs->wpCurrent->flags & WPFLAG_JUMP)))
+		return qfalse;
+	vec3_t target, direction;
+	qboolean moving = qfalse;
+	if (!riding) {
+		if (!G_AILiftBoardingPoint(self, &g_entities[mover], target))
+			return qfalse;
+		BotClearLiftWait(bs);
+		moving = qtrue;
+	} else {
+		// Only disembark onto a real landing at this floor. During travel,
+		// holding position lets G_RunMover transport the passenger normally.
+		VectorCopy(bs->wpCurrent->origin, target);
+		if (fabsf(target[2] - ps->origin[2]) <= STEPSIZE) {
+			VectorSubtract(target, ps->origin, direction);
+			direction[2] = 0;
+			const float length = VectorNormalize(direction);
+			if (length > 160) {
+				VectorMA(ps->origin, 160, direction, target);
+				target[2] = bs->wpCurrent->origin[2];
+			}
+			vec3_t exit;
+			VectorCopy(target, exit);
+			botLiftExitLane_t *lane = &botLiftExitLanes[bs->client];
+			if (lane->until > level.time)
+				moving = BotLiftExitLane(bs, &g_entities[mover], exit, target);
+			if (!moving) moving = G_AILiftPathClear(self, target);
+			if (!moving) {
+				// A passenger at the centre must not close every exit lane.
+				// Keep the route goal, but retain the passenger's lateral lane
+				// until off the car. It still needs live hull/body/landing proof.
+				const int major = fabsf(direction[0]) >= fabsf(direction[1]) ? 0 : 1;
+				target[1 - major] = ps->origin[1 - major];
+				if (DistanceSquared(target, ps->origin) > 4 * 4)
+					moving = G_AILiftPathClear(self, target);
+			}
+			if (!moving) moving = BotLiftExitLane(bs, &g_entities[mover], exit, target);
+		}
+		// Ground contact begins at the very edge of a deck. Continue to an
+		// inset place before waiting, so the complete body clears the sill
+		// and reaches the platform's normal touch trigger.
+		if (!moving)
+			moving = G_AILiftBoardingPoint(self, &g_entities[mover], target);
 	}
+	bi->actionflags &= ~(ACTION_MOVEFORWARD | ACTION_MOVEBACK | ACTION_MOVELEFT |
+		ACTION_MOVERIGHT | ACTION_JUMP | ACTION_DELAYEDJUMP);
+	VectorClear(bi->dir);
+	bi->speed = 0;
+	if (moving) {
+		VectorSubtract(target, ps->origin, direction);
+		direction[2] = 0;
+		const float distance = VectorNormalize(direction);
+		if (distance > 3) {
+			VectorCopy(direction, bi->dir);
+			bi->speed = fminf(180, distance * 10);
+			botLiftCommandTime[bs->client] = level.time;
+			botLiftCommandMover[bs->client] = mover;
+			VectorCopy(ps->origin, botLiftCommandOrigin[bs->client]);
+			VectorCopy(direction, botLiftCommandDirection[bs->client]);
+		}
+	}
+	bs->wpTravelTime = level.time + 10000;
+	bs->wpSeenTime = level.time + 1500;
+	return qtrue;
+}
 
-	AngleVectors(bs->viewangles, fwd, right, NULL);
-	fDot = DotProduct(fwd, away);
-	rDot = DotProduct(right, away);
-
-	// Prefer moving "away" relative to facing.
-	if (fDot > 0.25f)
-	{
-		trap_EA_MoveForward(cn);
+// Waypoint reacquisition or a one-tick combat diversion is still the same visit
+// to an entrance. Only physical departure, actual boarding or flight ends it.
+static void BotUpdateLiftVisit(bot_state_t *bs)
+{
+	botLiftDetour_t *route = &botLiftDetours[bs->client];
+	const int ground = g_entities[bs->client].client->ps.groundEntityNum;
+	vec3_t distance;
+	VectorSubtract(bs->origin, route->waitOrigin, distance);
+	if (route->waitDeadline && (distance[0] * distance[0] + distance[1] * distance[1] > 192 * 192 ||
+		fabsf(distance[2]) > 64 || BotJetpackOwnsMovement(bs) ||
+        ((ground == ENTITYNUM_NONE ||
+          (g_entities[bs->client].client->ps.pm_flags & PMF_GRAPPLE_PULL)) &&
+         (BotForceTraversalActive(bs) || BotGrappleTraversalActive(bs))) ||
+        (g_entities[bs->client].client->ps.pm_flags & PMF_STUCK_TO_WALL) ||
+		(ground >= 0 && ground < ENTITYNUM_WORLD && g_entities[ground].s.eType == ET_MOVER))) {
+		BotClearLiftWait(bs);
+	} else if (bs->liftWaitWaypoint && bs->wpCurrent != bs->liftWaitWaypoint) {
+		BotReleaseLiftCommand(bs);
 	}
-	else if (fDot < -0.25f)
-	{
-		trap_EA_MoveBack(cn);
-	}
-	else
-	{
-		// If roughly perpendicular, back up to clear volume.
-		trap_EA_MoveBack(cn);
-	}
-
-	// Side bias to reduce clumping (deterministic per bot)
-	if ((cn & 1) == 0)
-	{
-		if (rDot > 0.0f) trap_EA_MoveRight(cn);
-		else trap_EA_MoveLeft(cn);
-	}
-	else
-	{
-		if (rDot > 0.0f) trap_EA_MoveLeft(cn);
-		else trap_EA_MoveRight(cn);
+	// The entrance's deadline must still run when ordinary navigation has
+	// reacquired its approach point, or an earlier AI branch returns before
+	// the waypoint routine. The saved point identifies the blocked transition;
+	// the current strategic destination remains the graph search's goal.
+	const int waiting = route->waitWaypointPlusOne - 1;
+	gentity_t *self = &g_entities[bs->client];
+	if (route->waitDeadline > 0 && level.time >= route->waitDeadline &&
+		route->retryAt <= level.time && waiting >= 0 && waiting < gWPNum &&
+		waiting < MAX_WPARRAY_SIZE && gWPArray[waiting] && gWPArray[waiting]->inuse &&
+		!gDeactivated && self->health > 0 && self->client->ps.pm_type == PM_NORMAL &&
+		self->client->sess.sessionTeam != TEAM_SPECTATOR && ground == ENTITYNUM_WORLD) {
+		wpobject_t *previous = bs->wpCurrent;
+		const int direction = bs->wpDirection;
+		bs->wpCurrent = gWPArray[waiting];
+		bs->wpDirection = route->waitDirection;
+		// Recheck availability first, so a car arriving exactly on the
+		// deadline is boarded instead of needlessly abandoning its route.
+		BotWaitForPlatform(bs);
+		if (bs->wpCurrent == gWPArray[waiting]) {
+			bs->wpCurrent = previous;
+			bs->wpDirection = direction;
+		}
 	}
 }
+
+// All boarding points depending on this car must be excluded from a detour.
+// Static landings and authored flight/jump links are still valid alternatives.
+static void BotBuildLiftAvoidMask(bot_state_t *bs, const wpobject_t *blocked)
+{
+	memset(botLiftSearchMask, 0, sizeof(botLiftSearchMask));
+	const int mover = botLiftDetours[bs->client].waitMoverPlusOne - 1;
+	if (!gBotEdit && mover >= 0) {
+		for (int i = 0; i < 8; ++i) {
+			const botLiftMaskCache_t *cached = &botLiftMaskCache[i];
+			if (cached->moverPlusOne == mover + 1 && cached->mapStart == level.startTime &&
+				cached->waypointCount == gWPNum && level.time >= cached->time && level.time - cached->time < 500) {
+				memcpy(botLiftSearchMask, cached->mask, sizeof(botLiftSearchMask));
+				botLiftSearchMask[blocked->index >> 5] |= 1U << (blocked->index & 31);
+				return;
+			}
+		}
+	}
+	for (int i = 0; i < gWPNum && i < MAX_WPARRAY_SIZE; ++i) {
+		const wpobject_t *wp = gWPArray[i];
+		if (!wp || !wp->inuse) continue;
+		qboolean dependent = qfalse;
+		if (mover >= 0 && mover < ENTITYNUM_WORLD &&
+			BotLiftIsVerticalMover(&g_entities[mover]) &&
+			BotLiftColumnContains(&g_entities[mover], wp->origin) &&
+			!wp->forceJumpTo && !(wp->flags & WPFLAG_JUMP)) {
+			vec3_t end;
+			trace_t floor;
+			VectorCopy(wp->origin, end); end[2] -= 64;
+			trap_Trace(&floor, wp->origin, NULL, NULL, end, bs->client,
+				MASK_SOLID | CONTENTS_BOTCLIP);
+			dependent = (wp->flags & WPFLAG_WAITFORFUNC) || floor.entityNum == mover ||
+				(!floor.startsolid && !floor.allsolid && floor.fraction >= 1.0f);
+		}
+		if (dependent) botLiftSearchMask[i >> 5] |= 1U << (i & 31);
+	}
+	if (mover >= 0) {
+		botLiftMaskCache_t *cached = &botLiftMaskCache[botLiftMaskCacheCursor++ & 7];
+		cached->moverPlusOne = mover + 1; cached->time = level.time;
+		cached->mapStart = level.startTime; cached->waypointCount = gWPNum;
+		memcpy(cached->mask, botLiftSearchMask, sizeof(cached->mask));
+	}
+	botLiftSearchMask[blocked->index >> 5] |= 1U << (blocked->index & 31);
+}
+
+// A boarding wait has its own five-second clock. The 350ms command lease is
+// refreshed separately; a slow server/think must not restart that deadline.
+static qboolean BotWaitForPlatform(bot_state_t *bs)
+{
+	gentity_t *self = &g_entities[bs->client];
+	botLiftDetour_t *route = &botLiftDetours[bs->client];
+	vec3_t away, end;
+	trace_t floor, occupant;
+	VectorSubtract(bs->origin, bs->wpCurrent->origin, away);
+	away[2] = 0;
+	float distance = VectorNormalize(away);
+	const int ground = self->client->ps.groundEntityNum;
+	if (bs->wpDestination)
+		route->clearanceUntil = 0;
+	if (!bs->wpDestination && (bs->wpCamping || bs->beStill > level.time ||
+		bs->forceMove_Forward || bs->forceMove_Right || bs->forceMove_Up || !G_CrowdWalker(self))) {
+		BotReleaseLiftCommand(bs);
+		route->clearanceUntil = 0;
+		return qfalse;
+	}
+	if (BotJetpackOwnsMovement(bs) ||
+        (BotGrappleTraversalActive(bs) && (self->client->ps.pm_flags & PMF_GRAPPLE_PULL)) ||
+        (self->client->ps.pm_flags & PMF_STUCK_TO_WALL) ||
+        self->client->ps.pm_type != PM_NORMAL ||
+		ground == ENTITYNUM_NONE || (ground >= 0 && ground < ENTITYNUM_WORLD &&
+		g_entities[ground].s.eType == ET_MOVER)) {
+		BotClearLiftWait(bs);
+		return qfalse;
+	}
+	const qboolean marked = (bs->wpCurrent->flags & WPFLAG_WAITFORFUNC) != 0;
+	const int mover = BotLiftMoverAtWaypoint(bs->wpCurrent);
+	qboolean clearingEntrance = route->clearanceUntil > level.time;
+	if (!marked && (mover == ENTITYNUM_NONE || bs->wpCurrent->forceJumpTo ||
+		(bs->wpCurrent->flags & WPFLAG_JUMP))) {
+		BotReleaseLiftCommand(bs);
+		return qfalse;
+	}
+	// An entrance is the car's boarding footprint, not just its waypoint's
+	// centre. Bots beside a wide car can already be at the unsupported lip
+	// while farther than112 units from that centre.
+	qboolean nearEntrance = distance <= 112;
+	if (!nearEntrance && mover != ENTITYNUM_NONE) {
+		const gentity_t *car = &g_entities[mover];
+		float gapSquared = 0;
+		for (int axis = 0; axis < 2; ++axis) {
+			const float gap = fmaxf(car->r.absmin[axis] - bs->origin[axis],
+				fmaxf(bs->origin[axis] - car->r.absmax[axis], 0));
+			gapSquared += gap * gap;
+		}
+		nearEntrance = gapSquared <= 112.0f * 112.0f;
+	}
+	if (!nearEntrance && !clearingEntrance && !(route->waitDeadline &&
+		route->waitWaypointPlusOne == bs->wpCurrent->index + 1)) {
+		// A queue's rear also needs the same finite wait. Observe a real
+		// living body on the attempted approach; a wall is not a queue.
+		vec3_t approach;
+		trace_t blocker;
+		VectorMA(bs->origin, -fminf(distance, 96), away, approach);
+		trap_Trace(&blocker, bs->origin, self->r.mins, self->r.maxs,
+			approach, bs->client, MASK_PLAYERSOLID);
+		if ((!blocker.startsolid && !blocker.allsolid && blocker.fraction >= 1) ||
+			blocker.entityNum < 0 || blocker.entityNum >= ENTITYNUM_WORLD ||
+			!g_entities[blocker.entityNum].inuse || !g_entities[blocker.entityNum].client ||
+			g_entities[blocker.entityNum].health <= 0) {
+			BotReleaseLiftCommand(bs);
+			return qfalse;
+		}
+	}
+    // A real nearby vertical mover now has one shared physical-queue owner.
+    // Register the route's actual goal before bot combat turns the view away;
+    // do not also issue the legacy short wait/boarding command on this tick.
+    // Farther-away or absent movers retain the original graph-based approach.
+    if (mover != ENTITYNUM_NONE && nearEntrance &&
+        !bs->wpCurrent->forceJumpTo && !(bs->wpCurrent->flags & WPFLAG_JUMP)) {
+        G_AIRegisterLiftWaypoint(bs->client, bs->wpCurrent->origin,
+            bs->wpDestination ? bs->wpDestination->origin : bs->wpCurrent->origin);
+        /* The native final-command queue is authoritative ONLY after it has
+         * actually accepted this actor. A mocked/absent runner, stale state,
+         * or map without a usable car must retain the old timed reroute. */
+        if (G_AILiftOwnsClient(bs->client)) {
+            BotClearLiftWait(bs);
+            return qfalse;
+        }
+    }
+	// Probe boarding height, including routes whose next point is the upper
+	// stop. A trace from that upper point would miss a car ready at this floor.
+	vec3_t start;
+	vec3_t boarding;
+	if (mover != ENTITYNUM_NONE && G_AILiftBoardingPoint(self, &g_entities[mover], boarding)) {
+		BotClearLiftWait(bs);
+		return qfalse;
+	}
+	VectorCopy(bs->wpCurrent->origin, start);
+	start[2] = bs->origin[2] + self->r.mins[2] + STEPSIZE + 1;
+	VectorCopy(start, end); end[2] -= STEPSIZE * 3 + 2;
+	trap_Trace(&floor, start, NULL, NULL, end, bs->client, MASK_SOLID);
+	if (!marked && !floor.startsolid && !floor.allsolid && floor.fraction < 1 &&
+		floor.entityNum == ENTITYNUM_WORLD && floor.plane.normal[2] >= 0.7f &&
+		fabsf(floor.endpos[2] - (bs->origin[2] + self->r.mins[2])) <= STEPSIZE * 2) {
+		BotReleaseLiftCommand(bs);
+		return qfalse;
+	}
+	if (mover == ENTITYNUM_NONE && !floor.startsolid && !floor.allsolid && floor.fraction < 1.0f &&
+		floor.plane.normal[2] >= 0.7f && floor.entityNum >= 0 && floor.entityNum < ENTITYNUM_WORLD &&
+		(g_entities[floor.entityNum].s.eType == ET_MOVER ||
+		(g_entities[floor.entityNum].classname && !Q_strncmp(g_entities[floor.entityNum].classname, "func_", 5)))) {
+		if (ground == floor.entityNum) {
+			BotClearLiftWait(bs);
+			return qfalse;
+		}
+		if (fabsf(floor.endpos[2] - (bs->origin[2] + self->r.mins[2])) <= STEPSIZE) {
+			vec3_t landing;
+			VectorCopy(floor.endpos, landing);
+			landing[2] += 1 - self->r.mins[2];
+			trap_Trace(&occupant, landing, self->r.mins, self->r.maxs, landing, bs->client, CONTENTS_BODY);
+			if (!occupant.startsolid && !occupant.allsolid) {
+				BotClearLiftWait(bs);
+				return qfalse;
+			}
+		}
+	}
+	if (!route->waitDeadline || (mover != ENTITYNUM_NONE && route->waitMoverPlusOne &&
+		route->waitMoverPlusOne != mover + 1)) {
+		route->waitDeadline = level.time + 5000;
+		VectorCopy(bs->origin, route->waitOrigin);
+		route->retryAt = 0;
+	}
+	if (mover != ENTITYNUM_NONE) route->waitMoverPlusOne = mover + 1;
+	route->waitWaypointPlusOne = bs->wpCurrent->index + 1;
+	route->waitDirection = bs->wpDirection;
+	bs->liftDetourTime = route->waitDeadline;
+	if (level.time >= bs->liftDetourTime && route->retryAt <= level.time) {
+		route->retryAt = level.time + 1000 + (bs->client * 23 % 301);
+		if (BotDetourFromLift(bs)) {
+			BotClearLiftWait(bs);
+			return qfalse;
+		}
+		if (!bs->wpDestination && !clearingEntrance) {
+			// With no mandatory objective and no available bypass, make one
+			// bounded clearance attempt instead of occupying the entrance
+			// forever. Every command still proves floor, hull and body space.
+			route->clearanceUntil = level.time + 5000;
+			route->clearanceDistance = distance + 128;
+			clearingEntrance = qtrue;
+		}
+	}
+    // A launch request owns this command, but only real departure/attachment
+    // ends the physical visit. A rejected Force jump or missed hook must not
+    // restart the five-second clock. Service its expired detour above before
+    // releasing the short boarding command lease for pending traversal.
+    if (BotForceTraversalActive(bs) || BotGrappleTraversalActive(bs)) {
+        BotReleaseLiftCommand(bs);
+        return qfalse;
+    }
+	if (!nearEntrance && !clearingEntrance) {
+		// The far queue keeps its movement/clearance controller. Only the
+		// visit deadline is shared with the actual boarding wait.
+		BotReleaseLiftCommand(bs);
+		return qfalse;
+	}
+	bs->liftWaitWaypoint = bs->wpCurrent;
+	bs->liftWaitUntil = level.time + 350;
+	VectorClear(bs->liftWaitDir);
+	if (distance < (clearingEntrance ? route->clearanceDistance : 72) && ground == ENTITYNUM_WORLD) {
+		if (distance < 1) {
+			vec3_t angles = {0, 0, 0};
+			angles[YAW] = bs->viewangles[YAW] + 180;
+			AngleVectors(angles, away, NULL, NULL);
+		}
+		if (G_FindCrowdStep(self, away, 36, STEPSIZE * 2))
+			VectorCopy(away, bs->liftWaitDir);
+		else if (clearingEntrance) {
+			// A queue behind this bot can block a straight retreat. Try two
+			// stable outward diagonals; neither points back into the car.
+			for (int side = 0; side < 2; ++side) {
+				vec3_t diagonal;
+				const float turn = ((bs->client & 1) ^ side) ? 1.0f : -1.0f;
+				diagonal[0] = away[0] - turn * away[1];
+				diagonal[1] = away[1] + turn * away[0];
+				diagonal[2] = 0;
+				VectorNormalize(diagonal);
+				if (G_FindCrowdStep(self, diagonal, 36, STEPSIZE * 2)) {
+					VectorCopy(diagonal, bs->liftWaitDir);
+					break;
+				}
+			}
+		}
+	}
+	return qtrue;
+}
+
 int CheckForFunc(vec3_t org, int ignore)
 {
 	gentity_t *fent;
@@ -5362,7 +7152,7 @@ int CheckForFunc(vec3_t org, int ignore)
 		return 0;
 	}
 
-	if (strstr(fent->classname, "func_"))
+	if (fent->classname && strstr(fent->classname, "func_"))
 	{
 		return 1; //there's a func brush here
 	}
@@ -5378,7 +7168,7 @@ qboolean BotPVSCheck( const vec3_t p1, const vec3_t p2 )
 		vec3_t subPoint;
 		VectorSubtract(p1, p2, subPoint);
 
-		if (VectorLength(subPoint) > 5000)
+		if (VectorLengthSquared(subPoint) > 5000.0f * 5000.0f)
 		{
 			return qfalse;
 		}
@@ -5390,24 +7180,15 @@ qboolean BotPVSCheck( const vec3_t p1, const vec3_t p2 )
 
 
 //get the index to the nearest visible waypoint in the global trail
-int GetNearestVisibleWP(vec3_t org, int ignore)
+static int BotNearestVisibleWPExcept(vec3_t org, int ignore, const unsigned int *avoided)
 {
 	int i;
-	float bestdist;
-	float flLen;
+	float bestdistSq;
 	int bestindex;
 	vec3_t a, mins, maxs;
 
-	i = 0;
-	if (g_RMG.integer)
-	{
-		bestdist = 300;
-	}
-	else
-	{
-		bestdist = 800;//99999;
-				   //don't trace over 800 units away to avoid GIANT HORRIBLE SPEED HITS ^_^
-	}
+	obp_aiNearestWaypointQueries++;
+	bestdistSq = g_RMG.integer ? (300.0f * 300.0f) : (800.0f * 800.0f);
 	bestindex = -1;
 
 	mins[0] = -15;
@@ -5417,24 +7198,45 @@ int GetNearestVisibleWP(vec3_t org, int ignore)
 	maxs[1] = 15;
 	maxs[2] = 1;
 
-	while (i < gWPNum)
+	for (i = 0; i < gWPNum; i++)
 	{
-		if (gWPArray[i] && gWPArray[i]->inuse)
-		{
-			VectorSubtract(org, gWPArray[i]->origin, a);
-			flLen = VectorLength(a);
+		float distanceSq;
 
-			if (flLen < bestdist && (g_RMG.integer || BotPVSCheck(org, gWPArray[i]->origin)) && OrgVisibleBox(org, mins, maxs, gWPArray[i]->origin, ignore))
-			{
-				bestdist = flLen;
-				bestindex = i;
-			}
+		if (!gWPArray[i] || !gWPArray[i]->inuse || (avoided && i < MAX_WPARRAY_SIZE &&
+			(avoided[i >> 5] & (1U << (i & 31)))))
+		{
+			continue;
 		}
 
-		i++;
+		VectorSubtract(org, gWPArray[i]->origin, a);
+		distanceSq = VectorLengthSquared(a);
+		if (distanceSq >= bestdistSq)
+		{
+			continue;
+		}
+
+		obp_aiNearestWaypointCandidates++;
+		if (!g_RMG.integer && !BotPVSCheck(org, gWPArray[i]->origin))
+		{
+			continue;
+		}
+
+		obp_aiNearestWaypointTraces++;
+		if (OrgVisibleBox(org, mins, maxs, gWPArray[i]->origin, ignore))
+		{
+			bestdistSq = distanceSq;
+			bestindex = i;
+		}
 	}
 
 	return bestindex;
+}
+
+int GetNearestVisibleWP(vec3_t org, int ignore)
+{
+	// General visibility queries also serve items/enemies and often pass a
+	// literal ignore entity. They must not inherit that client's private route.
+	return BotNearestVisibleWPExcept(org, ignore, NULL);
 }
 
 //wpDirection
@@ -5443,9 +7245,10 @@ int GetNearestVisibleWP(vec3_t org, int ignore)
 
 //see if this is a valid waypoint to pick up in our
 //current state (whatever that may be)
-int PassWayCheck(bot_state_t *bs, int windex)
+static int BotCanEnterWaypoint(bot_state_t *bs, int windex, int direction)
 {
-	if (!gWPArray[windex] || !gWPArray[windex]->inuse)
+	if (windex < 0 || windex >= gWPNum || !gWPArray[windex] || !gWPArray[windex]->inuse ||
+		BotLiftWaypointBlocked(bs->client, windex))
 	{ //bad point index
 		return 0;
 	}
@@ -5464,17 +7267,18 @@ int PassWayCheck(bot_state_t *bs, int windex)
 	//	return 1;
 	//[/NewGametypes]
 
-	if (bs->wpDirection && (gWPArray[windex]->flags & WPFLAG_ONEWAY_FWD))
+	if (direction && (gWPArray[windex]->flags & WPFLAG_ONEWAY_FWD))
 	{ //we're not travelling in a direction on the trail that will allow us to pass this point
 		return 0;
 	}
-	else if (!bs->wpDirection && (gWPArray[windex]->flags & WPFLAG_ONEWAY_BACK))
+	else if (!direction && (gWPArray[windex]->flags & WPFLAG_ONEWAY_BACK))
 	{ //we're not travelling in a direction on the trail that will allow us to pass this point
 		return 0;
 	}
 
 	if (bs->wpCurrent && gWPArray[windex]->forceJumpTo &&
 		gWPArray[windex]->origin[2] > (bs->wpCurrent->origin[2]+64) &&
+		!(bs->cur_ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_JETPACK)) &&
 		bs->cur_ps.fd.forcePowerLevel[FP_LEVITATION] < gWPArray[windex]->forceJumpTo)
 	{ //waypoint requires force jump level greater than our current one to pass
 		return 0;
@@ -5484,219 +7288,1354 @@ int PassWayCheck(bot_state_t *bs, int windex)
 }
 
 
-//tally up the distance between two waypoints
+int PassWayCheck(bot_state_t *bs, int windex)
+{
+	return BotCanEnterWaypoint(bs, windex, bs->wpDirection);
+}
+
+// Older route files use 999 for a marked jump with no explicit level.
+static int BotLinkJumpLevel(const wpobject_t *from, const wpneighbor_t *link)
+{
+	if (link->forceJumpTo == 999) {
+		float rise = gWPArray[link->num]->origin[2] - from->origin[2];
+		return rise > 500 ? 3 : (rise > 256 ? 2 : 1);
+	}
+	return link->forceJumpTo;
+}
+
+static qboolean BotCanUseLink(bot_state_t *bs, const wpneighbor_t *link, int direction)
+{
+	if (link->num == bs->wpCurrent->index || !BotCanEnterWaypoint(bs, link->num, direction))
+		return qfalse;
+	return (BotLinkJumpLevel(bs->wpCurrent, link) <= bs->cur_ps.fd.forcePowerLevel[FP_LEVITATION] ||
+		(bs->cur_ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_JETPACK))) ? qtrue : qfalse;
+}
+
+// Build prefix sums once for normal play. The waypoint editor may mutate
+// entries without changing gWPNum, so editor mode rebuilds at most once/frame.
+static void OBP_RebuildTrailDistanceCache(void)
+{
+	int i;
+	int count = gWPNum;
+
+	if (count < 0)
+	{
+		count = 0;
+	}
+	else if (count > MAX_WPARRAY_SIZE)
+	{
+		count = MAX_WPARRAY_SIZE;
+	}
+
+	obp_trailDistancePrefix[0] = 0.0f;
+	obp_trailInvalidPrefix[0] = 0;
+	obp_trailOneWayBackPrefix[0] = 0;
+	obp_trailOneWayForwardPrefix[0] = 0;
+
+	for (i = 0; i < count; i++)
+	{
+		const wpobject_t *wp = gWPArray[i];
+		const qboolean valid = (wp && wp->inuse) ? qtrue : qfalse;
+
+		obp_trailDistancePrefix[i + 1] = obp_trailDistancePrefix[i] +
+			(valid ? wp->disttonext : 0.0f);
+		obp_trailInvalidPrefix[i + 1] = obp_trailInvalidPrefix[i] +
+			(valid ? 0U : 1U);
+		obp_trailOneWayBackPrefix[i + 1] = obp_trailOneWayBackPrefix[i] +
+			(valid && (wp->flags & WPFLAG_ONEWAY_BACK) ? 1U : 0U);
+		obp_trailOneWayForwardPrefix[i + 1] = obp_trailOneWayForwardPrefix[i] +
+			(valid && (wp->flags & WPFLAG_ONEWAY_FWD) ? 1U : 0U);
+	}
+
+	obp_trailCacheWaypointCount = count;
+	obp_trailCacheEditorFrame = level.time;
+	obp_trailCacheValid = qtrue;
+	obp_aiTrailDistanceCacheRebuilds++;
+}
+
+// Tally the distance between two waypoints. V28 preserves the original
+// one-way checks while replacing an O(path length) scan with O(1) prefix sums.
 float TotalTrailDistance(int start, int end, bot_state_t *bs)
 {
 	int beginat;
 	int endat;
-	float distancetotal;
+	unsigned int invalidCount;
+	unsigned int blockedCount;
 
-	distancetotal = 0;
+	obp_aiTrailDistanceQueries++;
 
-	if (start > end)
+	if (start < 0 || end < 0 || start >= gWPNum || end >= gWPNum ||
+		start >= MAX_WPARRAY_SIZE || end >= MAX_WPARRAY_SIZE ||
+		!gWPArray[start] || !gWPArray[start]->inuse || !gWPArray[end] || !gWPArray[end]->inuse)
+		return -1.0f;
+	if (start == end)
+		return bs && BotLiftWaypointBlocked(bs->client, start) ? -1.0f : 0.0f;
+
+	if (!obp_trailCacheValid || obp_trailCacheWaypointCount != gWPNum ||
+		(gBotEdit && obp_trailCacheEditorFrame != level.time))
 	{
-		beginat = end;
-		endat = start;
-	}
-	else
-	{
-		beginat = start;
-		endat = end;
-	}
-
-	while (beginat < endat)
-	{
-		if (beginat >= gWPNum || !gWPArray[beginat] || !gWPArray[beginat]->inuse)
-		{ //invalid waypoint index
-			return -1;
-		}
-
-		if (!g_RMG.integer)
-		{
-			if ((end > start && gWPArray[beginat]->flags & WPFLAG_ONEWAY_BACK) ||
-				(start > end && gWPArray[beginat]->flags & WPFLAG_ONEWAY_FWD))
-			{ //a one-way point, this means this path cannot be travelled to the final point
-				return -1;
-			}
-		}
-	#if 0 //disabled force jump checks for now
-		if (gWPArray[beginat]->forceJumpTo)
-		{
-			if (gWPArray[beginat-1] && gWPArray[beginat-1]->origin[2]+64 < gWPArray[beginat]->origin[2])
-			{
-				gdif = gWPArray[beginat]->origin[2] - gWPArray[beginat-1]->origin[2];
-			}
-
-			if (gdif)
-			{
-				if (bs && bs->cur_ps.fd.forcePowerLevel[FP_LEVITATION] < gWPArray[beginat]->forceJumpTo)
-				{
-					return -1;
-				}
-			}
-		}
-		
-		if (bs->wpCurrent && gWPArray[windex]->forceJumpTo &&
-			gWPArray[windex]->origin[2] > (bs->wpCurrent->origin[2]+64) &&
-			bs->cur_ps.fd.forcePowerLevel[FP_LEVITATION] < gWPArray[windex]->forceJumpTo)
-		{
-			return -1;
-		}
-#endif
-
-
-
-		distancetotal += gWPArray[beginat]->disttonext;
-
-		beginat++;
+		OBP_RebuildTrailDistanceCache();
 	}
 
-	return distancetotal;
+	beginat = (start > end) ? end : start;
+	endat = (start > end) ? start : end;
+	if (BotLiftTrailBlocked(bs, beginat, endat))
+		return -1.0f;
+	invalidCount = obp_trailInvalidPrefix[endat] - obp_trailInvalidPrefix[beginat];
+	if (invalidCount)
+	{
+		return -1.0f;
+	}
+
+	if (!g_RMG.integer)
+	{
+		blockedCount = (end > start)
+			? (obp_trailOneWayBackPrefix[endat] - obp_trailOneWayBackPrefix[beginat])
+			: (obp_trailOneWayForwardPrefix[endat] - obp_trailOneWayForwardPrefix[beginat]);
+		if (blockedCount)
+		{
+			return -1.0f;
+		}
+	}
+
+	obp_aiTrailDistanceCacheHits++;
+	obp_aiTrailDistanceStepsAvoided += (unsigned int)(endat - beginat);
+	return (float)(obp_trailDistancePrefix[endat] - obp_trailDistancePrefix[beginat]);
 }
+// ---------------------------------------------------------------------------
+// OBP R68 combat navigation
+//
+// Use only state the bot already owns (current waypoint, current/recent enemy,
+// waypoint neighbors).  No PVS, LOS, trace, entity-list or client-list work is
+// performed here.  This makes branch choices less destination-only during a
+// firefight while preserving the R55-R67 64-client perception budget.
+// ---------------------------------------------------------------------------
+static qboolean BotR68_CombatNavigationActive(const bot_state_t *bs)
+{
+    if (!bs || !bs->currentEnemy || !bs->currentEnemy->inuse || bs->currentEnemy->health <= 0)
+        return qfalse;
+
+    // Match the existing combat-reaction window: enemySeenTime is refreshed to
+    // now + ENEMY_FORGET_MS while visible, so this means "seen within ~2 sec".
+    if (bs->enemySeenTime <= level.time + (ENEMY_FORGET_MS - (ENEMY_FORGET_MS * 0.2f)))
+        return qfalse;
+
+    return qtrue;
+}
+
+static float BotR68_CombatWaypointScore(bot_state_t *bs, int candidateIndex,
+                                        int defaultIndex, const vec3_t enemyOrg)
+{
+    const wpobject_t *curWP;
+    const wpobject_t *candWP;
+    bot_nav_profile_t navp;
+    vec3_t toEnemy, toCandidate, side;
+    float enemyDist;
+    float currentEnemyDist;
+    float lateral;
+    float preferredLateral;
+    float score;
+    float candHeightGap;
+    float currentHeightGap;
+    float stepZ;
+    int prevCommit;
+
+    if (!bs || !bs->wpCurrent || candidateIndex < 0 || candidateIndex >= gWPNum)
+        return 9999999.0f;
+
+    candWP = gWPArray[candidateIndex];
+    curWP = bs->wpCurrent;
+    if (!candWP || !candWP->inuse || !PassWayCheck(bs, candidateIndex))
+        return 9999999.0f;
+
+    navp = BotNavProfile(bs);
+    prevCommit = (bs->client >= 0 && bs->client < MAX_CLIENTS) ? botPrevWPCommitIndex[bs->client] : -1;
+
+    enemyDist = Distance(candWP->origin, enemyOrg);
+    currentEnemyDist = Distance(curWP->origin, enemyOrg);
+    score = enemyDist;
+
+    // Do not immediately run back through the doorway/corner we just used when
+    // another valid combat lane exists.  Existing waypoint history supplies the
+    // memory, so R68 adds no bot_state_t fields.
+    if (prevCommit >= 0 && candidateIndex == prevCommit)
+        score += navp.backtrackPenalty + 520.0f;
+
+    // Strongly discourage a branch that loses a large amount of ground to the
+    // known enemy unless it is the only viable path.
+    if (enemyDist > currentEnemyDist + 256.0f)
+        score += 420.0f;
+
+    // Prefer a stable left/right attack lane per bot instead of every bot
+    // entering a doorway on the exact same center line.  This is pure vector
+    // arithmetic over already-known waypoint positions.
+    VectorSubtract(enemyOrg, curWP->origin, toEnemy);
+    toEnemy[2] = 0.0f;
+    if (VectorNormalize(toEnemy) > 0.0f)
+    {
+        side[0] = -toEnemy[1];
+        side[1] =  toEnemy[0];
+        side[2] = 0.0f;
+        VectorSubtract(candWP->origin, curWP->origin, toCandidate);
+        toCandidate[2] = 0.0f;
+        lateral = DotProduct(toCandidate, side);
+        preferredLateral = botStyleCircleDir[bs->client] ? lateral : -lateral;
+
+        if (preferredLateral > 256.0f)
+            preferredLateral = 256.0f;
+        else if (preferredLateral < -256.0f)
+            preferredLateral = -256.0f;
+
+        score -= preferredLateral * 0.28f;
+    }
+
+    // Vertical intelligence: stay on the current level when the enemy is on it,
+    // but reward a branch that actually closes a meaningful height difference.
+    currentHeightGap = fabs(enemyOrg[2] - curWP->origin[2]);
+    candHeightGap = fabs(enemyOrg[2] - candWP->origin[2]);
+    stepZ = fabs(candWP->origin[2] - curWP->origin[2]);
+
+    score += candHeightGap * 0.18f;
+    if (currentHeightGap < 96.0f && stepZ > 112.0f)
+        score += 180.0f;
+    else if (currentHeightGap > 128.0f && candHeightGap + 48.0f < currentHeightGap)
+        score -= 110.0f;
+
+    // Preserve the existing per-style jump/cover navigation preferences.
+    if ((candWP->flags & (WPFLAG_SNIPEORCAMP | WPFLAG_SNIPEORCAMPSTAND | WPFLAG_NOVIS)) &&
+        navp.coverPreference != 0.0f)
+    {
+        score -= navp.coverPreference * 90.0f;
+    }
+    if (((candWP->flags & WPFLAG_JUMP) || candWP->forceJumpTo) && navp.jumpAversion != 0.0f)
+    {
+        score += navp.jumpAversion * 140.0f;
+    }
+
+    return score;
+}
+
+// Return -1 when normal waypoint progression should be used.  Otherwise return
+// the default next point or a connected branch that is meaningfully better for
+// the current combat geometry.
+static int BotR68_SelectCombatNextWaypoint(bot_state_t *bs, int defaultIndex)
+{
+    vec3_t enemyOrg;
+    float defaultScore = 9999999.0f;
+    float bestScore = 9999999.0f;
+    int bestIndex = -1;
+    int i, neighborCount;
+
+    if (!BotR68_CombatNavigationActive(bs) || !bs->wpCurrent)
+        return -1;
+
+    if (bs->currentEnemy->client)
+        VectorCopy(bs->currentEnemy->client->ps.origin, enemyOrg);
+    else
+        VectorCopy(bs->currentEnemy->r.currentOrigin, enemyOrg);
+
+    if (defaultIndex >= 0 && defaultIndex < gWPNum && gWPArray[defaultIndex] &&
+        gWPArray[defaultIndex]->inuse && PassWayCheck(bs, defaultIndex))
+    {
+        defaultScore = BotR68_CombatWaypointScore(bs, defaultIndex, defaultIndex, enemyOrg);
+        bestScore = defaultScore;
+        bestIndex = defaultIndex;
+    }
+
+    neighborCount = bs->wpCurrent->neighbornum;
+    if (neighborCount > MAX_NEIGHBOR_SIZE)
+        neighborCount = MAX_NEIGHBOR_SIZE;
+
+    for (i = 0; i < neighborCount; ++i)
+    {
+        int candidateIndex = bs->wpCurrent->neighbors[i].num;
+        float score;
+
+        if (candidateIndex == defaultIndex)
+            continue;
+        if (candidateIndex < 0 || candidateIndex >= gWPNum ||
+            !gWPArray[candidateIndex] || !gWPArray[candidateIndex]->inuse ||
+            !PassWayCheck(bs, candidateIndex))
+        {
+            continue;
+        }
+
+        score = BotR68_CombatWaypointScore(bs, candidateIndex, defaultIndex, enemyOrg);
+        if (score < bestScore)
+        {
+            bestScore = score;
+            bestIndex = candidateIndex;
+        }
+    }
+
+    if (bestIndex < 0)
+        return -1;
+
+    // If the ordinary next waypoint is valid, only abandon it for a branch with
+    // a real tactical advantage.  This prevents branch jitter from tiny score
+    // differences while still allowing flanks/vertical pursuit.
+    if (bestIndex != defaultIndex && defaultScore < 9999990.0f && bestScore > defaultScore - 36.0f)
+        return defaultIndex;
+
+    return bestIndex;
+}
+
+// A local route connection must follow ordinary nearby floor. Ignore temporary
+// bodies when choosing a waypoint, but keep world hull clearance and continuous
+// support; the traffic solver still handles those bodies while actually walking.
+static qboolean BotGroundConnectionAt(gentity_t *self, const vec3_t origin,
+	const vec3_t goal, vec3_t endpoint)
+{
+	vec3_t direction;
+	VectorSubtract(goal, origin, direction);
+	direction[2] = 0;
+	const float distance = VectorNormalize(direction);
+	return distance <= 192.0f &&
+		G_FindGroundPathAt(self, origin, direction, distance, STEPSIZE * 2, endpoint);
+}
+
+static qboolean BotGroundWaypointReachable(bot_state_t *bs, const wpobject_t *wp)
+{
+	vec3_t endpoint;
+	return BotGroundConnectionAt(&g_entities[bs->client], bs->origin, wp->origin, endpoint) &&
+		fabsf(endpoint[2] - wp->origin[2]) <= STEPSIZE + 1.0f;
+}
+
+// Only an expired lift wait may need this longer approach proof. Authored
+// adjacent trail points can be 400 units apart (800 on RMG); restricting every
+// detour start to the ordinary 192-unit handoff range can strand a valid route.
+// Check one prior trail point in at most five complete short ground segments.
+static qboolean BotLiftApproachReachable(bot_state_t *bs, const wpobject_t *wp)
+{
+	if (DistanceSquared(bs->origin, wp->origin) > 800.0f * 800.0f ||
+		fabsf(wp->origin[2] - bs->origin[2]) > 64.0f)
+		return qfalse;
+	vec3_t position, direction, endpoint;
+	VectorCopy(bs->origin, position);
+	VectorSubtract(wp->origin, position, direction);
+	direction[2] = 0;
+	float remaining = VectorNormalize(direction);
+	for (int segment = 0; remaining > 0.0f && segment < 5; ++segment) {
+		const float distance = fminf(192, remaining);
+		if (!G_FindGroundPathAt(&g_entities[bs->client], position, direction,
+			distance, STEPSIZE * 2, endpoint))
+			return qfalse;
+		VectorCopy(endpoint, position);
+		remaining -= distance;
+	}
+	VectorSubtract(wp->origin, position, endpoint);
+	return remaining <= 0.0f && endpoint[0] * endpoint[0] + endpoint[1] * endpoint[1] <= 1.0f &&
+		fabsf(endpoint[2]) <= STEPSIZE + 1.0f;
+}
+
+// A static floor proof does not reserve a lane through living actors. A
+// repaired entry that makes no real progress must hand control back to ordinary
+// routing before it can create a persistent opposing file in a crowded area.
+static void BotMonitorGroundEntry(bot_state_t *bs)
+{
+	botGroundEntryProbe_t *probe = &botGroundEntryProbes[bs->client];
+	if (!probe->progressAt)
+		return;
+	gentity_t *self = &g_entities[bs->client];
+	if (!bs->wpCurrent || bs->wpCurrent->index != probe->progressWaypoint ||
+		!G_CrowdWalker(self) || BotJetpackOwnsMovement(bs) ||
+		BotForceTraversalActive(bs) || BotGrappleTraversalActive(bs) ||
+		bs->forceMove_Forward || bs->forceMove_Right || bs->forceMove_Up ||
+		bs->wpCamping || BotLiftRouteActive(bs) || bs->wpCurrent->forceJumpTo ||
+		(bs->wpCurrent->flags & (WPFLAG_JUMP | WPFLAG_WAITFORFUNC | WPFLAG_NOMOVEFUNC))) {
+		probe->progressAt = 0;
+		return;
+	}
+	if (bs->beStill > level.time ||
+		DistanceSquared(probe->progressOrigin, self->client->ps.origin) >= 16.0f * 16.0f) {
+		probe->progressAt = level.time;
+		VectorCopy(self->client->ps.origin, probe->progressOrigin);
+		return;
+	}
+	if (level.time - probe->progressAt < 1500)
+		return;
+	probe->progressAt = 0;
+	// Permit a full existing twenty-second crowd-clearance interval before
+	// proposing another static entry. The destination and combat state stay
+	// owned by normal AI; only this failed local diversion expires.
+	probe->pauseUntil = level.time + 20000;
+	probe->until = probe->retryAt = 0;
+	probe->candidate = probe->afterIndex = -1;
+	probe->afterDistance = -1;
+	bs->wpSeenTime = bs->wpTravelTime = 0;
+}
+
+static void BotTrackGroundEntry(bot_state_t *bs, int candidate, int visible)
+{
+	if (candidate == visible)
+		return;
+	botGroundEntryProbe_t *probe = &botGroundEntryProbes[bs->client];
+	if (!probe->progressAt) {
+		probe->progressAt = level.time;
+		VectorCopy(g_entities[bs->client].client->ps.origin, probe->progressOrigin);
+	}
+	probe->progressWaypoint = candidate;
+}
+
+// World-floor reachability deliberately ignores temporary bodies. Admitting
+// a new entry into immediate live traffic can nevertheless create counterflow
+// before ordinary avoidance gets a chance to clear the original file. Defer
+// that substitution; the original visible waypoint and crowd handling remain
+// active and the bounded probe can reconsider once the first stride is clear.
+static qboolean BotGroundEntryBodyBlocked(bot_state_t *bs, int candidate)
+{
+	gentity_t *self = &g_entities[bs->client];
+	vec3_t direction, end;
+	VectorSubtract(gWPArray[candidate]->origin, self->client->ps.origin, direction);
+	direction[2] = 0;
+	const float distance = VectorNormalize(direction);
+	if (distance < 1)
+		return qfalse;
+	VectorMA(self->client->ps.origin, fminf(38, distance), direction, end);
+	trace_t body;
+	trap_Trace(&body, self->client->ps.origin, self->r.mins, self->r.maxs,
+		end, self->s.number, CONTENTS_BODY);
+	return (body.startsolid || body.allsolid || body.fraction < 1) &&
+		body.entityNum >= 0 && body.entityNum < ENTITYNUM_WORLD &&
+		g_entities[body.entityNum].inuse && g_entities[body.entityNum].client &&
+		g_entities[body.entityNum].health > 0;
+}
+
+// After an actual unsupported ground command, rejoin the authored trail at a
+// node the standing hull can reach. Visibility alone is insufficient on open
+// balconies: the geometrically closest node may be on the opposite bank.
+// Test at most sixteen ordinary entries in one batch. Failed stationary scans
+// resume with the next batch after a short cooldown, so sixteen closer nodes
+// across a rift cannot hide the sole reachable entry forever. There is no
+// per-frame world trace across the whole waypoint set.
+static int BotRepairGroundEntry(bot_state_t *bs, int visible, const unsigned int *avoided)
+{
+	botGroundEntryProbe_t *probe = &botGroundEntryProbes[bs->client];
+	gentity_t *self = &g_entities[bs->client];
+	if (probe->pauseUntil > level.time || probe->until <= level.time || !G_CrowdWalker(self) ||
+		BotJetpackOwnsMovement(bs) || BotForceTraversalActive(bs) || BotGrappleTraversalActive(bs) ||
+		bs->forceMove_Forward || bs->forceMove_Right || bs->forceMove_Up ||
+		(visible >= 0 && (gWPArray[visible]->forceJumpTo ||
+		(gWPArray[visible]->flags & (WPFLAG_JUMP | WPFLAG_WAITFORFUNC | WPFLAG_NOMOVEFUNC)) ||
+		BotLiftMoverAtWaypoint(gWPArray[visible]) != ENTITYNUM_NONE)))
+		return visible;
+	const qboolean moved = DistanceSquared(probe->origin, bs->origin) >= 16.0f * 16.0f;
+	if (probe->retryAt > level.time && !moved) {
+		const int candidate = probe->candidate;
+		if (candidate < 0)
+			return visible;
+		const int direction = bs->wpDestination && candidate != bs->wpDestination->index ?
+			candidate > bs->wpDestination->index : bs->wpDirection;
+		if (candidate < gWPNum && gWPArray[candidate] && gWPArray[candidate]->inuse &&
+			!gWPArray[candidate]->forceJumpTo &&
+			!(gWPArray[candidate]->flags & (WPFLAG_JUMP | WPFLAG_WAITFORFUNC | WPFLAG_NOMOVEFUNC)) &&
+			(!avoided || !(avoided[candidate >> 5] & (1U << (candidate & 31)))) &&
+			BotCanEnterWaypoint(bs, candidate, direction)) {
+			if (candidate != visible && BotGroundEntryBodyBlocked(bs, candidate))
+				return visible;
+			bs->wpDirection = direction;
+			BotTrackGroundEntry(bs, candidate, visible);
+			return candidate;
+		}
+	}
+	if (!probe->retryAt || moved) {
+		probe->afterIndex = -1;
+		probe->afterDistance = -1;
+		VectorCopy(bs->origin, probe->origin);
+	}
+	probe->retryAt = level.time + 500 + ((bs->client * 37) % 101);
+	probe->candidate = -1;
+	int nearest[16], count = 0;
+	float distances[16];
+	const float range = g_RMG.integer ? 300.0f : 800.0f;
+	for (int i = 0; i < gWPNum && i < MAX_WPARRAY_SIZE; ++i) {
+		wpobject_t *wp = gWPArray[i];
+		if (!wp || !wp->inuse || wp->forceJumpTo ||
+			(wp->flags & (WPFLAG_JUMP | WPFLAG_WAITFORFUNC | WPFLAG_NOMOVEFUNC)) ||
+			(avoided && (avoided[i >> 5] & (1U << (i & 31)))))
+			continue;
+		const int direction = bs->wpDestination && i != bs->wpDestination->index ?
+			i > bs->wpDestination->index : bs->wpDirection;
+		if (!BotCanEnterWaypoint(bs, i, direction))
+			continue;
+		// Keep the ordering tied to this scan's origin until actual movement
+		// starts a new scan. Small idle shuffles cannot skip or repeat batches.
+		const float distance = DistanceSquared(probe->origin, wp->origin);
+		if (distance < probe->afterDistance ||
+			(distance == probe->afterDistance && i <= probe->afterIndex))
+			continue;
+		if (distance >= range * range || (count == 16 && distance >= distances[15]))
+			continue;
+		int slot = count < 16 ? count++ : 15;
+		while (slot > 0 && distance < distances[slot - 1]) {
+			nearest[slot] = nearest[slot - 1];
+			distances[slot] = distances[slot - 1];
+			--slot;
+		}
+		nearest[slot] = i;
+		distances[slot] = distance;
+	}
+	for (int n = 0; n < count; ++n) {
+		const wpobject_t *wp = gWPArray[nearest[n]];
+		vec3_t position, direction, endpoint;
+		VectorCopy(bs->origin, position);
+		VectorSubtract(wp->origin, position, direction);
+		direction[2] = 0;
+		float remaining = VectorNormalize(direction);
+		for (int segment = 0; remaining > 0 && segment < 5; ++segment) {
+			const float distance = fminf(192, remaining);
+			if (!G_FindGroundPathAt(self, position, direction, distance, STEPSIZE * 2, endpoint))
+				break;
+			VectorCopy(endpoint, position);
+			remaining -= distance;
+		}
+		if (remaining > 0 || fabsf(position[2] - wp->origin[2]) > STEPSIZE + 1.0f)
+			continue;
+		if (nearest[n] != visible && BotGroundEntryBodyBlocked(bs, nearest[n])) {
+			// Give a short queue its normal clearance window. Once the actual
+			// route-progress timer has expired, this occupied entry must not
+			// hide every other supported candidate in the bounded batch.
+			if (botRouteProgress[bs->client].stalledMS < BOT_ROUTE_STALL_MS)
+				return visible;
+			continue;
+		}
+		probe->candidate = nearest[n];
+		probe->afterIndex = -1;
+		probe->afterDistance = -1;
+		if (bs->wpDestination && probe->candidate != bs->wpDestination->index)
+			bs->wpDirection = probe->candidate > bs->wpDestination->index;
+		BotTrackGroundEntry(bs, probe->candidate, visible);
+		return probe->candidate;
+	}
+	probe->afterIndex = count == 16 ? nearest[count - 1] : -1;
+	probe->afterDistance = count == 16 ? distances[count - 1] : -1;
+	// A direct ground connection is sufficient, not necessary: a valid
+	// entry may need a short alignment around a pillar. Keep the ordinary
+	// visible waypoint while searching as well as after an exhausted scan;
+	// even temporary no-waypoint intervals can starve local recovery. Only
+	// a positively proved entry replaces it. The final movement guard still
+	// checks every command, including an unsafe original visible entry.
+	return visible;
+}
+
+static void BotCommitLiftRouteWaypoint(bot_state_t *bs, int index)
+{
+	botLiftDetour_t *route = &botLiftDetours[bs->client];
+	bs->wpCurrent = gWPArray[index];
+	if (route->routeCursor + 1 < route->routeCount)
+		bs->wpDirection = bs->botRoute[route->routeCursor + 1] < index;
+	BotCommitToWaypoint(bs, index);
+	bs->wpSeenTime = level.time + 1500;
+	bs->wpTravelTime = level.time + 10000;
+	bs->wpSwitchTime = level.time + 3000;
+	bs->nextRouteOptimizeTime = level.time + 3000;
+	VectorCopy(bs->wpCurrent->origin, bs->goalPosition);
+	if (route->avoidUntil < level.time + 5000)
+		route->avoidUntil = level.time + 5000;
+}
+
+static qboolean BotAdvanceLiftDetour(bot_state_t *bs, const wpobject_t *touched)
+{
+	botLiftDetour_t *route = &botLiftDetours[bs->client];
+	if (!route->routeCount || route->routeCursor >= route->routeCount ||
+		route->routeCursor < 0 || bs->botRoute[route->routeCursor] != touched->index)
+		return qfalse;
+	if (bs->wpCurrent != touched ||
+		(bs->wpDestination ? bs->wpDestination->index != route->routeGoal :
+		 (!(route->trafficDetour && route->localContinuation) && touched->index != route->routeGoal))) {
+		route->routeCount = 0;
+		return qfalse;
+	}
+	if (++route->routeCursor >= route->routeCount) {
+		route->routeCount = 0;
+		if (route->trafficDetour && route->localContinuation && !bs->wpDestination) {
+			// Arriving from the other side must not reverse the original
+			// roaming flow back into the queue. Normal PassWayCheck still
+			// validates the continuation in the caller before it advances.
+			bs->wpDirection = route->localDirection;
+			// A one-node alternative may finish in this same AI update,
+			// before the progress observer adopts its new onward target.
+			botRouteProgress[bs->client].goalPlusOne = 0;
+			botRouteProgress[bs->client].localVisitUntil = 0;
+			return qfalse;
+		}
+		return qtrue;
+	}
+	const int next = bs->botRoute[route->routeCursor];
+	if (next < 0 || next >= gWPNum || !gWPArray[next] || !gWPArray[next]->inuse ||
+		BotLiftWaypointBlocked(bs->client, next)) {
+		if (route->trafficDetour && route->localContinuation && !bs->wpDestination)
+			bs->wpDirection = route->localDirection;
+		route->routeCount = 0;
+		bs->wpSeenTime = 0;
+		return qtrue;
+	}
+	// Select the same admissible edge that the graph search would use. An
+	// adjacent trail node may also have an explicit jump link, and duplicate
+	// links can have different Force requirements.
+	const int jump = BotWaypointRouteJumpLevel(bs, touched->index, next);
+	if (jump < 0) {
+		if (route->trafficDetour && route->localContinuation && !bs->wpDestination)
+			bs->wpDirection = route->localDirection;
+		route->routeCount = 0;
+		bs->wpSeenTime = 0;
+		return qtrue;
+	}
+	BotCommitLiftRouteWaypoint(bs, next);
+	if (jump) {
+#ifndef FORCEJUMP_INSTANTMETHOD
+		if (bs->cur_ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_JETPACK)) {
+			gclient_t *client = g_entities[bs->client].client;
+			client->jetPackOn = qtrue;
+			client->ps.pm_type = PM_JETPACK;
+			bs->cur_ps.eFlags |= EF_JETPACK | EF_JETPACK_ACTIVE | EF_JETPACK_FLAMING;
+		}
+		bs->forceJumpChargeTime = level.time + 1000;
+		bs->beStill = level.time + 1000;
+		bs->forceJumping = bs->forceJumpChargeTime;
+#else
+		bs->beStill = level.time + 500;
+		bs->jumpTime = level.time + jump * 1200;
+		bs->jDelay = level.time + 200;
+		bs->forceJumping = bs->jumpTime;
+#endif
+	}
+	return qtrue;
+}
+
+// Once the five-second boarding deadline expires, search the authored graph
+// around the blocked lift. Backtracking to the approach junction is valid; a
+// mere linear trail-distance score could only select routes through the lift.
+static int BotLiftOnwardWaypoint(bot_state_t *bs)
+{
+	const int navigationFlags = WPFLAG_NOVIS | WPFLAG_ONEWAY_FWD | WPFLAG_ONEWAY_BACK |
+		WPFLAG_CALCULATED | WPFLAG_NEVERONEWAY | WPFLAG_REDONLY | WPFLAG_BLUEONLY;
+	int previous = bs->wpCurrent->index;
+	for (int step = 0; step < 16; ++step) {
+		const int next = previous + (bs->wpDirection ? -1 : 1);
+		if (next < 0 || next >= gWPNum || next >= MAX_WPARRAY_SIZE ||
+			!gWPArray[next] || !gWPArray[next]->inuse || gWPArray[next]->forceJumpTo ||
+			BotWaypointRouteJumpLevel(bs, previous, next) != 0)
+			return -1;
+		const wpobject_t *wp = gWPArray[next];
+		if (!(botLiftSearchMask[next >> 5] & (1U << (next & 31))))
+			return (wp->flags & ~navigationFlags) ? -1 : next;
+		// Only skip other boarding points depending on this same car. An
+		// authored action/objective or ability link is never skipped.
+		if (wp->flags & ~(navigationFlags | WPFLAG_WAITFORFUNC | WPFLAG_NOMOVEFUNC))
+			return -1;
+		previous = next;
+	}
+	return -1;
+}
+
+static qboolean BotDetourFromLift(bot_state_t *bs)
+{
+	wpobject_t *blocked = bs->wpCurrent;
+	if (!blocked || blocked->index < 0 || blocked->index >= gWPNum || blocked->index >= MAX_WPARRAY_SIZE ||
+		bs->client < 0 || bs->client >= MAX_CLIENTS ||
+		g_entities[bs->client].client->ps.groundEntityNum != ENTITYNUM_WORLD || blocked == bs->wpDestination)
+		return qfalse;
+	const qboolean local = bs->wpDestination == NULL;
+	if (local && (!G_CrowdWalker(&g_entities[bs->client]) || bs->wpCamping ||
+		bs->beStill > level.time || bs->forceMove_Forward || bs->forceMove_Right || bs->forceMove_Up))
+		return qfalse;
+	BotBuildLiftAvoidMask(bs, blocked);
+	const int goal = local ? BotLiftOnwardWaypoint(bs) : bs->wpDestination->index;
+	if (goal < 0)
+		return qfalse;
+	int nearest[16], starts[16], count = 0, startCount = 0;
+	float distances[16];
+	for (int i = 0; i < gWPNum && i < MAX_WPARRAY_SIZE; ++i) {
+		wpobject_t *wp = gWPArray[i];
+		if (!wp || !wp->inuse || (botLiftSearchMask[i >> 5] & (1U << (i & 31))) || wp->forceJumpTo ||
+			(wp->flags & (WPFLAG_WAITFORFUNC | WPFLAG_NOMOVEFUNC | WPFLAG_JUMP)) ||
+			fabsf(wp->origin[2] - bs->origin[2]) > 64.0f)
+			continue;
+		const float distance = DistanceSquared(bs->origin, wp->origin);
+		if (distance > 192.0f * 192.0f || (count == 16 && distance >= distances[15]))
+			continue;
+		int slot = count < 16 ? count++ : 15;
+		while (slot > 0 && distance < distances[slot - 1]) {
+			nearest[slot] = nearest[slot - 1];
+			distances[slot] = distances[slot - 1];
+			--slot;
+		}
+		nearest[slot] = i;
+		distances[slot] = distance;
+	}
+	for (int i = 0; i < count; ++i)
+		if (BotTrafficApproachReachable(bs, gWPArray[nearest[i]]))
+			starts[startCount++] = nearest[i];
+	int length = startCount ? BotWaypointRouteAvoidingMask(bs, starts, startCount,
+		goal, botLiftSearchMask, bs->botRoute, MAX_WPARRAY_SIZE) : 0;
+	if (length <= 0) {
+		// Try the authored point we approached from only after the nearby
+		// starts fail. This adds one bounded proof/search at a rare timeout,
+		// not sixteen long traces on every navigation update.
+		const int previous = blocked->index + (bs->wpDirection ? 1 : -1);
+		if (!BotCanEnterWaypoint(bs, previous, previous < blocked->index) ||
+			gWPArray[previous]->forceJumpTo ||
+			(gWPArray[previous]->flags & (WPFLAG_WAITFORFUNC | WPFLAG_NOMOVEFUNC | WPFLAG_JUMP)) ||
+			!BotLiftApproachReachable(bs, gWPArray[previous]) ||
+			!BotTrafficApproachReachable(bs, gWPArray[previous]))
+			return qfalse;
+		length = BotWaypointRouteAvoidingMask(bs, &previous, 1, goal,
+			botLiftSearchMask, bs->botRoute, MAX_WPARRAY_SIZE);
+		if (length <= 0)
+			return qfalse;
+	}
+	botLiftDetour_t *route = &botLiftDetours[bs->client];
+	// A roaming bypass is a bounded local walking visit, using the existing
+	// local-route follower/expiry without inventing a strategic destination.
+	route->trafficDetour = local;
+	route->localContinuation = local;
+	route->localDirection = bs->wpDirection;
+	if (local)
+		botRouteProgress[bs->client].localVisitUntil = level.time + BOT_ROUTE_AVOID_MS;
+	route->avoidIndex = blocked->index;
+	memcpy(route->avoidMask, botLiftSearchMask, sizeof(route->avoidMask));
+	route->avoidUntil = level.time + 15000;
+	route->routeGoal = goal;
+	route->routeCount = length;
+	route->routeCursor = 0;
+	bs->beStill = 0;
+	BotCommitLiftRouteWaypoint(bs, bs->botRoute[0]);
+	return qtrue;
+}
+
+/* R186 bridge from the shared physical car controller to the existing
+ * authored waypoint bypass.  The shared controller does not rewrite bot
+ * goals or routes directly: only this existing graph search may choose a
+ * walkable bypass.  With no bypass, explicitly release the bad waypoint
+ * and exclude that car so normal route reacquisition can try elsewhere. */
+qboolean BotTrafficLiftReroute(int clientNum,int moverNum)
+{
+    bot_state_t *bs;
+    botLiftDetour_t *route;
+    qboolean diverted;
+    if(clientNum<0 || clientNum>=MAX_CLIENTS)return qfalse;
+    bs=BotAI_GetState(clientNum);
+    if(!bs || !bs->inuse || !g_entities[clientNum].client)
+        return qfalse;
+    route=&botLiftDetours[clientNum];
+    BotClearLiftWait(bs);
+    route->waitMoverPlusOne=moverNum>=0 ? moverNum+1 : 0;
+    route->waitWaypointPlusOne=bs->wpCurrent ? bs->wpCurrent->index+1 : 0;
+    VectorCopy(bs->origin,route->waitOrigin);
+    diverted=BotDetourFromLift(bs);
+    if(!diverted) {
+        if(bs->wpCurrent && bs->wpCurrent->inuse &&
+           bs->wpCurrent->index>=0 && bs->wpCurrent->index<MAX_WPARRAY_SIZE)
+            BotBuildLiftAvoidMask(bs,bs->wpCurrent);
+        memcpy(route->avoidMask,botLiftSearchMask,sizeof(route->avoidMask));
+        route->avoidUntil=level.time+BOT_ROUTE_AVOID_MS;
+        route->routeCount=route->routeCursor=0;
+        /* A failed graph search is NOT a reason to run into the same
+         * entrance again for ten seconds. Nearby-route reacquisition will
+         * honour the temporary avoid mask. */
+        bs->wpCurrent=NULL;
+        bs->wpSeenTime=bs->wpTravelTime=0;
+    }
+    route->waitDeadline=0;
+    route->waitMoverPlusOne=0;
+    route->waitWaypointPlusOne=0;
+    return diverted;
+}
+
+void BotTrafficLiftSetAvoidUntil(int clientNum,const vec3_t centre,int until)
+{
+    botLiftDetour_t *route;
+    (void)centre;
+    if(clientNum<0 || clientNum>=MAX_CLIENTS)return;
+    route=&botLiftDetours[clientNum];
+    if(until>route->avoidUntil)
+        route->avoidUntil=until;
+}
+
+void BotTrafficLiftExitComplete(int clientNum)
+{
+    bot_state_t *bs;
+    if(clientNum<0 || clientNum>=MAX_CLIENTS)return;
+    bs=BotAI_GetState(clientNum);
+    if(!bs || !bs->inuse)return;
+    BotClearLiftWait(bs);
+    /* The boarding waypoint is behind us at another floor. Retain the
+     * strategic destination and weapons, but re-acquire a nearby route. */
+    if(bs->wpCurrent &&
+       (fabsf(bs->wpCurrent->origin[2]-bs->origin[2])>64.0f ||
+        (bs->wpCurrent->flags & WPFLAG_WAITFORFUNC))) {
+        bs->wpCurrent=NULL;
+        bs->wpSeenTime=bs->wpTravelTime=0;
+        botLiftDetours[clientNum].routeCount=0;
+    }
+}
+
+// These are ordinary walking attempts only. Cinematic/script commands, combat
+// holds, campers, real lift boarding/riding and ability traversal keep their
+// existing owners. An accepted traffic alternative may itself need another
+// alternative; it is deliberately not treated as an active lift detour.
+static qboolean BotRouteProgressEligible(const bot_state_t *bs)
+{
+	if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS || !bs->wpCurrent ||
+		!bs->wpCurrent->inuse || bs->wpCurrent->index < 0 || bs->wpCurrent->index >= gWPNum ||
+		bs->wpCurrent->index >= MAX_WPARRAY_SIZE || gBotEdit)
+		return qfalse;
+	gentity_t *self = &g_entities[bs->client];
+	if (!G_CrowdWalker(self) || self->client->ps.groundEntityNum != ENTITYNUM_WORLD ||
+		BotJetpackOwnsMovement(bs) || BotForceTraversalActive(bs) || BotGrappleTraversalActive(bs) ||
+		bs->forceMove_Forward || bs->forceMove_Right || bs->forceMove_Up || bs->wpCamping ||
+		bs->dontGoBack > level.time || bs->runningLikeASissy > level.time ||
+		(!bs->wpDestination && botRouteProgress[bs->client].localPauseUntil > level.time) ||
+		bs->beStill > level.time || (bs->liftWaitWaypoint && bs->liftWaitUntil > level.time) ||
+		DistanceSquared(bs->goalPosition, bs->wpCurrent->origin) > 96.0f * 96.0f ||
+		(bs->currentEnemy && bs->frame_Enemy_Vis && bs->frame_Enemy_Len < 192.0f) ||
+		bs->wpCurrent->forceJumpTo ||
+		(bs->wpCurrent->flags & (WPFLAG_JUMP | WPFLAG_DUCK | WPFLAG_WAITFORFUNC | WPFLAG_NOMOVEFUNC)) ||
+		(BotLiftRouteActive(bs) && !botLiftDetours[bs->client].trafficDetour))
+		return qfalse;
+	return qtrue;
+}
+
+static void BotObserveRouteProgress(bot_state_t *bs, const bot_input_t *bi, qboolean held)
+{
+	if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS)
+		return;
+	botRouteProgress_t *progress = &botRouteProgress[bs->client];
+	if (progress->lastTime > level.time)
+		memset(progress, 0, sizeof(*progress));
+	const int elapsed = progress->lastTime ? level.time - progress->lastTime : 0;
+	progress->lastTime = level.time;
+	if (bs->wpDestination)
+		progress->localVisitUntil = progress->localPauseUntil = 0;
+	if (held || !BotRouteProgressEligible(bs)) {
+		progress->stalledMS = progress->observedPlusOne = progress->lastAttempt = 0;
+		progress->searching = qfalse;
+		return;
+	}
+	vec3_t direction, toward;
+	VectorSubtract(bs->wpCurrent->origin, g_entities[bs->client].client->ps.origin, toward);
+	toward[2] = 0;
+	const float distance = VectorNormalize(toward);
+	// Local combat footwork is not a request to advance along the authored
+	// trail. Observe the actual composed input before collision/cliff braking.
+	if (!BotInputHorizontalDirection(bi, direction) || DotProduct(direction, toward) < 0.5f)
+		return;
+	if (progress->lastAttempt && level.time - progress->lastAttempt > 1000) {
+		progress->stalledMS = 0;
+		progress->searching = qfalse;
+	}
+	progress->lastAttempt = level.time;
+	const qboolean local = bs->wpDestination == NULL;
+	const botLiftDetour_t *route = &botLiftDetours[bs->client];
+	const int goal = !local ? bs->wpDestination->index + 1 :
+		BotLiftRouteActive(bs) && route->localContinuation ? route->routeGoal + 1 : bs->wpCurrent->index + 1;
+	if (progress->localGoal != local || (!local && progress->goalPlusOne != goal)) {
+		progress->stalledMS = progress->observedPlusOne = 0;
+		progress->searching = qfalse;
+	}
+	// A local waypoint is replaceable by normal navigation, unlike an actual
+	// strategic destination. Adopt its new continuation without restarting
+	// the no-progress deadline or measuring progress against a fresh baseline.
+	if (local && (progress->goalPlusOne != goal || !progress->localGoal))
+		progress->localDirection = bs->wpDirection;
+	progress->goalPlusOne = goal;
+	progress->localGoal = local;
+	// Keep one progress target across visibility expiry/reacquisition. Walking
+	// back to the same previous node and approaching this leg again must not
+	// repeatedly earn a fresh five seconds while the queue goes nowhere.
+	if (!progress->observedPlusOne || progress->observedPlusOne > gWPNum ||
+		!gWPArray[progress->observedPlusOne - 1] || !gWPArray[progress->observedPlusOne - 1]->inuse) {
+		progress->observedPlusOne = bs->wpCurrent->index + 1;
+		progress->bestDistance = distance;
+	} else {
+		vec3_t remaining;
+		VectorSubtract(gWPArray[progress->observedPlusOne - 1]->origin,
+			g_entities[bs->client].client->ps.origin, remaining);
+		remaining[2] = 0;
+		const float progressDistance = VectorLength(remaining);
+		if (progressDistance + 16.0f <= progress->bestDistance) {
+			progress->bestDistance = progressDistance;
+			progress->stalledMS = 0;
+			progress->searching = qfalse;
+		}
+	}
+	if (distance > BOT_WPTOUCH_DISTANCE && elapsed > 0) {
+		progress->stalledMS += elapsed < 500 ? elapsed : 500;
+		if (progress->stalledMS > BOT_ROUTE_STALL_MS)
+			progress->stalledMS = BOT_ROUTE_STALL_MS;
+	}
+}
+
+static qboolean BotRouteNodeValid(int index)
+{
+	return index >= 0 && index < gWPNum && index < MAX_WPARRAY_SIZE &&
+		gWPArray[index] && gWPArray[index]->inuse;
+}
+
+static void BotRememberRouteFailure(bot_state_t *bs, botRouteProgress_t *progress)
+{
+	const botLiftDetour_t *route = &botLiftDetours[bs->client];
+	const int to = BotRouteNodeValid(progress->observedPlusOne - 1) ?
+		progress->observedPlusOne - 1 : bs->wpCurrent->index;
+	int from = progress->lastReachedPlusOne - 1;
+	if (BotLiftRouteActive(bs) && bs->wpCurrent->index == to && route->routeCursor > 0)
+		from = bs->botRoute[route->routeCursor - 1];
+	if (!BotRouteNodeValid(from) || from == to || BotWaypointRouteJumpLevel(bs, from, to) < 0)
+		from = to + (bs->wpDirection ? 1 : -1);
+	if (!BotRouteNodeValid(from) || BotWaypointRouteJumpLevel(bs, from, to) < 0)
+		from = -1; // no known incoming edge: exclude only this physical entry
+	int slot = 0;
+	for (int i = 0; i < BOT_ROUTE_BLOCKED_EDGES; ++i) {
+		if (progress->blockedFrom[i] == from && progress->blockedTo[i] == to) {
+			slot = i;
+			break;
+		}
+		if (progress->blockedUntil[i] < progress->blockedUntil[slot])
+			slot = i;
+	}
+	progress->blockedFrom[slot] = from;
+	progress->blockedTo[slot] = to;
+	progress->blockedUntil[slot] = level.time + BOT_ROUTE_AVOID_MS;
+}
+
+// A fresh entry must not jump over the remembered blocked section and select
+// the same corridor again. Test its directed, supported approach against the
+// small band around each failed edge; the far endpoint remains legal from a
+// different direction. Reverse travel to the approach junction is permitted.
+static qboolean BotRouteApproachBlocked(const botRouteProgress_t *progress,
+	const vec3_t origin, const vec3_t target)
+{
+	for (int i = 0; i < BOT_ROUTE_BLOCKED_EDGES; ++i) {
+		if (progress->blockedUntil[i] <= level.time ||
+			!BotRouteNodeValid(progress->blockedFrom[i]) || !BotRouteNodeValid(progress->blockedTo[i]))
+			continue;
+		const wpobject_t *from = gWPArray[progress->blockedFrom[i]];
+		const wpobject_t *to = gWPArray[progress->blockedTo[i]];
+		if (fabsf(origin[2] - from->origin[2]) > 64 || fabsf(target[2] - to->origin[2]) > 64)
+			continue;
+		vec3_t forward, offset, travel;
+		VectorSubtract(to->origin, from->origin, forward);
+		forward[2] = 0;
+		const float length = VectorNormalize(forward);
+		VectorSubtract(target, origin, travel);
+		travel[2] = 0;
+		const float along = DotProduct(travel, forward);
+		if (length < 1 || along <= 1)
+			continue;
+		VectorSubtract(origin, from->origin, offset);
+		const float start = DotProduct(offset, forward);
+		const float low = fmaxf(0, start), high = fminf(length, start + along);
+		if (high <= low)
+			continue;
+		const float side = offset[0] * forward[1] - offset[1] * forward[0];
+		const float shift = travel[0] * forward[1] - travel[1] * forward[0];
+		const float first = side + shift * (low - start) / along;
+		const float last = side + shift * (high - start) / along;
+		if (first * last <= 0 || fminf(fabsf(first), fabsf(last)) < 32.0f)
+			return qtrue;
+	}
+	return qfalse;
+}
+
+// No more than five supported 192-unit segments for a proposed entry. The
+// world proof remains independent of transient bodies; this additional body
+// admission test prevents choosing a shortcut through the queue just observed.
+static qboolean BotTrafficApproachReachable(bot_state_t *bs, const wpobject_t *wp)
+{
+	gentity_t *self = &g_entities[bs->client];
+	vec3_t position, direction, endpoint;
+	VectorCopy(self->client->ps.origin, position);
+	VectorSubtract(wp->origin, position, direction);
+	direction[2] = 0;
+	float remaining = VectorNormalize(direction);
+	for (int segment = 0; remaining > 0 && segment < 5; ++segment) {
+		const float distance = fminf(192, remaining);
+		if (!G_FindGroundPathAt(self, position, direction, distance, STEPSIZE * 2, endpoint))
+			return qfalse;
+		trace_t body;
+		trap_Trace(&body, position, self->r.mins, self->r.maxs, endpoint, self->s.number, CONTENTS_BODY);
+		if ((body.startsolid || body.allsolid || body.fraction < 1) &&
+			body.entityNum >= 0 && body.entityNum < ENTITYNUM_WORLD &&
+			g_entities[body.entityNum].inuse && g_entities[body.entityNum].client &&
+			g_entities[body.entityNum].health > 0)
+			return qfalse;
+		VectorCopy(endpoint, position);
+		remaining -= distance;
+	}
+	return remaining <= 0 && fabsf(position[2] - wp->origin[2]) <= STEPSIZE + 1.0f;
+}
+
+// Roaming has no mandatory destination at the obstructed intermediate.
+// Keep its already selected onward direction and rejoin at that next ordinary
+// node. Do not invent a branch across a disconnected trail seam or skip an
+// authored action/objective: both nodes and the whole outgoing ground leg
+// must be admissible before a local traffic visit can be proposed.
+static int BotOrdinaryOnwardWaypoint(bot_state_t *bs)
+{
+	const wpobject_t *from = bs->wpCurrent;
+	const int navigationFlags = WPFLAG_NOVIS | WPFLAG_ONEWAY_FWD | WPFLAG_ONEWAY_BACK |
+		WPFLAG_CALCULATED | WPFLAG_NEVERONEWAY | WPFLAG_REDONLY | WPFLAG_BLUEONLY;
+	const int next = from->index + (bs->wpDirection ? -1 : 1);
+	if (from->forceJumpTo || (from->flags & ~navigationFlags) || !BotRouteNodeValid(next) ||
+		gWPArray[next]->forceJumpTo || (gWPArray[next]->flags & ~navigationFlags) ||
+		BotLiftWaypointBlocked(bs->client, next) ||
+		BotWaypointRouteJumpLevel(bs, from->index, next) != 0)
+		return -1;
+	const wpobject_t *to = gWPArray[next];
+	if (DistanceSquared(from->origin, to->origin) > 800.0f * 800.0f ||
+		fabsf(to->origin[2] - from->origin[2]) > 64.0f)
+		return -1;
+	vec3_t position, direction, endpoint;
+	VectorCopy(from->origin, position);
+	VectorSubtract(to->origin, position, direction);
+	direction[2] = 0;
+	float remaining = VectorNormalize(direction);
+	for (int segment = 0; remaining > 0 && segment < 5; ++segment) {
+		const float distance = fminf(192, remaining);
+		if (!G_FindGroundPathAt(&g_entities[bs->client], position, direction,
+			distance, STEPSIZE * 2, endpoint))
+			return -1;
+		VectorCopy(endpoint, position);
+		remaining -= distance;
+	}
+	VectorSubtract(to->origin, position, endpoint);
+	return remaining <= 0 && endpoint[0] * endpoint[0] + endpoint[1] * endpoint[1] <= 1.0f &&
+		fabsf(endpoint[2]) <= STEPSIZE + 1.0f ? next : -1;
+}
+
+// Local continuation is a short visit, not a new permanent destination.
+// A failed visit returns control to ordinary navigation for a full clearance
+// interval, while its failed directed edges keep their independent expiry.
+static void BotReleaseTrafficVisit(bot_state_t *bs)
+{
+	botLiftDetour_t *route = &botLiftDetours[bs->client];
+	botRouteProgress_t *progress = &botRouteProgress[bs->client];
+	if (route->trafficDetour && route->routeCount > 0) {
+		if (BotLiftRouteActive(bs)) {
+			if (!bs->wpDestination && route->localContinuation)
+				bs->wpDirection = route->localDirection;
+			bs->wpSeenTime = bs->wpTravelTime = 0;
+		}
+		route->routeCount = 0;
+	}
+	progress->stalledMS = progress->observedPlusOne = progress->lastAttempt = 0;
+	progress->searching = qfalse;
+	if (!bs->wpDestination) {
+		progress->goalPlusOne = progress->localVisitUntil = 0;
+		progress->localPauseUntil = level.time + BOT_ROUTE_AVOID_MS;
+	}
+}
+
+static qboolean BotDetourFromStalledRoute(bot_state_t *bs)
+{
+	if (bs && bs->client >= 0 && bs->client < MAX_CLIENTS && !bs->wpDestination &&
+		botRouteProgress[bs->client].localVisitUntil > 0 &&
+		botRouteProgress[bs->client].localVisitUntil <= level.time) {
+		BotReleaseTrafficVisit(bs);
+		return qfalse;
+	}
+	if (!BotRouteProgressEligible(bs))
+		return qfalse;
+	botRouteProgress_t *progress = &botRouteProgress[bs->client];
+	if (progress->stalledMS < BOT_ROUTE_STALL_MS || progress->retryAt > level.time ||
+		!progress->lastAttempt || level.time - progress->lastAttempt > 1000 ||
+		(bs->wpDestination ? progress->localGoal || progress->goalPlusOne != bs->wpDestination->index + 1 :
+		 !progress->localGoal))
+		return qfalse;
+	progress->retryAt = level.time + 1000 + ((bs->client * 37) % 251);
+	// Without a strategic destination, existing ground/visibility recovery
+	// owns static geometry failures. A new local visit is justified only by
+	// the observed live body queue. Include world collision in this one rare
+	// trace so an actor behind a wall cannot masquerade as the obstruction.
+	if (!bs->wpDestination && !BotLiftRouteActive(bs)) {
+		gentity_t *self = &g_entities[bs->client];
+		vec3_t direction, end;
+		trace_t obstruction;
+		VectorSubtract(bs->wpCurrent->origin, self->client->ps.origin, direction);
+		direction[2] = 0;
+		const float distance = VectorNormalize(direction);
+		VectorMA(self->client->ps.origin, fminf(distance, 96), direction, end);
+		trap_Trace(&obstruction, self->client->ps.origin, self->r.mins, self->r.maxs,
+			end, self->s.number, MASK_PLAYERSOLID);
+		if ((!obstruction.startsolid && !obstruction.allsolid && obstruction.fraction >= 1) ||
+			obstruction.entityNum < 0 || obstruction.entityNum >= ENTITYNUM_WORLD ||
+			!g_entities[obstruction.entityNum].inuse || !g_entities[obstruction.entityNum].client ||
+			g_entities[obstruction.entityNum].health <= 0)
+			return qfalse;
+		// A body standing before a ledge or static obstruction does not turn
+		// an invalid local entry into a traffic-only failure. R176's supported
+		// entry repair remains responsible for that underlying geometry.
+		if (!BotLiftApproachReachable(bs, bs->wpCurrent))
+			return qfalse;
+	}
+	const qboolean activeLocal = BotLiftRouteActive(bs) && botLiftDetours[bs->client].localContinuation;
+	const int goal = bs->wpDestination ? bs->wpDestination->index :
+		activeLocal ? botLiftDetours[bs->client].routeGoal : BotOrdinaryOnwardWaypoint(bs);
+	if (!BotRouteNodeValid(goal))
+		return qfalse;
+	// Renew the failure while this same walking attempt is still stalled.
+	// Once progress resumes the remembered edge expires normally; a long
+	// occupied retreat cannot make an unchanged obstruction eligible again.
+	BotRememberRouteFailure(bs, progress);
+	if (!progress->searching) {
+		progress->searching = qtrue;
+		progress->afterIndex = -1;
+		progress->afterDistance = -1;
+		VectorCopy(g_entities[bs->client].client->ps.origin, progress->scanOrigin);
+	}
+	botLiftDetour_t *route = &botLiftDetours[bs->client];
+	const unsigned int *mask = route->avoidUntil > level.time ? route->avoidMask : NULL;
+	int nearest[16], starts[16], count = 0, startCount = 0;
+	int blockedFrom[BOT_ROUTE_BLOCKED_EDGES], blockedTo[BOT_ROUTE_BLOCKED_EDGES], numBlocked = 0;
+	float distances[16];
+	for (int i = 0; i < BOT_ROUTE_BLOCKED_EDGES; ++i)
+		if (progress->blockedUntil[i] > level.time && progress->blockedFrom[i] >= 0) {
+			blockedFrom[numBlocked] = progress->blockedFrom[i];
+			blockedTo[numBlocked++] = progress->blockedTo[i];
+		}
+	const float range = g_RMG.integer ? 300.0f : 800.0f;
+	for (int i = 0; i < gWPNum && i < MAX_WPARRAY_SIZE; ++i) {
+		wpobject_t *wp = gWPArray[i];
+		if (!wp || !wp->inuse || wp->forceJumpTo ||
+			(wp->flags & (WPFLAG_JUMP | WPFLAG_DUCK | WPFLAG_WAITFORFUNC | WPFLAG_NOMOVEFUNC)) ||
+			(mask && (mask[i >> 5] & (1U << (i & 31)))))
+			continue;
+		qboolean failedEntry = qfalse;
+		for (int edge = 0; edge < BOT_ROUTE_BLOCKED_EDGES; ++edge)
+			if (progress->blockedUntil[edge] > level.time && progress->blockedTo[edge] == i) {
+				failedEntry = qtrue;
+				break;
+			}
+		if (failedEntry || !BotCanEnterWaypoint(bs, i, i != goal ? i > goal : bs->wpDirection))
+			continue;
+		const float distance = DistanceSquared(progress->scanOrigin, wp->origin);
+		if (distance < progress->afterDistance ||
+			(distance == progress->afterDistance && i <= progress->afterIndex) ||
+			distance > range * range || (count == 16 && distance >= distances[15]))
+			continue;
+		int slot = count < 16 ? count++ : 15;
+		while (slot > 0 && distance < distances[slot - 1]) {
+			nearest[slot] = nearest[slot - 1];
+			distances[slot] = distances[slot - 1];
+			--slot;
+		}
+		nearest[slot] = i;
+		distances[slot] = distance;
+	}
+	for (int n = 0; n < count; ++n)
+		if (!BotRouteApproachBlocked(progress, g_entities[bs->client].client->ps.origin, gWPArray[nearest[n]]->origin) &&
+			BotTrafficApproachReachable(bs, gWPArray[nearest[n]]))
+			starts[startCount++] = nearest[n];
+	const int length = startCount ? BotWaypointRouteAvoidingEdges(bs, starts, startCount,
+		goal, mask, blockedFrom, blockedTo, numBlocked, botTrafficSearchRoute, MAX_WPARRAY_SIZE) : 0;
+	progress->afterIndex = count == 16 ? nearest[count - 1] : -1;
+	progress->afterDistance = count == 16 ? distances[count - 1] : -1;
+	if (length <= 0) {
+		// A failed alternative has only the same five-second no-progress
+		// lease as ordinary walking. Return ownership to normal recovery;
+		// an accepted local path must not suppress it indefinitely.
+		if (BotLiftRouteActive(bs) && route->trafficDetour)
+			BotReleaseTrafficVisit(bs);
+		return qfalse;
+	}
+	// A short queue is not a reason to take a circuit around an entire map.
+	// Allow a bounded amount of extra walking over the existing authored
+	// journey, rather than a fixed total limit that excludes distant goals.
+	const float trail = TotalTrailDistance(bs->wpCurrent->index, goal, bs);
+	float original = bs->wpDestination ?
+		fmaxf(Distance(bs->origin, gWPArray[goal]->origin),
+			trail >= 0 ? Distance(bs->origin, bs->wpCurrent->origin) + trail : 0) :
+		Distance(bs->origin, bs->wpCurrent->origin) + Distance(bs->wpCurrent->origin, gWPArray[goal]->origin);
+	if (BotLiftRouteActive(bs) && route->trafficDetour) {
+		original = Distance(bs->origin, bs->wpCurrent->origin);
+		for (int n = route->routeCursor + 1; n < route->routeCount; ++n)
+			original += Distance(gWPArray[bs->botRoute[n - 1]]->origin, gWPArray[bs->botRoute[n]]->origin);
+	}
+	float alternative = Distance(bs->origin, gWPArray[botTrafficSearchRoute[0]]->origin);
+	for (int n = 1; n < length; ++n)
+		alternative += Distance(gWPArray[botTrafficSearchRoute[n - 1]]->origin,
+			gWPArray[botTrafficSearchRoute[n]]->origin);
+	if (alternative > original + BOT_ROUTE_MAX_EXTRA_DISTANCE) {
+		if (BotLiftRouteActive(bs) && route->trafficDetour)
+			BotReleaseTrafficVisit(bs);
+		return qfalse;
+	}
+	const int localDirection = BotLiftRouteActive(bs) && route->localContinuation ?
+		route->localDirection : bs->wpDirection;
+	memcpy(bs->botRoute, botTrafficSearchRoute, length * sizeof(bs->botRoute[0]));
+	// Retain live lift exclusions, but never reactivate expired ones when the
+	// shared accepted-route follower renews its short visibility lease.
+	if (!mask)
+		memset(route->avoidMask, 0, sizeof(route->avoidMask));
+	route->trafficDetour = qtrue;
+	route->localContinuation = bs->wpDestination == NULL;
+	if (route->localContinuation && !progress->localVisitUntil)
+		progress->localVisitUntil = level.time + BOT_ROUTE_AVOID_MS;
+	route->localDirection = localDirection;
+	route->routeGoal = goal;
+	route->routeCount = length;
+	route->routeCursor = 0;
+	BotCommitLiftRouteWaypoint(bs, bs->botRoute[0]);
+	progress->stalledMS = progress->observedPlusOne = 0;
+	progress->searching = qfalse;
+	return qtrue;
+}
+
+// Local clearance can reacquire the last node of a branch with the old
+// forward direction. Do not lose a still-reachable destination at that trail
+// end: prove the reverse adjacency and every remaining authored edge first.
+static qboolean BotReverseOrdinaryTrail(bot_state_t *bs, const wpobject_t *touched)
+{
+	if (!bs->wpDestination || BotLiftRouteActive(bs) || touched->forceJumpTo ||
+		(touched->flags & (WPFLAG_JUMP | WPFLAG_DUCK | WPFLAG_WAITFORFUNC | WPFLAG_NOMOVEFUNC)))
+		return qfalse;
+	const int direction = bs->wpDirection ^ 1;
+	const int reverse = touched->index + (direction ? -1 : 1);
+	const int goal = bs->wpDestination->index;
+	if (!BotCanEnterWaypoint(bs, reverse, direction) ||
+		BotWaypointRouteJumpLevel(bs, touched->index, reverse) < 0 ||
+		TotalTrailDistance(reverse, goal, bs) < 0)
+		return qfalse;
+	const int step = reverse < goal ? 1 : -1;
+	for (int from = reverse; from != goal; from += step)
+		if (BotWaypointRouteJumpLevel(bs, from, from + step) < 0)
+			return qfalse;
+	bs->wpDirection = direction;
+	bs->wpCurrent = gWPArray[reverse];
+	return qtrue;
+}
+
+// Local clearance can carry a bot past a normal trail point without entering
+// its small touch sphere. Recognize progress across the authored next-segment
+// plane, not only while an opposing-traffic passage cache happens to be live.
+// This prevents a whole file turning back to the same point after stepping to
+// the side. Special actions still require their authored touch behavior, and
+// the next point must have a checked world corridor and continuous support.
+static qboolean BotPassedOrdinaryWaypoint(bot_state_t *bs)
+{
+	wpobject_t *wp = bs->wpCurrent;
+	const botLiftDetour_t *route = &botLiftDetours[bs->client];
+	const qboolean accepted = BotLiftRouteActive(bs);
+	if (!wp || wp->flags || wp->forceJumpTo || bs->wpCamping ||
+		(accepted ? !route->trafficDetour || route->routeCursor + 1 >= route->routeCount :
+		 !bs->wpDestination || wp == bs->wpDestination))
+		return qfalse;
+	// Traffic clearance can pass an accepted ordinary branch point too. Use
+	// that route's actual next node, not its unrelated linear neighbor.
+	const int next = accepted ? bs->botRoute[route->routeCursor + 1] :
+		wp->index + (bs->wpDirection ? -1 : 1);
+	if (!BotCanEnterWaypoint(bs, next, next < wp->index) ||
+		(accepted && BotWaypointRouteJumpLevel(bs, wp->index, next) != 0) ||
+		(gWPArray[next]->flags & (WPFLAG_JUMP | WPFLAG_DUCK | WPFLAG_WAITFORFUNC | WPFLAG_NOMOVEFUNC)) ||
+		gWPArray[next]->forceJumpTo)
+		return qfalse;
+	vec3_t onward, offset;
+	VectorSubtract(gWPArray[next]->origin, wp->origin, onward);
+	onward[2] = 0;
+	if (VectorNormalize(onward) < 1.0f)
+		return qfalse;
+	VectorSubtract(bs->origin, wp->origin, offset);
+	if (fabsf(offset[2]) > 64.0f)
+		return qfalse;
+	offset[2] = 0;
+	const float passed = DotProduct(offset, onward);
+	if (passed < 2.0f || passed > 192.0f)
+		return qfalse;
+	VectorMA(offset, -passed, onward, offset);
+	const float sideDistance = VectorLength(offset);
+	if (sideDistance > 128.0f)
+		return qfalse;
+	botWaypointPassProbe_t *probe = &botWaypointPassProbes[bs->client];
+	if (!gBotEdit && probe->waypoint == wp && probe->nextIndex == next &&
+		level.time >= probe->sampleTime && level.time < probe->retryAt &&
+		DistanceSquared(bs->origin, probe->origin) < 16.0f * 16.0f)
+		return qfalse;
+	probe->waypoint = wp;
+	probe->nextIndex = next;
+	probe->sampleTime = level.time;
+	probe->retryAt = level.time + 125 + (bs->client * 13 & 63);
+	VectorCopy(bs->origin, probe->origin);
+	if (BotGroundWaypointReachable(bs, gWPArray[next])) {
+		probe->retryAt = 0;
+		return qtrue;
+	}
+	// At a doorway face, a direct diagonal to the next center point can
+	// touch the wall even though a short alignment along that face opens it.
+	// Prove both legs before handing the route onward; this is only a graph
+	// decision and never changes the actor's position or collision solidity.
+	vec3_t aligned, finish;
+	VectorSubtract(bs->origin, offset, aligned);
+	VectorSubtract(gWPArray[next]->origin, aligned, finish);
+	finish[2] = 0;
+	if (sideDistance < 1.0f || sideDistance + VectorLength(finish) > 192.0f)
+		return qfalse;
+	gentity_t *self = &g_entities[bs->client];
+	vec3_t landing, endpoint;
+	const qboolean reachable = BotGroundConnectionAt(self, bs->origin, aligned, landing) &&
+		BotGroundConnectionAt(self, landing, gWPArray[next]->origin, endpoint) &&
+		fabsf(endpoint[2] - gWPArray[next]->origin[2]) <= STEPSIZE + 1.0f;
+	if (reachable) probe->retryAt = 0;
+	return reachable;
+}
+
+
 // Route optimization throttling: don't re-pick "shorter" routes too often
-static int botNextRouteOptimizeTime[MAX_CLIENTS];
+
 
 //see if there's a route shorter than our current one to get
 //to the final destination we currently desire
 void CheckForShorterRoutes(bot_state_t *bs, int newwpindex)
 {
-    int i = 0;
-    int bestindex;
-    int checklen;
-    int bestlen;
-    int fj = 0;
-    int clientNum;
-    gclient_t *client;
-    const wpobject_t *curWP;
-    int neighborCount;
-
-    if (!bs || !bs->wpCurrent || !bs->wpDestination)
-    {
+    if (!bs || !bs->wpCurrent || !bs->wpDestination || BotR68_CombatNavigationActive(bs) ||
+        BotLiftRouteActive(bs))
         return;
-    }
-
-    clientNum = bs->cur_ps.clientNum;
-
-    {
-        const bot_nav_profile_t navp = BotNavProfile(bs);
-        (void)navp; // used below
-    }
-
-    if (clientNum < 0 || clientNum >= MAX_CLIENTS)
-    {
+    const int clientNum = bs->cur_ps.clientNum;
+    if (clientNum < 0 || clientNum >= MAX_CLIENTS || newwpindex != bs->wpCurrent->index ||
+        level.time < bs->nextRouteOptimizeTime)
         return;
-    }
-
-    client = g_entities[clientNum].client;
-
-    // --- NEW: throttle how often we try to "optimize" the route ---
-    if (level.time < botNextRouteOptimizeTime[clientNum])
-    {
-        return;
-    }
-    {
-        const bot_nav_profile_t navp = BotNavProfile(bs);
-        botNextRouteOptimizeTime[clientNum] = level.time + navp.routeOptimizeIntervalMS;
-    }
-    // ---------------------------------------------------------------
-    // Validate waypoint index/pointer before dereferencing gWPArray[newwpindex]
-    if (newwpindex < 0 || newwpindex >= gWPNum)
-    {
-        return;
-    }
-    curWP = gWPArray[newwpindex];
-    if (!curWP)
-    {
-        return;
-    }
-
-    //must have neighbors to check off of
-    neighborCount = curWP->neighbornum;
-    if (neighborCount <= 0)
-    {
-        return;
-    }
-    if (neighborCount > MAX_NEIGHBOR_SIZE)
-    {
-        neighborCount = MAX_NEIGHBOR_SIZE;
-    }
-
-    //get the trail distance for our wp
-    bestindex = newwpindex;
-    bestlen = TotalTrailDistance(newwpindex, bs->wpDestination->index, bs);
-
-    // Improvement required before switching routes (avoid jitter).
-    // Tuned per botType via BotNavProfile().
-    const int improveThreshold = (bs->settings.botType == BOT_TAB) ? 64 :
-                                (bs->settings.botType == BOT_HYBRID) ? 96 :
-                                (bs->settings.botType == BOT_AOTC) ? 160 :
-                                128;
-
-
-    while (i < neighborCount)
-    {   //now go through the neighbors and check the distance to the desired point from each neighbor
-        const wpneighbor_t *neighbor = &curWP->neighbors[i];
-
-        checklen = TotalTrailDistance(neighbor->num,
-                                      bs->wpDestination->index, bs);
-
-        // Behavioural bias: AOTC prefers cover-ish nodes and avoids jump/parkour unless needed.
-        // TAB prefers decisive vertical routes (reduced penalty for jump nodes).
-        if (checklen > 0)
-        {
-            const int n = neighbor->num;
-            const wpobject_t *wpN = (n >= 0 && n < gWPNum) ? gWPArray[n] : NULL;
-            if (wpN)
-            {
-                const int isCover = (wpN->flags & (WPFLAG_SNIPEORCAMP|WPFLAG_SNIPEORCAMPSTAND|WPFLAG_NOVIS)) ? 1 : 0;
-                const int isJumpy = (wpN->flags & WPFLAG_JUMP) || wpN->forceJumpTo;
-
-                if (bs->settings.botType == BOT_AOTC)
-                {
-                    if (isCover) checklen -= 96;
-                    if (isJumpy) checklen += 220;
-                }
-                else if (bs->settings.botType == BOT_TAB)
-                {
-                    if (isCover) checklen += 48;
-                    if (isJumpy) checklen += 40;
-                }
-                else if (bs->settings.botType == BOT_HYBRID)
-                {
-                    if (isCover) checklen -= 40;
-                    if (isJumpy) checklen += 120;
-                }
-            }
+    const bot_nav_profile_t profile = BotNavProfile(bs);
+    bs->nextRouteOptimizeTime = level.time + profile.routeOptimizeIntervalMS;
+    const wpobject_t *curWP = bs->wpCurrent;
+    const int destination = bs->wpDestination->index;
+    const float currentCost = TotalTrailDistance(newwpindex, destination, bs);
+    const int threshold = bs->settings.botType == BOT_TAB ? 64 :
+                          bs->settings.botType == BOT_HYBRID ? 96 :
+                          bs->settings.botType == BOT_AOTC ? 160 : 128;
+    float bestCost = currentCost < 0 ? FLT_MAX : currentCost - threshold;
+    int bestindex = -1, fj = 0;
+    for (int i = 0; i < curWP->neighbornum && i < MAX_NEIGHBOR_SIZE; ++i) {
+        const wpneighbor_t *link = &curWP->neighbors[i];
+        int direction = link->num == destination ? bs->wpDirection : link->num > destination;
+        if (!BotCanUseLink(bs, link, direction))
+            continue;
+        float tail = TotalTrailDistance(link->num, destination, bs);
+        if (tail < 0)
+            continue;
+        const wpobject_t *next = gWPArray[link->num];
+        float cost = Distance(curWP->origin, next->origin) + tail;
+        if (tail > 0) {
+            int cover = next->flags & (WPFLAG_SNIPEORCAMP | WPFLAG_SNIPEORCAMPSTAND | WPFLAG_NOVIS);
+            int jump = (next->flags & WPFLAG_JUMP) || next->forceJumpTo || link->forceJumpTo;
+            if (bs->settings.botType == BOT_AOTC)
+                cost += (jump ? 220 : 0) - (cover ? 96 : 0);
+            else if (bs->settings.botType == BOT_TAB)
+                cost += (jump ? 40 : 0) + (cover ? 48 : 0);
+            else if (bs->settings.botType == BOT_HYBRID)
+                cost += (jump ? 120 : 0) - (cover ? 40 : 0);
         }
-
-        // --- TWEAK: only accept routes that are *significantly* shorter ---
-        // was: if (checklen < bestlen-64 || bestlen == -1)
-        if (bestlen == -1 || checklen + improveThreshold < bestlen)
-        {
-            bestlen = checklen;
-            bestindex = neighbor->num;
-
-            if (neighbor->forceJumpTo)
-            {
-                fj = neighbor->forceJumpTo;
-            }
-            else
-            {
-                fj = 0;
-            }
+        if (cost < bestCost) {
+            bestCost = cost;
+            bestindex = link->num;
+            fj = BotLinkJumpLevel(curWP, link);
         }
-
-        i++;
     }
 
-    if (bestindex != newwpindex && bestindex != -1)
-    {   //we found a path we want to switch to, let's do it
-        if (bestindex < 0 || bestindex >= gWPNum || !gWPArray[bestindex])
-        {
-            return;
-        }
-
+    if (bestindex >= 0) {
+        gclient_t *client = g_entities[clientNum].client;
         bs->wpCurrent = gWPArray[bestindex];
+        if (bestindex != destination)
+            bs->wpDirection = bestindex > destination;
         BotCommitToWaypoint(bs, bestindex);
         bs->wpSwitchTime = level.time + 3000;
 
@@ -5775,31 +8714,17 @@ void WPConstantRoutine(bot_state_t *bs)
 				bs->wpSeenTime = level.time + 600;
 			}
 		}
-		else if (heightDif > 64 &&
+		else if (heightDif > 64 && !(bs->cur_ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_JETPACK)) &&
 			!(bs->cur_ps.fd.forcePowersKnown & (1 << FP_LEVITATION)))
 		{
-			int otherIndex;
-
-			// candidate wp in opposite direction
-			if (bs->wpDirection)
-				otherIndex = bs->wpCurrent->index - 1;
-			else
-				otherIndex = bs->wpCurrent->index + 1;
-
-			if (otherIndex >= 0 && otherIndex < gWPNum &&
-				gWPArray[otherIndex] && gWPArray[otherIndex]->inuse &&
-				PassWayCheck(bs, otherIndex))
-			{
-				// OK, we can safely turn around
+			int reverse = !bs->wpDirection;
+			int otherIndex = bs->wpCurrent->index + (reverse ? -1 : 1);
+			if (BotCanEnterWaypoint(bs, otherIndex, reverse)) {
+				bs->wpDirection = reverse;
 				bs->wpCurrent = gWPArray[otherIndex];
 				BotCommitToWaypoint(bs, otherIndex);
-				bs->wpDirection ^= 1;
-				return;
 			}
-
-			// Otherwise: DON'T nuke wpCurrent, just give up the jump flag
-			// so bots can still walk the trail
-			bs->wpCurrent->flags &= ~WPFLAG_JUMP;
+			return;
 		}
 	}
 #endif
@@ -5879,6 +8804,17 @@ int lastNum;
 	}
 
 	bs->wpTravelTime = level.time + 10000;
+	botRouteProgress_t *progress = &botRouteProgress[bs->client];
+	if (!progress->lastReachedPlusOne ||
+		(progress->lastReachedPlusOne != bs->wpCurrent->index + 1 &&
+		 DistanceSquared(progress->reachedOrigin, g_entities[bs->client].client->ps.origin) >= 16.0f * 16.0f)) {
+		progress->stalledMS = progress->observedPlusOne = 0;
+		progress->searching = qfalse;
+		VectorCopy(g_entities[bs->client].client->ps.origin, progress->reachedOrigin);
+	}
+	progress->lastReachedPlusOne = bs->wpCurrent->index + 1;
+	if (progress->localGoal && progress->goalPlusOne == progress->lastReachedPlusOne)
+		progress->goalPlusOne = progress->localVisitUntil = 0;
 
 	if (bs->wpCurrent->flags & WPFLAG_NOMOVEFUNC)
 	{ //don't try to use any nearby map objects for a little while
@@ -5929,7 +8865,7 @@ int lastNum;
 			lastNum = bs->wpCurrent->index-1;
 		}
 
-		if (gWPArray[lastNum] && gWPArray[lastNum]->inuse && gWPArray[lastNum]->index && bs->isCamping < level.time)
+		if (lastNum >= 0 && lastNum < gWPNum && gWPArray[lastNum] && gWPArray[lastNum]->inuse && bs->isCamping < level.time)
 		{
 			bs->isCamping = level.time + rand()%15000 + 30000;
 			bs->wpCamping = bs->wpCurrent;
@@ -6055,6 +8991,15 @@ int BotTrace_Strafe(bot_state_t *bs, vec3_t traceto)
 	{
 		return 0;
 	}
+	if (tr.entityNum >= 0 && tr.entityNum < ENTITYNUM_WORLD &&
+		g_entities[tr.entityNum].client && g_entities[tr.entityNum].health > 0 &&
+		BotCrowdOwnsGroundMove(bs, bs->jumpTime > level.time ||
+			bs->jumpHoldTime > level.time || bs->forceJumping > level.time)) {
+		// The shared solver follows and clears live traffic after all input
+		// is composed. A legacy side action here rotates its route intent
+		// before it sees the queue and fans a single file into a blocked gate.
+		return 0;
+	}
 
 	AngleVectors(dirAng, 0, right, 0);
 
@@ -6097,7 +9042,6 @@ int BotTrace_Strafe(bot_state_t *bs, vec3_t traceto)
 int BotTrace_Jump(bot_state_t *bs, vec3_t traceto)
 {
 	vec3_t mins, maxs, a, fwd, traceto_mod, tracefrom_mod;
-	gclient_t *client = g_entities[bs->cur_ps.clientNum].client;
 	trace_t tr;
 	int orTr;
 
@@ -6125,6 +9069,22 @@ int BotTrace_Jump(bot_state_t *bs, vec3_t traceto)
 	}
 
 	orTr = tr.entityNum;
+	if (orTr >= 0 && orTr < ENTITYNUM_WORLD && g_entities[orTr].client &&
+		g_entities[orTr].health > 0)
+		return 0;
+	if (orTr == ENTITYNUM_WORLD && !(tr.contents & CONTENTS_BOTCLIP) &&
+		g_entities[bs->client].client->ps.groundEntityNum == ENTITYNUM_WORLD) {
+		vec3_t travel = {fwd[0], fwd[1], 0};
+		trace_t obstruction;
+		if (VectorNormalize(travel) > 0.0f &&
+			(G_FindCrowdStepWithTrace(&g_entities[bs->client], travel, 32, STEPSIZE * 2, &obstruction) ||
+			 (obstruction.entityNum >= 0 && obstruction.entityNum < ENTITYNUM_WORLD &&
+			  g_entities[obstruction.entityNum].client && g_entities[obstruction.entityNum].health > 0)))
+			return 0;
+		// Ordinary risers are walked. A live actor hidden behind a riser is
+		// queued traffic, not a jump target. Taller world obstacles retain
+		// the existing headroom/landing policy below and in the final guard.
+	}
 
 	VectorCopy(bs->origin, tracefrom_mod);
 
@@ -6142,25 +9102,6 @@ int BotTrace_Jump(bot_state_t *bs, vec3_t traceto)
 
 	if (tr.fraction == 1)
 	{
-				if (bs->cur_ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_JETPACK))
-		{
-			client->jetPackOn = qtrue;
-				client->ps.pm_type = PM_JETPACK;
-				bs->cur_ps.eFlags |= EF_JETPACK;
-			bs->cur_ps.eFlags |= EF_JETPACK_ACTIVE;
-			bs->cur_ps.eFlags |= EF_JETPACK_FLAMING;
-			bs->jumpHoldTime = ((bs->forceJumpChargeTime - level.time)/2) + level.time;
-		}
-		if (orTr >= 0 && orTr < MAX_CLIENTS && botstates[orTr] && botstates[orTr]->jumpTime > level.time)
-		{
-			return 0; //so bots don't try to jump over each other at the same time
-		}
-
-		if (bs->currentEnemy && bs->currentEnemy->s.number == orTr && (BotGetWeaponRange(bs) == BWEAPONRANGE_SABER || BotGetWeaponRange(bs) == BWEAPONRANGE_MELEE))
-		{
-			return 0;
-		}
-
 		return 1;
 	}
 
@@ -6220,7 +9161,7 @@ int BotTrace_Duck(bot_state_t *bs, vec3_t traceto)
 
 
 //[BotTweaks]
-qboolean G_ThereIsAMaster(void);
+static gentity_t *BotJediMasterEntity(void);
 //[/BotTweaks]
 
 //[JediMasterBotAI]
@@ -6236,7 +9177,7 @@ static qboolean Bot_JediMasterShouldIgnoreNonMaster(bot_state_t *bs, gentity_t *
 		return qfalse;
 	}
 
-	if (bs->cur_ps.isJediMaster || en->client->ps.isJediMaster || !G_ThereIsAMaster())
+	if (bs->cur_ps.isJediMaster || en->client->ps.isJediMaster || !BotJediMasterEntity())
 	{
 		return qfalse;
 	}
@@ -6292,31 +9233,191 @@ static qboolean Bot_TargetDiversityApplies(void)
 	return qtrue;
 }
 
-static int Bot_NumBotsAttackingClient(int clientNum, int ignoreBot)
+static int botAttackersByClient[MAX_CLIENTS];
+static int botAttackersCacheTime = -1;
+
+/*
+ * OBP R70 shared team/objective snapshot.
+ *
+ * Target diversity already walks the 64 client slots at most once per server
+ * frame.  Piggy-back team intelligence on that exact walk instead of adding
+ * separate CTF/Siege scans for every bot.  These arrays are local AI caches;
+ * bot_state_t, playerState_t and network structures are untouched.
+ */
+static int botR70TeamClientCount[2];
+static int botR70TeamBotCount[2];
+static int botR70CTFRoleCount[2][CTFSTATE_MAXCTFSTATES];
+static int botR70FlagCarrierPlusOne[2];
+static int botR70SiegeRoleCount[2][SIEGESTATE_MAXSIEGESTATES];
+static int botR70SiegeObjectiveAssignments[2][MAX_GENTITIES];
+static int botJediMasterPlusOne;
+
+static void BotResetObjectiveCaches(void)
+{
+	botAttackersCacheTime = -1;
+	botJediMasterPlusOne = 0;
+	botHolocronCacheTime = -1;
+	botHolocronCount = 0;
+	memset(botObjectiveEntityPlusOne, 0, sizeof(botObjectiveEntityPlusOne));
+	memset(botObjectiveWaypoint, 0, sizeof(botObjectiveWaypoint));
+	memset(botCTFRoleUpdateTime, 0, sizeof(botCTFRoleUpdateTime));
+	memset(botR70CTFRoleSignature, 0, sizeof(botR70CTFRoleSignature));
+	memset(botTeamRoleUpdateTime, 0, sizeof(botTeamRoleUpdateTime));
+}
+
+static int BotR70_TeamSlot(int team)
+{
+    if (team == TEAM_RED)
+    {
+        return 0;
+    }
+    if (team == TEAM_BLUE)
+    {
+        return 1;
+    }
+    return -1;
+}
+
+static int Bot_AttackTargetForDiversity(int botClient)
+{
+	if (botClient < 0 || botClient >= MAX_CLIENTS || !botstates[botClient] || !botstates[botClient]->inuse)
+	{
+		return -1;
+	}
+
+	if (botstates[botClient]->currentEnemy)
+	{
+		const int target = botstates[botClient]->currentEnemy->s.number;
+		if (target >= 0 && target < MAX_CLIENTS)
+		{
+			return target;
+		}
+	}
+
+	if (botLastEnemyTarget[botClient] >= 0 && botLastEnemyTarget[botClient] < MAX_CLIENTS &&
+		botLastEnemyTargetTime[botClient] > 0 && botLastEnemyTargetTime[botClient] > level.time - 3000)
+	{
+		return botLastEnemyTarget[botClient];
+	}
+
+	return -1;
+}
+
+static void Bot_RebuildAttackersCache(void)
 {
 	int i;
-	int count = 0;
+
+	if (botAttackersCacheTime == level.time)
+	{
+		return;
+	}
+
+	memset(botAttackersByClient, 0, sizeof(botAttackersByClient));
+	memset(botR70TeamClientCount, 0, sizeof(botR70TeamClientCount));
+	memset(botR70TeamBotCount, 0, sizeof(botR70TeamBotCount));
+	memset(botR70CTFRoleCount, 0, sizeof(botR70CTFRoleCount));
+	memset(botR70FlagCarrierPlusOne, 0, sizeof(botR70FlagCarrierPlusOne));
+	memset(botR70SiegeRoleCount, 0, sizeof(botR70SiegeRoleCount));
+	memset(botR70SiegeObjectiveAssignments, 0, sizeof(botR70SiegeObjectiveAssignments));
+	botJediMasterPlusOne = 0;
+
+	for (i = 0; i < MAX_CLIENTS; i++)
+	{
+		gentity_t *ent = &g_entities[i];
+		bot_state_t *bst = botstates[i];
+		int slot = -1;
+		const int target = Bot_AttackTargetForDiversity(i);
+
+		if (target >= 0)
+		{
+			botAttackersByClient[target]++;
+		}
+
+		if (!ent->inuse || !ent->client || ent->client->pers.connected != CON_CONNECTED ||
+			ent->client->sess.sessionTeam == TEAM_SPECTATOR)
+		{
+			continue;
+		}
+		if (ent->health > 0 && ent->client->ps.isJediMaster)
+		{
+			botJediMasterPlusOne = i + 1;
+		}
+
+		slot = BotR70_TeamSlot(ent->client->sess.sessionTeam);
+		if (slot < 0)
+		{
+			continue;
+		}
+
+		botR70TeamClientCount[slot]++;
+
+		/* Cache which teammate currently carries the enemy flag/Ysalamiri. */
+		if ((slot == 0 && ent->client->ps.powerups[PW_BLUEFLAG]) ||
+			(slot == 1 && ent->client->ps.powerups[PW_REDFLAG]))
+		{
+			botR70FlagCarrierPlusOne[slot] = i + 1;
+		}
+
+		if (!bst || !bst->inuse)
+		{
+			continue;
+		}
+
+		botR70TeamBotCount[slot]++;
+		if (bst->ctfState >= CTFSTATE_NONE && bst->ctfState < CTFSTATE_MAXCTFSTATES)
+		{
+			botR70CTFRoleCount[slot][bst->ctfState]++;
+		}
+		if (bst->siegeState >= SIEGESTATE_NONE && bst->siegeState < SIEGESTATE_MAXSIEGESTATES)
+		{
+			botR70SiegeRoleCount[slot][bst->siegeState]++;
+		}
+
+		if (bst->wpDestination &&
+			(bst->wpDestination->flags & (WPFLAG_SIEGE_REBELOBJ | WPFLAG_SIEGE_IMPERIALOBJ)) &&
+			bst->wpDestination->associated_entity >= 0 &&
+			bst->wpDestination->associated_entity < MAX_GENTITIES)
+		{
+			botR70SiegeObjectiveAssignments[slot][bst->wpDestination->associated_entity]++;
+		}
+	}
+
+	botAttackersCacheTime = level.time;
+}
+
+static gentity_t *BotJediMasterEntity(void)
+{
+	gentity_t *master;
+	Bot_RebuildAttackersCache();
+	if (!botJediMasterPlusOne)
+	{
+		return NULL;
+	}
+	master = &g_entities[botJediMasterPlusOne - 1];
+	return master->inuse && master->client && master->health > 0 &&
+		master->client->pers.connected == CON_CONNECTED && master->client->ps.isJediMaster &&
+		master->client->sess.sessionTeam != TEAM_SPECTATOR ? master : NULL;
+}
+
+static int Bot_NumBotsAttackingClient(int clientNum, int ignoreBot)
+{
+	int count;
 
 	if (clientNum < 0 || clientNum >= MAX_CLIENTS)
 	{
 		return 0;
 	}
 
-	for (i = 0; i < MAX_CLIENTS; i++)
-	{
-		if (i == ignoreBot || !botstates[i] || !botstates[i]->inuse)
-		{
-			continue;
-		}
+	// The old implementation rescanned every bot for every candidate considered
+	// by every bot.  At 50 bots that turns target diversity into an effectively
+	// cubic hot path.  Build the 64-entry occupancy table once per server frame.
+	Bot_RebuildAttackersCache();
+	count = botAttackersByClient[clientNum];
 
-		if (botstates[i]->currentEnemy && botstates[i]->currentEnemy->s.number == clientNum)
-		{
-			count++;
-		}
-		else if (botLastEnemyTarget[i] == clientNum && botLastEnemyTargetTime[i] > 0 && botLastEnemyTargetTime[i] > level.time - 3000)
-		{
-			count++;
-		}
+	if (ignoreBot >= 0 && ignoreBot < MAX_CLIENTS &&
+		Bot_AttackTargetForDiversity(ignoreBot) == clientNum && count > 0)
+	{
+		count--;
 	}
 
 	return count;
@@ -6369,6 +9470,16 @@ static float Bot_TargetDiversityDistanceAdjustment(bot_state_t *bs, gentity_t *e
 	if (attackers > 0)
 	{
 		adjust += (float)attackers * 220.0f;
+
+		/*
+		 * OBP R67: once an ordinary target already has several bots committed,
+		 * spread additional bots more aggressively.  This reuses the existing
+		 * once-per-server-frame occupancy cache, so it adds no client scan.
+		 */
+		if (attackers > 2)
+		{
+			adjust += (float)(attackers - 2) * 180.0f;
+		}
 	}
 
 	// Avoid repeatedly tunneling the same target when other valid enemies exist.
@@ -6409,12 +9520,253 @@ static float Bot_TargetDiversityThreatAdjustment(bot_state_t *bs, gentity_t *en,
 {
 	return -Bot_TargetDiversityDistanceAdjustment(bs, en, dist);
 }
+
+/*
+ * OBP R67: default bots used to rank every visible ordinary client almost
+ * entirely by distance.  Use information already present on the candidate to
+ * recognize urgent threats/objectives without adding PVS, LOS, hearing or
+ * client-list work.  The returned value is a virtual distance bonus.
+ */
+static qboolean BotR67_IsUrgentTarget(bot_state_t *bs, gentity_t *en)
+{
+	if (!bs || !en || !en->client)
+	{
+		return qfalse;
+	}
+
+	if (en->client->ps.isJediMaster ||
+		en->client->ps.powerups[PW_REDFLAG] ||
+		en->client->ps.powerups[PW_BLUEFLAG])
+	{
+		return qtrue;
+	}
+
+	if (bs->client >= 0 && bs->client < MAX_CLIENTS &&
+		bs->lastHurt == en && botLastHurtTime[bs->client] > level.time - 1600)
+	{
+		return qtrue;
+	}
+
+	return qfalse;
+}
+
+static float BotR67_DefaultTargetPriorityBonus(bot_state_t *bs, gentity_t *en, float dist)
+{
+	float bonus = 0.0f;
+
+	if (!bs || !en || !en->client)
+	{
+		return 0.0f;
+	}
+
+	if (en->client->ps.isJediMaster)
+	{
+		bonus += 1200.0f;
+	}
+
+	if (en->client->ps.powerups[PW_REDFLAG] || en->client->ps.powerups[PW_BLUEFLAG])
+	{
+		bonus += 700.0f;
+	}
+
+	if (bs->client >= 0 && bs->client < MAX_CLIENTS &&
+		bs->lastHurt == en && botLastHurtTime[bs->client] > level.time - 1600)
+	{
+		bonus += 500.0f;
+	}
+
+	if (bs->revengeEnemy == en)
+	{
+		bonus += 220.0f;
+	}
+
+	if (dist < 900.0f &&
+		(en->client->ps.weaponTime > 0 ||
+		 (en->client->ps.eFlags & (EF_FIRING | EF_ALT_FIRING))))
+	{
+		bonus += 140.0f;
+	}
+
+	if (en->health > 0 && en->health < 50)
+	{
+		bonus += (50.0f - (float)en->health) * 2.0f;
+	}
+
+	return bonus;
+}
+
+/*
+ * OBP R70 team-objective threat priority.  This runs only after a candidate has
+ * already passed the existing sensory/PVS/LOS gates.  It performs no client
+ * scan and no trace: CTF escort/defence uses the shared per-frame carrier cache,
+ * while Siege defence uses the bot's already-selected objective waypoint.
+ */
+static qboolean BotR70_IsTeamUrgentThreat(bot_state_t *bs, gentity_t *en)
+{
+	int slot;
+	int carrierNum;
+	wpobject_t *ownFlag = NULL;
+
+	if (!bs || !en || !en->client || bs->client < 0 || bs->client >= MAX_CLIENTS)
+	{
+		return qfalse;
+	}
+
+	if (g_gametype.integer == GT_CTF || g_gametype.integer == GT_CTY)
+	{
+		slot = BotR70_TeamSlot(g_entities[bs->client].client->sess.sessionTeam);
+		if (slot < 0)
+		{
+			return qfalse;
+		}
+
+		Bot_RebuildAttackersCache();
+
+		if (bs->ctfState == CTFSTATE_GUARDCARRIER)
+		{
+			carrierNum = botR70FlagCarrierPlusOne[slot] - 1;
+			if (carrierNum >= 0 && carrierNum < MAX_CLIENTS && g_entities[carrierNum].client &&
+				DistanceSquared(en->client->ps.origin, g_entities[carrierNum].client->ps.origin) <= (384.0f * 384.0f))
+			{
+				return qtrue;
+			}
+		}
+		else if (bs->ctfState == CTFSTATE_DEFENDER)
+		{
+			ownFlag = (slot == 0) ? flagRed : flagBlue;
+			if (ownFlag && DistanceSquared(en->client->ps.origin, ownFlag->origin) <= (512.0f * 512.0f))
+			{
+				return qtrue;
+			}
+		}
+	}
+	else if (g_gametype.integer == GT_SIEGE && bs->siegeState == SIEGESTATE_DEFENDER &&
+		bs->wpDestination && (bs->wpDestination->flags & (WPFLAG_SIEGE_REBELOBJ | WPFLAG_SIEGE_IMPERIALOBJ)))
+	{
+		if (DistanceSquared(en->client->ps.origin, bs->wpDestination->origin) <= (512.0f * 512.0f))
+		{
+			return qtrue;
+		}
+	}
+
+	return qfalse;
+}
+
+static float BotR70_TeamObjectivePriorityBonus(bot_state_t *bs, gentity_t *en)
+{
+	float bonus = 0.0f;
+	int slot;
+	int carrierNum;
+	wpobject_t *ownFlag = NULL;
+
+	if (!bs || !en || !en->client || bs->client < 0 || bs->client >= MAX_CLIENTS)
+	{
+		return 0.0f;
+	}
+
+	if (g_gametype.integer == GT_CTF || g_gametype.integer == GT_CTY)
+	{
+		slot = BotR70_TeamSlot(g_entities[bs->client].client->sess.sessionTeam);
+		if (slot < 0)
+		{
+			return 0.0f;
+		}
+
+		Bot_RebuildAttackersCache();
+
+		if (bs->ctfState == CTFSTATE_GUARDCARRIER)
+		{
+			carrierNum = botR70FlagCarrierPlusOne[slot] - 1;
+			if (carrierNum >= 0 && carrierNum < MAX_CLIENTS && g_entities[carrierNum].client)
+			{
+				float carrierThreatDist = Distance(en->client->ps.origin, g_entities[carrierNum].client->ps.origin);
+				if (carrierThreatDist < 768.0f)
+				{
+					bonus += 760.0f - carrierThreatDist * 0.55f;
+				}
+			}
+		}
+		else if (bs->ctfState == CTFSTATE_DEFENDER)
+		{
+			ownFlag = (slot == 0) ? flagRed : flagBlue;
+			if (ownFlag)
+			{
+				float flagThreatDist = Distance(en->client->ps.origin, ownFlag->origin);
+				if (flagThreatDist < 1024.0f)
+				{
+					bonus += 680.0f - flagThreatDist * 0.45f;
+				}
+			}
+		}
+	}
+	else if (g_gametype.integer == GT_SIEGE && bs->siegeState == SIEGESTATE_DEFENDER &&
+		bs->wpDestination && (bs->wpDestination->flags & (WPFLAG_SIEGE_REBELOBJ | WPFLAG_SIEGE_IMPERIALOBJ)))
+	{
+		float objectiveThreatDist = Distance(en->client->ps.origin, bs->wpDestination->origin);
+		if (objectiveThreatDist < 1024.0f)
+		{
+			bonus += 620.0f - objectiveThreatDist * 0.40f;
+		}
+	}
+
+	return bonus;
+}
+/*
+ * OBP R71 local fireteam priority.  Candidate visibility has already been
+ * established by the normal perception pipeline before this bonus is used.
+ * We consult only the cached nearby mate, its bot state, and the existing R67
+ * per-frame attacker occupancy table.
+ */
+static float BotR71_SquadTargetPriorityBonus(bot_state_t *bs, gentity_t *en)
+{
+    gentity_t *mate;
+    bot_state_t *mateBs;
+    int mateNum;
+    int attackers;
+    float bonus = 0.0f;
+
+    if (!bs || !en || !en->client || !BG_IsTeamGametype(g_gametype.integer) ||
+        en->s.number < 0 || en->s.number >= MAX_CLIENTS ||
+        Bot_IsHighPriorityObjectiveTarget(bs, en))
+    {
+        return 0.0f;
+    }
+
+    // Do not force a new scan from target scoring.  It consumes the staggered
+    // R69/R71 teammate snapshot when available.
+    mate = BotR71_GetCombatMate(bs, qfalse);
+    if (!mate)
+        return 0.0f;
+
+    mateNum = mate->s.number;
+    if (mateNum < 0 || mateNum >= MAX_CLIENTS)
+        return 0.0f;
+    mateBs = botstates[mateNum];
+    if (!mateBs || !mateBs->inuse)
+        return 0.0f;
+
+    attackers = Bot_NumBotsAttackingClient(en->s.number, bs->client);
+
+    // Encourage a two-bot fireteam, but stop before this becomes a dogpile.
+    if (mateBs->currentEnemy == en && attackers <= 1)
+        bonus += 220.0f;
+
+    // Cover a nearby squadmate that was just hit by this candidate.
+    if (mateBs->lastHurt == en && botLastHurtTime[mateNum] > level.time - 1500 &&
+        attackers <= 2)
+    {
+        bonus += 300.0f;
+    }
+
+    return bonus;
+}
+
 //[/BotTargetDiversity]
 
 //check of the potential enemy is a valid one
-int PassStandardEnemyChecks(bot_state_t *bs, gentity_t *en)
+static int BotPassEnemyChecksForActor(bot_state_t *bs, gentity_t *target, gentity_t *en)
 {
-	if (!bs || !en)
+	if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS || !en || !en->inuse)
 	{ //shouldn't happen
 		return 0;
 	}
@@ -6440,31 +9792,19 @@ int PassStandardEnemyChecks(bot_state_t *bs, gentity_t *en)
 			}		
 	}
 	
-	if (en->health < 1)
+	if (target->health < 1)
 	{ //he's already dead
 		return 0;
 	}
 
-	if (!en->takedamage)
+	if (!target->takedamage)
 	{ //a client that can't take damage?
 		return 0;
 	}
 
-	//[AotCAI]
-	//UNIQUEFIXME - What's with the weird saber checking?
-	if ( (bs->settings.botType == BOT_AOTC || bs->settings.botType == BOT_HYBRID)
-		&& en->s.weapon == WP_SABER
-		//[NewGameTypes][EnhancedImpliment]
-		/*&& g_gametype.integer != GT_SCENARIO &&*/
-		//[/NewGameTypes]
-		&& ((en->client->ps.saberHolstered >= 2 && en->client->saber[0].numBlades >= 2)
-		|| (en->client->ps.saberHolstered >= 2 && en->client->saber[1].type)
-		|| (en->client->ps.saberHolstered && !en->client->saber[1].type 
-		&& en->client->saber[0].numBlades <= 1)) )
-	{// Ignore players with a holsterred saber! AIMod.
-		return 0;
-	}
-	//[/AotCAI]
+	// A holstered saber does not make an otherwise valid enemy neutral.
+	// Private-duel isolation is checked below; accepting an actual challenge
+	// is handled separately, without exempting opponents in objective modes.
 
 	if (bs->doingFallback &&
 		(gLevelFlags & LEVELFLAG_IGNOREINFALLBACK))
@@ -6476,7 +9816,8 @@ int PassStandardEnemyChecks(bot_state_t *bs, gentity_t *en)
 
 	if (en->client->ps.pm_type == PM_INTERMISSION ||
 		en->client->ps.pm_type == PM_SPECTATOR ||
-		en->client->sess.sessionTeam == TEAM_SPECTATOR)
+		(en->client->sess.sessionTeam == TEAM_SPECTATOR &&
+		 !(target != en && en->NPC && BG_IsCooperativeGametype(g_gametype.integer))))
 	{ //don't attack spectators
 		return 0;
 	}
@@ -6484,15 +9825,30 @@ int PassStandardEnemyChecks(bot_state_t *bs, gentity_t *en)
 	
 	//[BotTweaks] UNIQUEFIXME - wha?
 	//if (!en->client->pers.connected && !en->NPC)
-	if (!en->client->pers.connected && en->s.eType != ET_NPC)
+	if (en->client->pers.connected != CON_CONNECTED && en->s.eType != ET_NPC)
 	//[/BotTweaks] UNIQUEFIXME - wha?
 	{ //a "zombie" client?
 		return 0;
 	}
 
-	if (!en->s.solid)
+	if (!target->s.solid)
 	{ //shouldn't happen
 		return 0;
+	}
+
+	if (g_gametype.integer == GT_DUEL || g_gametype.integer == GT_POWERDUEL)
+	{
+		// Arena duels are between active player slots, not incidental map NPCs.
+		if (target->s.number < 0 || target->s.number >= level.maxclients)
+		{
+			return 0;
+		}
+		if (g_gametype.integer == GT_POWERDUEL &&
+			(g_entities[bs->client].client->sess.duelTeam == DUELTEAM_FREE ||
+			 en->client->sess.duelTeam == DUELTEAM_FREE))
+		{
+			return 0;
+		}
 	}
 
 	if (bs->client == en->s.number)
@@ -6513,7 +9869,7 @@ int PassStandardEnemyChecks(bot_state_t *bs, gentity_t *en)
 
 	if (en->s.number < MAX_CLIENTS && BotMindTricked(bs->client, en->s.number))
 	{
-		if (bs->currentEnemy && bs->currentEnemy->s.number == en->s.number)
+		if (bs->currentEnemy && bs->currentEnemy->s.number == target->s.number)
 		{ //if mindtricked by this enemy, then be less "aware" of them, even though
 			//we know they're there.
 			vec3_t vs;
@@ -6541,7 +9897,7 @@ int PassStandardEnemyChecks(bot_state_t *bs, gentity_t *en)
 
 	//[BotTweaks]
 	//bots should attack other players if the JM saber has been dropped in the jedimaster gametype.
-	if (g_gametype.integer == GT_JEDIMASTER && !en->client->ps.isJediMaster && !bs->cur_ps.isJediMaster && G_ThereIsAMaster())
+	if (g_gametype.integer == GT_JEDIMASTER && !en->client->ps.isJediMaster && !bs->cur_ps.isJediMaster && BotJediMasterEntity())
 	//if (g_gametype.integer == GT_JEDIMASTER && !en->client->ps.isJediMaster && !bs->cur_ps.isJediMaster)
 	//[/BotTweaks]
 	{ //rules for attacking non-JM in JM mode
@@ -6565,6 +9921,30 @@ int PassStandardEnemyChecks(bot_state_t *bs, gentity_t *en)
 	return 1;
 }
 
+int PassStandardEnemyChecks(bot_state_t *bs, gentity_t *en)
+{
+	int seat;
+	if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS || !en || !en->inuse || !en->client)
+		return 0;
+	if (!G_IsVehicleEntity(en))
+		return BotPassEnemyChecksForActor(bs, en, en);
+	if (en->flags & FL_NOTARGET) return 0;
+	if (en->client->ps.powerups[PW_CLOAKED] &&
+		!(en->client->ps.eFlags & (EF_FIRING | EF_ALT_FIRING))) return 0;
+	/* Check the hull's physical targetability, but use each rider for team,
+	 * cloak, spectator, private-duel, mind-trick and Jedi Master rules. Riders
+	 * can be nonsolid/invulnerable while aboard; the target hull must not be. */
+	for (seat = 0; seat <= VEH_MAX_PASSENGERS; ++seat)
+	{
+		gentity_t *occupant = G_VehicleOccupant(en, seat);
+		if (occupant && G_ValidEnemy(&g_entities[bs->client], occupant) &&
+			BotPassEnemyChecksForActor(bs, en, occupant))
+			return 1;
+	}
+	return 0;
+}
+
+
 //Notifies the bot that he has taken damage from "attacker".
 void BotDamageNotification(gclient_t *bot, gentity_t *attacker)
 {
@@ -6577,8 +9957,8 @@ void BotDamageNotification(gclient_t *bot, gentity_t *attacker)
 		return;
 	}
 
-	if (bot->ps.clientNum >= MAX_CLIENTS)
-	{ //an NPC.. do nothing for them.
+	if (!BotAI_IsValidClientIndex(bot->ps.clientNum))
+	{ //an NPC or invalid client state.. do nothing for them.
 		return;
 	}
 	if (OnSameTeam(&g_entities[bot->ps.clientNum], attacker))
@@ -6588,7 +9968,7 @@ void BotDamageNotification(gclient_t *bot, gentity_t *attacker)
 
 	
 
-	bs_a = (attacker->s.number < MAX_CLIENTS) ? botstates[attacker->s.number] : NULL;
+	bs_a = BotAI_GetState(attacker->s.number);
 
 	if (bs_a)
 	{ //if the client attacking us is a bot as well
@@ -6623,7 +10003,7 @@ void BotDamageNotification(gclient_t *bot, gentity_t *attacker)
 		}
 	}
 
-	bs = botstates[bot->ps.clientNum];
+	bs = BotAI_GetState(bot->ps.clientNum);
 
 	if (!bs)
 	{
@@ -6638,8 +10018,42 @@ void BotDamageNotification(gclient_t *bot, gentity_t *attacker)
 	}
 
 	if (bs->currentEnemy)
-	{ //we don't care about the guy attacking us if we have an enemy already
-		return;
+	{
+		qboolean keepCurrentEnemy = qtrue;
+
+		/*
+		 * OBP R64: damage is free, authoritative threat information.  Do not
+		 * blindly ignore the attacker just because a previous target is cached.
+		 * Keep visible/objective targets stable, but immediately reconsider an
+		 * invalid or currently unseen ordinary target.  No PVS/LOS scan is added.
+		 */
+		if (!PassStandardEnemyChecks(bs, bs->currentEnemy))
+		{
+			keepCurrentEnemy = qfalse;
+		}
+		else if (!bs->frame_Enemy_Vis &&
+			!Bot_IsHighPriorityObjectiveTarget(bs, bs->currentEnemy))
+		{
+			keepCurrentEnemy = qfalse;
+		}
+		else if (bs->frame_Enemy_Vis &&
+			!Bot_IsHighPriorityObjectiveTarget(bs, bs->currentEnemy) &&
+			PassStandardEnemyChecks(bs, attacker))
+		{
+			float currentDist = Distance(bs->origin, bs->currentEnemy->client->ps.origin);
+			float attackerDist = Distance(bs->origin, attacker->client->ps.origin);
+
+			/* A very close attacker is a more immediate threat than a distant target. */
+			if (attackerDist < 384.0f && currentDist > 768.0f)
+			{
+				keepCurrentEnemy = qfalse;
+			}
+		}
+
+		if (keepCurrentEnemy)
+		{
+			return;
+		}
 	}
 
 	if (!PassStandardEnemyChecks(bs, attacker))
@@ -6823,7 +10237,7 @@ int PassLovedOneCheck(bot_state_t *bs, gentity_t *ent)
 
 	i = 0;
 
-	if (!botstates[ent->s.number])
+	if (!BotAI_GetState(ent->s.number))
 	{ //not a bot
 		return 1;
 	}
@@ -6833,7 +10247,7 @@ int PassLovedOneCheck(bot_state_t *bs, gentity_t *ent)
 		return 1;
 	}
 
-	loved = botstates[ent->s.number];
+	loved = BotAI_GetState(ent->s.number);
 
 	while (i < bs->lovednum)
 	{
@@ -6887,8 +10301,17 @@ int ScanForEnemies(bot_state_t *bs)
     bestindex = -1;
     i = 0;
 
-    if (bs->currentEnemy)
-    { // only switch to a new enemy if he's significantly closer (BOT_DEFAULT)
+    if (bs->currentEnemy && bs->frame_Enemy_Vis)
+    {
+        /*
+         * OBP R64: only apply the classic 128-unit target-switch hysteresis while
+         * the current target is still visible.  Keeping the old distance gate
+         * after LOS is lost makes BOT_DEFAULT ignore a clearly visible replacement
+         * target simply because the hidden/stale target used to be closer.
+         *
+         * This does not add any scans or traces; it only changes how the result of
+         * the existing CPU-safe scan is ranked.
+         */
         hasEnemyDist = bs->frame_Enemy_Len;
     }
 
@@ -6899,7 +10322,7 @@ int ScanForEnemies(bot_state_t *bs)
 
     if (g_gametype.integer == GT_JEDIMASTER)
     {
-        if (G_ThereIsAMaster() && !bs->cur_ps.isJediMaster)
+        if (BotJediMasterEntity() && !bs->cur_ps.isJediMaster)
         {
             if (!g_friendlyFire.integer)
             {
@@ -6938,132 +10361,143 @@ int ScanForEnemies(bot_state_t *bs)
 
     while (i < MAX_CLIENTS)
     {
-        if (i != bs->client && g_entities[i].client &&
-            !OnSameTeam(&g_entities[bs->client], &g_entities[i]) &&
-            PassStandardEnemyChecks(bs, &g_entities[i]) &&
-            BotPVSCheck(g_entities[i].client->ps.origin, bs->eye) &&
-            PassLovedOneCheck(bs, &g_entities[i]))
+        gentity_t *candidate = &g_entities[i];
+        float candidateDist;
+        qboolean mindTricked;
+
+        if (i == bs->client || !candidate->client ||
+            OnSameTeam(&g_entities[bs->client], candidate) ||
+            !PassStandardEnemyChecks(bs, candidate) ||
+            !PassLovedOneCheck(bs, candidate))
         {
-            VectorSubtract(g_entities[i].client->ps.origin, bs->eye, a);
-            distcheck = VectorLength(a);
+            i++;
+            continue;
+        }
 
-            if (Bot_JediMasterShouldIgnoreNonMaster(bs, &g_entities[i], distcheck) ||
-                Bot_JediMasterShouldAvoidChase(bs, &g_entities[i], distcheck))
+        VectorSubtract(candidate->client->ps.origin, bs->eye, a);
+        candidateDist = VectorLength(a);
+        distcheck = candidateDist;
+
+        // CTF/CTY carriers should get home instead of chasing every visible enemy.
+        // This is a cheap rejection, so do it before any PVS/LOS work.
+        if (ctfCarrierAvoidChase && candidateDist > ctfCarrierThreatRadius &&
+            (!ctfCarrierOwnFlag || !candidate->client->ps.powerups[ctfCarrierOwnFlag]))
+        {
+            i++;
+            continue;
+        }
+
+        vectoangles(a, a);
+
+        if (candidate->client->ps.isJediMaster)
+        {
+            // Preserve classic targeting/hearing priority for the Jedi Master.
+            distcheck = 1.0f;
+        }
+
+        // OBP R55: cheap perception tests come before PVS/LOS. With 64 clients,
+        // silent enemies outside the bot's FOV must not consume visibility work.
+        mindTricked = BotMindTricked(bs->client, i);
+        if (!((InFieldOfVision(bs->viewangles, 90, a) && !mindTricked) ||
+            BotCanHear(bs, candidate, distcheck)))
+        {
+            i++;
+            continue;
+        }
+
+
+        // Keep the existing Jedi Master chase policy, but only evaluate it for a
+        // candidate that passed the cheap sensory gate and PVS. Use real distance.
+        if (Bot_JediMasterShouldIgnoreNonMaster(bs, candidate, candidateDist) ||
+            Bot_JediMasterShouldAvoidChase(bs, candidate, candidateDist))
+        {
+            i++;
+            continue;
+        }
+
+
+        // Preserve classic behaviour for BOT_DEFAULT
+        if (bs->settings.botType == BOT_DEFAULT)
+        {
+            qboolean urgentTarget = BotR67_IsUrgentTarget(bs, candidate) ||
+                BotR70_IsTeamUrgentThreat(bs, candidate);
+            float priorityBonus = BotR67_DefaultTargetPriorityBonus(bs, candidate, distcheck) +
+                BotR70_TeamObjectivePriorityBonus(bs, candidate) +
+                BotR71_SquadTargetPriorityBonus(bs, candidate);
+
+            adjustedDist = distcheck +
+                Bot_TargetDiversityDistanceAdjustment(bs, candidate, distcheck) -
+                priorityBonus;
+
+            if (adjustedDist < closest &&
+                (!mindTricked || distcheck < 256.0f || level.time - candidate->client->dangerTime < 100) &&
+                (!hasEnemyDist || urgentTarget || adjustedDist < hasEnemyDist - 128.0f) &&
+                (!noAttackNonJM || candidate->client->ps.isJediMaster) &&
+                BotPVSCheck(candidate->client->ps.origin, bs->eye) &&
+                OrgVisible(bs->eye, candidate->client->ps.origin, -1))
             {
-                i++;
-                continue;
-            }
-
-            // CTF/CTY carriers should get home instead of chasing every visible enemy.
-            // Still allow close threats and the enemy carrying our objective to be targeted.
-            if (ctfCarrierAvoidChase && distcheck > ctfCarrierThreatRadius &&
-                (!ctfCarrierOwnFlag || !g_entities[i].client->ps.powerups[ctfCarrierOwnFlag]))
-            {
-                i++;
-                continue;
-            }
-
-            vectoangles(a, a);
-
-            if (g_entities[i].client->ps.isJediMaster)
-            {
-                // make us think the Jedi Master is close so we'll attack him above all
-                distcheck = 1.0f;
-            }
-
-            // Must be in FOV/hearing and visible
-            if (((InFieldOfVision(bs->viewangles, 90, a) && !BotMindTricked(bs->client, i)) ||
-                 BotCanHear(bs, &g_entities[i], distcheck)) &&
-                OrgVisible(bs->eye, g_entities[i].client->ps.origin, -1))
-            {
-                // Preserve classic behaviour for BOT_DEFAULT
-                if (bs->settings.botType == BOT_DEFAULT)
-                {
-                    adjustedDist = distcheck + Bot_TargetDiversityDistanceAdjustment(bs, &g_entities[i], distcheck);
-                    if (adjustedDist < closest)
-                    {
-                        if (BotMindTricked(bs->client, i))
-                        {
-                            if (distcheck < 256.0f || (level.time - g_entities[i].client->dangerTime) < 100)
-                            {
-                                if (!hasEnemyDist || distcheck < (hasEnemyDist - 128.0f))
-                                {
-                                    if (!noAttackNonJM || g_entities[i].client->ps.isJediMaster)
-                                    {
-                                        closest = adjustedDist;
-                                        bestindex = i;
-                                    }
-                                }
-                            }
-                        }
-                        else
-                        {
-                            if (!hasEnemyDist || distcheck < (hasEnemyDist - 128.0f))
-                            {
-                                if (!noAttackNonJM || g_entities[i].client->ps.isJediMaster)
-                                {
-                                    closest = adjustedDist;
-                                    bestindex = i;
-                                }
-                            }
-                        }
-                    }
-                }
-                else
-                {
-                    // Non-default: threat scoring
-                    float threat = 0.0f;
-                    int curEnemyNum = (bs->currentEnemy ? bs->currentEnemy->s.number : -1);
-
-                    // Base: closer is better, but not the only factor
-                    threat += (1400.0f - distcheck);
-
-                    // Don't ignore the Jedi Master
-                    if (g_entities[i].client->ps.isJediMaster)
-                        threat += 3000.0f;
-
-                    // Objective pressure: flag carrier is high priority
-                    if (g_entities[i].client->ps.powerups[PW_REDFLAG] || g_entities[i].client->ps.powerups[PW_BLUEFLAG])
-                        threat += 1400.0f;
-
-                    // Retaliation / threat memory
-                    if (bs->lastHurt && bs->lastHurt->s.number == i)
-                        threat += 650.0f;
-                    if (bs->revengeEnemy && bs->revengeEnemy->s.number == i)
-                        threat += 550.0f;
-
-                    // Finish off weak enemies a bit more often
-                    if (g_entities[i].health > 0)
-                        threat += (100.0f - (float)g_entities[i].health) * 2.0f;
-
-                    // Mild bias to keep current target (reduces flip-flop)
-                    if (i == curEnemyNum)
-                        threat += 200.0f;
-
-                    // Jedi Master rules: if we are forbidden from attacking non-JM, keep that
-                    if (noAttackNonJM && !g_entities[i].client->ps.isJediMaster)
-                        threat -= 999999.0f;
-
-                    if (Bot_JediMasterAIEnabled() && bs->cur_ps.isJediMaster &&
-                        distcheck > 512.0f &&
-                        !(bs->lastHurt && bs->lastHurt->s.number == i) &&
-                        !(bs->revengeEnemy && bs->revengeEnemy->s.number == i))
-                    {
-                        threat -= 900.0f;
-                    }
-
-                    threat += Bot_TargetDiversityThreatAdjustment(bs, &g_entities[i], distcheck);
-
-                    // Small hysteresis to avoid rapid switching
-                    if (threat > bestScore + 60.0f)
-                    {
-                        bestScore = threat;
-                        bestindex = i;
-                        closest = distcheck;
-                    }
-                }
+                closest = adjustedDist;
+                bestindex = i;
             }
         }
+        else
+        {
+            // Non-default: threat scoring
+            float threat = 0.0f;
+            int curEnemyNum = (bs->currentEnemy ? bs->currentEnemy->s.number : -1);
+
+            // Base: closer is better, but not the only factor
+            threat += (1400.0f - distcheck);
+
+            // Don't ignore the Jedi Master
+            if (candidate->client->ps.isJediMaster)
+                threat += 3000.0f;
+
+            // Objective pressure: flag carrier is high priority
+            if (candidate->client->ps.powerups[PW_REDFLAG] || candidate->client->ps.powerups[PW_BLUEFLAG])
+                threat += 1400.0f;
+
+            // Retaliation / threat memory
+            if (bs->lastHurt && bs->lastHurt->s.number == i)
+                threat += 650.0f;
+            if (bs->revengeEnemy && bs->revengeEnemy->s.number == i)
+                threat += 550.0f;
+
+            // Finish off weak enemies a bit more often
+            if (candidate->health > 0)
+                threat += (100.0f - (float)candidate->health) * 2.0f;
+
+            // Mild bias to keep current target (reduces flip-flop)
+            if (i == curEnemyNum)
+                threat += 200.0f;
+
+            // Jedi Master rules: if we are forbidden from attacking non-JM, keep that
+            if (noAttackNonJM && !candidate->client->ps.isJediMaster)
+                threat -= 999999.0f;
+
+            if (Bot_JediMasterAIEnabled() && bs->cur_ps.isJediMaster &&
+                distcheck > 512.0f &&
+                !(bs->lastHurt && bs->lastHurt->s.number == i) &&
+                !(bs->revengeEnemy && bs->revengeEnemy->s.number == i))
+            {
+                threat -= 900.0f;
+            }
+
+            threat += Bot_TargetDiversityThreatAdjustment(bs, candidate, distcheck);
+            threat += BotR70_TeamObjectivePriorityBonus(bs, candidate);
+            threat += BotR71_SquadTargetPriorityBonus(bs, candidate);
+
+            // Small hysteresis to avoid rapid switching
+            if (threat > bestScore + 60.0f &&
+                BotPVSCheck(candidate->client->ps.origin, bs->eye) &&
+                OrgVisible(bs->eye, candidate->client->ps.origin, -1))
+            {
+                bestScore = threat;
+                bestindex = i;
+                closest = distcheck;
+            }
+        }
+
         i++;
     }
 
@@ -7086,10 +10520,9 @@ int ScanForEnemies(bot_state_t *bs)
             continue;
         }
 
-        // team / validity checks (OnSameTeam handles vehicles via pilot)
-        if (OnSameTeam(&g_entities[bs->client], nent) ||
-            !PassStandardEnemyChecks(bs, nent) ||
-            !BotPVSCheck(nent->client->ps.origin, bs->eye))
+        // Shared validity checks inspect every live vehicle occupant; a
+        // friendly pilot alone must not hide an enemy passenger.
+        if (!PassStandardEnemyChecks(bs, nent))
         {
             i++;
             continue;
@@ -7098,40 +10531,32 @@ int ScanForEnemies(bot_state_t *bs)
         // NOTE: don't call PassLovedOneCheck/BotCanHear here (they assume client indices).
         VectorSubtract(nent->client->ps.origin, bs->eye, a);
         distcheck = VectorLength(a);
-        vectoangles(a, a);
-
-        // Must be in FOV and visible
-        if (InFieldOfVision(bs->viewangles, 90, a) &&
-            OrgVisible(bs->eye, nent->client->ps.origin, -1))
+        float score = 1400.0f - distcheck;
+        if (ctfCarrierAvoidChase && distcheck > ctfCarrierThreatRadius &&
+            (!ctfCarrierOwnFlag || !nent->client->ps.powerups[ctfCarrierOwnFlag]))
         {
-            if (bs->settings.botType == BOT_DEFAULT)
+            i++;
+            continue;
+        }
+        if (Bot_JediMasterShouldIgnoreNonMaster(bs, nent, distcheck) ||
+            Bot_JediMasterShouldAvoidChase(bs, nent, distcheck))
+        {
+            i++;
+            continue;
+        }
+        if (nent->client->ps.weaponTime > 0 || (nent->client->ps.eFlags & (EF_FIRING | EF_ALT_FIRING)))
+            score += 500.0f;
+        if (bs->settings.botType == BOT_DEFAULT ? distcheck < closest : score > bestScore)
+        {
+            vectoangles(a, a);
+            if (InFieldOfVision(bs->viewangles, 90, a) && BotPVSCheck(nent->client->ps.origin, bs->eye) &&
+                OrgVisible(bs->eye, nent->client->ps.origin, -1))
             {
-                if (distcheck < closest)
-                {
+                if (bs->settings.botType == BOT_DEFAULT)
                     closest = distcheck;
-                    bestindex = i;
-                }
-            }
-            else
-            {
-                // Keep the same scoring behaviour as the client scan for non-default bot types:
-                float score = 0.0f;
-
-                // Prefer closer targets
-                score += (99999.0f - distcheck);
-
-                // Prefer actively fighting targets
-                if (nent->client->ps.weaponTime > 0 ||
-                    (nent->client->ps.eFlags & (EF_FIRING | EF_ALT_FIRING)))
-                {
-                    score += 500.0f;
-                }
-
-                if (score > bestScore)
-                {
+                else
                     bestScore = score;
-                    bestindex = i;
-                }
+                bestindex = i;
             }
         }
 
@@ -7319,7 +10744,7 @@ int BotIsAChickenWuss(bot_state_t *bs)
 		return 0;
 	}
 
-	if (g_gametype.integer == GT_SINGLE_PLAYER)
+	if (g_gametype.integer == GT_COOPERATIVE)
 	{ //"coop" (not really)
 		return 0;
 	}
@@ -7547,6 +10972,76 @@ gentity_t *GetNearestBadThing(bot_state_t *bs)
 	}
 }
 
+// ---------------------------------------------------------------------------
+// OBP R66: cached explosive/projectile awareness.
+// GetNearestBadThing() walks level.num_entities and performs PVS/trace work.
+// Running it every bot frame is expensive with 64 clients; suppressing it for
+// several seconds makes bots oblivious.  Cache the result and rescan on a
+// staggered ~140-200 ms cadence instead.  No bot_state_t/network changes.
+// ---------------------------------------------------------------------------
+static qboolean BotR66_DangerStillRelevant(bot_state_t *bs, gentity_t *ent)
+{
+	vec3_t delta;
+
+	if (!bs || !ent || !ent->inuse)
+	{
+		return qfalse;
+	}
+
+	if ((!ent->client && ent->damage && ent->s.weapon && ent->splashDamage) ||
+		(ent->genericValue5 == 1000 && ent->health > 0))
+	{
+		VectorSubtract(bs->origin, ent->r.currentOrigin, delta);
+		delta[2] = 0.0f;
+		return VectorLengthSquared(delta) <= (900.0f * 900.0f);
+	}
+
+	return qfalse;
+}
+
+static gentity_t *BotR66_GetCachedDanger(bot_state_t *bs, qboolean allowScan)
+{
+	int clientNum;
+	int encoded;
+	gentity_t *cached = NULL;
+
+	if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS)
+	{
+		return NULL;
+	}
+
+	clientNum = bs->client;
+	encoded = botR66DangerEntityPlusOne[clientNum];
+	if (encoded > 0)
+	{
+		int entNum = encoded - 1;
+		if (entNum >= 0 && entNum < level.num_entities)
+		{
+			cached = &g_entities[entNum];
+			if (!BotR66_DangerStillRelevant(bs, cached))
+			{
+				cached = NULL;
+				botR66DangerEntityPlusOne[clientNum] = 0;
+			}
+		}
+		else
+		{
+			botR66DangerEntityPlusOne[clientNum] = 0;
+		}
+	}
+
+	if (!allowScan || botR66DangerScanNext[clientNum] > level.time)
+	{
+		return cached;
+	}
+
+	// Stagger by client number so all 64 bots do not scan on the same server frame.
+	botR66DangerScanNext[clientNum] = level.time + 140 + ((clientNum & 3) * 20);
+	cached = GetNearestBadThing(bs);
+	botR66DangerEntityPlusOne[clientNum] = cached ? (cached->s.number + 1) : 0;
+	return cached;
+}
+
 //Keep our CTF priorities on defending our team's flag
 int BotDefendFlag(bot_state_t *bs)
 {
@@ -7585,7 +11080,6 @@ int BotDefendFlag(bot_state_t *bs)
 int BotGetEnemyFlag(bot_state_t *bs)
 {
 	wpobject_t *flagPoint;
-	vec3_t a;
 
 	if (level.clients[bs->client].sess.sessionTeam == TEAM_RED)
 	{
@@ -7605,12 +11099,7 @@ int BotGetEnemyFlag(bot_state_t *bs)
 		return 0;
 	}
 
-	VectorSubtract(bs->origin, flagPoint->origin, a);
-
-	if (VectorLength(a) > BASE_GETENEMYFLAG_DISTANCE)
-	{
-		bs->wpDestination = flagPoint;
-	}
+	bs->wpDestination = flagPoint;
 
 	return 1;
 }
@@ -7618,28 +11107,31 @@ int BotGetEnemyFlag(bot_state_t *bs)
 //Our team's flag is gone, so try to get it back
 int BotGetFlagBack(bot_state_t *bs)
 {
-	int i = 0;
-	int myFlag = 0;
-	int foundCarrier = 0;
+	int teamSlot;
+	int carrierNum;
 	int tempInt = 0;
 	gentity_t *ent = NULL;
 	gentity_t *ownDroppedFlag = NULL;
 	vec3_t usethisvec;
 
-	if (level.clients[bs->client].sess.sessionTeam == TEAM_RED)
+	if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS || !g_entities[bs->client].client)
 	{
-		myFlag = PW_REDFLAG;
-		ownDroppedFlag = droppedRedFlag;
+		return 0;
 	}
-	else
+
+	teamSlot = BotR70_TeamSlot(level.clients[bs->client].sess.sessionTeam);
+	if (teamSlot < 0)
 	{
-		myFlag = PW_BLUEFLAG;
-		ownDroppedFlag = droppedBlueFlag;
+		return 0;
 	}
+
+	ownDroppedFlag = (teamSlot == 0) ? droppedRedFlag : droppedBlueFlag;
 
 	// Stronger CTF return priority: if our flag is dropped, return it instead
 	// of falling back just because no enemy carrier currently has it.
-	if (g_ctfBotReturnFlagPriority.integer && ownDroppedFlag &&
+	if (((g_gametype.integer == GT_CTF && g_ctfBotReturnFlagPriority.integer) ||
+		(g_gametype.integer == GT_CTY && g_ctyBotReturnPriority.integer)) &&
+		ownDroppedFlag && ownDroppedFlag->inuse &&
 		(ownDroppedFlag->flags & FL_DROPPED_ITEM) &&
 		ownDroppedFlag->classname && strcmp(ownDroppedFlag->classname, "freed") != 0)
 	{
@@ -7648,56 +11140,39 @@ int BotGetFlagBack(bot_state_t *bs)
 			VectorCopy(ownDroppedFlag->s.pos.trBase, usethisvec);
 			tempInt = GetNearestVisibleWP(usethisvec, 0);
 
-			if (tempInt != -1 && TotalTrailDistance(bs->wpCurrent->index, tempInt, bs) != -1)
+			if (tempInt != -1 && bs->wpCurrent && TotalTrailDistance(bs->wpCurrent->index, tempInt, bs) != -1)
 			{
 				bs->wpDestination = gWPArray[tempInt];
-				bs->wpDestSwitchTime = level.time + Q_irand(750, 2000);
+				bs->wpDestSwitchTime = level.time + Q_irand(650, 1500);
 			}
 		}
 
 		return 1;
 	}
 
-	while (i < MAX_CLIENTS)
-	{
-		ent = &g_entities[i];
-
-		if (ent && ent->client && ent->client->ps.powerups[myFlag] && !OnSameTeam(&g_entities[bs->client], ent))
-		{
-			foundCarrier = 1;
-			break;
-		}
-
-		i++;
-	}
-
-	if (!foundCarrier)
+	/* OBP R70: the shared per-frame team cache already knows the carrier. */
+	Bot_RebuildAttackersCache();
+	carrierNum = botR70FlagCarrierPlusOne[1 - teamSlot] - 1;
+	if (carrierNum < 0 || carrierNum >= MAX_CLIENTS)
 	{
 		return 0;
 	}
 
-	if (!ent)
+	ent = &g_entities[carrierNum];
+	if (!ent->inuse || !ent->client || ent->health <= 0 || OnSameTeam(&g_entities[bs->client], ent))
 	{
 		return 0;
 	}
 
 	if (bs->wpDestSwitchTime < level.time)
 	{
-		if (ent->client)
-		{
-			VectorCopy(ent->client->ps.origin, usethisvec);
-		}
-		else
-		{
-			VectorCopy(ent->s.origin, usethisvec);
-		}
-
+		VectorCopy(ent->client->ps.origin, usethisvec);
 		tempInt = GetNearestVisibleWP(usethisvec, 0);
 
-		if (tempInt != -1 && TotalTrailDistance(bs->wpCurrent->index, tempInt, bs) != -1)
+		if (tempInt != -1 && bs->wpCurrent && TotalTrailDistance(bs->wpCurrent->index, tempInt, bs) != -1)
 		{
 			bs->wpDestination = gWPArray[tempInt];
-			bs->wpDestSwitchTime = level.time + Q_irand(1000, 5000);
+			bs->wpDestSwitchTime = level.time + Q_irand(700, 1600);
 		}
 	}
 
@@ -7708,105 +11183,95 @@ int BotGetFlagBack(bot_state_t *bs)
 //to their assistance
 int BotGuardFlagCarrier(bot_state_t *bs)
 {
-	int i = 0;
-	int enemyFlag = 0;
-	int foundCarrier = 0;
+	int teamSlot;
+	int carrierNum;
 	int tempInt = 0;
+	int escortSide;
 	float escortDistSq;
-	gentity_t *ent = NULL;
 	gentity_t *carrier = NULL;
-	gentity_t *bestThreat = NULL;
-	float bestThreatDist = 999999999.0f;
+	wpobject_t *homePoint = NULL;
 	vec3_t usethisvec;
+	vec3_t travelDir;
+	vec3_t right;
 
-	if (level.clients[bs->client].sess.sessionTeam == TEAM_RED)
-	{
-		enemyFlag = PW_BLUEFLAG;
-	}
-	else
-	{
-		enemyFlag = PW_REDFLAG;
-	}
-
-	while (i < MAX_CLIENTS)
-	{
-		ent = &g_entities[i];
-
-		if (ent && ent->client && ent->client->ps.powerups[enemyFlag] && OnSameTeam(&g_entities[bs->client], ent))
-		{
-			foundCarrier = 1;
-			carrier = ent;
-			break;
-		}
-
-		i++;
-	}
-
-	if (!foundCarrier || !carrier || !carrier->client)
+	if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS || !g_entities[bs->client].client)
 	{
 		return 0;
 	}
 
-	// Escort AI: protect the carrier instead of wandering to unrelated fights.
-	// Stay near the carrier, but do not stand directly on top of them.
-	if (((g_ctfBotEscortAI.integer && g_gametype.integer == GT_CTF) ||
-		(g_ctyBotEscortAI.integer && g_gametype.integer == GT_CTY)))
+	teamSlot = BotR70_TeamSlot(level.clients[bs->client].sess.sessionTeam);
+	if (teamSlot < 0)
 	{
-		for (i = 0; i < MAX_CLIENTS; i++)
-		{
-			float threatDistSq;
-			ent = &g_entities[i];
+		return 0;
+	}
 
-			if (!ent || !ent->client || ent == carrier || ent == &g_entities[bs->client])
-			{
-				continue;
-			}
+	/*
+	 * OBP R70: carrier discovery is now O(1) after the same shared client walk
+	 * already used by target diversity.  The old escort-specific MAX_CLIENTS
+	 * scan plus per-candidate PVS/LOS scan is deliberately removed.
+	 */
+	Bot_RebuildAttackersCache();
+	carrierNum = botR70FlagCarrierPlusOne[teamSlot] - 1;
+	if (carrierNum < 0 || carrierNum >= MAX_CLIENTS || carrierNum == bs->client)
+	{
+		return 0;
+	}
 
-			if (OnSameTeam(carrier, ent) || !PassStandardEnemyChecks(bs, ent))
-			{
-				continue;
-			}
+	carrier = &g_entities[carrierNum];
+	if (!carrier->inuse || !carrier->client || carrier->health <= 0 ||
+		!OnSameTeam(&g_entities[bs->client], carrier))
+	{
+		return 0;
+	}
 
-			// Only break from escort duty for enemies who are threatening the carrier
-			// or are close enough to the escort to matter.
-			threatDistSq = DistanceSquared(ent->client->ps.origin, carrier->client->ps.origin);
-			if (threatDistSq > (768.0f * 768.0f) &&
-				DistanceSquared(ent->client->ps.origin, bs->origin) > (512.0f * 512.0f))
-			{
-				continue;
-			}
-
-			if (!BotPVSCheck(ent->client->ps.origin, bs->eye) ||
-				!OrgVisible(bs->eye, ent->client->ps.origin, -1))
-			{
-				continue;
-			}
-
-			if (threatDistSq < bestThreatDist)
-			{
-				bestThreatDist = threatDistSq;
-				bestThreat = ent;
-			}
-		}
-
-		if (bestThreat)
-		{
-			bs->currentEnemy = bestThreat;
-			bs->enemySeenTime = level.time + ENEMY_FORGET_MS;
-		}
+	/*
+	 * Do not let an escort abandon the carrier for a stale fight on the other
+	 * side of the room/map.  Existing perception will acquire a better threat;
+	 * R70's target bonus then strongly favors enemies near the carrier.
+	 */
+	if (bs->currentEnemy && bs->currentEnemy->client && bs->currentEnemy != bs->lastHurt &&
+		DistanceSquared(bs->currentEnemy->client->ps.origin, carrier->client->ps.origin) > (896.0f * 896.0f) &&
+		DistanceSquared(bs->currentEnemy->client->ps.origin, bs->origin) > (640.0f * 640.0f))
+	{
+		bs->currentEnemy = NULL;
+		bs->enemySeenTime = 0;
 	}
 
 	escortDistSq = DistanceSquared(bs->origin, carrier->client->ps.origin);
-	if (bs->wpDestSwitchTime < level.time && escortDistSq > (384.0f * 384.0f))
+	if (bs->wpDestSwitchTime < level.time && (escortDistSq > (224.0f * 224.0f) || !bs->wpDestination))
 	{
 		VectorCopy(carrier->client->ps.origin, usethisvec);
 
-		tempInt = GetNearestVisibleWP(usethisvec, 0);
+		/*
+		 * Form a small two-lane escort instead of routing every guard directly
+		 * onto the carrier's feet.  The offset is relative to the capture route:
+		 * slightly behind the carrier and to a deterministic left/right side.
+		 */
+		homePoint = (teamSlot == 0) ? oFlagRed : oFlagBlue;
+		if (!homePoint)
+		{
+			homePoint = (teamSlot == 0) ? flagRed : flagBlue;
+		}
+		if (homePoint)
+		{
+			VectorSubtract(homePoint->origin, carrier->client->ps.origin, travelDir);
+			travelDir[2] = 0.0f;
+			if (VectorNormalize(travelDir) > 0.001f)
+			{
+				right[0] = -travelDir[1];
+				right[1] = travelDir[0];
+				right[2] = 0.0f;
+				escortSide = (bs->client & 1) ? 1 : -1;
+				VectorMA(usethisvec, -96.0f, travelDir, usethisvec);
+				VectorMA(usethisvec, (float)escortSide * 160.0f, right, usethisvec);
+			}
+		}
 
+		tempInt = GetNearestVisibleWP(usethisvec, 0);
 		if (tempInt != -1 && bs->wpCurrent && TotalTrailDistance(bs->wpCurrent->index, tempInt, bs) != -1)
 		{
 			bs->wpDestination = gWPArray[tempInt];
-			bs->wpDestSwitchTime = level.time + Q_irand(750, 2000);
+			bs->wpDestSwitchTime = level.time + 700 + ((bs->client * 53) % 450);
 		}
 	}
 
@@ -7817,15 +11282,14 @@ int BotGuardFlagCarrier(bot_state_t *bs)
 int BotGetFlagHome(bot_state_t *bs)
 {
 	wpobject_t *flagPoint;
-	vec3_t a;
 
 	if (level.clients[bs->client].sess.sessionTeam == TEAM_RED)
 	{
-		flagPoint = flagRed;
+		flagPoint = oFlagRed ? oFlagRed : flagRed;
 	}
 	else if (level.clients[bs->client].sess.sessionTeam == TEAM_BLUE)
 	{
-		flagPoint = flagBlue;
+		flagPoint = oFlagBlue ? oFlagBlue : flagBlue;
 	}
 	else
 	{
@@ -7837,12 +11301,9 @@ int BotGetFlagHome(bot_state_t *bs)
 		return 0;
 	}
 
-	VectorSubtract(bs->origin, flagPoint->origin, a);
-
-	if (VectorLength(a) > BASE_FLAGWAIT_DISTANCE)
-	{
-		bs->wpDestination = flagPoint;
-	}
+	// A dropped home flag relocates flagRed/flagBlue for retrieval. The enemy
+	// objective must still be carried to the original capture area.
+	bs->wpDestination = flagPoint;
 
 	return 1;
 }
@@ -7914,17 +11375,12 @@ void GetNewFlagPoint(wpobject_t *wp, gentity_t *flagEnt, int team)
 //See if our CTF state should take priority in our nav routines
 int CTFTakesPriority(bot_state_t *bs)
 {
-	gentity_t *ent = NULL;
 	int enemyFlag = 0;
-	int myFlag = 0;
 	int enemyHasOurFlag = 0;
-	int weHaveEnemyFlag = 0;
 	int numOnMyTeam = 0;
-	int numOnEnemyTeam = 0;
 	int numAttackers = 0;
-	int numDefenders = 0;
-
-	int i = 0;
+	int teamSlot = -1;
+	int enemySlot = -1;
 	int idleWP;
 	int dosw = 0;
 	wpobject_t *dest_sw = NULL;
@@ -7934,12 +11390,29 @@ int CTFTakesPriority(bot_state_t *bs)
 	G_Printf("CTFSTATE: %s\n", ctfStateNames[bs->ctfState]);
 #endif
 
-	if (g_gametype.integer != GT_CTF && g_gametype.integer != GT_CTY)
+	if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS ||
+		(g_gametype.integer != GT_CTF && g_gametype.integer != GT_CTY))
 	{
 		return 0;
 	}
 
-	if (bs->cur_ps.weapon == WP_BRYAR_PISTOL &&
+	teamSlot = BotR70_TeamSlot(level.clients[bs->client].sess.sessionTeam);
+	if (teamSlot < 0)
+	{
+		return 0;
+	}
+	enemySlot = 1 - teamSlot;
+
+	if (level.clients[bs->client].sess.sessionTeam == TEAM_RED)
+	{
+		enemyFlag = PW_BLUEFLAG;
+	}
+	else
+	{
+		enemyFlag = PW_REDFLAG;
+	}
+
+	if (!bs->cur_ps.powerups[enemyFlag] && bs->cur_ps.weapon == WP_BRYAR_PISTOL &&
 		(level.time - bs->lastDeadTime) < BOT_MAX_WEAPON_GATHER_TIME)
 	{ //get the nearest weapon laying around base before heading off for battle
 		idleWP = GetBestIdleGoal(bs);
@@ -7953,7 +11426,7 @@ int CTFTakesPriority(bot_state_t *bs)
 			return 1;
 		}
 	}
-	else if (bs->cur_ps.weapon == WP_BRYAR_PISTOL &&
+	else if (!bs->cur_ps.powerups[enemyFlag] && bs->cur_ps.weapon == WP_BRYAR_PISTOL &&
 		(level.time - bs->lastDeadTime) < BOT_MAX_WEAPON_CHASE_CTF &&
 		bs->wpDestination && bs->wpDestination->weight)
 	{
@@ -7961,23 +11434,6 @@ int CTFTakesPriority(bot_state_t *bs)
 		dosw = 1;
 	}
 
-	if (level.clients[bs->client].sess.sessionTeam == TEAM_RED)
-	{
-		myFlag = PW_REDFLAG;
-	}
-	else
-	{
-		myFlag = PW_BLUEFLAG;
-	}
-
-	if (level.clients[bs->client].sess.sessionTeam == TEAM_RED)
-	{
-		enemyFlag = PW_BLUEFLAG;
-	}
-	else
-	{
-		enemyFlag = PW_REDFLAG;
-	}
 
 	if (!flagRed || !flagBlue ||
 		!flagRed->inuse || !flagBlue->inuse ||
@@ -8021,51 +11477,17 @@ int CTFTakesPriority(bot_state_t *bs)
 		return 0;
 	}
 
-	i = 0;
-
-	while (i < MAX_CLIENTS)
-	{
-		ent = &g_entities[i];
-
-		if (ent && ent->client)
-		{
-			if (ent->client->ps.powerups[enemyFlag] && OnSameTeam(&g_entities[bs->client], ent))
-			{
-				weHaveEnemyFlag = 1;
-			}
-			else if (ent->client->ps.powerups[myFlag] && !OnSameTeam(&g_entities[bs->client], ent))
-			{
-				enemyHasOurFlag = 1;
-			}
-
-			if (OnSameTeam(&g_entities[bs->client], ent))
-			{
-				numOnMyTeam++;
-			}
-			else
-			{
-				numOnEnemyTeam++;
-			}
-
-			if (botstates[ent->s.number])
-			{
-				if (botstates[ent->s.number]->ctfState == CTFSTATE_ATTACKER ||
-					botstates[ent->s.number]->ctfState == CTFSTATE_RETRIEVAL)
-				{
-					numAttackers++;
-				}
-				else
-				{
-					numDefenders++;
-				}
-			}
-			else
-			{ //assume real players to be attackers in our logic
-				numAttackers++;
-			}
-		}
-		i++;
-	}
+	/*
+	 * OBP R70: CTF state no longer performs a MAX_CLIENTS walk for every bot.
+	 * Counts are team-scoped (the old code mixed enemy bot roles into our own
+	 * attacker/defender totals) and come from the shared once-per-frame cache.
+	 */
+	Bot_RebuildAttackersCache();
+	enemyHasOurFlag = (botR70FlagCarrierPlusOne[enemySlot] != 0);
+	numOnMyTeam = botR70TeamClientCount[teamSlot];
+	numAttackers = botR70CTFRoleCount[teamSlot][CTFSTATE_ATTACKER] +
+		botR70CTFRoleCount[teamSlot][CTFSTATE_RETRIEVAL] +
+		(botR70TeamClientCount[teamSlot] - botR70TeamBotCount[teamSlot]);
 
 	if (bs->cur_ps.powerups[enemyFlag])
 	{
@@ -8197,26 +11619,57 @@ static int Siege_FindClosestObjectiveWP(bot_state_t *bs, int flag)
 {
 	int i = 0;
 	int bestindex = -1;
+	int teamSlot;
 	float testdistance = 0;
-	float bestdistance = 999999999.9f;
+	float testscore = 0;
+	float bestscore = 999999999.9f;
 	gentity_t *goalent;
 	vec3_t a;
+
+	/* R70 objective load is collected in the existing once-per-frame client cache. */
+	if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS || !g_entities[bs->client].client)
+	{
+		return -1;
+	}
+	teamSlot = BotR70_TeamSlot(g_entities[bs->client].client->sess.sessionTeam);
+	if (teamSlot < 0)
+	{
+		return -1;
+	}
+	Bot_RebuildAttackersCache();
 
 	while (i < gWPNum)
 	{
 		if (gWPArray[i] && gWPArray[i]->inuse && (gWPArray[i]->flags & flag) &&
+			gWPArray[i]->associated_entity >= 0 && gWPArray[i]->associated_entity < MAX_GENTITIES &&
 			gWPArray[i]->associated_entity != ENTITYNUM_NONE)
 		{
+			int objectiveLoad;
 			goalent = &g_entities[gWPArray[i]->associated_entity];
 
 			if (Siege_ObjectiveIsUsableForBot(goalent))
 			{
 				VectorSubtract(gWPArray[i]->origin, bs->origin, a);
 				testdistance = VectorLength(a);
+				objectiveLoad = botR70SiegeObjectiveAssignments[teamSlot][goalent->s.number];
 
-				if (testdistance < bestdistance)
+				/* Do not charge this bot for the objective it is already holding. */
+				if (bs->wpDestination && bs->wpDestination->associated_entity == goalent->s.number && objectiveLoad > 0)
 				{
-					bestdistance = testdistance;
+					objectiveLoad--;
+				}
+
+				/*
+				 * Distance remains primary, but each already-committed bot adds a
+				 * moderate virtual distance.  Parallel Siege goals therefore spread
+				 * naturally instead of the whole team selecting the same nearest brush.
+				 */
+				testscore = testdistance + (float)objectiveLoad * 420.0f +
+					(float)(((bs->client * 37) + (goalent->s.number * 17)) & 63);
+
+				if (testscore < bestscore)
+				{
+					bestscore = testscore;
 					bestindex = i;
 				}
 			}
@@ -8228,6 +11681,51 @@ static int Siege_FindClosestObjectiveWP(bot_state_t *bs, int flag)
 	return bestindex;
 }
 
+static void BotR70_SetSiegeObjectiveDestination(bot_state_t *bs, int wpIndex)
+{
+	int oldGoal = -1;
+	int newGoal = -1;
+	int teamSlot;
+
+	if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS || !g_entities[bs->client].client ||
+		wpIndex < 0 || wpIndex >= gWPNum || !gWPArray[wpIndex])
+	{
+		return;
+	}
+
+	teamSlot = BotR70_TeamSlot(g_entities[bs->client].client->sess.sessionTeam);
+	if (teamSlot < 0)
+	{
+		bs->wpDestination = gWPArray[wpIndex];
+		return;
+	}
+
+	Bot_RebuildAttackersCache();
+	if (bs->wpDestination && bs->wpDestination->associated_entity >= 0 &&
+		bs->wpDestination->associated_entity < MAX_GENTITIES)
+	{
+		oldGoal = bs->wpDestination->associated_entity;
+	}
+	if (gWPArray[wpIndex]->associated_entity >= 0 && gWPArray[wpIndex]->associated_entity < MAX_GENTITIES)
+	{
+		newGoal = gWPArray[wpIndex]->associated_entity;
+	}
+
+	if (oldGoal != newGoal && botAttackersCacheTime == level.time)
+	{
+		if (oldGoal >= 0 && botR70SiegeObjectiveAssignments[teamSlot][oldGoal] > 0)
+		{
+			botR70SiegeObjectiveAssignments[teamSlot][oldGoal]--;
+		}
+		if (newGoal >= 0)
+		{
+			botR70SiegeObjectiveAssignments[teamSlot][newGoal]++;
+		}
+	}
+
+	bs->wpDestination = gWPArray[wpIndex];
+}
+
 static int Siege_DefendClosestObjective(bot_state_t *bs, int flag)
 {
 	int bestindex = Siege_FindClosestObjectiveWP(bs, flag);
@@ -8237,7 +11735,7 @@ static int Siege_DefendClosestObjective(bot_state_t *bs, int flag)
 		return 0;
 	}
 
-	bs->wpDestination = gWPArray[bestindex];
+	BotR70_SetSiegeObjectiveDestination(bs, bestindex);
 	bs->destinationGrabTime = level.time + 10000;
 	bs->shootGoal = NULL;
 	bs->touchGoal = NULL;
@@ -8262,7 +11760,8 @@ int Siege_TargetClosestObjective(bot_state_t *bs, int flag)
 	maxs[1] = 1;
 	maxs[2] = 1;
 
-	if ( bs->wpDestination && (bs->wpDestination->flags & flag) && bs->wpDestination->associated_entity != ENTITYNUM_NONE &&
+	if ( bs->wpDestination && (bs->wpDestination->flags & flag) &&
+		 bs->wpDestination->associated_entity >= 0 && bs->wpDestination->associated_entity < MAX_GENTITIES &&
 		 Siege_ObjectiveIsUsableForBot(&g_entities[bs->wpDestination->associated_entity]) )
 	{
 		goto hasPoint;
@@ -8272,7 +11771,7 @@ int Siege_TargetClosestObjective(bot_state_t *bs, int flag)
 
 	if (bestindex != -1)
 	{
-		bs->wpDestination = gWPArray[bestindex];
+		BotR70_SetSiegeObjectiveDestination(bs, bestindex);
 	}
 	else
 	{
@@ -8339,7 +11838,23 @@ int Siege_DefendFromAttackers(bot_state_t *bs)
 	gentity_t *ent;
 	vec3_t a;
 
-	while (i < MAX_CLIENTS)
+	/*
+	 * OBP R70: if normal perception already has a nearby attacker, defend
+	 * against that known local threat instead of immediately rescanning all 64
+	 * clients.  Fall back to the classic scan only when there is no useful
+	 * current combat contact.
+	 */
+	if (bs->currentEnemy && bs->currentEnemy->client &&
+		bs->currentEnemy->health > 0 &&
+		bs->currentEnemy->client->sess.sessionTeam != TEAM_SPECTATOR &&
+		bs->currentEnemy->client->sess.sessionTeam != g_entities[bs->client].client->sess.sessionTeam &&
+		(DistanceSquared(bs->currentEnemy->client->ps.origin, bs->origin) <= (1400.0f * 1400.0f) ||
+		 BotR70_IsTeamUrgentThreat(bs, bs->currentEnemy)))
+	{
+		bestindex = bs->currentEnemy->s.number;
+	}
+
+	while (bestindex == -1 && i < MAX_CLIENTS)
 	{
 		ent = &g_entities[i];
 
@@ -8380,54 +11895,41 @@ int Siege_DefendFromAttackers(bot_state_t *bs)
 //how many defenders on our team?
 int Siege_CountDefenders(bot_state_t *bs)
 {
-	int i = 0;
-	int num = 0;
-	gentity_t *ent;
-	bot_state_t *bot;
+	int slot;
 
-	while (i < MAX_CLIENTS)
+	if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS || !g_entities[bs->client].client)
 	{
-		ent = &g_entities[i];
-		bot = botstates[i];
-
-		if (ent && ent->client && bot)
-		{
-			if (bot->siegeState == SIEGESTATE_DEFENDER &&
-				ent->client->sess.sessionTeam == g_entities[bs->client].client->sess.sessionTeam)
-			{
-				num++;
-			}
-		}
-
-		i++;
+		return 0;
 	}
 
-	return num;
+	slot = BotR70_TeamSlot(g_entities[bs->client].client->sess.sessionTeam);
+	if (slot < 0)
+	{
+		return 0;
+	}
+
+	Bot_RebuildAttackersCache();
+	return botR70SiegeRoleCount[slot][SIEGESTATE_DEFENDER];
 }
 
 //how many other players on our team?
 int Siege_CountTeammates(bot_state_t *bs)
 {
-	int i = 0;
-	int num = 0;
-	gentity_t *ent;
+	int slot;
 
-	while (i < MAX_CLIENTS)
+	if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS || !g_entities[bs->client].client)
 	{
-		ent = &g_entities[i];
-
-		if (ent && ent->client)
-		{
-			if (ent->client->sess.sessionTeam == g_entities[bs->client].client->sess.sessionTeam)
-			{
-				num++;
-			}
-		}
-
-		i++;
+		return 0;
 	}
 
-	return num;
+	slot = BotR70_TeamSlot(g_entities[bs->client].client->sess.sessionTeam);
+	if (slot < 0)
+	{
+		return 0;
+	}
+
+	Bot_RebuildAttackersCache();
+	return botR70TeamClientCount[slot];
 }
 
 //see if siege objective completion should take priority in our
@@ -8606,80 +12108,80 @@ int SiegeTakesPriority(bot_state_t *bs)
 	return 1;
 }
 
-//see if jedi master priorities should take priority in our nav
-//routines.
+// Replace only a route that this objective code owns. Combat, player orders,
+// and route recovery may legitimately have selected another destination.
+static void BotClearObjectiveRoute(bot_state_t *bs)
+{
+	if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS)
+	{
+		return;
+	}
+	if (bs->wpDestination == botObjectiveWaypoint[bs->client])
+	{
+		bs->wpDestination = NULL;
+		bs->destinationGrabTime = 0;
+	}
+	botObjectiveEntityPlusOne[bs->client] = 0;
+	botObjectiveWaypoint[bs->client] = NULL;
+}
+
+static int BotRouteToObjective(bot_state_t *bs, gentity_t *goal, int refreshMsec)
+{
+	int wpClose;
+	int clientNum;
+
+	if (!bs || !bs->wpCurrent || bs->client < 0 || bs->client >= MAX_CLIENTS ||
+		!goal || !goal->inuse)
+	{
+		return 0;
+	}
+	clientNum = bs->client;
+	if (botObjectiveEntityPlusOne[clientNum] != goal->s.number + 1 ||
+		!bs->wpDestination || bs->wpDestination != botObjectiveWaypoint[clientNum] ||
+		bs->destinationGrabTime <= level.time)
+	{
+		wpClose = GetNearestVisibleWP(goal->client ? goal->client->ps.origin : goal->r.currentOrigin,
+			goal->s.number);
+		if (wpClose < 0 || wpClose >= gWPNum || !gWPArray[wpClose] || !gWPArray[wpClose]->inuse)
+		{
+			BotClearObjectiveRoute(bs);
+			return 0;
+		}
+		bs->wpDestination = gWPArray[wpClose];
+		bs->destinationGrabTime = level.time + refreshMsec;
+		botObjectiveEntityPlusOne[clientNum] = goal->s.number + 1;
+		botObjectiveWaypoint[clientNum] = bs->wpDestination;
+	}
+	return 1;
+}
+
+// Hunt the current live master, or the unowned saber. The shared client
+// snapshot supplies the owner; 128 bots do not each rescan every client.
 int JMTakesPriority(bot_state_t *bs)
 {
-	int i = 0;
-	int wpClose = -1;
-	gentity_t *theImportantEntity = NULL;
+	gentity_t *goal;
 
-	if (g_gametype.integer != GT_JEDIMASTER)
+	if (g_gametype.integer != GT_JEDIMASTER || !bs)
 	{
 		return 0;
 	}
-
 	if (bs->cur_ps.isJediMaster)
 	{
+		BotClearObjectiveRoute(bs);
 		return 0;
 	}
-
-	//jmState becomes the index for the one who carries the saber. If jmState is -1 then the saber is currently
-	//without an owner
-	bs->jmState = -1;
-
-	while (i < MAX_CLIENTS)
+	goal = BotJediMasterEntity();
+	bs->jmState = goal ? goal->s.number : -1;
+	if (!goal)
 	{
-		if (g_entities[i].client && g_entities[i].inuse &&
-			g_entities[i].client->ps.isJediMaster)
-		{
-			bs->jmState = i;
-			break;
-		}
-
-		i++;
+		goal = gJMSaberEnt;
 	}
-
-	if (bs->jmState != -1)
+	if (!goal || !goal->inuse)
 	{
-		theImportantEntity = &g_entities[bs->jmState];
+		BotClearObjectiveRoute(bs);
+		return 0;
 	}
-	else
-	{
-		theImportantEntity = gJMSaberEnt;
-	}
-
-	if (theImportantEntity && theImportantEntity->inuse && bs->destinationGrabTime < level.time)
-	{
-		if (theImportantEntity->client)
-		{
-			wpClose = GetNearestVisibleWP(theImportantEntity->client->ps.origin, theImportantEntity->s.number);	
-		}
-		else
-		{
-			wpClose = GetNearestVisibleWP(theImportantEntity->r.currentOrigin, theImportantEntity->s.number);	
-		}
-
-		if (wpClose != -1 && gWPArray[wpClose] && gWPArray[wpClose]->inuse)
-		{
-			/*
-			Com_Printf("BOT GRABBED IDEAL JM LOCATION\n");
-			if (bs->wpDestination != gWPArray[wpClose])
-			{
-				Com_Printf("IDEAL WAS NOT ALREADY IDEAL\n");
-
-				if (!bs->wpDestination)
-				{
-					Com_Printf("IDEAL WAS NULL\n");
-				}
-			}
-			*/
-			bs->wpDestination = gWPArray[wpClose];
-			bs->destinationGrabTime = level.time + (g_jediMasterBotAI.integer ? 2500 : 4000);
-		}
-	}
-
-	return 1;
+	return BotRouteToObjective(bs, goal, g_jediMasterBotAI.integer ? 2500 : 4000);
 }
 
 
@@ -8818,10 +12320,38 @@ static int BotHolocronStyleValue(bot_state_t *bs, int forcePower)
 	return value;
 }
 
+static void BotRefreshHolocronEntities(void)
+{
+	int i;
+	// Held holocrons stay in this list; their live pickup state is checked per
+	// query. Only discovering newly spawned entities needs a world-list walk.
+	if (botHolocronCacheTime >= 0 && level.time >= botHolocronCacheTime &&
+		level.time - botHolocronCacheTime < 1000)
+	{
+		return;
+	}
+	botHolocronCount = 0;
+	for (i = level.maxclients; i < level.num_entities && i < MAX_GENTITIES; i++)
+	{
+		if (g_entities[i].inuse && g_entities[i].s.eType == ET_HOLOCRON)
+		{
+			botHolocronEntities[botHolocronCount++] = i;
+		}
+	}
+	botHolocronCacheTime = level.time;
+}
+
+static qboolean BotHolocronAvailable(const bot_state_t *bs, const gentity_t *ent)
+{
+	return bs && ent && ent->inuse && ent->s.eType == ET_HOLOCRON &&
+		ent->count >= 0 && ent->count < NUM_FORCE_POWERS && ent->s.modelindex && !ent->enemy &&
+		!bs->cur_ps.holocronsCarried[ent->count] &&
+		!(bs->cur_ps.holocronCantTouch == ent->s.number && bs->cur_ps.holocronCantTouchTime > level.time);
+}
+
 int HolocronTakesPriority(bot_state_t *bs)
 {
 	int i;
-	int wpClose = -1;
 	gentity_t *bestEnt = NULL;
 	float bestDist2 = 999999999.9f;
 	float bestScore = -999999999.9f;
@@ -8841,41 +12371,21 @@ int HolocronTakesPriority(bot_state_t *bs)
 
 	heldCount = BotHolocronHeldCount(&bs->cur_ps);
 
-	// Find the best active holocron entity.
-	// When g_holocronBotPriority is disabled, this preserves the old closest-holocron behavior.
-	for (i = level.maxclients; i < level.num_entities; i++)
+	BotRefreshHolocronEntities();
+	// Actual game pickups are ET_HOLOCRON, not item_holocron item definitions.
+	// Keep the established scoring (or closest-first compatibility option).
+	for (i = 0; i < botHolocronCount; i++)
 	{
-		gentity_t *ent = &g_entities[i];
+		gentity_t *ent = &g_entities[botHolocronEntities[i]];
 		int forcePower;
 		float d2;
 		float score;
 
-		if (!ent || !ent->inuse)
+		if (!BotHolocronAvailable(bs, ent))
 		{
 			continue;
 		}
-
-		if (!ent->item)
-		{
-			continue;
-		}
-
-		// MP holocron pickup is typically spawned as "item_holocron".
-		if (!ent->item->classname || Q_stricmp(ent->item->classname, "item_holocron"))
-		{
-			continue;
-		}
-
 		forcePower = ent->count;
-		if (forcePower < 0 || forcePower >= NUM_FORCE_POWERS)
-		{
-			continue;
-		}
-
-		if (bs->cur_ps.holocronsCarried[forcePower])
-		{
-			continue;
-		}
 
 		VectorSubtract(ent->r.currentOrigin, bs->origin, dif);
 		d2 = dif[0]*dif[0] + dif[1]*dif[1] + dif[2]*dif[2];
@@ -8935,12 +12445,14 @@ int HolocronTakesPriority(bot_state_t *bs)
 
 	if (!bestEnt)
 	{
+		BotClearObjectiveRoute(bs);
 		return 0;
 	}
 
 	// If priority is enabled but every candidate is poor, keep current combat/navigation behavior.
 	if (g_holocronBotPriority.integer && bestScore < 20.0f)
 	{
+		BotClearObjectiveRoute(bs);
 		return 0;
 	}
 
@@ -8960,18 +12472,7 @@ int HolocronTakesPriority(bot_state_t *bs)
 		grabDelay = 3500;
 	}
 
-	if (bs->destinationGrabTime < level.time)
-	{
-		wpClose = GetNearestVisibleWP(bestEnt->r.currentOrigin, bestEnt->s.number);
-
-		if (wpClose != -1 && gWPArray[wpClose] && gWPArray[wpClose]->inuse)
-		{
-			bs->wpDestination = gWPArray[wpClose];
-			bs->destinationGrabTime = level.time + grabDelay;
-		}
-	}
-
-	return 1;
+	return BotRouteToObjective(bs, bestEnt, grabDelay);
 }
 
 //see if we already have an item/powerup/etc. that is associated
@@ -9285,14 +12786,10 @@ void GetIdealDestination(bot_state_t *bs)
 		return;
 	}
 
-	if ((level.time - bs->escapeDirTime) > 4000)
-	{
-		badthing = GetNearestBadThing(bs);
-	}
-	else
-	{
-		badthing = NULL;
-	}
+	// OBP R66: react to nearby explosive threats promptly without rescanning the
+	// entire entity list every think.  escapeDirTime still controls route reversal
+	// below; it no longer creates a multi-second sensory blind spot.
+	badthing = BotR66_GetCachedDanger(bs, qtrue);
 
 	if (badthing && badthing->inuse &&
 		badthing->health > 0 && badthing->takedamage)
@@ -9329,7 +12826,14 @@ void GetIdealDestination(bot_state_t *bs)
 		bs->wpCamping = NULL;
 	}
 
-	if (bs->wpCamping)
+	// Voluntary camping must not swallow an active game objective. Explicit
+	// defensive CTF orders retain their camp; ordinary movement recovery above
+	// and nearby explosive avoidance still take precedence.
+	if (bs->wpCamping &&
+		!((g_gametype.integer == GT_CTF || g_gametype.integer == GT_CTY) &&
+		  (CarryingCapObjective(bs) || (bs->ctfState && bs->ctfState != CTFSTATE_DEFENDER))) &&
+		g_gametype.integer != GT_HOLOCRON &&
+		!(g_gametype.integer == GT_JEDIMASTER && !bs->cur_ps.isJediMaster))
 	{
 		bs->wpDestination = bs->wpCamping;
 		return;
@@ -9340,6 +12844,11 @@ void GetIdealDestination(bot_state_t *bs)
 		if (bs->ctfState)
 		{
 			bs->runningToEscapeThreat = 1;
+			if (bs->ctfState != CTFSTATE_DEFENDER)
+			{
+				bs->wpCamping = NULL;
+				bs->isCamping = 0;
+			}
 		}
 		return;
 	}
@@ -9354,11 +12863,21 @@ void GetIdealDestination(bot_state_t *bs)
 	else if (!badthing && HolocronTakesPriority(bs))
 	{
 		bs->runningToEscapeThreat = 1;
+		bs->wpCamping = NULL;
+		bs->isCamping = 0;
 		return;
 	}
 	else if (!badthing && JMTakesPriority(bs))
 	{
 		bs->runningToEscapeThreat = 1;
+		bs->wpCamping = NULL;
+		bs->isCamping = 0;
+		return; // Do not overwrite the master/saber route with a revenge target.
+	}
+	if (bs->wpCamping)
+	{
+		bs->wpDestination = bs->wpCamping;
+		return;
 	}
 
 	if (badthing)
@@ -9433,8 +12952,9 @@ void GetIdealDestination(bot_state_t *bs)
 	//RACC - Go after your revenge enemy if you can get to him from there.
 	if (bs->revengeEnemy && bs->revengeEnemy->health > 0 &&
 		bs->revengeEnemy->client &&
-		((clientConnected_t)bs->revengeEnemy->client->pers.connected == (clientConnected_t)CA_ACTIVE ||
-			(clientConnected_t)bs->revengeEnemy->client->pers.connected == (clientConnected_t)CA_AUTHORIZING))
+		(bs->revengeEnemy->s.eType == ET_NPC ||
+			bs->revengeEnemy->client->pers.connected == CON_CONNECTED) &&
+		PassStandardEnemyChecks(bs, bs->revengeEnemy))
 	{
 		// if we hate someone, always try to get to them
 		if (bs->wpDestSwitchTime < level.time)
@@ -9459,14 +12979,39 @@ void GetIdealDestination(bot_state_t *bs)
 	}
 	else if (bs->squadLeader && bs->squadLeader->health > 0 &&
 		bs->squadLeader->client &&
-		((clientConnected_t)bs->squadLeader->client->pers.connected == (clientConnected_t)CA_ACTIVE ||
-			(clientConnected_t)bs->squadLeader->client->pers.connected == (clientConnected_t)CA_AUTHORIZING))
+		(bs->squadLeader->s.eType == ET_NPC ||
+			bs->squadLeader->client->pers.connected == CON_CONNECTED))
 	{
 		if (bs->wpDestSwitchTime < level.time)
 		{
 			if (bs->squadLeader->client)
 			{
 				VectorCopy(bs->squadLeader->client->ps.origin, usethisvec);
+
+				// OBP R71: once regrouped, follow an offset formation point rather
+				// than routing every squad bot to the leader's exact feet.  Use the
+				// leader's travel direction when moving, facing direction otherwise.
+				if (DistanceSquared(bs->origin, usethisvec) < (900.0f * 900.0f))
+				{
+					vec3_t leaderFwd, leaderRight, leaderAngles;
+					VectorCopy(bs->squadLeader->client->ps.velocity, leaderFwd);
+					leaderFwd[2] = 0.0f;
+					if (VectorNormalize(leaderFwd) < 0.2f)
+					{
+						VectorCopy(bs->squadLeader->client->ps.viewangles, leaderAngles);
+						leaderAngles[PITCH] = 0.0f;
+						leaderAngles[ROLL] = 0.0f;
+						AngleVectors(leaderAngles, leaderFwd, leaderRight, NULL);
+					}
+					else
+					{
+						VectorSet(leaderRight, -leaderFwd[1], leaderFwd[0], 0.0f);
+					}
+
+					VectorMA(usethisvec, -BOT_R71_FORMATION_BACK, leaderFwd, usethisvec);
+					VectorMA(usethisvec, (bs->client & 1) ? BOT_R71_FORMATION_SIDE : -BOT_R71_FORMATION_SIDE,
+						leaderRight, usethisvec);
+				}
 			}
 			else
 			{
@@ -9536,7 +13081,7 @@ void GetIdealDestination(bot_state_t *bs)
 			{
 				bs->wpDestination = gWPArray[tempInt];
 
-				if (g_gametype.integer == GT_SINGLE_PLAYER)
+				if (g_gametype.integer == GT_COOPERATIVE)
 				{ //be more aggressive
 					bs->wpDestSwitchTime = level.time + Q_irand(300, 1000);
 				}
@@ -9568,6 +13113,8 @@ static qboolean BotCTFTeamRoleAssignment(bot_state_t *bs)
 	int myTeam;
 	int myFlag;
 	int enemyFlag;
+	int teamSlot;
+	int roleSignature;
 	int i;
 	int teamBots[MAX_CLIENTS];
 	int numTeamBots = 0;
@@ -9622,14 +13169,6 @@ static qboolean BotCTFTeamRoleAssignment(bot_state_t *bs)
 		return qfalse;
 	}
 
-	//Do not churn roles every frame.  A short team-level cadence is enough for
-	//flag events while preventing assignment jitter.
-	if (botCTFRoleUpdateTime[myTeam] > level.time)
-	{
-		return qtrue;
-	}
-	botCTFRoleUpdateTime[myTeam] = level.time + 7000 + Q_irand(0, 3000);
-
 	if (myTeam == TEAM_RED)
 	{
 		myFlag = PW_REDFLAG;
@@ -9648,6 +13187,41 @@ static qboolean BotCTFTeamRoleAssignment(bot_state_t *bs)
 	{
 		ownFlagDropped = qtrue;
 	}
+
+	/*
+	 * OBP R70: preserve the calm role cadence, but invalidate it immediately
+	 * when the flag situation or bot-team size changes.  R69 could take up to
+	 * ten seconds to notice a steal/drop/capture if it happened just after an
+	 * assignment pass.
+	 */
+	Bot_RebuildAttackersCache();
+	teamSlot = BotR70_TeamSlot(myTeam);
+	roleSignature = (botR70TeamBotCount[teamSlot] << 4);
+	if (botR70FlagCarrierPlusOne[teamSlot])
+	{
+		roleSignature |= 1;
+	}
+	if (botR70FlagCarrierPlusOne[1 - teamSlot])
+	{
+		roleSignature |= 2;
+	}
+	if (ownFlagDropped)
+	{
+		roleSignature |= 4;
+	}
+	if (((myTeam == TEAM_RED) ? droppedBlueFlag : droppedRedFlag) &&
+		(((myTeam == TEAM_RED) ? droppedBlueFlag : droppedRedFlag)->flags & FL_DROPPED_ITEM))
+	{
+		roleSignature |= 8;
+	}
+
+	if (botCTFRoleUpdateTime[myTeam] > level.time &&
+		botR70CTFRoleSignature[myTeam] == roleSignature)
+	{
+		return qtrue;
+	}
+	botR70CTFRoleSignature[myTeam] = roleSignature;
+	botCTFRoleUpdateTime[myTeam] = level.time + 6000 + Q_irand(0, 2000);
 
 	for (i = 0; i < MAX_CLIENTS; i++)
 	{
@@ -10168,7 +13742,7 @@ static qboolean BotTeamRoleAssignment(bot_state_t *bs)
 		return qfalse;
 	}
 
-	if (g_gametype.integer != GT_TEAM || !g_teamBotRoles.integer)
+	if ((g_gametype.integer != GT_TEAM && g_gametype.integer != GT_COOPERATIVE) || !g_teamBotRoles.integer)
 	{
 		return qfalse;
 	}
@@ -10447,7 +14021,7 @@ void CommanderBotAI(bot_state_t *bs)
 	{
 		CommanderBotSiegeAI(bs);
 	}
-	else if (g_gametype.integer == GT_TEAM)
+	else if (g_gametype.integer == GT_TEAM || g_gametype.integer == GT_COOPERATIVE)
 	{
 		CommanderBotTeamplayAI(bs);
 	}
@@ -11153,25 +14727,48 @@ static int BotPickSafeWeapon(bot_state_t *bs)
     return 0;
 }
 
-
-static qboolean BotUsesBurstAlt(const bot_state_t *bs)
+// OBP R66: do not fire/cook standard splash weapons at suicidal ranges.
+// If a safe ranged weapon is owned, request it immediately; otherwise simply
+// withhold the shot and let R65 spacing create room.
+static qboolean BotR66_BlockUnsafeExplosiveShot(bot_state_t *bs)
 {
-	const int weaponOptions = bs->cur_ps.eFlags &
-		(EF_WP_OPTION_2|EF_WP_OPTION_3|EF_WP_OPTION_4);
+    float minSafeDist = 0.0f;
 
-	if(bs->cur_ps.weapon == WP_BRYAR_PISTOL)
-	{
-		return (weaponOptions == EF_WP_OPTION_2 ||
-			weaponOptions == (EF_WP_OPTION_2|EF_WP_OPTION_4));
-	}
+    if (!bs)
+        return qfalse;
 
-	if(bs->cur_ps.weapon == WP_BRYAR_OLD)
-	{
-		return (weaponOptions == EF_WP_OPTION_2);
-	}
+    if (bs->cur_ps.weapon == WP_THERMAL)
+        minSafeDist = 520.0f;
+    else if (bs->cur_ps.weapon == WP_ROCKET_LAUNCHER)
+        minSafeDist = 384.0f;
+    else
+        return qfalse;
 
-	return qfalse;
+    if (bs->frame_Enemy_Len >= minSafeDist)
+        return qfalse;
+
+    // Do not interrupt a charge by simply dropping the button; weapon code can
+    // interpret that as release. Prefer an explicit safe-weapon switch.
+    {
+        int safe = BotPickSafeWeapon(bs);
+        if (safe && safe != bs->cur_ps.weapon)
+            bs->forceWeaponSelect = safe;
+    }
+
+    bs->doAttack = 0;
+    bs->doAltAttack = 0;
+    return qtrue;
 }
+
+
+/*
+ * OBP R94 burst-trigger hotfix:
+ * Do not force a bot to keep ATTACK/ALT_ATTACK held merely because pmove has
+ * one or two rounds left in a three-round burst.  Pmove already owns the
+ * burst state and cancels it immediately when the relevant trigger is
+ * released.  Bot decisions therefore remain free to release the trigger,
+ * matching player input semantics.
+ */
 
 //do we want to alt fire with this weapon?
 int ShouldSecondaryFire(bot_state_t *bs)
@@ -11185,15 +14782,6 @@ int ShouldSecondaryFire(bot_state_t *bs)
 	if (bs->cur_ps.ammo[weaponData[weap].ammoIndex] < weaponData[weap].altEnergyPerShot)
 	{
 		return 0;
-	}
-
-	/*
-	Release while the three-round burst state is active.  Pmove completes the
-	remaining rounds automatically, then the bot may pull the trigger again.
-	*/
-	if(BotUsesBurstAlt(bs) && bs->cur_ps.weaponChargeSubtractTime < 0)
-	{
-		return 2;
 	}
 
 	if (bs->cur_ps.weaponstate == WEAPON_CHARGING_ALT && bs->cur_ps.weapon == WP_ROCKET_LAUNCHER)
@@ -11322,6 +14910,13 @@ int CombatBotAI(bot_state_t *bs, float thinktime)
 	}
 	else
 	{
+		// OBP R66: close-range rocket/thermal shots are worse than not shooting.
+		// R65 positioning will simultaneously back the bot out to a useful range.
+		if (BotR66_BlockUnsafeExplosiveShot(bs))
+		{
+			return 0;
+		}
+
 		if (bs->cur_ps.weapon == WP_THERMAL || bs->cur_ps.weapon == WP_ROCKET_LAUNCHER)
 		{ //be careful with the hurty weapons
 			fovcheck = 40;
@@ -11453,10 +15048,39 @@ int BotFallbackNavigation(bot_state_t *bs)
 {
 	vec3_t b_angle, fwd, trto, mins, maxs;
 	trace_t tr;
+	gentity_t *self = &g_entities[bs->client];
+	const playerState_t *ps = &self->client->ps;
 
-	if (bs->currentEnemy && bs->frame_Enemy_Vis)
+	// Losing the local waypoint must not seize an already committed ability,
+	// scripted movement, mover ride or airborne steering.
+	if (BotJetpackOwnsMovement(bs) || BotForceTraversalActive(bs) || BotGrappleTraversalActive(bs) ||
+		ps->pm_type != PM_NORMAL || ps->groundEntityNum == ENTITYNUM_NONE ||
+		(ps->groundEntityNum >= 0 && ps->groundEntityNum < ENTITYNUM_WORLD &&
+			g_entities[ps->groundEntityNum].inuse && g_entities[ps->groundEntityNum].s.eType == ET_MOVER) ||
+		(ps->pm_flags & (PMF_STUCK_TO_WALL | PMF_GRAPPLE_PULL)) ||
+		(ps->userInt1 & LOCK_ALL_MASK) || (self->r.svFlags & SVF_ICARUS_FREEZE) ||
+		self->next_roff_time > level.time || self->m_pVehicle || ps->m_iVehicleNum ||
+		bs->forceMove_Forward || bs->forceMove_Right || bs->forceMove_Up)
+		return 0;
+	if (bs->wpCamping || (bs->currentEnemy && bs->frame_Enemy_Vis && bs->frame_Enemy_Len < 192.0f))
 	{
-		return 2; //we're busy
+		VectorCopy(bs->origin, bs->goalPosition);
+		return 2; // A deliberate camp or close fight still owns positioning.
+	}
+	// No nearby/visible node can be a temporary routing gap, not an order
+	// to stand indefinitely whenever an enemy is visible. Preserve the
+	// strategic goal and take only a short, fully supported ground approach.
+	// Temporary bodies remain solid and are handled by final crowd movement.
+	if (bs->wpDestination && bs->wpDestination->inuse) {
+		vec3_t direction, endpoint;
+		VectorSubtract(bs->wpDestination->origin, bs->origin, direction);
+		direction[2] = 0;
+		const float distance = VectorNormalize(direction);
+		if (distance > 1.0f && G_FindGroundPathAt(self, bs->origin, direction,
+			fminf(distance, 64.0f), BOT_MAX_SAFE_DROP, endpoint)) {
+			VectorCopy(endpoint, bs->goalPosition);
+			return 1;
+		}
 	}
 
 	mins[0] = -15;
@@ -11584,6 +15208,82 @@ qboolean BotWeaponSelectable(bot_state_t *bs, int weapon)
 	return qfalse;
 }
 
+/*
+ * OBP R64: choose a real ranged fallback by the bot's configured weapon
+ * weights.  The old saber-at-range fallback used a fixed if/else chain whose
+ * first choice was WP_STUN_BATON, so a bot could put away its saber against a
+ * distant gunner only to equip another melee weapon.
+ */
+static int BotBestWeightedRangedFallback(bot_state_t *bs)
+{
+	static const int rangedWeapons[] =
+	{
+		WP_BRYAR_PISTOL,
+		WP_BLASTER,
+		WP_DISRUPTOR,
+		WP_BOWCASTER,
+		WP_REPEATER,
+		WP_DEMP2,
+		WP_FLECHETTE,
+		WP_ROCKET_LAUNCHER,
+		WP_CONCUSSION,
+		WP_BRYAR_OLD
+	};
+	int i;
+	int bestWeapon = WP_NONE;
+	int bestWeight = -1;
+
+	if (!bs)
+	{
+		return WP_NONE;
+	}
+
+	for (i = 0; i < (int)(sizeof(rangedWeapons) / sizeof(rangedWeapons[0])); i++)
+	{
+		int weapon = rangedWeapons[i];
+		int weight;
+
+		if (!BotWeaponSelectable(bs, weapon))
+		{
+			continue;
+		}
+
+		/* Avoid point-blank explosive fallback choices. */
+		if ((weapon == WP_ROCKET_LAUNCHER || weapon == WP_CONCUSSION) &&
+			bs->currentEnemy && bs->frame_Enemy_Len < 384.0f)
+		{
+			continue;
+		}
+
+		weight = bs->botWeaponWeights[weapon];
+		if (weight <= 0)
+		{
+			continue;
+		}
+
+		if (weight > bestWeight)
+		{
+			bestWeight = weight;
+			bestWeapon = weapon;
+		}
+	}
+
+	return bestWeapon;
+}
+
+static float BotSaberEngagementRange(const bot_state_t *bs)
+{
+	if (bs->settings.botType == BOT_AOTC)
+	{
+		return 128.0f; // Troopers keep their weighted ranged weapon outside melee pressure.
+	}
+	if (bs->settings.botType == BOT_TAB)
+	{
+		return 450.0f; // Force users commit to their available saber from farther away.
+	}
+	return 300.0f; // Hybrid and default retain the established transition distance.
+}
+
 //select the best weapon we can
 int BotSelectIdealWeapon(bot_state_t *bs)
 {
@@ -11643,9 +15343,9 @@ int BotSelectIdealWeapon(bot_state_t *bs)
 		i++;
 	}
 
-	if ( bs->currentEnemy && bs->frame_Enemy_Len < 300 &&
+	if ( bs->currentEnemy && bs->frame_Enemy_Len < BotSaberEngagementRange(bs) &&
 		(bestweapon == WP_BRYAR_PISTOL || bestweapon == WP_BLASTER || bestweapon == WP_BOWCASTER) &&
-		(bs->cur_ps.stats[STAT_WEAPONS] & (1 << WP_SABER)) )
+		BotWeaponSelectable(bs, WP_SABER) )
 	{
 		bestweapon = WP_SABER;
 		bestweight = 1;
@@ -11669,87 +15369,22 @@ int BotSelectIdealWeapon(bot_state_t *bs)
 	*/
 	//[/NewWeapons][EnhancedImpliment]
 	
-	if ( bs->currentEnemy && bs->frame_Enemy_Len > 300 &&
+	if ( bs->currentEnemy && bs->frame_Enemy_Len > BotSaberEngagementRange(bs) &&
 		bs->currentEnemy->client && bs->currentEnemy->client->ps.weapon != WP_SABER &&
-		//[NewWeapons][EnhancedImpliment]
-		//(bestweapon == WP_SABER || bestweapon == WP_SITH_SWORD || bestweapon == WP_VIBROBLADE) )
-		(bestweapon == WP_SABER) )
-		//[/NewWeapons][EnhancedImpliment]
-	{ //if the enemy is far away, and we have our saber selected, see if we have any good distance weapons instead
-		if (BotWeaponSelectable(bs, WP_STUN_BATON))
-		{
-			bestweapon = WP_STUN_BATON;
-			bestweight = 1;
-		}
-		else if (BotWeaponSelectable(bs, WP_BRYAR_PISTOL))
-		{
-			bestweapon = WP_BRYAR_PISTOL;
-			bestweight = 1;
-		}
-		else if (BotWeaponSelectable(bs, WP_BLASTER))
-		{
-			bestweapon = WP_BLASTER;
-			bestweight = 1;
-		}
-		else if (BotWeaponSelectable(bs, WP_DISRUPTOR))
-		{
-			bestweapon = WP_DISRUPTOR;
-			bestweight = 1;
-		}
-		else if (BotWeaponSelectable(bs, WP_BOWCASTER))
-		{
-			bestweapon = WP_BOWCASTER;
-			bestweight = 1;
-		}
-		else if (BotWeaponSelectable(bs, WP_REPEATER))
-		{
-			bestweapon = WP_REPEATER;
-			bestweight = 1;
-		}	
-		else if (BotWeaponSelectable(bs, WP_DEMP2))
-		{
-			bestweapon = WP_DEMP2;
-			bestweight = 1;
-		}
-		else if (BotWeaponSelectable(bs, WP_FLECHETTE))
-		{
-			bestweapon = WP_FLECHETTE;
-			bestweight = 1;
-		}	
-		else if (BotWeaponSelectable(bs, WP_ROCKET_LAUNCHER))
-		{
-			bestweapon = WP_ROCKET_LAUNCHER;
-			bestweight = 1;
-		}
-		else if (BotWeaponSelectable(bs, WP_CONCUSSION))
-		{
-			bestweapon = WP_CONCUSSION;
-			bestweight = 1;
-		}		
-		else if (BotWeaponSelectable(bs, WP_BRYAR_OLD))
-		{
-			bestweapon = WP_BRYAR_OLD;
-			bestweight = 1;
-		}
-		//[NewWeapons][EnhancedImpliment]
+		bestweapon == WP_SABER )
+	{
 		/*
-		else if (BotWeaponSelectable(bs, WP_NABOO_S5))
+		 * OBP R64: if a distant gunner makes the bot abandon the saber, select
+		 * the best ranged weapon it actually owns according to its bot-file
+		 * weights.  Never fall back from a saber to the stun baton at range.
+		 */
+		int rangedWeapon = BotBestWeightedRangedFallback(bs);
+
+		if (rangedWeapon != WP_NONE)
 		{
-			bestweapon = WP_NABOO_S5;
-			bestweight = 1;
+			bestweapon = rangedWeapon;
+			bestweight = bs->botWeaponWeights[rangedWeapon];
 		}
-		else if (BotWeaponSelectable(bs, WP_CLONE_BLASTER))
-		{
-			bestweapon = WP_CLONE_BLASTER;
-			bestweight = 1;
-		}
-		else if (BotWeaponSelectable(bs, WP_DROID_BLASTER))
-		{
-			bestweapon = WP_DROID_BLASTER;
-			bestweight = 1;
-		}
-		*/
-		//[/NewWeapons][EnhancedImpliment]
 	}
 
 	//assert(bs->cur_ps.weapon > 0 && bestweapon > 0);
@@ -12223,18 +15858,21 @@ gentity_t *CheckForFriendInLOF(bot_state_t *bs)
 
 	trap_Trace(&tr, trfrom, mins, maxs, trto, bs->client, MASK_PLAYERSOLID);
 
-	if (tr.fraction != 1 && tr.entityNum <= MAX_CLIENTS)
+	if (tr.fraction != 1 && tr.entityNum >= 0 && tr.entityNum < MAX_CLIENTS)
 	{
+		bot_state_t *friendBot;
+
 		trent = &g_entities[tr.entityNum];
 
-		if (trent && trent->client)
+		if (trent->client)
 		{
 			if (IsTeamplay() && OnSameTeam(&g_entities[bs->client], trent))
 			{
 				return trent;
 			}
 
-			if (botstates[trent->s.number] && GetLoveLevel(bs, botstates[trent->s.number]) > 1)
+			friendBot = BotAI_GetState(trent->s.number);
+			if (friendBot && GetLoveLevel(bs, friendBot) > 1)
 			{
 				return trent;
 			}
@@ -12381,6 +16019,81 @@ void CTFFlagMovement(bot_state_t *bs)
 				}
 			}
 		}
+	}
+}
+
+static void BotObjectivePickupMovement(bot_state_t *bs)
+{
+	gentity_t *goal = NULL;
+	wpobject_t *objectiveWaypoint = NULL;
+	vec3_t delta, mins = {-15, -15, -7}, maxs = {15, 15, 7};
+	trace_t tr;
+	int team;
+
+	if (!bs || bs->client < 0 || bs->client >= MAX_CLIENTS)
+	{
+		return;
+	}
+	if (g_gametype.integer == GT_HOLOCRON)
+	{
+		const int number = botObjectiveEntityPlusOne[bs->client] - 1;
+		if (number < 0 || number >= level.num_entities)
+		{
+			return;
+		}
+		goal = &g_entities[number];
+		if (!BotHolocronAvailable(bs, goal))
+		{
+			BotClearObjectiveRoute(bs);
+			return;
+		}
+		if (bs->wpDestination != botObjectiveWaypoint[bs->client])
+		{
+			return;
+		}
+	}
+	else if (g_gametype.integer == GT_CTF || g_gametype.integer == GT_CTY)
+	{
+		team = level.clients[bs->client].sess.sessionTeam;
+		if (team != TEAM_RED && team != TEAM_BLUE)
+		{
+			return;
+		}
+		if (bs->ctfState == CTFSTATE_GETFLAGHOME && CarryingCapObjective(bs))
+		{
+			goal = team == TEAM_RED ? eFlagRed : eFlagBlue;
+			objectiveWaypoint = team == TEAM_RED ?
+				(oFlagRed ? oFlagRed : flagRed) : (oFlagBlue ? oFlagBlue : flagBlue);
+		}
+		else if (bs->ctfState == CTFSTATE_ATTACKER)
+		{
+			goal = team == TEAM_RED ? eFlagBlue : eFlagRed;
+			objectiveWaypoint = team == TEAM_RED ? flagBlue : flagRed;
+		}
+		if (!objectiveWaypoint || bs->wpDestination != objectiveWaypoint)
+		{
+			// An escape or recovery route has taken over. Do not steer it back
+			// toward the nearby pickup just because the role remains unchanged.
+			return;
+		}
+	}
+	if (!goal || !goal->inuse || (goal->s.eFlags & EF_NODRAW) ||
+		!(goal->r.contents & CONTENTS_TRIGGER))
+	{
+		return;
+	}
+	VectorSubtract(goal->r.currentOrigin, bs->origin, delta);
+	if (VectorLengthSquared(delta) > BOT_FLAG_GET_DISTANCE * BOT_FLAG_GET_DISTANCE ||
+		fabs(delta[2]) > 64.0f)
+	{
+		return;
+	}
+	// Final pickup approach only. Normal waypoint travel, elevator waiting and
+	// BotDirectSafeMove still own the actual movement and cliff safety.
+	trap_Trace(&tr, bs->origin, mins, maxs, goal->r.currentOrigin, bs->client, MASK_SOLID);
+	if (tr.fraction == 1.0f || tr.entityNum == goal->s.number)
+	{
+		VectorCopy(goal->r.currentOrigin, bs->goalPosition);
 	}
 }
 
@@ -12743,7 +16456,7 @@ void Bot_SetForcedMovement(int bot, int forward, int right, int up)
 {
 	bot_state_t *bs;
 
-	bs = botstates[bot];
+	bs = BotAI_GetState(bot);
 
 	if (!bs)
 	{ //not a bot
@@ -12799,17 +16512,17 @@ qboolean TrySwitchWPBranch(bot_state_t* bs)
 		: -1;
 	const int destIndex = (bs && bs->wpDestination) ? bs->wpDestination->index : -1;
 
-	if (!bs || !bs->wpCurrent)
+	if (!bs || !bs->wpCurrent || BotLiftRouteActive(bs))
 		return qfalse;
 
 	navp = BotNavProfile(bs);
 
-	for (i = 0; i < bs->wpCurrent->neighbornum; i++)
+	for (i = 0; i < bs->wpCurrent->neighbornum && i < MAX_NEIGHBOR_SIZE; i++)
 	{
 		int   testIndex;
 		float score;
 		float distToBot;
-		int   trail;
+		float trail;
 
 		testIndex = bs->wpCurrent->neighbors[i].num;
 
@@ -12817,7 +16530,8 @@ qboolean TrySwitchWPBranch(bot_state_t* bs)
 			continue;
 		if (!gWPArray[testIndex] || !gWPArray[testIndex]->inuse)
 			continue;
-		if (!PassWayCheck(bs, testIndex))
+		int direction = destIndex < 0 || testIndex == destIndex ? bs->wpDirection : testIndex > destIndex;
+		if (!BotCanUseLink(bs, &bs->wpCurrent->neighbors[i], direction))
 			continue;
 
 		// Base score: local closeness (keeps switching responsive).
@@ -12849,7 +16563,9 @@ qboolean TrySwitchWPBranch(bot_state_t* bs)
 		// If we have a destination, prefer neighbors that reduce trail distance to it.
 		if (destIndex >= 0 && destIndex < gWPNum)
 		{
-			trail = (int)TotalTrailDistance(testIndex, destIndex, bs);
+			trail = TotalTrailDistance(testIndex, destIndex, bs);
+			if (trail < 0)
+				continue;
 			if (trail > 0)
 			{
 				// Scale modestly so we don't overreact to occasional trail calc oddities.
@@ -12885,7 +16601,10 @@ qboolean TrySwitchWPBranch(bot_state_t* bs)
 
 	if (bestIndex != -1)
 	{
+		if (destIndex >= 0 && bestIndex != destIndex)
+			bs->wpDirection = bestIndex > destIndex;
 		bs->wpCurrent = gWPArray[bestIndex];
+		BotCommitToWaypoint(bs, bestIndex);
 		return qtrue;
 	}
 
@@ -12948,6 +16667,8 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 	int detSelect = 0;
 	vec3_t preFrameGAngles;
 	gclient_t *client = g_entities[bs->cur_ps.clientNum].client;
+	BotUpdateLiftVisit(bs);
+	BotDropInvalidVehicleEnemy(bs);
 
 	//RACC - Shut down AI if doing bot routing editting.
 	if (gDeactivated)
@@ -13103,6 +16824,12 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 	if (g_entities[bs->client].health < 1)
 	{
 		bs->lastDeadTime = level.time;
+		memset(&botLiftDetours[bs->client], 0, sizeof(botLiftDetours[bs->client]));
+		memset(&botWaypointPassProbes[bs->client], 0, sizeof(botWaypointPassProbes[bs->client]));
+		memset(&botGroundEntryProbes[bs->client], 0, sizeof(botGroundEntryProbes[bs->client]));
+		memset(&botRouteProgress[bs->client], 0, sizeof(botRouteProgress[bs->client]));
+		bs->liftWaitWaypoint = NULL;
+		bs->liftWaitUntil = bs->liftDetourTime = 0;
 
 		if (!bs->deathActivitiesDone && bs->lastHurt && bs->lastHurt->client && bs->lastHurt->s.number != bs->client)
 		{
@@ -13115,8 +16842,8 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 				BotDoChat(bs, "Died", 0);
 			}
 			else if (!PassLovedOneCheck(bs, bs->lastHurt) &&
-				botstates[bs->lastHurt->s.number] &&
-				PassLovedOneCheck(botstates[bs->lastHurt->s.number], &g_entities[bs->client]))
+				BotAI_GetState(bs->lastHurt->s.number) &&
+				PassLovedOneCheck(BotAI_GetState(bs->lastHurt->s.number), &g_entities[bs->client]))
 			{ //killed by a bot that I love, but that does not love me
 				bs->chatObject = bs->lastHurt;
 				bs->chatAltObject = NULL;
@@ -13224,8 +16951,7 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 // explicitly cast to the same type to avoid comparison issues.
 
 	if ((bs->revengeEnemy && bs->revengeEnemy->client && bs->revengeEnemy->s.eType != ET_NPC &&
-		(clientConnected_t)bs->revengeEnemy->client->pers.connected != (clientConnected_t)CA_ACTIVE &&
-		(clientConnected_t)bs->revengeEnemy->client->pers.connected != (clientConnected_t)CA_AUTHORIZING))
+		bs->revengeEnemy->client->pers.connected != CON_CONNECTED))
 	{
 		bs->revengeEnemy = NULL;
 		bs->revengeHateLevel = 0;
@@ -13233,8 +16959,7 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 
 	// RACC - current enemy became inactive
 	if ((bs->currentEnemy && bs->currentEnemy->client && bs->currentEnemy->s.eType != ET_NPC &&
-		(clientConnected_t)bs->currentEnemy->client->pers.connected != (clientConnected_t)CA_ACTIVE &&
-		(clientConnected_t)bs->currentEnemy->client->pers.connected != (clientConnected_t)CA_AUTHORIZING))
+		bs->currentEnemy->client->pers.connected != CON_CONNECTED))
 	{
 		bs->currentEnemy = NULL;
 	}
@@ -13269,91 +16994,91 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 		
 
 		//do this above all things
-		if ((bs->cur_ps.fd.forcePowersKnown & (1 << FP_PUSH)) && (bs->doForcePush > level.time || bs->cur_ps.fd.forceGripBeingGripped > level.time) && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_PUSH]][FP_PUSH] /*&& InFieldOfVision(bs->viewangles, 50, a_fo)*/)
+		if (((bs->cur_ps.fd.forcePowersKnown & (1 << FP_PUSH)) && BotForceActionAvailable(bs, FP_PUSH)) && (bs->doForcePush > level.time || bs->cur_ps.fd.forceGripBeingGripped > level.time) && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_PUSH]][FP_PUSH] /*&& InFieldOfVision(bs->viewangles, 50, a_fo)*/)
 		{
 			level.clients[bs->client].ps.fd.forcePowerSelected = FP_PUSH;
 			useTheForce = 1;
 			forceHostile = 1;
 		}
 			  //in order of priority top to bottom
-		else if (g_entities[bs->entitynum].health <= 999
-					&& bs->cur_ps.fd.forcePowersKnown & (1 << FP_HEAL) 
+		else if (BotNeedsHealing(bs) && BotForceActionAvailable(bs, FP_HEAL)
+					&& (bs->cur_ps.fd.forcePowersKnown & (1 << FP_HEAL)) 
 					&& level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_HEAL]][FP_HEAL] )
 		{
 			level.clients[bs->client].ps.fd.forcePowerSelected = FP_HEAL;
 			useTheForce = 1;
 			forceHostile = 0;
 		}
-		else if ((bs->cur_ps.fd.forcePowersKnown & (1 << FP_TELEPATHY)) && bs->frame_Enemy_Len < MAX_TRICK_DISTANCE && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_TELEPATHY]][FP_TELEPATHY] && InFieldOfVision(bs->viewangles, 50, a_fo) && !(bs->currentEnemy->client->ps.fd.forcePowersActive & (1 << FP_SEE)))
+		else if (((bs->cur_ps.fd.forcePowersKnown & (1 << FP_TELEPATHY)) && BotForceActionAvailable(bs, FP_TELEPATHY)) && bs->frame_Enemy_Len < MAX_TRICK_DISTANCE && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_TELEPATHY]][FP_TELEPATHY] && InFieldOfVision(bs->viewangles, 50, a_fo) && !(bs->currentEnemy->client->ps.fd.forcePowersActive & (1 << FP_SEE)))
 		{
 			level.clients[bs->client].ps.fd.forcePowerSelected = FP_TELEPATHY;
 			useTheForce = 1;
 			forceHostile = 1;
 		}
-		else if ((bs->cur_ps.fd.forcePowersKnown & (1 << FP_TEAM_HEAL)) && bs->frame_Enemy_Len < MAX_STASIS_DISTANCE && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_TEAM_HEAL]][FP_TEAM_HEAL] && InFieldOfVision(bs->viewangles, 50, a_fo) )
+		else if (((bs->cur_ps.fd.forcePowersKnown & (1 << FP_TEAM_HEAL)) && BotForceActionAvailable(bs, FP_TEAM_HEAL)) && bs->frame_Enemy_Len < MAX_STASIS_DISTANCE && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_TEAM_HEAL]][FP_TEAM_HEAL] && InFieldOfVision(bs->viewangles, 50, a_fo) )
 		{
 			level.clients[bs->client].ps.fd.forcePowerSelected = FP_TEAM_HEAL;
 			useTheForce = 1;
 			forceHostile = 1;
 		}
-		else if ((bs->cur_ps.fd.forcePowersKnown & (1 << FP_PROTECT))  && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_PROTECT]][FP_PROTECT] )
+		else if (((bs->cur_ps.fd.forcePowersKnown & (1 << FP_PROTECT)) && BotForceActionAvailable(bs, FP_PROTECT) && !(bs->cur_ps.fd.forcePowersActive & (1 << FP_PROTECT)))  && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_PROTECT]][FP_PROTECT] )
 		{
 			level.clients[bs->client].ps.fd.forcePowerSelected = FP_PROTECT;
 			useTheForce = 1;
 			forceHostile = 0;
 		}
-		else if ((bs->cur_ps.fd.forcePowersKnown & (1 << FP_ABSORB)) && bs->cur_ps.fd.forceGripCripple &&
+		else if (((bs->cur_ps.fd.forcePowersKnown & (1 << FP_ABSORB)) && BotForceActionAvailable(bs, FP_ABSORB) && !(bs->cur_ps.fd.forcePowersActive & (1 << FP_ABSORB))) && bs->cur_ps.fd.forceGripCripple &&
 					 level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_ABSORB]][FP_ABSORB])
 		{ //absorb to get out
 			level.clients[bs->client].ps.fd.forcePowerSelected = FP_ABSORB;
 			useTheForce = 1;
 			forceHostile = 0;
 		}
-		else if ((bs->cur_ps.fd.forcePowersKnown & (1 << FP_ABSORB)) && bs->cur_ps.electrifyTime >= level.time &&
+		else if (((bs->cur_ps.fd.forcePowersKnown & (1 << FP_ABSORB)) && BotForceActionAvailable(bs, FP_ABSORB) && !(bs->cur_ps.fd.forcePowersActive & (1 << FP_ABSORB))) && bs->cur_ps.electrifyTime >= level.time &&
 					 level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_ABSORB]][FP_ABSORB])
 		{ //absorb lightning
 			level.clients[bs->client].ps.fd.forcePowerSelected = FP_ABSORB;
 			useTheForce = 1;
 			forceHostile = 0;
 		}
-		else if ((bs->cur_ps.fd.forcePowersKnown & (1 << FP_ABSORB)) && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_ABSORB]][FP_ABSORB] )
+		else if (((bs->cur_ps.fd.forcePowersKnown & (1 << FP_ABSORB)) && BotForceActionAvailable(bs, FP_ABSORB) && !(bs->cur_ps.fd.forcePowersActive & (1 << FP_ABSORB))) && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_ABSORB]][FP_ABSORB] )
 		{
 			level.clients[bs->client].ps.fd.forcePowerSelected = FP_ABSORB;
 			useTheForce = 1;
 			forceHostile = 0;
 		}
 		else if (g_entities[bs->entitynum].health <= 999
-					&& (bs->cur_ps.fd.forcePowersKnown & (1 << FP_DRAIN)) && bs->frame_Enemy_Len < MAX_DRAIN_DISTANCE && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_DRAIN]][FP_DRAIN] && InFieldOfVision(bs->viewangles, 50, a_fo)  )
+					&& ((bs->cur_ps.fd.forcePowersKnown & (1 << FP_DRAIN)) && BotForceActionAvailable(bs, FP_DRAIN)) && bs->frame_Enemy_Len < MAX_DRAIN_DISTANCE && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_DRAIN]][FP_DRAIN] && InFieldOfVision(bs->viewangles, 50, a_fo)  )
 		{
 			level.clients[bs->client].ps.fd.forcePowerSelected = FP_DRAIN;
 			useTheForce = 1;
 			forceHostile = 1;
 		}
-		else if ((bs->cur_ps.fd.forcePowersKnown & (1 << FP_LIGHTNING)) && bs->frame_Enemy_Len < FORCE_LIGHTNING_RADIUS && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_LIGHTNING]][FP_LIGHTNING] && InFieldOfVision(bs->viewangles, 50, a_fo))
+		else if (((bs->cur_ps.fd.forcePowersKnown & (1 << FP_LIGHTNING)) && BotForceActionAvailable(bs, FP_LIGHTNING)) && bs->frame_Enemy_Len < FORCE_LIGHTNING_RADIUS && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_LIGHTNING]][FP_LIGHTNING] && InFieldOfVision(bs->viewangles, 50, a_fo))
 		{
 			level.clients[bs->client].ps.fd.forcePowerSelected = FP_LIGHTNING;
 			useTheForce = 1;
 			forceHostile = 1;
 		}
-		else if ((bs->cur_ps.fd.forcePowersKnown & (1 << FP_TEAM_FORCE)) && bs->frame_Enemy_Len < FORCE_DESTRUCTION_RADIUS && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_TEAM_FORCE]][FP_TEAM_FORCE] && InFieldOfVision(bs->viewangles, 50, a_fo))
+		else if (((bs->cur_ps.fd.forcePowersKnown & (1 << FP_TEAM_FORCE)) && BotForceActionAvailable(bs, FP_TEAM_FORCE)) && bs->frame_Enemy_Len < FORCE_DESTRUCTION_RADIUS && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_TEAM_FORCE]][FP_TEAM_FORCE] && InFieldOfVision(bs->viewangles, 50, a_fo))
 		{
 			level.clients[bs->client].ps.fd.forcePowerSelected = FP_TEAM_FORCE;
 			useTheForce = 1;
 			forceHostile = 1;
 		}
-		else if ((bs->cur_ps.fd.forcePowersKnown & (1 << FP_GRIP)) && (bs->cur_ps.fd.forcePowersActive & (1 << FP_GRIP)) && InFieldOfVision(bs->viewangles, 50, a_fo))
+		else if (((bs->cur_ps.fd.forcePowersKnown & (1 << FP_GRIP)) && BotForceActionAvailable(bs, FP_GRIP)) && (bs->cur_ps.fd.forcePowersActive & (1 << FP_GRIP)) && InFieldOfVision(bs->viewangles, 50, a_fo))
 		{ //already gripping someone, so hold it
 			level.clients[bs->client].ps.fd.forcePowerSelected = FP_GRIP;
 			useTheForce = 1;
 			forceHostile = 1;
 		}
-		else if ((bs->cur_ps.fd.forcePowersKnown & (1 << FP_GRIP)) && bs->frame_Enemy_Len < MAX_GRIP_DISTANCE && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_GRIP]][FP_GRIP] && InFieldOfVision(bs->viewangles, 50, a_fo))
+		else if (((bs->cur_ps.fd.forcePowersKnown & (1 << FP_GRIP)) && BotForceActionAvailable(bs, FP_GRIP)) && bs->frame_Enemy_Len < MAX_GRIP_DISTANCE && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_GRIP]][FP_GRIP] && InFieldOfVision(bs->viewangles, 50, a_fo))
 		{
 			level.clients[bs->client].ps.fd.forcePowerSelected = FP_GRIP;
 			useTheForce = 1;
 			forceHostile = 1;
 		}	
-		else if ((bs->cur_ps.fd.forcePowersKnown & (1 << FP_RAGE)) && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_RAGE]][FP_RAGE] )
+		else if (((bs->cur_ps.fd.forcePowersKnown & (1 << FP_RAGE)) && BotForceActionAvailable(bs, FP_RAGE) && !(bs->cur_ps.fd.forcePowersActive & (1 << FP_RAGE))) && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_RAGE]][FP_RAGE] )
 		{
 			level.clients[bs->client].ps.fd.forcePowerSelected = FP_RAGE;
 			useTheForce = 1;
@@ -13362,25 +17087,25 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 		
 		if (!useTheForce)
 		{ //try neutral powers
-			if ((bs->cur_ps.fd.forcePowersKnown & (1 << FP_PUSH)) && bs->cur_ps.fd.forceGripBeingGripped > level.time && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_PUSH]][FP_PUSH] && InFieldOfVision(bs->viewangles, 50, a_fo))
+			if (((bs->cur_ps.fd.forcePowersKnown & (1 << FP_PUSH)) && BotForceActionAvailable(bs, FP_PUSH)) && bs->cur_ps.fd.forceGripBeingGripped > level.time && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_PUSH]][FP_PUSH] && InFieldOfVision(bs->viewangles, 50, a_fo))
 			{
 				level.clients[bs->client].ps.fd.forcePowerSelected = FP_PUSH;
 				useTheForce = 1;
 				forceHostile = 1;
 			}
-			else if ((bs->cur_ps.fd.forcePowersKnown & (1 << FP_SPEED)) && g_entities[bs->client].health < 125 && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_SPEED]][FP_SPEED])
+			else if (((bs->cur_ps.fd.forcePowersKnown & (1 << FP_SPEED)) && BotForceActionAvailable(bs, FP_SPEED) && !(bs->cur_ps.fd.forcePowersActive & (1 << FP_SPEED))) && g_entities[bs->client].health < 125 && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_SPEED]][FP_SPEED])
 			{
 				level.clients[bs->client].ps.fd.forcePowerSelected = FP_SPEED;
 				useTheForce = 1;
 				forceHostile = 0;
 			}
-			else if ((bs->cur_ps.fd.forcePowersKnown & (1 << FP_SEE)) && BotMindTricked(bs->client, bs->currentEnemy->s.number) && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_SEE]][FP_SEE])
+			else if (((bs->cur_ps.fd.forcePowersKnown & (1 << FP_SEE)) && BotForceActionAvailable(bs, FP_SEE) && !(bs->cur_ps.fd.forcePowersActive & (1 << FP_SEE))) && BotMindTricked(bs->client, bs->currentEnemy->s.number) && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_SEE]][FP_SEE])
 			{
 				level.clients[bs->client].ps.fd.forcePowerSelected = FP_SEE;
 				useTheForce = 1;
 				forceHostile = 0;
 			}
-			else if ((bs->cur_ps.fd.forcePowersKnown & (1 << FP_PULL)) && bs->frame_Enemy_Len < 250 && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_PULL]][FP_PULL] && InFieldOfVision(bs->viewangles, 50, a_fo))
+			else if (((bs->cur_ps.fd.forcePowersKnown & (1 << FP_PULL)) && BotForceActionAvailable(bs, FP_PULL)) && bs->frame_Enemy_Len < 250 && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_PULL]][FP_PULL] && InFieldOfVision(bs->viewangles, 50, a_fo))
 			{
 				level.clients[bs->client].ps.fd.forcePowerSelected = FP_PULL;
 				useTheForce = 1;
@@ -13391,13 +17116,13 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 
 	if (!useTheForce)
 	{ //try powers that we don't care if we have an enemy for
-		if ((bs->cur_ps.fd.forcePowersKnown & (1 << FP_HEAL)) && g_entities[bs->client].health <=  999 && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_HEAL]][FP_HEAL] && bs->cur_ps.fd.forcePowerLevel[FP_HEAL] > FORCE_LEVEL_1)
+		if (((bs->cur_ps.fd.forcePowersKnown & (1 << FP_HEAL)) && BotForceActionAvailable(bs, FP_HEAL)) && BotNeedsHealing(bs) && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_HEAL]][FP_HEAL] && bs->cur_ps.fd.forcePowerLevel[FP_HEAL] > FORCE_LEVEL_1)
 		{
 			level.clients[bs->client].ps.fd.forcePowerSelected = FP_HEAL;
 			useTheForce = 1;
 			forceHostile = 0;
 		}
-		else if ((bs->cur_ps.fd.forcePowersKnown & (1 << FP_HEAL)) && g_entities[bs->client].health <=  999 && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_HEAL]][FP_HEAL] && !bs->currentEnemy && bs->isCamping > level.time)
+		else if (((bs->cur_ps.fd.forcePowersKnown & (1 << FP_HEAL)) && BotForceActionAvailable(bs, FP_HEAL)) && BotNeedsHealing(bs) && level.clients[bs->client].ps.fd.forcePower > forcePowerNeeded[level.clients[bs->client].ps.fd.forcePowerLevel[FP_HEAL]][FP_HEAL] && !bs->currentEnemy && bs->isCamping > level.time)
 		{ //only meditate and heal if we're camping
 			level.clients[bs->client].ps.fd.forcePowerSelected = FP_HEAL;
 			useTheForce = 1;
@@ -13425,6 +17150,15 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 			int totalW = 0;
 			int p;
 			qboolean hasEnemy = (bs->currentEnemy && bs->currentEnemy->client && bs->frame_Enemy_Vis) ? qtrue : qfalse;
+			/* OBP R92: FP_TEAM_HEAL and FP_TEAM_FORCE previously performed two
+			 * independent 64-client walks in the same candidate pass.  Build both
+			 * support predicates lazily from one walk, only if either power reaches
+			 * this switch. */
+			qboolean teamSupportScanned = qfalse;
+			qboolean nearbyHurtTeammate = qfalse;
+			qboolean nearbyLowForceTeammate = qfalse;
+			qboolean teamSupportNeedHeal = ((bs->cur_ps.fd.forcePowersKnown & (1 << FP_TEAM_HEAL)) && BotForceActionAvailable(bs, FP_TEAM_HEAL)) ? qtrue : qfalse;
+			qboolean teamSupportNeedForce = ((bs->cur_ps.fd.forcePowersKnown & (1 << FP_TEAM_FORCE)) && BotForceActionAvailable(bs, FP_TEAM_FORCE)) ? qtrue : qfalse;
 
 			for (p = 0; p < NUM_FORCE_POWERS; p++)
 			{
@@ -13433,7 +17167,7 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 				int w = 0;
 				qboolean hostile = qfalse;
 
-				if (!(bs->cur_ps.fd.forcePowersKnown & (1 << p)))
+				if (!(bs->cur_ps.fd.forcePowersKnown & (1 << p)) || !BotForceActionAvailable(bs, p))
 					continue;
 				lvl = level.clients[bs->client].ps.fd.forcePowerLevel[p];
 				if (lvl <= 0)
@@ -13501,41 +17235,37 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 							w = 35;
 						break;
 					case FP_TEAM_HEAL:
-						// Simple scan: if any teammate nearby is hurt, consider it.
-						{
-							int i;
-							for (i = 0; i < level.maxclients; i++)
-							{
-								if (i == bs->client) continue;
-								if (!g_entities[i].inuse || !g_entities[i].client) continue;
-								if (!OnSameTeam(&g_entities[bs->client], &g_entities[i])) continue;
-								if (g_entities[i].health <= 0) continue;
-								if (DistanceSquared(g_entities[i].client->ps.origin, bs->origin) > (768.0f * 768.0f)) continue;
-								if (g_entities[i].client->ps.stats[STAT_HEALTH] < g_entities[i].client->ps.stats[STAT_MAX_HEALTH])
-								{
-									w = 25;
-									break;
-								}
-							}
-						}
-						break;
 					case FP_TEAM_FORCE:
+						if (!teamSupportScanned)
 						{
 							int i;
+							const float supportRadiusSq = 768.0f * 768.0f;
+
+							teamSupportScanned = qtrue;
 							for (i = 0; i < level.maxclients; i++)
 							{
-								if (i == bs->client) continue;
-								if (!g_entities[i].inuse || !g_entities[i].client) continue;
-								if (!OnSameTeam(&g_entities[bs->client], &g_entities[i])) continue;
-								if (g_entities[i].health <= 0) continue;
-								if (DistanceSquared(g_entities[i].client->ps.origin, bs->origin) > (768.0f * 768.0f)) continue;
-								if (g_entities[i].client->ps.fd.forcePower < 50)
-								{
-									w = 20;
+								gentity_t *mate = &g_entities[i];
+
+								if (i == bs->client || !mate->inuse || !mate->client) continue;
+								if (!OnSameTeam(&g_entities[bs->client], mate)) continue;
+								if (mate->health <= 0) continue;
+								if (DistanceSquared(mate->client->ps.origin, bs->origin) > supportRadiusSq) continue;
+
+								if (mate->client->ps.stats[STAT_HEALTH] < mate->client->ps.stats[STAT_MAX_HEALTH])
+									nearbyHurtTeammate = qtrue;
+								if (mate->client->ps.fd.forcePower < 50)
+									nearbyLowForceTeammate = qtrue;
+
+								if ((!teamSupportNeedHeal || nearbyHurtTeammate) &&
+									(!teamSupportNeedForce || nearbyLowForceTeammate))
 									break;
-								}
 							}
 						}
+
+						if (p == FP_TEAM_HEAL && nearbyHurtTeammate)
+							w = 25;
+						else if (p == FP_TEAM_FORCE && nearbyLowForceTeammate)
+							w = 20;
 						break;
 					case FP_SABERTHROW:
 						hostile = qtrue;
@@ -13781,10 +17511,16 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 		}
 	}
 
+	BotDetourFromStalledRoute(bs);
+	BotMonitorGroundEntry(bs);
 	if (bs->wpCurrent &&
 		(bs->wpSeenTime < level.time || bs->wpTravelTime < level.time))
 	{
+		botLiftDetour_t *route = &botLiftDetours[bs->client];
+		if (BotLiftRouteActive(bs) && route->trafficDetour && route->localContinuation && !bs->wpDestination)
+			bs->wpDirection = route->localDirection;
 		bs->wpCurrent = NULL;
+		route->routeCount = 0;
 	}
 
 	if (bs->currentEnemy)
@@ -13816,7 +17552,7 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 		}
 	}
 
-	if (bot_honorableduelacceptance.integer)
+	if (BotMayAcceptPrivateDuel(bs, bs->currentEnemy))
 	{
 		if (bs->currentEnemy && bs->currentEnemy->client &&
 			bs->cur_ps.weapon == WP_SABER &&
@@ -13866,7 +17602,11 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 	//RACC - off the bot paths, try to find the nearest path point.
 	if (!bs->wpCurrent)
 	{
-		wp = GetNearestVisibleWP(bs->origin, bs->client);
+		const botLiftDetour_t *lift = &botLiftDetours[bs->client];
+		wp = BotNearestVisibleWPExcept(bs->origin, bs->client,
+			lift->avoidUntil > level.time ? lift->avoidMask : NULL);
+		wp = BotRepairGroundEntry(bs, wp,
+			lift->avoidUntil > level.time ? lift->avoidMask : NULL);
 
 		if (wp != -1)
 		{
@@ -13877,8 +17617,8 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 		}
 	}
 
-	if (bs->enemySeenTime < level.time || !bs->frame_Enemy_Vis || !bs->currentEnemy
-		/*|| (bs->currentEnemy && bs->cur_ps.weapon == WP_SABER && bs->frame_Enemy_Len > 300)*/)
+	if ((bs->enemySeenTime < level.time || !bs->frame_Enemy_Vis || !bs->currentEnemy)
+		&& (bs->client < 0 || bs->client >= MAX_CLIENTS || level.time >= botNextEnemyScanTime[bs->client]))
 	{
 		enemy = ScanForEnemies(bs);
 
@@ -13886,6 +17626,18 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 		{
 			bs->currentEnemy = &g_entities[enemy];
 			bs->enemySeenTime = level.time + ENEMY_FORGET_MS;
+			if (bs->client >= 0 && bs->client < MAX_CLIENTS)
+			{
+				botNextEnemyScanTime[bs->client] = level.time + 50;
+			}
+		}
+		else if (bs->client >= 0 && bs->client < MAX_CLIENTS)
+		{
+			// A bot without a visible target used to rescan every 50 ms AI tick.
+			// Stagger failed scans over 150-250 ms: target acquisition remains
+			// responsive while 50-64 idle bots no longer perform synchronized full
+			// client/NPC visibility scans twenty times per second.
+			botNextEnemyScanTime[bs->client] = level.time + 150 + ((bs->client * 37) % 101);
 		}
 	}
 
@@ -13904,6 +17656,7 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 		bs->squadLeader = NULL;
 	}
 
+	wpobject_t *measuredWaypoint = bs->wpCurrent;
 	//ESTABLISH VISIBILITIES AND DISTANCES FOR THE WHOLE FRAME HERE
 	if (bs->wpCurrent)
 	{
@@ -13984,6 +17737,8 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 	else
 	{
 		bs->lastVisibleEnemyIndex = ENTITYNUM_NONE;
+		if (bs->client >= 0 && bs->client < MAX_CLIENTS)
+			botR68CombatEnemyPlusOne[bs->client] = 0;
 	}
 	//END
 
@@ -13995,6 +17750,7 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 	if (bs->wpCurrent)
 	{
 		int wpTouchDist = BOT_WPTOUCH_DISTANCE;
+		qboolean waitForLift = qfalse;
 		WPConstantRoutine(bs);
 
 		if (!bs->wpCurrent)
@@ -14002,64 +17758,22 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 			return;
 		}
 
-		if (bs->wpCurrent->flags & WPFLAG_WAITFORFUNC)
+		// Real vertical movers can have unflagged boarding waypoints.
+		if (bs->wpCurrent)
 		{
-			const int cn = bs->client;
-			const int wpIndex = bs->wpCurrent->index;
-			const qboolean funcHere = (CheckForFunc(bs->wpCurrent->origin, -1) != 0);
-
-			// Track how long we've been waiting at this WP.
-			if (bot_waitfunc_last_wp[cn] != wpIndex)
-			{
-				BotWaitFunc_Reset(cn);
-				bot_waitfunc_last_wp[cn] = wpIndex;
-				bot_waitfunc_since[cn] = level.time;
-			}
-			else if (!bot_waitfunc_since[cn])
-			{
-				bot_waitfunc_since[cn] = level.time;
-			}
-
-			// If the platform/func brush isn't here yet, call/use it, but do NOT clog the shaft/trigger volume.
-			if (!funcHere)
-			{
-				// Press use to call lifts/doors if applicable (handled elsewhere too, but cheap to do here).
-				trap_EA_Use(cn);
-
-				// After waiting a bit, periodically back off so multiple bots don't stack inside the shaft/door volume.
-				if (bot_waitfunc_since[cn] && level.time - bot_waitfunc_since[cn] > 2500)
-				{
-					if (level.time >= bot_waitfunc_backoff_until[cn])
-					{
-						bot_waitfunc_backoff_until[cn] = level.time + 1200;
-						bot_waitfunc_since[cn] = level.time; // restart wait window for next pulse
-					}
-				}
-
-				// Backoff phase: actively move away.
-				if (level.time < bot_waitfunc_backoff_until[cn] || BotWaitFunc_ShouldBackoff(bs, bs->wpCurrent->origin))
-				{
-					// Don't "beStill" while we're trying to clear the area.
-					bs->beStill = 0;
-					BotWaitFunc_DoBackoff(bs, bs->wpCurrent->origin);
-				}
-				else
-				{
-					// Wait nearby (not inside) until the func arrives.
-					bs->beStill = level.time + 500;
-				}
-			}
-			else
-			{
-				// Func brush is under the WP (lift platform present). Let normal logic continue.
-				// Reset timers so we don't pulse-backoff while actually riding.
-				BotWaitFunc_Reset(cn);
-				bot_waitfunc_last_wp[cn] = wpIndex;
+			waitForLift = BotWaitForPlatform(bs);
+			if (waitForLift) {
+				bs->wpTravelTime = level.time + 10000;
+				bs->wpSeenTime = level.time + 1500;
+				trap_EA_Use(bs->client);
 			}
 		}
-		if (bs->wpCurrent->flags & WPFLAG_NOMOVEFUNC)
+		if ((bs->wpCurrent->flags & WPFLAG_NOMOVEFUNC) &&
+            !BotJetpackOwnsMovement(bs) && !BotForceTraversalActive(bs) &&
+            !BotGrappleTraversalActive(bs) && !(client->ps.pm_flags & PMF_STUCK_TO_WALL))
 		{
-			if (CheckForFunc(bs->wpCurrent->origin, -1))
+			if (CheckForFunc(bs->wpCurrent->origin, -1) &&
+				BotLiftMoverAtWaypoint(bs->wpCurrent) == ENTITYNUM_NONE)
 			{
 				bs->beStill = level.time + 500; //func brush under.. wait
 			}
@@ -14106,7 +17820,7 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 				}
 			}
 		}
-		else if (gWPArray[goalWPIndex] && gWPArray[goalWPIndex]->inuse &&
+		else if (goalWPIndex >= 0 && goalWPIndex < gWPNum && gWPArray[goalWPIndex] && gWPArray[goalWPIndex]->inuse &&
 			!(gLevelFlags & LEVELFLAG_NOPOINTPREDICTION))
 		{
 			VectorSubtract(gWPArray[goalWPIndex]->origin, bs->origin, a);
@@ -14120,17 +17834,19 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 			VectorCopy(ang, bs->goalAngles);
 		}
 
-		if (bs->destinationGrabTime < level.time /*&& (!bs->wpDestination || (bs->currentEnemy && bs->frame_Enemy_Vis))*/)
+		if ((!BotLiftRouteActive(bs) || botLiftDetours[bs->client].localContinuation) &&
+			(bs->destinationGrabTime < level.time ||
+			((g_gametype.integer == GT_CTF || g_gametype.integer == GT_CTY) && CarryingCapObjective(bs))))
 		{
 			GetIdealDestination(bs);
 		}
 		
 		//RACC - Can't get to destination from here
-		if (bs->wpCurrent && bs->wpDestination)
+		if (bs->wpCurrent && bs->wpDestination && !BotLiftRouteActive(bs))
 		{
 			if (TotalTrailDistance(bs->wpCurrent->index,
 				bs->wpDestination->index,
-				bs) == -1)
+				bs) == -1 && !bs->wpCurrent->neighbornum)
 			{
 				int idleWP = GetBestIdleGoal(bs);
 				if (idleWP != -1 && gWPArray[idleWP] && gWPArray[idleWP]->inuse)
@@ -14158,72 +17874,28 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 		}
 
 		//RACC - Touched a waypoint.  Do touch stuff and move onto next waypoint.
-		if (bs->frame_Waypoint_Len < wpTouchDist || (g_RMG.integer && bs->frame_Waypoint_Len < wpTouchDist*2))
+		if (!waitForLift && bs->wpCurrent == measuredWaypoint && (bs->frame_Waypoint_Len < wpTouchDist || (g_RMG.integer && bs->frame_Waypoint_Len < wpTouchDist*2) || BotPassedOrdinaryWaypoint(bs) || BotLiftWaypointReached(bs)))
 		{
+			wpobject_t *touched = bs->wpCurrent;
 			WPTouchRoutine(bs);
-
-			if (!bs->wpDirection)
-			{
-				desiredIndex = bs->wpCurrent->index+1;
-			}
-			else
-			{
-				desiredIndex = bs->wpCurrent->index-1;
-			}
-
-			if (gWPArray[desiredIndex] &&
-				gWPArray[desiredIndex]->inuse &&
-				desiredIndex < gWPNum &&
-				desiredIndex >= 0 &&
-				PassWayCheck(bs, desiredIndex))
-			{
-				bs->wpCurrent = gWPArray[desiredIndex];
-				BotCommitToWaypoint(bs, desiredIndex);
-			}
-			else
-			{
-				// Decisive navigation:
-				// Don't instantly nuke our destination and flip direction (looks dumb).
-				// First, respect a short commitment window unless we are clearly stalled.
-				qboolean stalled = BotWaypointProgressStalled(bs);
-
-				if (BotIsCommittedToCurrentWP(bs) && !stalled)
-				{
-					// Keep current intent; give it a moment longer.
-					bs->wpDestIgnoreTime = level.time + 600;
-					return;
+			if (!BotAdvanceLiftDetour(bs, touched) && bs->wpCurrent == touched) {
+				desiredIndex = touched->index + (bs->wpDirection ? -1 : 1);
+				if (PassWayCheck(bs, desiredIndex)) {
+					bs->wpCurrent = gWPArray[desiredIndex];
+				} else if (!BotReverseOrdinaryTrail(bs, touched)) {
+					if (bs->wpDestination) {
+						bs->wpDestination = NULL;
+						bs->destinationGrabTime = level.time + 10000;
+					}
+					bs->wpDirection ^= 1;
 				}
-
-				// Try switching to a nearby branch without losing destination.
-				if (TrySwitchWPBranch(bs))
-				{
-					if (bs->wpCurrent)
-						BotCommitToWaypoint(bs, bs->wpCurrent->index);
-					bs->wpDestIgnoreTime = level.time + BOT_WP_REROUTE_PENALTY_MS;
-					return;
-				}
-
-				// Last resort: flip direction, but keep destination and only briefly penalize.
-				bs->wpDirection ^= 1;
-				bs->destinationGrabTime = level.time + 3000;
-				bs->wpDestIgnoreTime = level.time + BOT_WP_REROUTE_PENALTY_MS;
 			}
+			if (bs->wpCurrent != touched && !bs->wpCamping)
+				VectorCopy(bs->wpCurrent->origin, bs->goalPosition);
 		}
 	}
 	else //We can't find a waypoint, going to need a fallback routine.
 	{
-		/*if (g_gametype.integer == GT_DUEL)*/
-		{ //helps them get out of messy situations
-			/*if ((level.time - bs->forceJumpChargeTime) > 3500)
-			{
-				bs->forceJumpChargeTime = level.time + 2000;
-				BotDirectSafeButtonMove(bs, ACTION_MOVEFORWARD);
-			}
-			*/
-			bs->jumpTime = level.time + 1500;
-			bs->jumpHoldTime = level.time + 1500;
-			bs->jDelay = 0;
-		}
 		doingFallback = BotFallbackNavigation(bs);
 	}
 
@@ -14335,9 +18007,22 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 			bs->doAttack = 1;
 		}
 
-		if (bs->destinationGrabTime > level.time + 100)
+		// OBP R68: the old 100 ms combat destination refresh caused high-level
+		// route reconsideration up to ten times per second.  Refresh promptly once
+		// when the target changes, then keep the same strategic destination for a
+		// short 600 ms window.  Local R65-R68 combat movement remains frame-reactive.
 		{
-			bs->destinationGrabTime = level.time + 100; //assures that we will continue staying within a general area of where we want to be in a combat situation
+			const int enemyPlusOne = bs->currentEnemy->s.number + 1;
+			if (botR68CombatEnemyPlusOne[bs->client] != enemyPlusOne)
+			{
+				botR68CombatEnemyPlusOne[bs->client] = enemyPlusOne;
+				if (bs->destinationGrabTime > level.time + 100)
+					bs->destinationGrabTime = level.time + 100;
+			}
+			else if (bs->destinationGrabTime > level.time + BOT_R68_COMBAT_DEST_REFRESH_MS)
+			{
+				bs->destinationGrabTime = level.time + BOT_R68_COMBAT_DEST_REFRESH_MS;
+			}
 		}
 
 		//RACC - set headlevel of the baddie
@@ -14358,10 +18043,29 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 			//if (!bs->hitSpotted && VectorLength(a) > 256)
 			if (OrgVisible(bs->eye, bs->lastEnemySpotted, -1))
 			{
+				vec3_t pursuitGoal, pursuitDelta;
+
 				VectorCopy(bs->lastEnemySpotted, headlevel);
 				VectorSubtract(headlevel, bs->eye, a);
 				vectoangles(a, ang);
 				VectorCopy(ang, bs->goalAngles);
+
+				/*
+				 * OBP R65: use the LOS result we already paid for above to pursue the
+				 * enemy's last-known position for this short post-visibility window.
+				 * Keep it horizontal and local; normal waypoint routing takes over for
+				 * larger height changes or once the last spot is reached.  This adds no
+				 * new scan, PVS check or visibility trace.
+				 */
+				VectorCopy(bs->lastEnemySpotted, pursuitGoal);
+				pursuitGoal[2] = bs->origin[2];
+				VectorSubtract(pursuitGoal, bs->origin, pursuitDelta);
+				if (fabs(bs->lastEnemySpotted[2] - bs->eye[2]) < 96.0f &&
+					VectorLengthSquared(pursuitDelta) > (160.0f * 160.0f) &&
+					VectorLengthSquared(pursuitDelta) < (900.0f * 900.0f))
+				{
+					VectorCopy(pursuitGoal, bs->goalPosition);
+				}
 
 				if (bs->cur_ps.weapon == WP_FLECHETTE &&
 					bs->cur_ps.weaponstate == WEAPON_READY &&
@@ -14416,7 +18120,7 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 
 	// After combat decisions, adjust positioning according to bot type.
 	// This only nudges movement/spacing; it never changes loadouts/weights.
-	BotStyle_ApplyCombatPositioning(bs, stylePersonality);
+	BotStyle_ChooseCover(bs, stylePersonality);
 
 	if (bs->cur_ps.saberInFlight)
 	{
@@ -14491,7 +18195,7 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 				}
 			}
 
-			if (g_gametype.integer == GT_SINGLE_PLAYER)
+			if (g_gametype.integer == GT_COOPERATIVE)
 			{
 				saberRange *= 3;
 			}
@@ -14574,7 +18278,7 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 		}
 	}
 
-	if (doingFallback && bs->currentEnemy) //just stand and fire if we have no idea where we are
+	if (doingFallback == 2 && bs->currentEnemy)
 	{
 		VectorCopy(bs->origin, bs->goalPosition);
 	}
@@ -14597,8 +18301,10 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 
 	//RACC - Chat action code.
 
-	//RACC - chatting ass off.  Since we don't have any enemies at the moment, just stand there.
-	if (bs->doChat && bs->chatTime > level.time && (!bs->currentEnemy || !bs->frame_Enemy_Vis))
+	// Wait to chat when safe, but keep a carried objective moving home. The
+	// queued chat is still sent at its normal time while the carrier travels.
+	if (bs->doChat && bs->chatTime > level.time &&
+		(!bs->currentEnemy || !bs->frame_Enemy_Vis) && !CarryingCapObjective(bs))
 	{
 		return;
 	}
@@ -14630,6 +18336,7 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 
 	//RACC - Check for loose flags and such.
 	CTFFlagMovement(bs);
+	BotObjectivePickupMovement(bs);
 
 	//RACC - Attacking mission objective code.
 	if (/*bs->wpDestination &&*/ bs->shootGoal &&
@@ -14994,6 +18701,7 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 
 		if (friendInLOF)
 		{
+			bs->combatLaneBlockedUntil = level.time + 500;
 			if (PrimFiring(bs))
 			{
 				KeepPrimFromFiring(bs);
@@ -15030,7 +18738,7 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 		}
 	}
 	//RACC - Team force useage code
-	else if (g_gametype.integer >= GT_TEAM)
+	else if (BG_IsTeamGametype(g_gametype.integer))
 	{ //still check for anyone to help..
 		friendInLOF = CheckForFriendInLOF(bs);
 /*
@@ -15141,7 +18849,7 @@ void StandardBotAI(bot_state_t *bs, float thinktime)
 		else
 		{
 #endif
-			if (bot_forcepowers.integer && !g_forcePowerDisable.integer)
+			if (BotForceActionAvailable(bs, level.clients[bs->client].ps.fd.forcePowerSelected))
 			{
 				trap_EA_ForcePower(bs->client);
 			}
@@ -15166,6 +18874,11 @@ extern void UpdateEditorMode(void);
 int BotAIStartFrame(int time) {
 	int i;
 	int elapsed_time, thinktime;
+	int configuredThinkTime;
+	int botThinkCallsThisFrame = 0;
+	int activeBotSlots[MAX_CLIENTS];
+	int activeBotSlotCount = 0;
+	int telemetryStart = 0;
 	static int local_time;
 	//[BotTweak] NUAM
 	//static int botlib_residual;
@@ -15184,6 +18897,12 @@ int BotAIStartFrame(int time) {
 #endif
 		//[BotTweaks]
 		trap_Cvar_Update(&bot_fps);
+		if (bot_fps.integer < 1 || bot_fps.integer > 125)
+		{
+			const int clampedFps = (bot_fps.integer < 1) ? 1 : 125;
+			trap_Cvar_Set("bot_fps", va("%d", clampedFps));
+			trap_Cvar_Update(&bot_fps);
+		}
 		//[/BotTweaks]
 
 		//[BotTweaks]
@@ -15209,61 +18928,125 @@ int BotAIStartFrame(int time) {
 	UpdateEventTracker();
 	//end rww
 
+	configuredThinkTime = BotAI_GetEffectiveThinkMsec();
+
 	//cap the bot think time
 	//if the bot think time changed we should reschedule the bots
-	if (BOT_THINK_TIME != lastbotthink_time) {
-		lastbotthink_time = BOT_THINK_TIME;
+	if (configuredThinkTime != lastbotthink_time) {
+		lastbotthink_time = configuredThinkTime;
 		BotScheduleBotThink();
 	}
 
 	elapsed_time = time - local_time;
 	local_time = time;
 
-	if (elapsed_time > BOT_THINK_TIME) thinktime = elapsed_time;
-	else thinktime = BOT_THINK_TIME;
+	if (elapsed_time > configuredThinkTime) thinktime = elapsed_time;
+	else thinktime = configuredThinkTime;
+
+	// Build the active slot list once. V27 scanned all 64 slots independently
+	// for the scheduled-think and user-command passes.
+	for (i = 0; i < MAX_CLIENTS; i++)
+	{
+		if (botstates[i] && botstates[i]->inuse)
+		{
+			activeBotSlots[activeBotSlotCount++] = i;
+		}
+	}
+
+	if (g_aiTelemetry.integer)
+	{
+		telemetryStart = trap_Milliseconds();
+	}
 
 	// execute scheduled bot AI
-	for( i = 0; i < MAX_CLIENTS; i++ ) {
-		if( !botstates[i] || !botstates[i]->inuse ) {
-			continue;
-		}
-		//
-		botstates[i]->botthink_residual += elapsed_time;
-		//
-		if ( botstates[i]->botthink_residual >= thinktime ) {
-			botstates[i]->botthink_residual -= thinktime;
+	for (i = 0; i < activeBotSlotCount; i++)
+	{
+		int clientNum = activeBotSlots[i];
+		bot_state_t *bs = botstates[clientNum];
 
-			//[BotTweaks] UNIQUEFIXME - do we need these additional sanity checks?
-			/*
-			if (g_entities[i].client 
-				&& g_entities[i].inuse
-				&& g_entities[i].client->pers.connected == CON_CONNECTED) {
-			*/
-			if (g_entities[i].client->pers.connected == CON_CONNECTED) {
-			//[/BotTweaks]
-				BotAI(i, (float) thinktime / 1000);
+		bs->botthink_residual += elapsed_time;
+		if (bs->botthink_residual >= thinktime)
+		{
+			bs->botthink_residual -= thinktime;
+			if (g_entities[clientNum].client &&
+				g_entities[clientNum].client->pers.connected == CON_CONNECTED)
+			{
+				BotAI(clientNum, (float)thinktime / 1000.0f);
+				obp_aiBotThinkCalls++;
+				botThinkCallsThisFrame++;
+			}
+			else if (g_entities[clientNum].inuse &&
+				(g_entities[clientNum].r.svFlags & SVF_BOT) &&
+				g_entities[clientNum].client &&
+				g_entities[clientNum].client->pers.connected == CON_CONNECTING)
+			{
+				char command[MAX_STRING_CHARS];
+				/* Delayed ClientBegin must not delay connection maintenance.
+				 * Short rounds can keep the last slots queued across restarts;
+				 * without console reads they time out or fill the reliable ring.
+				 * BotAI already discards these presentation-only commands. Drain
+				 * them while waiting, without running AI or submitting usercmds. */
+				while (trap_BotGetServerCommand(clientNum, command, sizeof(command)))
+				{
+				}
 			}
 		}
 	}
 
-	// execute bot user commands every frame
-	for( i = 0; i < MAX_CLIENTS; i++ ) {
-		if( !botstates[i] || !botstates[i]->inuse ) {
-			continue;
+	if (g_aiTelemetry.integer)
+	{
+		int elapsed = trap_Milliseconds() - telemetryStart;
+		if (elapsed < 0)
+		{
+			elapsed = 0;
 		}
-		//[BotTweaks] UNIQUEFIXME - do we need these additional sanity checks?
-		/*
-		if( g_entities[i].client 
-			&& g_entities[i].inuse
-			&& g_entities[i].client->pers.connected != CON_CONNECTED ) {
-		*/
-		if( g_entities[i].client->pers.connected != CON_CONNECTED ) {
-		//[/BotTweaks]
+		obp_aiBotThinkLoopFrames++;
+		obp_aiBotThinkLoopMsec += elapsed;
+		if (elapsed > obp_aiBotThinkLoopPeakMsec)
+		{
+			obp_aiBotThinkLoopPeakMsec = elapsed;
+		}
+	}
+
+	if ((unsigned int)botThinkCallsThisFrame > obp_aiBotThinkPeakPerFrame)
+	{
+		obp_aiBotThinkPeakPerFrame = (unsigned int)botThinkCallsThisFrame;
+	}
+
+	if (g_aiTelemetry.integer)
+	{
+		telemetryStart = trap_Milliseconds();
+	}
+
+	// execute bot user commands every frame
+	for (i = 0; i < activeBotSlotCount; i++)
+	{
+		int clientNum = activeBotSlots[i];
+		bot_state_t *bs = botstates[clientNum];
+
+		if (!g_entities[clientNum].client ||
+			g_entities[clientNum].client->pers.connected != CON_CONNECTED)
+		{
 			continue;
 		}
 
-		BotUpdateInput(botstates[i], time, elapsed_time);
-		trap_BotUserCommand(botstates[i]->client, &botstates[i]->lastucmd);
+		BotUpdateInput(bs, time, elapsed_time);
+		trap_BotUserCommand(bs->client, &bs->lastucmd);
+	}
+
+	if (g_aiTelemetry.integer)
+	{
+		int elapsed = trap_Milliseconds() - telemetryStart;
+		if (elapsed < 0)
+		{
+			elapsed = 0;
+		}
+		obp_aiBotInputLoopFrames++;
+		obp_aiBotInputLoopMsec += elapsed;
+		if (elapsed > obp_aiBotInputLoopPeakMsec)
+		{
+			obp_aiBotInputLoopPeakMsec = elapsed;
+		}
 	}
 
 	return qtrue;
@@ -15380,7 +19163,7 @@ int BotAIShutdown( int restart ) {
          return;
      }
 
-     bs = botstates[orderee->client->ps.clientNum];
+     bs = BotAI_GetState(orderee->client->ps.clientNum);
      if (!bs)
      {
          return;
@@ -15428,27 +19211,6 @@ int BotAIShutdown( int restart ) {
      BotDoChat(bs, "OrderAccepted", 1);
  }
 
- static qboolean CarryingCapObjective(const bot_state_t *bs)
-{
-    if (!bs)
-    {
-        return qfalse;
-    }
-    /* CTF flags are tracked as powerups in JKA. */
-#ifdef PW_REDFLAG
-    if (bs->cur_ps.powerups[PW_REDFLAG] || bs->cur_ps.powerups[PW_BLUEFLAG])
-    {
-        return qtrue;
-    }
-#endif
-#ifdef PW_NEUTRALFLAG
-    if (bs->cur_ps.powerups[PW_NEUTRALFLAG])
-    {
-        return qtrue;
-    }
-#endif
-    return qfalse;
-}
 
 void TAB_BotSaberDuelChallenged(gentity_t *bot, gentity_t *player)
  { // Handle when player challenges this bot to a saber duel.
@@ -15459,7 +19221,7 @@ void TAB_BotSaberDuelChallenged(gentity_t *bot, gentity_t *player)
          return;
      }
 
-     bs = botstates[bot->s.number];
+     bs = BotAI_GetState(bot->s.number);
      if (!bs)
      {
          return;
@@ -15489,3 +19251,11 @@ void TAB_BotSaberDuelChallenged(gentity_t *bot, gentity_t *player)
      bs->MiscBotFlags |= BOTFLAG_SABERCHALLENGED;
      bs->miscBotFlagsTimer = level.time + Q_irand(2000, 5000);
  }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_ai_main
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_ai_main
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

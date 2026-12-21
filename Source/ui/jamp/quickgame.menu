@@ -1,0 +1,678 @@
+//----------------------------------------------------------------------------------------------
+//
+//	profile QUICK SERVER MENU
+//
+//	Allows player to quickly create a server
+//		This is the first screen which allows you to choose a map.
+//		The next screen lets you configure the bot roster.
+//----------------------------------------------------------------------------------------------
+{
+	menuDef 
+	{
+		name					"quickgame"
+		fullScreen				MENU_TRUE				
+		rect					0 0 640 480				// Size and position of the menu
+		visible					1					// Visible on open
+		focusColor			1 1 1 1
+		descX					320
+		descY					421
+		descScale				0.75
+		descColor				1 1 1 1
+		descAlignment				ITEM_ALIGN_CENTER		
+
+		onESC 
+		{
+				hide obp_word_hover ;
+				close			quickgame ;
+			open			multiplayerMenu
+			}
+
+		onOpen 
+		{
+				hide obp_word_hover ;
+				uiScript			loadArenas ;
+			uiScript			checkforsiege ;
+			hide				accept_alt ; 
+			show				accept ;
+			hide				back_alt ;
+			show				back ;
+			hide				grpmessage
+			}
+
+		//----------------------------------------------------------------------------------------------
+		//
+		//	MENU BACKGROUND
+		//
+		//----------------------------------------------------------------------------------------------
+		itemDef 
+		{
+			name				really_background
+			group				none
+			style				WINDOW_STYLE_FILLED
+			rect				156 154 320 240
+			backcolor			0 0 0 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				background
+			group				none
+			style				WINDOW_STYLE_FILLED
+			rect				0 0 640 480
+			backcolor			0 0 0 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				background_text
+			group				none
+			style				WINDOW_STYLE_FILLED
+			rect				0 0 160 480
+			backcolor			0 0 0 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				background_text_b
+			group				none
+			style				WINDOW_STYLE_FILLED
+			rect				480 0 160 480
+			backcolor			0 0 0 1
+			visible				1
+			decoration
+		}	
+
+		itemDef
+		{
+			name				bgpic
+			style				WINDOW_STYLE_SHADER
+			rect				0 127 640 314
+			background			"obp/menu/otogunga"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			name				mainbackground
+			style				WINDOW_STYLE_FILLED
+			rect				0 127 640 314
+			backcolor			0 0 0 0.8
+			visible				1
+			decoration
+		}
+
+	
+
+
+		itemdef
+		{
+			name				lowbar
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				0 428 640 18
+			background			"obp/menu/lowbar"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemdef
+		{
+			name				topbar
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				0 85 640 18
+			background			"obp/menu/topbar"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemdef
+		{
+			name				topbar2
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				0 114 640 18
+			background			"obp/menu/topbar"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+
+		itemDef 
+		{
+			name				obplogo
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				220 0 200 90
+			background			"obp/menu/obplogo"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+
+
+
+//----------------------------------------------------------------------------------------------
+//
+//	TOP MENU BUTTONS
+//
+//----------------------------------------------------------------------------------------------
+
+
+		// Shared top navigation: Solo Game / Create Game / Join Game / Demos
+		
+		itemDef { name nav_solo_button group toprow style WINDOW_STYLE_EMPTY type ITEM_TYPE_BUTTON rect 4 100 124 24 text "@OBP_UI_SOLO_GAME_1B8D6E20CB" descText @MENUS_QUICKSTART_DESC font 4 textscale 1.0 textaligny 0 textalign ITEM_ALIGN_CENTER textstyle 0 textalignx 62 forecolor 0.8 0.8 0.8 1 visible 1 mouseEnter {
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_11 ;
+			} mouseExit {
+				hide obp_word_hover ;
+			} action {
+				hide obp_word_hover ;
+				play "sound/interface/button1.mp3" ;   close all ; open quickgame ;
+			} }
+		
+		itemDef { name nav_create_button group toprow style WINDOW_STYLE_EMPTY type ITEM_TYPE_BUTTON rect 173 100 124 24 text "@OBP_UI_CREATE_GAME_5DC5E02E58" descText "@OBP_DESC_CREATE_YOUR_OWN_GAME_B9D72AC9AA" font 4 textscale 1.0 textaligny 0 textalign ITEM_ALIGN_CENTER textstyle 0 textalignx 62 forecolor 0.8 0.8 0.8 1 visible 1 mouseEnter {
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_13 ;
+			} mouseExit {
+				hide obp_word_hover ;
+			} action {
+				hide obp_word_hover ;
+				play "sound/interface/button1.mp3" ;   close all ; open createserver ;
+			} }
+		
+		itemDef { name nav_join_button group toprow style WINDOW_STYLE_EMPTY type ITEM_TYPE_BUTTON rect 343 100 124 24 text "@OBP_UI_JOIN_GAME_DB62962233" descText "@OBP_DESC_JOIN_A_SERVER_817AAB54D5" font 4 textscale 1.0 textaligny 0 textalign ITEM_ALIGN_CENTER textstyle 0 textalignx 62 forecolor 0.8 0.8 0.8 1 visible 1 mouseEnter {
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_15 ;
+			} mouseExit {
+				hide obp_word_hover ;
+			} action {
+				hide obp_word_hover ;
+				play "sound/interface/button1.mp3" ;   close all ; open joinserver ;
+			} }
+		
+		itemDef { name nav_demos_button group toprow style WINDOW_STYLE_EMPTY type ITEM_TYPE_BUTTON rect 512 100 124 24 text "@OBP_UI_DEMOS_F61EC10D13" descText "@OBP_DESC_PLAY_A_DEMO_04F5518314" font 4 textscale 1.0 textaligny 0 textalign ITEM_ALIGN_CENTER textstyle 0 textalignx 62 forecolor 0.8 0.8 0.8 1 visible 1 mouseEnter {
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_17 ;
+			} mouseExit {
+				hide obp_word_hover ;
+			} action {
+				hide obp_word_hover ;
+				play "sound/interface/button1.mp3" ;   close all ; open demo ;
+			} }
+
+//----------------------------------------------------------------------------------------------
+//	GAME TYPE SELECTION
+//----------------------------------------------------------------------------------------------
+
+		
+		//	GAME TYPE SELECTION FIELD
+		// Do NOT change the name of this item - it's been hacked in code
+		// so that if you hit siege it hops over it to the next game type.
+		
+
+
+itemDef 
+		{
+			name				solo_gametypefield
+			group				grpsettings
+			style				WINDOW_STYLE_EMPTY	
+			ownerdraw			UI_NETGAMETYPE
+			text				"@OBP_UI_TYPE_6CC5AD2E47"
+			descText			@MENUS_ALLOWS_YOU_TO_SELECT
+			textstyle			0
+			rect				320 130 265 20 
+			font				4
+			textscale			1.0
+			textalign			ITEM_ALIGN_LEFT		
+			textalignx			0
+			textaligny			0 	
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			border				0
+			bordercolor			1 1 1 1
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_19 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}
+
+			action 
+			{ 
+				
+			}	
+		}
+
+//---------------------------------------------
+//	MAP LISTING
+//---------------------------------------------
+		itemDef 
+		{
+			name				map
+			group				grpTabs
+			type				ITEM_TYPE_BUTTON
+			text				"@OBP_UI_MAP_NAME_B26C96AC61"
+			descText			@MENUS_SORT_BY_MAP_NAME
+			style				WINDOW_STYLE_EMPTY
+			rect				55 130 125 26
+      			rect				55 130 240 20
+			font				4
+			textscale			1.0
+			textalign			ITEM_ALIGN_LEFT		
+			textalignx			0
+			textaligny			0 	
+			forecolor			1 1 1 1
+      			visible				1 
+      			decoration 
+			
+			mouseEnter
+			{
+				
+				
+			}
+
+			mouseExit
+			{
+				
+			}
+action 
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
+				uiScript		ServerSort 1
+			}
+	  	  
+		}
+		
+		
+		
+		
+		itemDef 
+		{
+			name				maplist
+			group				grpsettings
+			rect				55 150 265 262
+			type				ITEM_TYPE_LISTBOX
+			style				WINDOW_STYLE_FILLED
+			elementwidth			120
+			elementheight			20
+			font				4
+			textscale			1.0
+			elementtype			LISTBOX_TEXT
+			feeder				FEEDER_ALLMAPS
+			textstyle			6
+			textalign			3
+			textaligny			2
+			border				1
+			bordercolor			0.4 .4 .4 1
+			forecolor			1 1 1 1
+			backcolor			0 0 0 5
+			outlinecolor 0.38 0.41 0.46 .5
+			descText			@MENUS_CHOOSE_YOUR_GAME
+			visible				1
+			columns				1 2 196 172
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+
+
+
+
+
+
+//---------------------------------------------
+//	SKILL BUTTON
+//---------------------------------------------
+  	  
+//---------------------------------------------
+//	MAP SCREENSHOT
+//---------------------------------------------
+
+		itemDef 
+		{
+			name				mappreview
+			group				grpsettings
+			style				0	
+			ownerdraw			UI_STARTMAPCINEMATIC
+			rect				320 150 265 262
+			border			1
+			bordercolor			.4 .4 .4 1
+			visible			1
+		} 
+
+		itemDef 
+		{
+			name				mappreview
+			group				grpsettings
+			style				WINDOW_STYLE_FILLED
+			rect				320 150 265 262
+			border			1
+			bordercolor			.4 .4 .4 1
+			forecolor			1 1 1 1
+			visible			1
+		}
+
+
+
+// EXIT button in lower left corner
+		
+
+		itemDef 
+		{
+			name				exitgamebutton
+			group				exit
+			text				"@OBP_UI_BACK_76900F1BFD"
+			descText			@MENUS_BACK_2_PROFILE
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect			4 449 124 28
+			font				4
+			textscale			1.0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			3
+			textalignx			62
+			textaligny			0
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_25 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action {
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;  close quickgame ; open multiplayerMenu ;
+			}
+		}
+		// NEXT button		
+
+		
+		
+
+
+itemDef 
+		{
+			name					next_button
+			group				grpsettings
+			text					"@OBP_UI_NEXT_1FF57A29D7"
+			descText				"@OBP_DESC_CONFIGURE_THE_BOT_ROSTER_C503B48155"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect			512 449 124 28
+			font				4
+			textscale			1.0
+			textalignx			62
+			textaligny			0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			3
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_28 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}
+
+
+	      		action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+				close				quickgame ; 
+				open				quickbots
+			}				  	  
+		}		
+  
+	
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+			name obp_word_11
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 100 124 24
+			text "@OBP_UI_SOLO_GAME_1B8D6E20CB"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_13
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 173 100 124 24
+			text "@OBP_UI_CREATE_GAME_5DC5E02E58"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_15
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 343 100 124 24
+			text "@OBP_UI_JOIN_GAME_DB62962233"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_17
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 512 100 124 24
+			text "@OBP_UI_DEMOS_F61EC10D13"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+		name obp_word_19
+		group obp_word_hover
+		type ITEM_TYPE_OWNERDRAW
+		style WINDOW_STYLE_EMPTY
+		rect 320 130 265 20
+		text "@OBP_UI_TYPE_6CC5AD2E47"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_LEFT
+		textalignx 0
+		textaligny 0
+		ownerdraw UI_NETGAMETYPE
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			name obp_word_25
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 449 124 28
+			text "@OBP_UI_BACK_76900F1BFD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_28
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 512 449 124 28
+			text "@OBP_UI_NEXT_1FF57A29D7"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+	}
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

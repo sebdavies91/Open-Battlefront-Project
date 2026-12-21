@@ -1,4 +1,4 @@
-﻿//b_spawn.cpp
+//b_spawn.cpp
 //added by MCG
 #include "b_local.h"
 #include "anims.h"
@@ -111,7 +111,7 @@ PAIN_FUNC *NPC_PainFunc( gentity_t *ent )
 {
 	void (*func)(gentity_t *self, gentity_t *attacker, int damage);
 
-	if ( ent->client->ps.weapon == WP_SABER )
+	if ( ent->client->ps.weapon == WP_SABER || ent->client->NPC_class == CLASS_SQUADTEAM_MELEE )
 	{
 		func = NPC_Jedi_Pain;
 	}
@@ -262,6 +262,7 @@ void G_ClassSetDontFlee( gentity_t *self )
 	case CLASS_MORGANKATARN:
 	case CLASS_MURJJ:
 	case CLASS_PROBE:			// droid
+	case CLASS_SQUADTEAM_MELEE:
 	case CLASS_REBORN:
 	case CLASS_REELO:
 	case CLASS_REMOTE:
@@ -313,6 +314,51 @@ void DetermineDodgeMax(gentity_t *ent);
 //[ExpSys]
 int TotalAllociatedSkillPoints(gentity_t *ent);
 //[/ExpSys]
+
+static int NPC_LoadoutResourceCapacity( const gclient_t *client,
+	const int *skills, int skillCount, unsigned int itemMask )
+{
+	static const int capacity[NUM_FORCE_POWER_LEVELS] = { 0, 100, 150, 250 };
+	int rank = FORCE_LEVEL_0;
+	int i;
+
+	for ( i = 0; i < skillCount; ++i )
+	{
+		if ( client->skillLevel[skills[i]] > rank )
+		{
+			rank = client->skillLevel[skills[i]];
+		}
+	}
+	if ( rank > FORCE_LEVEL_3 )
+	{
+		rank = FORCE_LEVEL_3;
+	}
+	if ( rank == FORCE_LEVEL_0 &&
+		(client->ps.stats[STAT_HOLDABLE_ITEMS] & itemMask) )
+	{
+		rank = FORCE_LEVEL_1;
+	}
+	return capacity[rank];
+}
+
+static void NPC_InitLoadoutResources( gentity_t *ent )
+{
+	static const int fuelSkills[] = { SK_JETPACK, SK_FLAMETHROWER };
+	static const int batterySkills[] = {
+		SK_CLOAK, SK_ELECTROSHOCKER, SK_SPHERESHIELD, SK_OVERLOAD
+	};
+
+	/* NPCs bypass ClientSpawn. Use the same existing rank capacities for the
+	 * items declared in their .npc loadout, without activating them. */
+	ent->client->ps.jetpackFuel = NPC_LoadoutResourceCapacity( ent->client,
+		fuelSkills, sizeof(fuelSkills) / sizeof(fuelSkills[0]),
+		(1u << HI_JETPACK) | (1u << HI_FLAMETHROWER) );
+	ent->client->ps.cloakFuel = NPC_LoadoutResourceCapacity( ent->client,
+		batterySkills, sizeof(batterySkills) / sizeof(batterySkills[0]), (1u << HI_CLOAK) |
+		(1u << HI_ELECTROSHOCKER) | (1u << HI_SPHERESHIELD) | (1u << HI_OVERLOAD) );
+	ent->client->ps.fd.forcePower = ent->client->ps.fd.forcePowerMax;
+}
+
 void NPC_SetMiscDefaultData( gentity_t *ent )
 {
 	//[ExpSys]
@@ -322,19 +368,24 @@ void NPC_SetMiscDefaultData( gentity_t *ent )
 	{//if a cinematic guy, default us to wait bState
 		ent->NPC->behaviorState = BS_CINEMATIC;
 	}
+	if ( ent->client->NPC_class == CLASS_ATST )
+	{
+		/* The NPC shares the walker's model scale and mounted weapons, but is
+		 * not a drivable CLASS_VEHICLE.  Apply these by class so custom skins
+		 * and mission-specific AT-ST definitions receive the same setup. */
+		NPC_ATST_Precache();
+		ent->s.g2radius = 255;
+		ent->mass = 2000;
+		ent->client->ps.crouchheight = ent->client->ps.standheight;
+		ent->client->ps.viewheight = ent->client->ps.standheight + STANDARD_VIEWHEIGHT_OFFSET;
+	}
 	if ( ent->client->NPC_class == CLASS_BOBAFETT )
 	{//set some stuff, precache
 		Boba_Precache();
-		ent->client->ps.fd.forcePowersKnown |= ( 1 << FP_LEVITATION );
-		ent->client->ps.fd.forcePowerLevel[FP_LEVITATION] = FORCE_LEVEL_3;
-		ent->client->ps.fd.forcePower = 250;
 		ent->NPC->scriptFlags |= (SCF_ALT_FIRE|SCF_NO_GROUPS);
 	}
 	if ( ent->client->NPC_class == CLASS_ROCKETTROOPER )
 	{//set some stuff, precache
-		ent->client->ps.fd.forcePowersKnown |= ( 1 << FP_LEVITATION );
-		ent->client->ps.fd.forcePowerLevel[FP_LEVITATION] = FORCE_LEVEL_3;
-		ent->client->ps.fd.forcePower = 100;
 		ent->NPC->scriptFlags |= (SCF_NO_GROUPS|/*SCF_NAV_CAN_FLY|SCF_FLY_WITH_JET|*/SCF_NAV_CAN_JUMP);//no groups, no combat points!
 		if ( Q_stricmp( "rockettrooper2Officer", ent->NPC_type ) == 0 )
 		{//start in the air, use spotlight
@@ -381,6 +432,7 @@ void NPC_SetMiscDefaultData( gentity_t *ent )
 	}
 	if ( ent->client->NPC_class == CLASS_RANCOR )
 	{
+		if (ent->NPC_type && !Q_stricmp(ent->NPC_type,"mutant_rancor")) ent->spawnflags |= 1;
 		Rancor_SetBolts( ent );
 		ent->s.g2radius = 255;//MAX for this value, was (ent->r.maxs[2]-ent->r.mins[2]), which is 272 or something
 		ent->mass = 1000;//???
@@ -506,325 +558,299 @@ void NPC_SetMiscDefaultData( gentity_t *ent )
 		
 		if(ent->client->skillLevel[SK_PISTOL] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_PISTOLA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_BRYAR_PISTOL)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(ent->client->skillLevel[SK_PISTOL] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_PISTOLA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_BRYAR_PISTOL)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(ent->client->skillLevel[SK_PISTOL] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_PISTOLB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_BRYAR_PISTOL)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}
 		else if(ent->client->skillLevel[SK_PISTOL] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_PISTOLB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_BRYAR_PISTOL)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}		
 		else if(ent->client->skillLevel[SK_PISTOL] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_PISTOLB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_BRYAR_PISTOL)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}
 		
 		
 
 		if(ent->client->skillLevel[SK_BLASTER] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_BLASTERA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_BLASTER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(ent->client->skillLevel[SK_BLASTER] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_BLASTERA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_BLASTER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(ent->client->skillLevel[SK_BLASTER] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_BLASTERB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_BLASTER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}
 		else if(ent->client->skillLevel[SK_BLASTER] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_BLASTERB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_BLASTER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}
 		else if(ent->client->skillLevel[SK_BLASTER] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_BLASTERB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_BLASTER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}
 		
 
 
 		if(ent->client->skillLevel[SK_DISRUPTOR] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_DISRUPTORA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_DISRUPTOR)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(ent->client->skillLevel[SK_DISRUPTOR] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_DISRUPTORA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_DISRUPTOR)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(ent->client->skillLevel[SK_DISRUPTOR] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_DISRUPTORB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_DISRUPTOR)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}
 		else if(ent->client->skillLevel[SK_DISRUPTOR] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_DISRUPTORB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_DISRUPTOR)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}
 		else if(ent->client->skillLevel[SK_DISRUPTOR] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_DISRUPTORB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_DISRUPTOR)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}
 		
 		
 		
 		if(ent->client->skillLevel[SK_BOWCASTER] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_BOWCASTERA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_BOWCASTER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(ent->client->skillLevel[SK_BOWCASTER] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_BOWCASTERA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_BOWCASTER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(ent->client->skillLevel[SK_BOWCASTER] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_BOWCASTERB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_BOWCASTER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}
 		else if(ent->client->skillLevel[SK_BOWCASTER] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_BOWCASTERB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_BOWCASTER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}
 		else if(ent->client->skillLevel[SK_BOWCASTER] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_BOWCASTERB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_BOWCASTER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}
 		
 		
 
 		if(ent->client->skillLevel[SK_REPEATER] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_REPEATERA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_REPEATER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(ent->client->skillLevel[SK_REPEATER] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_REPEATERA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_REPEATER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(ent->client->skillLevel[SK_REPEATER] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_REPEATERB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_REPEATER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}		
 		else if(ent->client->skillLevel[SK_REPEATER] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_REPEATERB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_REPEATER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}			
 		else if(ent->client->skillLevel[SK_REPEATER] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_REPEATERB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_REPEATER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}		
 	
 	
 	
 		if(ent->client->skillLevel[SK_DEMP2] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_DEMP2A] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_DEMP2)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(ent->client->skillLevel[SK_DEMP2] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_DEMP2A] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_DEMP2)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(ent->client->skillLevel[SK_DEMP2] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_DEMP2B] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_DEMP2)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}
 		else if(ent->client->skillLevel[SK_DEMP2] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_DEMP2B] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_DEMP2)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}		
 		else if(ent->client->skillLevel[SK_DEMP2] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_DEMP2B] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_DEMP2)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}
 		
 
 
 		if(ent->client->skillLevel[SK_FLECHETTE] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_FLECHETTEA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_FLECHETTE)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(ent->client->skillLevel[SK_FLECHETTE] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_FLECHETTEA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_FLECHETTE)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(ent->client->skillLevel[SK_FLECHETTE] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_FLECHETTEB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_FLECHETTE)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}
 		else if(ent->client->skillLevel[SK_FLECHETTE] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_FLECHETTEB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_FLECHETTE)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}		
 		else if(ent->client->skillLevel[SK_FLECHETTE] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_FLECHETTEB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_FLECHETTE)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}
 		
 
 
 		if(ent->client->skillLevel[SK_CONCUSSION] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_CONCUSSIONA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_CONCUSSION)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(ent->client->skillLevel[SK_CONCUSSION] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_CONCUSSIONA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_CONCUSSION)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(ent->client->skillLevel[SK_CONCUSSION] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_CONCUSSIONB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_CONCUSSION)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}
 		else if(ent->client->skillLevel[SK_CONCUSSION] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_CONCUSSIONB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_CONCUSSION)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}		
 		else if(ent->client->skillLevel[SK_CONCUSSION] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_CONCUSSIONB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_CONCUSSION)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}
 
 		
 
 		if(ent->client->skillLevel[SK_ROCKET] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_ROCKETA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_ROCKET_LAUNCHER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(ent->client->skillLevel[SK_ROCKET] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_ROCKETA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_ROCKET_LAUNCHER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(ent->client->skillLevel[SK_ROCKET] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_ROCKETB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_ROCKET_LAUNCHER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}
 		else if(ent->client->skillLevel[SK_ROCKET] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_ROCKETB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_ROCKET_LAUNCHER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}
 		else if(ent->client->skillLevel[SK_ROCKET] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_ROCKETB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_ROCKET_LAUNCHER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}
 		
 		
 
 		if(ent->client->skillLevel[SK_THERMAL] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_THERMALA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_THERMAL)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(ent->client->skillLevel[SK_THERMAL] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_THERMALA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_THERMAL)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(ent->client->skillLevel[SK_THERMAL] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_THERMALB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_THERMAL)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}
 		else if(ent->client->skillLevel[SK_THERMAL] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_THERMALB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_THERMAL)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}
 		else if(ent->client->skillLevel[SK_THERMAL] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_THERMALB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_THERMAL)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}
 		
 		
 		
 		if(ent->client->skillLevel[SK_TRIPMINE] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_TRIPMINEA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_TRIP_MINE)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(ent->client->skillLevel[SK_TRIPMINE] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_TRIPMINEA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_TRIP_MINE)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(ent->client->skillLevel[SK_TRIPMINE] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_TRIPMINEB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_TRIP_MINE)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}		
 		else if(ent->client->skillLevel[SK_TRIPMINE] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_TRIPMINEB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_TRIP_MINE)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}		
 		else if(ent->client->skillLevel[SK_TRIPMINE] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_TRIPMINEB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_TRIP_MINE)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}		
 		
 		
 		
 		if(ent->client->skillLevel[SK_DETPACK] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_DETPACKA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_DET_PACK)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(ent->client->skillLevel[SK_DETPACK] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_DETPACKA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_DET_PACK)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(ent->client->skillLevel[SK_DETPACK] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_DETPACKB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_DET_PACK)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}	
 		else if(ent->client->skillLevel[SK_DETPACK] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_DETPACKB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_DET_PACK)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}	
 		else if(ent->client->skillLevel[SK_DETPACK] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_DETPACKB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_DET_PACK)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}	
 
 
 		
 		if(ent->client->skillLevel[SK_OLD] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_OLDA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_BRYAR_OLD)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}					
 		else if(ent->client->skillLevel[SK_OLD] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_OLDA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_BRYAR_OLD)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}			
 		else if(ent->client->skillLevel[SK_OLD] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_OLDB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_BRYAR_OLD)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}	
 		else if(ent->client->skillLevel[SK_OLD] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_OLDB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_BRYAR_OLD)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}	
 		else if(ent->client->skillLevel[SK_OLD] >= FORCE_LEVEL_1 && ent->client->skillLevel[SK_OLDB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_BRYAR_OLD)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}	
 		
 		
@@ -832,120 +858,89 @@ void NPC_SetMiscDefaultData( gentity_t *ent )
 
 	if (ent->client->ps.fd.forcePowerSelected == FP_PUSH && ent->client->skillLevel[SK_PUSHA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_PUSH] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_PULL && ent->client->skillLevel[SK_PULLA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_PULL] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_HEAL && ent->client->skillLevel[SK_HEALA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_HEAL] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_PROTECT && ent->client->skillLevel[SK_PROTECTA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_PROTECT] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_ABSORB && ent->client->skillLevel[SK_ABSORBA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_ABSORB] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_TELEPATHY && ent->client->skillLevel[SK_TELEPATHYA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_TELEPATHY] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_TEAM_HEAL && ent->client->skillLevel[SK_STASISA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_TEAM_HEAL] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_GRIP && ent->client->skillLevel[SK_GRIPA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_GRIP] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_LIGHTNING && ent->client->skillLevel[SK_LIGHTNINGA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_LIGHTNING] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_DRAIN && ent->client->skillLevel[SK_DRAINA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_DRAIN] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_RAGE && ent->client->skillLevel[SK_RAGEA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_RAGE] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_TEAM_FORCE && ent->client->skillLevel[SK_DESTRUCTIONA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_TEAM_FORCE] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}		
 	
 		
 	if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_FLAMETHROWER) && ent->client->skillLevel[SK_FLAMETHROWERA] == FORCE_LEVEL_2 && ent->client->skillLevel[SK_FLAMETHROWER] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_2;	
+	ent->client->ps.eFlags2 |= EF2_HI_OPTION_2;	
 	}
 	else if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_FLAMETHROWER) && ent->client->skillLevel[SK_FLAMETHROWERA] == FORCE_LEVEL_3 && ent->client->skillLevel[SK_FLAMETHROWER] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_3;	
+	ent->client->ps.eFlags2 |= EF2_HI_OPTION_3;	
 	}
 		
 	if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_ELECTROSHOCKER) && ent->client->skillLevel[SK_ELECTROSHOCKERA] == FORCE_LEVEL_2 && ent->client->skillLevel[SK_ELECTROSHOCKER] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_2;	
+	ent->client->ps.eFlags2 |= EF2_HI_OPTION_2;	
 	}
 	else if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_ELECTROSHOCKER) && ent->client->skillLevel[SK_ELECTROSHOCKERA] == FORCE_LEVEL_3 && ent->client->skillLevel[SK_ELECTROSHOCKER] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_3;	
+	ent->client->ps.eFlags2 |= EF2_HI_OPTION_3;	
 	}		
 
-	if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_SQUADTEAM) && ent->client->skillLevel[SK_SQUADTEAMA] == FORCE_LEVEL_2 && ent->client->skillLevel[SK_SQUADTEAM] >= FORCE_LEVEL_1)
+	if ((ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_SQUADTEAM)) &&
+		ent->client->skillLevel[SK_SQUADTEAM] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_2;	
+		ent->client->ps.eFlags2 &= ~EF2_SQUADTEAM_MASK;
+		ent->client->ps.eFlags2 |= G_SquadTeamVariantFlag(ent);
 	}
-	else if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_SQUADTEAM) && ent->client->skillLevel[SK_SQUADTEAMA] == FORCE_LEVEL_3 && ent->client->skillLevel[SK_SQUADTEAM] >= FORCE_LEVEL_1)
-	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_3;	
-	}
-	else if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_SQUADTEAM) && ent->client->skillLevel[SK_SQUADTEAMB] == FORCE_LEVEL_1 && ent->client->skillLevel[SK_SQUADTEAM] >= FORCE_LEVEL_1)
-	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;	
-	}
-	else if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_SQUADTEAM) && ent->client->skillLevel[SK_SQUADTEAMB] == FORCE_LEVEL_2 && ent->client->skillLevel[SK_SQUADTEAM] >= FORCE_LEVEL_1)
-	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_2;
-	ent->client->ps.eFlags |= EF_HI_OPTION_3;	
-	}
-	else if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_SQUADTEAM) && ent->client->skillLevel[SK_SQUADTEAMB] == FORCE_LEVEL_3 && ent->client->skillLevel[SK_SQUADTEAM] >= FORCE_LEVEL_1)
-	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_2;
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;	
-	}	
-	else if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_SQUADTEAM) && ent->client->skillLevel[SK_SQUADTEAMC] == FORCE_LEVEL_1 && ent->client->skillLevel[SK_SQUADTEAM] >= FORCE_LEVEL_1)
-	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_3;
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;	
-	}	
-	else if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_SQUADTEAM) && ent->client->skillLevel[SK_SQUADTEAMC] == FORCE_LEVEL_2 && ent->client->skillLevel[SK_SQUADTEAM] >= FORCE_LEVEL_1)
-	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_2;
-	ent->client->ps.eFlags |= EF_HI_OPTION_3;
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;	
-	}	
-	else if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_SQUADTEAM) && ent->client->skillLevel[SK_SQUADTEAMC] == FORCE_LEVEL_3 && ent->client->skillLevel[SK_SQUADTEAM] >= FORCE_LEVEL_1)
-	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_3;
-	}	
 	//[DodgeSys]
 	//determine DodgeMax since NPCs kick out of InitForcePowers early.
 	DetermineDodgeMax(ent);
@@ -1056,7 +1051,7 @@ void NPC_SetMiscDefaultData( gentity_t *ent )
 		//[/SeekerItemNPC]
 	}
 
-	if ( ent->client->NPC_class == CLASS_SQUADTEAM )
+	if ( G_IsSquadTeamClass(ent->client->NPC_class) )
 	{		
 		ent->NPC->defaultBehavior = BS_DEFAULT;
 	}
@@ -1239,7 +1234,7 @@ void NPC_SetMiscDefaultData( gentity_t *ent )
 	}
 
 
-	if ( (ent->client->NPC_class == CLASS_SEEKER || ent->client->NPC_class == CLASS_SQUADTEAM )
+	if ( (ent->client->NPC_class == CLASS_SEEKER || G_IsSquadTeamClass(ent->client->NPC_class) )
 		&& ent->originalactivator )
 	{//assume my teams are already set correctly
 	}
@@ -1272,6 +1267,7 @@ void NPC_SetMiscDefaultData( gentity_t *ent )
 	//set default fleeing behavior
 	G_ClassSetDontFlee( ent );
 	//[/CoOp]
+	NPC_InitLoadoutResources( ent );
 }
 
 /*
@@ -1545,7 +1541,10 @@ void NPC_SetWeapons( gentity_t *ent )
 {
 	int			bestWeap = WP_NONE;
 	int			curWeap;
-	int			weapons = NPC_WeaponsForTeam( ent->client->playerTeam, ent->spawnflags, ent->NPC_type );
+	/* Mounted AT-ST weapons are emitted through the vehicle projectile path.
+	 * A skin/mission alias must never fall through to a handheld team rifle. */
+	int			weapons = ent->client->NPC_class == CLASS_ATST ? 0 :
+		NPC_WeaponsForTeam( ent->client->playerTeam, ent->spawnflags, ent->NPC_type );
 
 	ent->client->ps.stats[STAT_WEAPONS] = 0;
 	for ( curWeap = WP_SABER; curWeap < WP_NUM_WEAPONS; curWeap++ )
@@ -1639,7 +1638,8 @@ qboolean NPC_SpotWouldTelefrag( gentity_t *npc )
 		hit = &g_entities[touch[i]];
 		//if ( hit->client && hit->client->ps.stats[STAT_HEALTH] > 0 ) {
 		if (hit->inuse 
-			&& hit->client 
+			&& hit->client
+			&& hit->health > 0
 			&& hit->s.number != npc->s.number 
 			&& (hit->r.contents&MASK_NPCSOLID)
 			&& hit->s.number != npc->r.ownerNum
@@ -1666,6 +1666,24 @@ void NPC_Begin (gentity_t *ent)
 	gentity_t	*spawnPoint = NULL;
 
 	memset( &ucmd, 0, sizeof( ucmd ) );
+	ent->campaignSpawnBlocked = qfalse;
+
+	// These authored temporary player doubles run spawn scripts which release
+	// camera sequences. A player occupying their position must not delay the
+	// signal indefinitely. Preserve world clipping and the ordinary NPC retry
+	// policy; only the audited Nar Kreeta and Corellia actors may overlap bodies.
+	if ( !(ent->spawnflags & SFB_NOTSOLID) &&
+		 BG_IsCooperativeGametype(g_gametype.integer) &&
+		 ent->NPC_type && !Q_stricmp(ent->NPC_type, "player") && ent->script_targetname &&
+		 ((!Q_stricmp(level.rawmapname, "t2_rancor") &&
+		   !Q_stricmpn(ent->script_targetname, "npc_fakeplayer", 14) &&
+		   ((ent->spawnflags & SFB_CINEMATIC) || !Q_stricmp(ent->script_targetname, "npc_fakeplayerintro"))) ||
+		  (!Q_stricmp(level.rawmapname, "t1_fatal") && !Q_stricmp(ent->script_targetname, "npc_fakeplayer1"))) &&
+		 NPC_SpotWouldTelefrag(ent) )
+	{
+		ent->spawnflags |= SFB_NOTSOLID;
+		G_Printf("Campaign: allowing occupied cinematic player double '%s' to spawn without body collision.\n", ent->script_targetname);
+	}
 
 	if ( !(ent->spawnflags & SFB_NOTSOLID) )
 	{//No NPCs should telefrag
@@ -1683,6 +1701,14 @@ void NPC_Begin (gentity_t *ent)
 			}
 			else
 			{
+				if (G_CampaignWaitingForPlayer()) {
+					// Native SP leaves collision retries to ordinary simulation.
+					// A blocked spawn must not hold every opening script/actor,
+					// which could itself be needed to move the blocking entity.
+					ent->campaignSpawnBlocked = qtrue;
+					G_Printf("Campaign NPC '%s' has an occupied spawn; retrying during gameplay.\n",
+						ent->script_targetname ? ent->script_targetname : ent->NPC_type);
+				}
 				//G_DebugPrint( WL_DEBUG, "NPC %s could not spawn, waiting %4.2 secs to try again\n", ent->targetname, ent->wait/1000.0f );
 				ent->think = NPC_Begin;
 				ent->nextthink = level.time + ent->wait;//try again in half a second
@@ -1840,10 +1866,13 @@ void NPC_Begin (gentity_t *ent)
 	//client->ps.friction = 6;
 	//rwwFIXMEFIXME: per ent friction?
 
-	if ( ent->client->ps.weapon == WP_NONE )
-	{//not set by the NPCs.cfg
+	if ( ent->client->NPC_class == CLASS_ATST ||
+		(ent->client->ps.weapon == WP_NONE &&
+		 !(ent->client->ps.stats[STAT_WEAPONS] & (1u << WP_NONE))) )
+	{//mounted AT-ST weapons, or no explicit weapon (including WP_NONE) in the .npc
 		NPC_SetWeapons(ent);
 	}
+	G_CampaignRestrictPlayerSaber(ent);
 	//select the weapon
 	ent->NPC->currentAmmo = ent->client->ps.ammo[weaponData[ent->client->ps.weapon].ammoIndex];
 	ent->client->ps.weaponstate = WEAPON_IDLE;
@@ -1881,7 +1910,7 @@ void NPC_Begin (gentity_t *ent)
 	if ( ent->s.m_iVehicleNum )
 	{//I'm an NPC in a vehicle (or a vehicle), I already have owner set
 	}
-	else if ( (client->NPC_class == CLASS_SEEKER || client->NPC_class == CLASS_SQUADTEAM ) && ent->originalactivator != NULL )
+	else if ( (client->NPC_class == CLASS_SEEKER || G_IsSquadTeamClass(client->NPC_class) ) && ent->originalactivator != NULL )
 	{//somebody else "owns" me
 		ent->s.owner = ent->r.ownerNum = ent->originalactivator->s.number;
 	}
@@ -1997,14 +2026,22 @@ else
 }
 	//[/StanceSelection]
 
+	/* Resolve equipment after template/style initialization and before scripts. */
+	G_CampaignPlayerWeapon(ent, qtrue);
+
 	if ( !(ent->spawnflags & SFB_STARTINSOLID) )
 	{//Not okay to start in solid
 		G_CheckInSolid( ent, qtrue );
 	}
 	VectorClear( ent->NPC->lastClearOrigin );
 
-	//Run a script if you have one assigned to you
-	if ( G_ActivateBehavior( ent, BSET_SPAWN ) )
+	// All initial actors must have their ICARUS instances before any opening
+	// spawn script can affect them. The campaign releases these after setup.
+	if (G_CampaignWaitingForPlayer())
+	{
+		G_CampaignDeferSpawn(ent);
+	}
+	else if ( G_ActivateBehavior( ent, BSET_SPAWN ) )
 	{
 		trap_ICARUS_MaintainTaskManager(ent->s.number);
 	}
@@ -2123,9 +2160,20 @@ else
 
 gNPC_t *gNPCPtrs[MAX_GENTITIES];
 
+void NPC_ResetPoolPointers(void)
+{
+	memset(gNPCPtrs, 0, sizeof(gNPCPtrs));
+}
+
 gNPC_t *New_NPC_t(int entNum)
 {
 	gNPC_t *ptr;
+
+	if (entNum < MAX_CLIENTS || entNum >= MAX_GENTITIES)
+	{
+		Com_Printf("New_NPC_t: invalid NPC entity number %d\n", entNum);
+		return NULL;
+	}
 
 	if (!gNPCPtrs[entNum])
 	{
@@ -2217,55 +2265,40 @@ extern void G_CreateFighterNPC( Vehicle_t **pVeh, const char *strType );
 //[/CoOp]
 
 //[CoOp]
-#define MAX_SAFESPAWN_ENTS 4
+// A safe spawn checks living solid actors, not trigger volumes, goals or effects.
 qboolean NPC_SafeSpawn( gentity_t *ent, float safeRadius )
 {
-	gentity_t	*FoundEnt;
-	int			radiusEnts[ MAX_SAFESPAWN_ENTS ];
-	vec3_t		safeMins, safeMaxs;
-	int			i;
-	float		distance = 999999;
-	int			numEnts = 0;
-	float		safeRadiusSquared = safeRadius*safeRadius;
+ int radiusEnts[MAX_GENTITIES], i, numEnts;
+ vec3_t safeMins, safeMaxs;
+ if (!ent) return qfalse;
+ for (i = 0; i < 3; i++) {
+  safeMins[i] = ent->r.currentOrigin[i] - safeRadius;
+  safeMaxs[i] = ent->r.currentOrigin[i] + safeRadius;
+ }
+ numEnts = trap_EntitiesInBox(safeMins, safeMaxs, radiusEnts, MAX_GENTITIES);
+ for (i = 0; i < numEnts; i++) {
+  gentity_t *other = &g_entities[radiusEnts[i]];
+  if (other == ent || !other->inuse || !other->client || other->health <= 0 ||
+      !(other->r.contents & CONTENTS_BODY)) continue;
+  if (DistanceSquared(ent->r.currentOrigin, other->r.currentOrigin) < safeRadius*safeRadius)
+   return qfalse;
+ }
+ return qtrue;
+}
+void NPC_Spawn_Go (gentity_t *ent);
+void NPC_ShySpawn (gentity_t *ent);
 
-	if (!ent)
-	{
-		return qfalse;
-	}
-
-	//Setup the bbox to search in
-	for ( i = 0; i < 3; i++ )
-	{
-		safeMins[i] = ent->r.currentOrigin[i] - safeRadius;
-		safeMaxs[i] = ent->r.currentOrigin[i] + safeRadius;
-	}
-
-	//Get a number of entities in a given space
-	numEnts = trap_EntitiesInBox( safeMins, safeMaxs, radiusEnts, MAX_SAFESPAWN_ENTS );
-
-	for ( i = 0; i < numEnts; i++ )
-	{
-		FoundEnt = &g_entities[radiusEnts[i]];
-
-		//Don't consider self
-		if ( FoundEnt == ent )
-			continue;
-
-		if (FoundEnt->NPC && (FoundEnt->health <= 0))
-		{
-			// ignore dead guys
-			continue;
-		}
-
-		distance = DistanceSquared( ent->r.currentOrigin, FoundEnt->r.currentOrigin );
-
-		//Found one too close to us
-		if ( distance < safeRadiusSquared )
-		{
-			return qfalse;
-		}
-	}
-	return qtrue;
+// Floor traces must use the parsed actor bounds, not the point spawner.
+static void NPC_DropSpawnToFloor(gentity_t *npc)
+{
+ trace_t tr;
+ vec3_t bottom;
+ VectorCopy(npc->r.currentOrigin, bottom);
+ bottom[2] = MIN_WORLD_COORD;
+ trap_Trace(&tr, npc->r.currentOrigin, npc->r.mins, npc->r.maxs, bottom,
+     npc->s.number, MASK_NPCSOLID & ~CONTENTS_BODY);
+ if (!tr.allsolid && !tr.startsolid && tr.fraction < 1.0f)
+  G_SetOrigin(npc, tr.endpos);
 }
 //[/CoOp]
 
@@ -2273,7 +2306,6 @@ gentity_t *NPC_Spawn_Do( gentity_t *ent )
 {
 	gentity_t	*newent = NULL;
 	int			index;
-	vec3_t		saveOrg;
 
 /*	//Do extra code for stasis spawners
 	if ( Q_stricmp( ent->classname, "NPC_Stasis" ) == 0 )
@@ -2289,27 +2321,15 @@ gentity_t *NPC_Spawn_Do( gentity_t *ent )
 	{
 		if (!NPC_SafeSpawn(ent, 64))
 		{
+			// An occupied spawn is temporary. Do not consume the count or
+			// lose a triggered campaign actor permanently.
+			ent->think = (ent->spawnflags & 2048) ? NPC_ShySpawn : NPC_Spawn_Go;
+			ent->nextthink = level.time + 1000;
 			return NULL;
 		}
 	}
 	//[/CoOp]
 
-
-	//Test for drop to floor
-	if ( ent->spawnflags & NSF_DROP_TO_FLOOR )
-	{
-		trace_t		tr;
-		vec3_t		bottom;
-
-		VectorCopy( ent->r.currentOrigin, saveOrg );
-		VectorCopy( ent->r.currentOrigin, bottom );
-		bottom[2] = MIN_WORLD_COORD;
-		trap_Trace( &tr, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, bottom, ent->s.number, MASK_NPCSOLID );
-		if ( !tr.allsolid && !tr.startsolid && tr.fraction < 1.0 )
-		{
-			G_SetOrigin( ent, tr.endpos );
-		}
-	}
 
 	//Check the spawner's count
 	if( ent->count != -1 )
@@ -2434,6 +2454,9 @@ gentity_t *NPC_Spawn_Do( gentity_t *ent )
 				// Create the fighter (making sure all it's data is initialized).
 				G_CreateFighterNPC( &newent->m_pVehicle, ent->NPC_type );
 				break;
+			case VH_FLOATER:
+				G_CreateFloaterNPC( &newent->m_pVehicle, iVehIndex );
+				break;
 			case VH_WALKER:
 				// Create the walker (making sure all it's data is initialized).
 				G_CreateWalkerNPC( &newent->m_pVehicle, ent->NPC_type );
@@ -2502,6 +2525,11 @@ gentity_t *NPC_Spawn_Do( gentity_t *ent )
 	VectorCopy(ent->s.origin, newent->r.currentOrigin);
 	G_SetOrigin(newent, ent->s.origin);//just to be sure!
 	//NOTE: on vehicles, anything in the .npc file will STOMP data on the NPC that's set by the vehicle
+	/* Appearance selection needs the authored actor identity while parsing.
+	 * Keep its original NPC type, class, scripts and combat choreography. */
+	newent->NPC_type = ent->NPC_type;
+	newent->script_targetname = ent->NPC_targetname;
+	newent->targetname = ent->NPC_targetname;
 	if ( !NPC_ParseParms( ent->NPC_type, newent ) )
 	{
 		Com_Printf ( S_COLOR_RED "ERROR: Couldn't spawn NPC %s\n", ent->NPC_type );
@@ -2510,6 +2538,22 @@ gentity_t *NPC_Spawn_Do( gentity_t *ent )
 		G_FreeEntity( ent );
 		return NULL;
 	}
+
+	if (ent->spawnflags & NSF_DROP_TO_FLOOR)
+		NPC_DropSpawnToFloor(newent);
+
+	/* OBP R107: spawn only the Hutt Medium Bomber 32 units higher.
+     * Applied after NPC_ParseParms and before the initial entity link/trajectory,
+     * for both console and map spawners. Do not alter other vehicles. */
+    if ( newent->client && newent->client->NPC_class == CLASS_VEHICLE &&
+         ent->NPC_type && !Q_stricmp( ent->NPC_type, "hutt_medium_bomber" ) )
+    {
+        vec3_t spawnOrigin;
+        VectorCopy( newent->r.currentOrigin, spawnOrigin );
+        spawnOrigin[2] += 32.0f;
+        G_SetOrigin( newent, spawnOrigin );
+        VectorCopy( spawnOrigin, newent->client->ps.origin );
+    }
 
 	if ( ent->NPC_type )
 	{
@@ -2535,13 +2579,14 @@ gentity_t *NPC_Spawn_Do( gentity_t *ent )
 		}
 	}
 //=====================================================================
+	// Retain the map-authored territory when converting a sand creature spawner.
+	if (newent->client->NPC_class == CLASS_SAND_CREATURE)
+		newent->radius = ent->radius;
 	//set the info we want
 	if ( !newent->health )
 	{
 		newent->health = ent->health;
 	}
-	newent->script_targetname = ent->NPC_targetname;
-	newent->targetname = ent->NPC_targetname;
 	newent->target = ent->NPC_target;//death
 	newent->target2 = ent->target2;//knocked out death
 	newent->target3 = ent->target3;//???
@@ -2557,7 +2602,6 @@ gentity_t *NPC_Spawn_Do( gentity_t *ent )
 	}
 
 	newent->classname = "NPC";
-	newent->NPC_type = ent->NPC_type;
 	trap_UnlinkEntity(newent);
 	
 	VectorCopy(ent->s.angles, newent->s.angles);
@@ -2631,7 +2675,7 @@ gentity_t *NPC_Spawn_Do( gentity_t *ent )
 	newent->s.shouldtarget = ent->s.shouldtarget;
 	//[CoOp]
 	//allow the NPC's default team to override if the team isn't set and you're in CoOp mode
-	if(ent->s.teamowner != TEAM_FREE || g_gametype.integer != GT_SINGLE_PLAYER)
+	if(ent->s.teamowner != TEAM_FREE || !BG_IsCooperativeGametype(g_gametype.integer))
 	{
 		newent->s.teamowner = ent->s.teamowner;
 	}
@@ -2685,10 +2729,6 @@ gentity_t *NPC_Spawn_Do( gentity_t *ent )
 	}
 
 finish:
-	if ( ent->spawnflags & NSF_DROP_TO_FLOOR )
-	{
-		G_SetOrigin( ent, saveOrg );
-	}
 
 	return newent;
 }
@@ -2941,7 +2981,10 @@ void SP_NPC_spawner( gentity_t *self)
 {
 	int t;
 
-	if (!g_allowNPC.integer)
+	/* Original SP maps require their authored actors even when a previous
+	 * multiplayer session disabled optional NPCs. Do not discard campaign
+	 * spawners before the client resets inherited cheat cvars after loading. */
+	if (!g_allowNPC.integer && !BG_IsCooperativeGametype(g_gametype.integer))
 	{
 		self->think = G_FreeEntity;
 		self->nextthink = level.time;
@@ -3983,19 +4026,14 @@ SHY - Spawner is shy
 */
 void SP_NPC_Prisoner( gentity_t *self)
 {
-	if(!self->NPC_type)
-	{
-		if ( Q_irand( 0, 1 ) )
-		{
-			self->NPC_type = "Prisoner";
-		}
-		else
-		{
-			self->NPC_type = "Prisoner2";
-		}
-	}
-
-	SP_NPC_spawner( self );
+ if (!self->NPC_type) {
+  // Vanilla ELDER flag: Nar Kreeta uses this on all rescue prisoners.
+  if (self->spawnflags & 1)
+   self->NPC_type = Q_irand(0, 1) ? "elder" : "elder2";
+  else
+   self->NPC_type = Q_irand(0, 1) ? "Prisoner" : "Prisoner2";
+ }
+ SP_NPC_spawner(self);
 }
 
 /*QUAKED NPC_Rebel(1 0 0) (-16 -16 -24) (16 16 40) x x x x DROPTOFLOOR CINEMATIC NOTSOLID STARTINSOLID SHY
@@ -5249,9 +5287,11 @@ gentity_t *NPC_SpawnType( gentity_t *ent, char *npc_type, char *targetname, qboo
 	//rwwFIXMEFIXME: Care about who is issuing this command/other clients besides 0?
 	//Spawn it at spot of first player
 	//FIXME: will gib them!
-	if (ent->client->skillLevel[SK_SPECIALCHARACTER] >= FORCE_LEVEL_1 )
+	if (isVehicle && targetname && !Q_strncmp(targetname, "obp_special_", 12))
 	{
-	AngleVectors(ent->client->ps.viewangles, forward , NULL, forward);
+	/* Preserve the original special-character placement along the player's
+	 * up vector. Avoid aliasing AngleVectors' forward and up destinations. */
+	AngleVectors(ent->client->ps.viewangles, NULL, NULL, forward);
 	VectorNormalize(forward);
 	VectorMA(ent->r.currentOrigin, 96, forward, end);
 	}
@@ -5760,4 +5800,10 @@ void SP_NPC_RocketTrooper( gentity_t *self)
 	SP_NPC_spawner( self );
 }
 
-
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_spawn
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_spawn
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

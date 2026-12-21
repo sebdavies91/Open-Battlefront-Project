@@ -12,28 +12,33 @@
 		fullScreen				MENU_TRUE				
 		rect					0 0 640 480				// Size and position of the menu
 		visible					1					// Visible on open
-		focusColor			0.82 0.84 0.88 1
+		focusColor			1 1 1 1
 		descX					320
 		descY					421
-		descScale				1
-		descColor				0.82 0.84 0.88 1
+		descScale				0.75
+		descColor				1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER		
 
 		onESC 
-		{ 
+		{
+			hide obp_word_hover ;
+
 				
 				close			quickgame2
-				open			quickgame 
-		}
+				open			quickgame
+			}
 
 		onOpen 
-		{ 
-			hide				accept_alt ; 
+		{
+			hide obp_word_hover ;
+
+				
+				hide				accept_alt ; 
 			show				accept ;
 			hide				back_alt ;
 			show				back ;
-			hide				grpmessage 
-		}
+			hide				grpmessage
+			}
 
 		//----------------------------------------------------------------------------------------------
 		//
@@ -90,7 +95,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				0 127 640 314
 			background			"obp/menu/utapau"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -115,7 +120,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				0 428 640 18
 			background			"obp/menu/lowbar"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -127,7 +132,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				0 85 640 18
 			background			"obp/menu/topbar"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -139,7 +144,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				0 114 640 18
 			background			"obp/menu/topbar"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -152,7 +157,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				220 0 200 90
 			background			"obp/menu/obplogo"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -168,14 +173,86 @@
 
 
 		// Shared top navigation: Solo Game / Create Game / Join Game / Demos
-		itemDef { name nav_solo_glow group topbut style WINDOW_STYLE_SHADER rect 4 100 124 24 background "gfx/menus/menu_buttonback" forecolor 0.82 0.84 0.88 1 visible 0 decoration }
-		itemDef { name nav_solo_button group toprow style WINDOW_STYLE_EMPTY type ITEM_TYPE_BUTTON rect 4 100 124 24 text @MENUS_SOLO_GAME descText @MENUS_QUICKSTART_DESC font 3 textscale 0.85 textaligny 0 textalign ITEM_ALIGN_CENTER textstyle 0 textalignx 62 forecolor 0.82 0.84 0.88 1 visible 1 mouseEnter {  show nav_solo_glow } mouseExit { hide nav_solo_glow } action { play "sound/interface/button1.mp3" ;   close all ; open quickgame ; } }
-		itemDef { name nav_create_glow group topbut style WINDOW_STYLE_SHADER rect 173 100 124 24 background "gfx/menus/menu_buttonback" forecolor 0.82 0.84 0.88 1 visible 0 decoration }
-		itemDef { name nav_create_button group toprow style WINDOW_STYLE_EMPTY type ITEM_TYPE_BUTTON rect 173 100 124 24 text "CREATE GAME" descText "Create Your Own Game" font 3 textscale 0.85 textaligny 0 textalign ITEM_ALIGN_CENTER textstyle 0 textalignx 62 forecolor 0.82 0.84 0.88 1 visible 1 mouseEnter {  show nav_create_glow } mouseExit { hide nav_create_glow } action { play "sound/interface/button1.mp3" ;   close all ; open createserver ; } }
-		itemDef { name nav_join_glow group topbut style WINDOW_STYLE_SHADER rect 343 100 124 24 background "gfx/menus/menu_buttonback" forecolor 0.82 0.84 0.88 1 visible 0 decoration }
-		itemDef { name nav_join_button group toprow style WINDOW_STYLE_EMPTY type ITEM_TYPE_BUTTON rect 343 100 124 24 text @MENUS_JOIN_SERVER_CAPS descText "Join a server" font 3 textscale 0.85 textaligny 0 textalign ITEM_ALIGN_CENTER textstyle 0 textalignx 62 forecolor 0.82 0.84 0.88 1 visible 1 mouseEnter {  show nav_join_glow } mouseExit { hide nav_join_glow } action { play "sound/interface/button1.mp3" ;   close all ; open joinserver ; } }
-		itemDef { name nav_demos_glow group topbut style WINDOW_STYLE_SHADER rect 512 100 124 24 background "gfx/menus/menu_buttonback" forecolor 0.82 0.84 0.88 1 visible 0 decoration }
-		itemDef { name nav_demos_button group toprow style WINDOW_STYLE_EMPTY type ITEM_TYPE_BUTTON rect 512 100 124 24 text "@MENUS_DEMOS" descText "Play a Demo" font 3 textscale 0.85 textaligny 0 textalign ITEM_ALIGN_CENTER textstyle 0 textalignx 62 forecolor 0.82 0.84 0.88 1 visible 1 mouseEnter {  show nav_demos_glow } mouseExit { hide nav_demos_glow } action { play "sound/interface/button1.mp3" ;   close all ; open demo ; } }
+		
+		itemDef { name nav_solo_button group toprow style WINDOW_STYLE_EMPTY type ITEM_TYPE_BUTTON rect 4 100 124 24 text "@OBP_UI_SOLO_GAME_1B8D6E20CB" descText @MENUS_QUICKSTART_DESC font 4 textscale 1.0 textaligny 0 textalign ITEM_ALIGN_CENTER textstyle ITEM_TEXTSTYLE_NORMAL textalignx 62 forecolor 0.8 0.8 0.8 1 visible 1 mouseEnter {
+				hide obp_word_hover ;
+				show obp_v6_word_10 ;
+
+				
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
+			} mouseExit {
+				hide obp_word_hover ;
+
+				
+			} action {
+				
+				play "sound/interface/button1.mp3" ;   close all ; open quickgame ;
+			} }
+		
+		itemDef { name nav_create_button group toprow style WINDOW_STYLE_EMPTY type ITEM_TYPE_BUTTON rect 173 100 124 24 text "@OBP_UI_CREATE_GAME_5DC5E02E58" descText "@OBP_DESC_CREATE_YOUR_OWN_GAME_B9D72AC9AA" font 4 textscale 1.0 textaligny 0 textalign ITEM_ALIGN_CENTER textstyle ITEM_TEXTSTYLE_NORMAL textalignx 62 forecolor 0.8 0.8 0.8 1 visible 1 mouseEnter {
+				hide obp_word_hover ;
+				show obp_v6_word_11 ;
+
+				
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
+			} mouseExit {
+				hide obp_word_hover ;
+
+				
+			} action {
+				
+				play "sound/interface/button1.mp3" ;   close all ; open createserver ;
+			} }
+		
+		itemDef { name nav_join_button group toprow style WINDOW_STYLE_EMPTY type ITEM_TYPE_BUTTON rect 343 100 124 24 text "@OBP_UI_JOIN_GAME_DB62962233" descText "@OBP_DESC_JOIN_A_SERVER_817AAB54D5" font 4 textscale 1.0 textaligny 0 textalign ITEM_ALIGN_CENTER textstyle ITEM_TEXTSTYLE_NORMAL textalignx 62 forecolor 0.8 0.8 0.8 1 visible 1 mouseEnter {
+				hide obp_word_hover ;
+				show obp_v6_word_12 ;
+
+				
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
+			} mouseExit {
+				hide obp_word_hover ;
+
+				
+			} action {
+				
+				play "sound/interface/button1.mp3" ;   close all ; open joinserver ;
+			} }
+		
+		itemDef { name nav_demos_button group toprow style WINDOW_STYLE_EMPTY type ITEM_TYPE_BUTTON rect 512 100 124 24 text "@OBP_UI_DEMOS_F61EC10D13" descText "@OBP_DESC_PLAY_A_DEMO_04F5518314" font 4 textscale 1.0 textaligny 0 textalign ITEM_ALIGN_CENTER textstyle ITEM_TEXTSTYLE_NORMAL textalignx 62 forecolor 0.8 0.8 0.8 1 visible 1 mouseEnter {
+				hide obp_word_hover ;
+				show obp_v6_word_13 ;
+
+				
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
+			} mouseExit {
+				hide obp_word_hover ;
+
+				
+			} action {
+				
+				play "sound/interface/button1.mp3" ;   close all ; open demo ;
+			} }
 
 
 		itemDef
@@ -198,14 +275,14 @@
 		{
 			name				rules_title
 			group				none
-			text				@MENUS_GENERAL_RULES
-      			rect				55 130 240 20
-			font				3
-			textscale			0.8
-			textalign			ITEM_ALIGN_LEFT		
-			textalignx			0
+			text				"@OBP_UI_GENERAL_RULES_3A189765F1"
+      			rect				55 130 175 20
+			font				4
+			textscale			1.0
+			textalign			ITEM_ALIGN_CENTER		
+			textalignx			87.5
 			textaligny			0 	
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
       			visible				1 
       			decoration 
 		}
@@ -214,17 +291,7 @@
 //MIN BOTS PLAYERS
 
 
-		itemDef 
-		{
-			name				minplayers_glow
-			group				grpsettings
-			style				WINDOW_STYLE_SHADER
-			rect				180 209 180 18
-			background			"gfx/menus/menu_blendbox2"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
@@ -232,88 +299,56 @@
 			group				grpsettings
 			type				ITEM_TYPE_NUMERICFIELD
 			maxchars			4
-			text				@MENUS_PLAYERS
+			text				"@OBP_UI_MIN_BOTS_PLAYERS_19DB660133"
 			descText			@MENUS_PLAYERS_INFO
 			cvar				"bot_minplayers"
-			rect				180 209 180 18
+			rect				55 209 175 18
 			textalign		ITEM_ALIGN_RIGHT
-			textalignx			0
+			textalignx			125
 			textaligny			0
 			font				4
-			textscale			1
+			textscale			1.0
 			maxchars			4
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			mouseEnter 
-			{ 
-				show			minplayers_glow
+			{
+				hide obp_word_hover ;
+				show obp_v6_word_16 ;
+
+				
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
 			}
 			mouseExit 
-			{ 
-				hide			minplayers_glow
+			{
+				hide obp_word_hover ;
+
+				
 			}
 			cvarTest			"ui_netGameType" 
 			action 
 			{
 				
 			}
-		}
+		
+            textstyle ITEM_TEXTSTYLE_NORMAL
+        }
 		
 
-		itemDef 
-		{
-			name				timelimit_glow
-			style				WINDOW_STYLE_SHADER
-			rect				180 155 180 18
-			background			"gfx/menus/menu_blendbox2"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
-		itemDef 
-		{
-			name				killlimit_glow
-			style				WINDOW_STYLE_SHADER
-			rect				180 173 180 18
-			background			"gfx/menus/menu_blendbox2"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
-		itemDef 
-		{
-			name				capturelimit_glow
-			style				WINDOW_STYLE_SHADER
-			rect				180 173 180 18
-			background			"gfx/menus/menu_blendbox2"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
-		itemDef 
-		{
-			name				duellimit_glow
-			style				WINDOW_STYLE_SHADER
-			rect				180 173 180 18
-			background			"gfx/menus/menu_blendbox2"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
-		itemDef 
-		{
-			name				teamswitch_glow
-			style				WINDOW_STYLE_SHADER
-			rect				535 209 180 18
-			background			"gfx/menus/menu_blendbox2"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 // TEAM SWITCHING
 		itemDef 
@@ -321,20 +356,20 @@
 			name				expert
 			group				grpsettings
 			type				ITEM_TYPE_YESNO
-			text				@MENUS_TEAM_SWITCHING
+			text				"@OBP_UI_TEAM_SWITCHING_000135E33F"
 			cvar				"g_siegeTeamSwitch"
 			cvarTest			"ui_netGameType"
 			showCvar
 			{ 
 				"7" ;
 			}     
-			rect				535 209 180 18
+			rect				410 209 176 18
 			textalign		ITEM_ALIGN_RIGHT
-			textalignx			0
+			textalignx			125
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			descText			@MENUS_TEAM_SWITCHING_DESC
 			action 
@@ -342,14 +377,27 @@
 				
 			}
 			mouseEnter 
-			{ 
-				show 			teamswitch_glow
+			{
+				hide obp_word_hover ;
+				show obp_v6_word_17 ;
+
+				
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
 			}
 			mouseExit 
-			{ 
-				hide 			teamswitch_glow
+			{
+				hide obp_word_hover ;
+
+				
 			}
-		}
+		
+            textstyle ITEM_TEXTSTYLE_NORMAL
+        }
 		
 //
 // MAX PLAYERS
@@ -357,46 +405,49 @@
 
 		
 
-		itemDef 
-		{
-			name				maxplayers_glow
-			group				grpsettings
-			style				WINDOW_STYLE_SHADER
-			rect				180 191 180 18
-			background			"gfx/menus/menu_blendbox2"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef
 		{
 			name				expert
 			group				grpsettings
 			type				ITEM_TYPE_NUMERICFIELD
-			text				@MENUS_MAXIMUM_PLAYERS
+			text				"@OBP_UI_PLAYER_SLOTS_209974FE38"
 			cvar				"sv_maxclients"
-			rect				180 191 180 18
+			rect				55 191 175 18
 			textalign			ITEM_ALIGN_RIGHT
 			textaligny			0
-			textalignx			0
-			textscale			1
+			textalignx			125
+			textscale			1.0
 			font				4
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			mouseEnter 
-			{ 
-				show			maxplayers_glow
+			{
+				hide obp_word_hover ;
+				show obp_v6_word_18 ;
+
+				
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
 			}
 			mouseExit 
-			{ 
-				hide			maxplayers_glow
+			{
+				hide obp_word_hover ;
+
+				
 			}
 			action 	
 			{ 
 				
 			}			
-		}
+		
+            textstyle ITEM_TEXTSTYLE_NORMAL
+        }
 
 //
 // EVEN TEAMS
@@ -422,7 +473,7 @@
 //			textaligny			2
 //			font				4
 //			textscale			1
-//			forecolor			0.82 0.84 0.88 1
+//			forecolor			1 1 1 1
 //			visible				1
 //			descText			@MENUS_THIS_OPTION_RE_BALANCES
 //			action 
@@ -448,16 +499,16 @@
 			name				normal
 			group				grpsettings
 			type				ITEM_TYPE_NUMERICFIELD
-			text				@MENUS_TIME_LIMIT
+			text				"@OBP_UI_TIME_LIMIT_A0447166BE"
 			cvar				"timelimit"
-			rect				180 155 180 18
+			rect				55 155 175 18
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			0
+			textalignx			125
 			textaligny			0
 			font				4
-			textscale			1
+			textscale			1.0
 			maxchars			4
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			descText			@MENUS_THIS_VALUE_ADJUSTS_THE
 			cvarTest			"ui_netGameType"
@@ -466,14 +517,27 @@
 				
 			}
 			mouseEnter 
-			{ 
-				show 			timelimit_glow 
+			{
+				hide obp_word_hover ;
+				show obp_v6_word_19 ;
+
+				
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
 			}
 			mouseExit 
-			{ 	
-				hide 			timelimit_glow 
+			{
+				hide obp_word_hover ;
+
+				
 			}
-		}
+		
+            textstyle ITEM_TEXTSTYLE_NORMAL
+        }
 
 
 //
@@ -485,7 +549,7 @@
 			name				normal
 			group				grpsettings
 			type				ITEM_TYPE_NUMERICFIELD
-			text				@MENUS_KILL_LIMIT
+			text				"@OBP_UI_KILL_LIMIT_FC9D059C19"
 			cvar				"fraglimit"
 			cvarTest			"ui_netGameType"
 			showCvar
@@ -495,14 +559,14 @@
 				"2" ;
 				"6";
 			}     
-			rect				180 173 180 18
+			rect				55 173 175 18
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			0
+			textalignx			125
 			textaligny			0
 			font				4
-			textscale			1
+			textscale			1.0
 			maxchars			4
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			descText			@MENUS_ESTABLISH_THE_NUMBER
 			action 
@@ -510,21 +574,34 @@
 				
 			}
 			mouseEnter 
-			{ 
-				show 			killlimit_glow
+			{
+				hide obp_word_hover ;
+				show obp_v6_word_20 ;
+
+				
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
 			}
 			mouseExit 
-			{ 
-				hide 			killlimit_glow
+			{
+				hide obp_word_hover ;
+
+				
 			}
-		}
+		
+            textstyle ITEM_TEXTSTYLE_NORMAL
+        }
 
 		itemDef 
 		{
 			name				normal
 			group				grpsettings
 			type				ITEM_TYPE_NUMERICFIELD
-			text				@MENUS_CAPTURE_LIMIT
+			text				"@OBP_UI_CAPTURE_LIMIT_3D75057710"
 			cvar				"capturelimit" 
 			cvarTest			"ui_netGameType"
 			showCvar
@@ -532,14 +609,14 @@
 				"8";
 				"9";
 			}
-			rect				180 173 180 18
+			rect				55 173 175 18
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			0
+			textalignx			125
 			textaligny			0
 			font				4
-			textscale			1
+			textscale			1.0
 			maxchars			6
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			descText			@MENUS_THIS_IS_THE_NUMBER_OF
 			action 
@@ -547,14 +624,27 @@
 				
 			}
 			mouseEnter 
-			{ 
-				show 			capturelimit_glow
+			{
+				hide obp_word_hover ;
+				show obp_v6_word_21 ;
+
+				
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
 			}
 			mouseExit 
-			{ 
-				hide 			capturelimit_glow
+			{
+				hide obp_word_hover ;
+
+				
 			}
-		}
+		
+            textstyle ITEM_TEXTSTYLE_NORMAL
+        }
 
 
 		itemDef 
@@ -562,7 +652,7 @@
 			name				normal
 			group				grpsettings
 			type				ITEM_TYPE_NUMERICFIELD
-			text				@MENUS_DUEL_LIMIT
+			text				"@OBP_UI_DUEL_LIMIT_CF58E23679"
 			descText			@MENUS_VALUE_ADJUSTS_THE_TOTAL
 			cvar				"duel_fraglimit"
 			cvarTest			"ui_netGameType"
@@ -571,28 +661,41 @@
 				"3" ;
 				"4" ;
 			}     
-			rect				180 173 180 18
+			rect				55 173 175 18
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			0
+			textalignx			125
 			textaligny			0
 			font				4
-			textscale			1
+			textscale			1.0
 			maxchars			6
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			action 
 			{
 				
 			}
 			mouseEnter 	
-			{ 	
-				show 			duellimit_glow
+			{
+				hide obp_word_hover ;
+				show obp_v6_word_22 ;
+
+				
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
 			}
 			mouseExit 
-			{ 
-				hide 			duellimit_glow
+			{
+				hide obp_word_hover ;
+
+				
 			}
-		}
+		
+            textstyle ITEM_TEXTSTYLE_NORMAL
+        }
 
 //---------------------------------
 //
@@ -604,14 +707,14 @@
 		{
 			name				rules_title
 			group				none
-			text				@MENUS_COMBAT_RULES
-      			rect				255 130 240 20
-			font				3
-			textscale			0.8
-			textalign			ITEM_ALIGN_LEFT		
-			textalignx			0
+			text				"@OBP_UI_COMBAT_RULES_1122D9C225"
+      			rect				230 130 180 20
+			font				4
+			textscale			1.0
+			textalign			ITEM_ALIGN_CENTER		
+			textalignx			90
 			textaligny			0 	
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
       			visible				1 
       			decoration 
 		}
@@ -624,14 +727,14 @@
 		{
 			name				rules_title
 			group				none
-			text				"TEAM RULES"
-      			rect				450 130 240 20
-			font				3
-			textscale			0.8
-			textalign			ITEM_ALIGN_LEFT		
-			textalignx			0
+			text				"@OBP_UI_TEAM_RULES_181D304134"
+      			rect				410 130 176 20
+			font				4
+			textscale			1.0
+			textalign			ITEM_ALIGN_CENTER		
+			textalignx			88
 			textaligny			0 	
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
       			visible				1 
       			decoration 
 		}
@@ -639,22 +742,14 @@
 //-------------------------
 // EVEN TEAMS
 //-------------------------
-		itemDef
-		{
-			name				qg_eventeams_glow
-			style				WINDOW_STYLE_SHADER
-			rect 				535 173 180 18 			background			"gfx/menus/menu_blendbox"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef
 		{
 			name				qg_even_teams
 			group				grpsettings
 			type				ITEM_TYPE_YESNO
-			text				@MENUS_EVEN_TEAMS
+			text				"@OBP_UI_EVEN_TEAMS_2BC68E11A5"
 			cvar				"g_teamforcebalance"
 			cvarTest			"ui_netGameType"
 			showCvar
@@ -665,13 +760,13 @@
 				"8" ;
 				"9" ;
 			}
-			rect				535 173 180 18
+			rect				410 173 176 18
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			0
+			textalignx			125
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			descText			@MENUS_THIS_OPTION_RE_BALANCES
 			action
@@ -680,33 +775,38 @@
 			}
 			mouseEnter
 			{
-				show 			qg_eventeams_glow
+				hide obp_word_hover ;
+				show obp_v6_word_25 ;
+
+				
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
 			}
 			mouseExit
 			{
-				hide 			qg_eventeams_glow
+				hide obp_word_hover ;
+
+				
 			}
-		}
+		
+            textstyle ITEM_TEXTSTYLE_NORMAL
+        }
 
 //-------------------------
 // FORCE BASED TEAMS
 //-------------------------
-		itemDef
-		{
-			name				qg_forcebased_glow
-			style				WINDOW_STYLE_SHADER
-			rect 				535 191 180 18 			background			"gfx/menus/menu_blendbox"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef
 		{
 			name				qg_force_based_teams
 			group				grpOptions
 			type				ITEM_TYPE_YESNO
-			text				@MENUS_LIGHT_DARK_TEAMS
+			text				"@OBP_UI_LIGHT_DARK_TEAMS_2844538FA0"
 			descText			@MENUS_LIGHT_DARK_INFO
 			cvar				"g_forceBasedTeams"
 			cvarTest			"ui_netGameType"
@@ -718,13 +818,13 @@
 				"8" ;
 				"9" ;
 			}
-			rect				535 191 180 18
+			rect				410 191 176 18
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			0
+			textalignx			125
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			action
 			{
@@ -732,26 +832,31 @@
 			}
 			mouseEnter
 			{
-				show 			qg_forcebased_glow
+				hide obp_word_hover ;
+				show obp_v6_word_26 ;
+
+				
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
 			}
 			mouseExit
 			{
-				hide 			qg_forcebased_glow
+				hide obp_word_hover ;
+
+				
 			}
-		}
+		
+            textstyle ITEM_TEXTSTYLE_NORMAL
+        }
 
 //--------------------------------
 // FORCE POWER DISABLE
 //--------------------------------
-		itemDef 
-		{
-			name				settingsButton5
-			style				WINDOW_STYLE_SHADER
-			rect 				355 155 180 18 			background			"gfx/menus/menu_blendbox"			
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		//[MOREFORCEOPTIONS]
 		itemDef
@@ -759,39 +864,54 @@
 			name				options
 			group				grpOptions
       			type				ITEM_TYPE_MULTI
-			text				@OBP_MENUS_DISABLEFORCEPOWERS
+			text				"@OBP_UI_FORCE_F669178FA0"
 			descText			@OBP_MENUS_DISABLEFORCEPOWERS_DESC
 			cvar				"g_forcePowerDisable"
 			cvarFloatList		
 			{ 
-				@OBP_MENUS_DISABLEFORCEPOWERS_ALLON		0
-				@OBP_MENUS_DISABLEFORCEPOWERS_ALLOFF		262143
-				@OBP_MENUS_DISABLEFORCEPOWERS_JUMPONLY		262141
-				@OBP_MENUS_DISABLEFORCEPOWERS_NEUTRALSONLY	16353
+				"@OBP_OPTIONS_ALL_ON_94B36EEB2B"		0
+				"@OBP_OPTIONS_NO_FORCE_7B97F1D91E"		262143
+				"@OBP_OPTIONS_JUMP_ONLY_34DE2543D5"		262141
+				"@OBP_OPTIONS_NEUTRALS_ONLY_B70DD65F42"	16353
 				
 			}
-			rect				355 155 180 18
+			rect				230 155 180 18
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			0
+			textalignx			70
 			textaligny			0
 			font				4
-			textscale			1
+			textscale			1.0
 			maxchars			4
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			action 
 			{
 				
 			}
 			mouseEnter 
-			{ 
-				show 			settingsButton5 
+			{
+				hide obp_word_hover ;
+				show obp_v6_word_28 ;
+
+				
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
 			}
 			mouseExit 
-			{ 	
-				hide 			settingsButton5 
+			{
+				hide obp_word_hover ;
+
+
+				
 			}
-		}				  	  
+		
+            textstyle ITEM_TEXTSTYLE_NORMAL
+        }				  	  
 
 		/*
 		itemDef 
@@ -815,7 +935,7 @@
 			font				4
 			textscale			1
 			maxchars			4
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			action 
 			{ 
@@ -824,11 +944,11 @@
 			}
 			mouseEnter 
 			{ 
-				show 			settingsButton5 
+
 			}
 			mouseExit 
 			{ 	
-				hide 			settingsButton5 
+
 			}
 		}
 		
@@ -862,7 +982,7 @@
 			font				4
 			textscale			1
 			maxchars			4
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			action 
 			{ 
@@ -871,11 +991,11 @@
 			}
 			mouseEnter 
 			{ 
-				show 			settingsButton5 
+
 			}
 			mouseExit 
 			{ 	
-				hide 			settingsButton5 
+
 			}
 		}
 		*/
@@ -885,15 +1005,7 @@
 // LIGHTSABER ONLY
 //------------------------
 
-		itemDef 
-		{
-			name				settingsButton2
-			style				WINDOW_STYLE_SHADER
-			rect 				355 173 180 18 			background			"gfx/menus/menu_blendbox"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		//[MOREWEAPOPTIONS]
 		itemDef
@@ -901,26 +1013,26 @@
 			name				options
 			group				grpOptions
       			type				ITEM_TYPE_MULTI
-			text				@OBP_MENUS_WEAPONDISABLE
+			text				"@OBP_UI_WEAPONS_9AF0112089"
 			descText			@OBP_MENUS_WEAPONDISABLE_DESC
 			cvar				"g_weaponDisable"
 			cvarFloatList		
 			{ 
-				@OBP_MENUS_WEAPONDISABLE_ALLON	 		0		
-				@OBP_MENUS_WEAPONDISABLE_MELEEONLY		524283
-				@OBP_MENUS_WEAPONDISABLE_SABERSONLY		524279
-				@OBP_MENUS_WEAPONDISABLE_SABERSMELEE		524275
-				@OBP_MENUS_WEAPONDISABLE_NOEXPLOSIVES		28672
+				"@OBP_OPTIONS_ALL_ON_94B36EEB2B"	 		0		
+				"@OBP_OPTIONS_MELEE_ONLY_AEE8C0BB87"		524283
+				"@OBP_OPTIONS_SABERS_ONLY_8FD56DCA10"		524279
+				"@OBP_OPTIONS_SABER_MELEE_BED72157AF"		524275
+				"@OBP_OPTIONS_NO_EXPLOSIVES_C1EE7F89E9"		28672
 				
 			}  
-			rect				355 173 180 18
+			rect				230 173 180 18
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			0
+			textalignx			70
 			textaligny			0
 			font				4
-			textscale			1
+			textscale			1.0
 			maxchars			4
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			cvarTest			"ui_netGameType"
 			//Hide in Duel/Power Duel
@@ -934,39 +1046,54 @@
 				
 			}
 			mouseEnter 
-			{ 	
-				show 			settingsButton2 
+			{
+				hide obp_word_hover ;
+				show obp_v6_word_30 ;
+
+				
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
 			}
 			mouseExit 
-			{ 
-				hide 			settingsButton2 
+			{
+				hide obp_word_hover ;
+
+
+				
 			}
-		}
+		
+            textstyle ITEM_TEXTSTYLE_NORMAL
+        }
 
 		itemDef
 		{	
 			name				options
 			group				grpOptions
       			type				ITEM_TYPE_MULTI
-			text				@OBP_MENUS_WEAPONDISABLE
+			text				"@OBP_UI_WEAPONS_9AF0112089"
 			descText			@OBP_MENUS_WEAPONDISABLE_DESC
 			cvar				"g_duelWeaponDisable"
 			cvarFloatList		
 			{ 
-				@OBP_MENUS_WEAPONDISABLE_ALLON	 		0		
-				@OBP_MENUS_WEAPONDISABLE_MELEEONLY		524283
-				@OBP_MENUS_WEAPONDISABLE_SABERSONLY		524279
-				@OBP_MENUS_WEAPONDISABLE_SABERSMELEE		524275
-				@OBP_MENUS_WEAPONDISABLE_NOEXPLOSIVES		28672		
+				"@OBP_OPTIONS_ALL_ON_94B36EEB2B"	 		0		
+				"@OBP_OPTIONS_MELEE_ONLY_AEE8C0BB87"		524283
+				"@OBP_OPTIONS_SABERS_ONLY_8FD56DCA10"		524279
+				"@OBP_OPTIONS_SABER_MELEE_BED72157AF"		524275
+				"@OBP_OPTIONS_NO_EXPLOSIVES_C1EE7F89E9"		28672		
 			}
-			rect				355 173 180 18
+			rect				230 173 180 18
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			0
+			textalignx			70
 			textaligny			0
 			font				4
-			textscale			1
+			textscale			1.0
 			maxchars			4
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			cvarTest			"ui_netGameType"
 			//hide in everthing but Duel/Power Duel
@@ -980,14 +1107,29 @@
 				
 			}
 			mouseEnter 
-			{ 	
-				show 			settingsButton2 
+			{
+				hide obp_word_hover ;
+				show obp_v6_word_31 ;
+
+				
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
 			}
 			mouseExit 
-			{ 
-				hide 			settingsButton2 
+			{
+				hide obp_word_hover ;
+
+
+				
 			}
-		}
+		
+            textstyle ITEM_TEXTSTYLE_NORMAL
+        }
 
 		/*
 		itemDef 
@@ -1005,7 +1147,7 @@
 			font				4
 			textscale			1
 			maxchars			4
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			cvarTest			"ui_netGameType"
 			//Hide in Duel/Power Duel/Siege
@@ -1020,11 +1162,11 @@
 			}
 			mouseEnter 
 			{ 
-				show 			settingsButton2
+
 			}
 			mouseExit 
 			{ 
-				hide 			settingsButton2
+
 			}
 		}
 
@@ -1043,7 +1185,7 @@
 			font				4
 			textscale			1
 			maxchars			4
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			cvarTest			"ui_netGameType"
 			//hide in everthing but Duel/Power Duel
@@ -1058,11 +1200,11 @@
 			}
 			mouseEnter 
 			{ 	
-				show 			settingsButton2 
+
 			}
 			mouseExit 
 			{ 
-				hide 			settingsButton2 
+
 			}
 		}
 		*/
@@ -1074,15 +1216,7 @@
 // ITEM DISABLE
 //--------------------------------
 
-		itemDef 
-		{
-			name				settingsButton4
-			style				WINDOW_STYLE_SHADER
-			rect 				355 191 180 18 			background			"gfx/menus/menu_blendbox"			
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		//[MOREFORCEOPTIONS]
 		itemDef
@@ -1090,104 +1224,118 @@
 			name				options
 			group				grpOptions
       			type				ITEM_TYPE_MULTI
-			text				@OBP_MENUS_ITEMDISABLE
+			text				"@OBP_UI_ITEMS_9FC18E4837"
 			descText			@OBP_MENUS_ITEMDISABLE_DESC
 			cvar				"g_itemDisable"
 			cvarFloatList		
 			{ 
-				@OBP_MENUS_ITEMDISABLE_ALLON		0
-				@OBP_MENUS_ITEMDISABLE_ALLOFF		177776
-				@OBP_MENUS_ITEMDISABLE_GRAPPLEHOOKJETPACKS		177777
-				@OBP_MENUS_ITEMDISABLE_GRAPPLEHOOKJETPACKSVEHICLES	266664
-				@OBP_MENUS_ITEMDISABLE_NOVEHICLES	266665
+				"@OBP_OPTIONS_ALL_ON_94B36EEB2B"		0
+				"@OBP_OPTIONS_NO_ITEMS_9E2909C61C"		177776
+				"@OBP_OPTIONS_GRAPPLE_JETS_2B186EE3A1"		177777
+				"@OBP_OPTIONS_HOOK_JET_VEH_01B4E0765D"	266664
+				"@OBP_OPTIONS_NO_VEHICLES_23D89955C6"	266665
 				
 			}
-			rect				355 191 180 18
+			rect				230 191 180 18
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			0
+			textalignx			70
 			textaligny			0
 			font				4
-			textscale			1
+			textscale			1.0
 			maxchars			4
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			action 
 			{
 				
 			}
 			mouseEnter 
-			{ 
-				show 			settingsButton4 
+			{
+				hide obp_word_hover ;
+				show obp_v6_word_33 ;
+
+				
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
 			}
 			mouseExit 
-			{ 	
-				hide 			settingsButton4 
+			{
+				hide obp_word_hover ;
+
+
+				
 			}
-		}
+		
+            textstyle ITEM_TEXTSTYLE_NORMAL
+        }
 
 
 //--------------------------------
 // SABERLOCKING
 //--------------------------------
-		itemDef 
-		{
-			name				settingsButton7
-			style				WINDOW_STYLE_SHADER
-			rect 				355 209 180 18 			background			"gfx/menus/menu_blendbox"			
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				expert
 			group				grpsettings
 			type				ITEM_TYPE_YESNO
-			text				@MENUS_SABERLOCKING
+			text				"@OBP_UI_ALLOW_SABER_LOCK_56D555CED2"
 			descText			@MENUS_SABERLOCKING_DESC
 			cvar				"g_saberLocking"
-			rect				355 209 180 18
+			rect				230 209 180 18
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			0
+			textalignx			125
 			textaligny			0
 			font				4
-			textscale			1
+			textscale			1.0
 			maxchars			4
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			action 
 			{ 
 				
 			}
 			mouseEnter 
-			{ 
-				show 			settingsButton7
+			{
+				hide obp_word_hover ;
+				show obp_v6_word_35 ;
+
+				
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
 			}
 			mouseExit 
-			{ 	
-				hide 			settingsButton7
+			{
+				hide obp_word_hover ;
+
+
+				
 			}
-		}
+		
+            textstyle ITEM_TEXTSTYLE_NORMAL
+        }
 //--------------------------
 // ALLOW PRIVATE DUEL
 //--------------------------
-		itemDef 
-		{
-			name				settingsButton3
-			style				WINDOW_STYLE_SHADER
-			rect 				355 227 180 18 		background			"gfx/menus/menu_blendbox"			
-			forecolor			0.82 0.84 0.88 1
-			visible			0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				options
 			group				grpOptions
 			type				ITEM_TYPE_YESNO
-			text				@MENUS_ALLOW_SABER_CHALLENGE
+			text				"@OBP_UI_SABER_CHALLENGE_FBF073D653"
 			descText			@MENUS_SABER_CHALLENGE_INFO
 			cvar				"g_privateDuel"
 			cvarTest			"ui_netGameType"
@@ -1203,49 +1351,56 @@
 			//	"3"
 			//[/OLDGAMETYPES]
 			}     
-			rect				355 227 180 18 
+			rect				215 227 195 18 
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			0
+			textalignx			140
 			textaligny			0
 			font				4
-			textscale			1
+			textscale			1.0
 			maxchars			4
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			action 
 			{ 
 				
 			}
 			mouseEnter 
-			{ 
-				show 			settingsButton3 
+			{
+				hide obp_word_hover ;
+				show obp_v6_word_37 ;
+
+				
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
 			}
 			mouseExit 
-			{ 
-				hide 			settingsButton3 
+			{
+				hide obp_word_hover ;
+
+
+				
 			}
-		}
+		
+            textstyle ITEM_TEXTSTYLE_NORMAL
+        }
 
 //---------------------------------
 // FRIENDLY FIRE
 //---------------------------------
 
-		itemDef 
-		{
-			name				settingsButton1
-			style				WINDOW_STYLE_SHADER
-			rect 				535 155 180 18 			background			"gfx/menus/menu_blendbox"	
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				normal
 			group				grpsettings
 			type				ITEM_TYPE_YESNO
-			text				@MENUS_FRIENDLY_FIRE
+			text				"@OBP_UI_FRIENDLY_FIRE_3608BBE0BF"
 			descText			@MENUS_WHEN_ON_IT_MEANS_TEAMMATES
 			cvar				"g_friendlyfire"
 			cvarTest			"ui_netGameType"
@@ -1264,133 +1419,142 @@
 				"9"
 			//[/OLDGAMETYPES]
 			}     
-			rect				535 155 180 18 
+			rect				410 155 176 18 
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			0
+			textalignx			125
 			textaligny			0
 			font				4
-			textscale			1
+			textscale			1.0
 			maxchars			4
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			action 
 			{ 
 				
 			}
 			mouseEnter 
-			{ 	
-				show 			settingsButton1 
+			{
+				hide obp_word_hover ;
+				show obp_v6_word_39 ;
+
+				
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
 			}
 			mouseExit 
-			{ 
-				hide 			settingsButton1 
+			{
+				hide obp_word_hover ;
+
+
+				
 			}
-		}
+		
+            textstyle ITEM_TEXTSTYLE_NORMAL
+        }
 
 
 //----------------------------------------------------------------------------------------------
 //	BOTTOM BUTTONS
 //----------------------------------------------------------------------------------------------		
 // EXIT button in lower left corner
-		itemDef 
-		{
-			name				exitgamebutton_glow
-			group				mods
-			style				WINDOW_STYLE_SHADER
-			rect			4 445 124 32
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			// appearance_slot		1
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				exitgamebutton
 			group				exit
-			text				@MENUS_BACK
+			text				"@OBP_UI_BACK_76900F1BFD"
 			descText			@MENUS_BACK_2_PROFILE
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect			4 445 124 32
-			font				3
-			textscale			0.9
+			rect			4 449 124 28
+			font				4
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER
-			textstyle			3
+			textstyle			ITEM_TEXTSTYLE_NORMAL
 			textalignx			62
 			textaligny			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
-			{  
-				show			exitgamebutton_glow 
+			{
+				hide obp_word_hover ;
+				show obp_v6_word_40 ;
+
+				
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
 			}
 			mouseExit 
-			{ 
-				hide			exitgamebutton_glow 
+			{
+				hide obp_word_hover ;
+
+				
 			}	  	  
 			action 
 			{
+				
 				play				"sound/interface/button1.mp3" ; 
 				
 				close			quickgame2
-				open			quickgame 
+				open			quickgame
 			}
 		}
 		// NEXT button		
-		itemDef
-		{
-			name				button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				516 445 120 32
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
-		itemDef
-		{
-			name				next_button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect			512 445 124 32
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name					next_button
-			text					@MENUS_NEXT
-			descText				"Configure the bot roster"
+			text					"@OBP_UI_NEXT_1FF57A29D7"
+			descText				"@OBP_DESC_CONFIGURE_THE_BOT_ROSTER_C503B48155"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect			512 445 124 32
-			font				3
-			textscale			0.9
+			rect			512 449 124 28
+			font				4
+			textscale			1.0
 			textalignx			62
 			textaligny			0
 			textalign			ITEM_ALIGN_CENTER
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			ITEM_TEXTSTYLE_NORMAL
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 	      		action {
-				play				"sound/interface/button1.mp3" ;  close quickgame2 ; open quickbots ; }
+				
+				play				"sound/interface/button1.mp3" ;  close quickgame2 ; open quickbots ;
+			}
 
 			mouseEnter 
-			{  
-				show			next_button_glow 
+			{
+				hide obp_word_hover ;
+				show obp_v6_word_41 ;
+
+				
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+
 			}
 			mouseExit 
-			{ 
-				hide			next_button_glow 
+			{
+				hide obp_word_hover ;
+
+				
 			}				  	  
 		}			
 		itemDef
@@ -1399,14 +1563,461 @@
 			group				joinserverbuttons
 			style				WINDOW_STYLE_FILLED
 			backcolor			0.1 0.1 0.1 0.5
-			rect				55 292 531 116
+			rect				55 296 531 116
 			border				1
 			bordercolor			0.7 .7 .7 .8
 			visible				1
 
 			decoration
 		}
-	}
+	
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+	
+
+		// V6: matching text-only hover overlays (invisible until a matching mouseEnter).
+
+		itemDef
+		{
+			name obp_v6_word_10
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 100 124 24
+			text "@OBP_UI_SOLO_GAME_1B8D6E20CB"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_v6_word_11
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 173 100 124 24
+			text "@OBP_UI_CREATE_GAME_5DC5E02E58"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_v6_word_12
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 343 100 124 24
+			text "@OBP_UI_JOIN_GAME_DB62962233"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_v6_word_13
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 512 100 124 24
+			text "@OBP_UI_DEMOS_F61EC10D13"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_v6_word_16
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 55 209 175 18
+			text "@OBP_UI_MIN_BOTS_PLAYERS_19DB660133"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 125
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_v6_word_17
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 410 209 176 18
+			text "@OBP_UI_TEAM_SWITCHING_000135E33F"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 125
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_v6_word_18
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 55 191 175 18
+			text "@OBP_UI_PLAYER_SLOTS_209974FE38"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 125
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_v6_word_19
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 55 155 175 18
+			text "@OBP_UI_TIME_LIMIT_A0447166BE"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 125
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_v6_word_20
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 55 173 175 18
+			text "@OBP_UI_KILL_LIMIT_FC9D059C19"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 125
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_v6_word_21
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 55 173 175 18
+			text "@OBP_UI_CAPTURE_LIMIT_3D75057710"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 125
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_v6_word_22
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 55 173 175 18
+			text "@OBP_UI_DUEL_LIMIT_CF58E23679"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 125
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_v6_word_25
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 410 173 176 18
+			text "@OBP_UI_EVEN_TEAMS_2BC68E11A5"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 125
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_v6_word_26
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 410 191 176 18
+			text "@OBP_UI_LIGHT_DARK_TEAMS_2844538FA0"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 125
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_v6_word_28
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 230 155 180 18
+			text "@OBP_UI_FORCE_F669178FA0"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 70
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_v6_word_30
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 230 173 180 18
+			text "@OBP_UI_WEAPONS_9AF0112089"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 70
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_v6_word_31
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 230 173 180 18
+			text "@OBP_UI_WEAPONS_9AF0112089"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 70
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_v6_word_33
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 230 191 180 18
+			text "@OBP_UI_ITEMS_9FC18E4837"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 70
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_v6_word_35
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 230 209 180 18
+			text "@OBP_UI_ALLOW_SABER_LOCK_56D555CED2"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 125
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_v6_word_37
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 215 227 195 18
+			text "@OBP_UI_SABER_CHALLENGE_FBF073D653"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 140
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_v6_word_39
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 410 155 176 18
+			text "@OBP_UI_FRIENDLY_FIRE_3608BBE0BF"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 125
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_v6_word_40
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 449 124 28
+			text "@OBP_UI_BACK_76900F1BFD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_v6_word_41
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 512 449 124 28
+			text "@OBP_UI_NEXT_1FF57A29D7"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+}
 }
 
 

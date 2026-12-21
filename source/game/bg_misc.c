@@ -273,7 +273,7 @@ int bgForcePowerCost[NUM_TOTAL_SKILLS][NUM_FORCE_POWER_LEVELS] = //0 == neutral
 	{	0,	3,	6,	10	},	//SK_STRENGTH	//strength skill
 	{	0,	5,	8,	10	},	//SK_BACKPACKROCKET	//backpackrocket skill	
 	{	0,	1,	1,	1	},	//SK_BACKPACKROCKETA	//backpackrocketa skill		
-	{	0,	10,	10,	10	},	//SK_SPECIALCHARACTER	//specialcharacter skill	
+	{	0,	1,	1,	1	},	//SK_SPECIALCHARACTERA: character selection
 	{	0,	1, 1,	 1	 },//SK_JETPACKA,		
 	{	0,	1, 1,	 1	 },//SK_JETPACKB,
 	{	0,	1, 1,	 1	 },//SK_JETPACKC,		
@@ -319,6 +319,45 @@ int bgForcePowerCost[NUM_TOTAL_SKILLS][NUM_FORCE_POWER_LEVELS] = //0 == neutral
 	{	0,	1, 1,	 0	 },//SK_PULLA,	
 	{	0,	10,	10,	10	},	//SK_POWER,		//shield skill
 	{	0,	10,	10,	10	},	//SK_RESISTANCE	//shieldbooster skill
+	{	0,	1,	1,	1	},	//SK_LIGHTVEHICLEC
+	{	0,	1,	1,	1	},	//SK_MEDIUMVEHICLEC
+	{	0,	1,	1,	1	},	//SK_HEAVYVEHICLEC
+	{	0,	1,	1,	1	},	//SK_FIGHTERSHIPC
+	{	0,	1,	1,	1	},	//SK_BOMBERSHIPC
+	{	0,	1,	1,	1	},	//SK_TRANSPORTSHIPC
+	{	0,	1,	1,	1	},	//SK_LIGHTVEHICLED
+	{	0,	1,	1,	1	},	//SK_MEDIUMVEHICLED
+	{	0,	1,	1,	1	},	//SK_HEAVYVEHICLED
+	{	0,	1,	1,	1	},	//SK_FIGHTERSHIPD
+	{	0,	1,	1,	1	},	//SK_BOMBERSHIPD
+	{	0,	1,	1,	1	},	//SK_TRANSPORTSHIPD
+	{	0,	1,	1,	1	},	//SK_LIGHTVEHICLEE
+	{	0,	1,	1,	1	},	//SK_MEDIUMVEHICLEE
+	{	0,	1,	1,	1	},	//SK_HEAVYVEHICLEE
+	{	0,	1,	1,	1	},	//SK_FIGHTERSHIPE
+	{	0,	1,	1,	1	},	//SK_BOMBERSHIPE
+	{	0,	1,	1,	1	},	//SK_TRANSPORTSHIPE
+	{	0,	1,	1,	1	},	//SK_LIGHTVEHICLEF
+	{	0,	1,	1,	1	},	//SK_MEDIUMVEHICLEF
+	{	0,	1,	1,	1	},	//SK_HEAVYVEHICLEF
+	{	0,	1,	1,	1	},	//SK_FIGHTERSHIPF
+	{	0,	1,	1,	1	},	//SK_BOMBERSHIPF
+	{	0,	1,	1,	1	},	//SK_TRANSPORTSHIPF
+	{	0,	1,	1,	1	},	//SK_SQUADTEAMD
+	{	0,	1,	1,	1	},	//SK_SQUADTEAME
+	{	0,	1,	1,	1	},	//SK_SQUADTEAMF
+	{	0,	1,	1,	1	},	//SK_SQUADTEAMG
+	{	0,	1,	1,	1	},	//SK_SQUADTEAMH
+	{	0,	1,	1,	1	},	//SK_SQUADTEAMI
+	{	0,	1,	1,	1	},	//SK_SQUADTEAMJ
+	{	0,	1,	1,	1	},	//SK_SQUADTEAMK
+	{	0,	1,	1,	1	},	//SK_SQUADTEAML
+	{ 0, 3, 6, 10 }, // SK_RADAR: incremental costs, like other abilities
+	{ 0, 1, 1, 1 }, //SK_JETPACKD
+	{ 0, 1, 1, 1 }, //SK_JETPACKE
+	{ 0, 1, 1, 1 }, //SK_JETPACKF
+	{ 0, 10, 10, 10 }, //SK_SPECIALCHARACTER: damage/shield upgrade, like SK_VEHICLEMOUNT
+	{ 0, 1, 1, 1 }, //SK_SPECIALCHARACTERB: character selection
 };
 
 int forcePowerSorted[NUM_FORCE_POWERS] = 
@@ -1253,6 +1292,117 @@ void BG_ParseField( BG_field_t *l_fields, const char *key, const char *value, by
 #endif
 
 /*
+ * Append the new special-character slots without shifting existing ranks.
+ * The old single skill used 1 = Mark 1 and 2 = Droideka.  Only profiles that
+ * predate the appended parent slot are remapped; a current A1 means Sith Probe.
+ * Work on validated, bounded strings so a malformed userinfo remains rejected
+ * by the caller instead of being silently repaired into a different loadout.
+ */
+qboolean BG_UpgradeSpecialCharacterProfile(char *profile, size_t profileSize)
+{
+	size_t length, pos, ranksStart, rankCount, suffixStart, extra;
+	const size_t oldSpecial = NUM_FORCE_POWERS + SK_SPECIALCHARACTERA;
+	const size_t parent = NUM_FORCE_POWERS + SK_SPECIALCHARACTER;
+	int legacyLevel = 0;
+
+	if (!profile || !profileSize)
+	{
+		return qfalse;
+	}
+	for (length = 0; length < profileSize && profile[length]; length++)
+	{
+	}
+	if (!length || length == profileSize)
+	{
+		return qfalse;
+	}
+
+	pos = 0;
+	if (profile[pos] < '0' || profile[pos] > '9')
+	{
+		return qfalse;
+	}
+	while (profile[pos] >= '0' && profile[pos] <= '9')
+	{
+		pos++;
+	}
+	if (profile[pos] != '-')
+	{
+		return qfalse;
+	}
+	pos++;
+	if (profile[pos] < '0' || profile[pos] > '9')
+	{
+		return qfalse;
+	}
+	while (profile[pos] >= '0' && profile[pos] <= '9')
+	{
+		pos++;
+	}
+	if (profile[pos] != '-')
+	{
+		return qfalse;
+	}
+	ranksStart = ++pos;
+	while (profile[pos] >= '0' && profile[pos] <= '3')
+	{
+		pos++;
+	}
+	rankCount = pos - ranksStart;
+	suffixStart = pos;
+	while (profile[pos] == '\r' || profile[pos] == '\n')
+	{
+		pos++;
+	}
+	if (profile[pos] || rankCount < NUM_FORCE_POWERS || rankCount >= NUM_TOTAL_SKILLS)
+	{
+		return qfalse;
+	}
+
+	extra = NUM_TOTAL_SKILLS - rankCount;
+	if (length + extra + 1 > profileSize)
+	{
+		return qfalse;
+	}
+	if (rankCount <= parent && rankCount > oldSpecial)
+	{
+		legacyLevel = profile[ranksStart + oldSpecial] - '0';
+	}
+	memmove(profile + suffixStart + extra, profile + suffixStart,
+		length - suffixStart + 1);
+	memset(profile + suffixStart, '0', extra);
+	if (legacyLevel)
+	{
+		profile[ranksStart + parent] = '0' + legacyLevel;
+		profile[ranksStart + oldSpecial] = legacyLevel == FORCE_LEVEL_1 ? '0' : '0' + legacyLevel;
+		profile[ranksStart + NUM_FORCE_POWERS + SK_SPECIALCHARACTERB] =
+			legacyLevel == FORCE_LEVEL_1 ? '3' : '0';
+	}
+	return qtrue;
+}
+
+/* A player has one special-character body and must own its parent skill. */
+void BG_NormalizeSpecialCharacterSkills(int *skillLevels)
+{
+	if (!skillLevels)
+	{
+		return;
+	}
+	skillLevels[SK_SPECIALCHARACTER] = Com_Clampi(0, FORCE_LEVEL_3, skillLevels[SK_SPECIALCHARACTER]);
+	skillLevels[SK_SPECIALCHARACTERA] = Com_Clampi(0, FORCE_LEVEL_3, skillLevels[SK_SPECIALCHARACTERA]);
+	skillLevels[SK_SPECIALCHARACTERB] = Com_Clampi(0, FORCE_LEVEL_3, skillLevels[SK_SPECIALCHARACTERB]);
+	if (skillLevels[SK_SPECIALCHARACTER] < FORCE_LEVEL_1)
+	{
+		skillLevels[SK_SPECIALCHARACTERA] = 0;
+		skillLevels[SK_SPECIALCHARACTERB] = 0;
+	}
+	else if (skillLevels[SK_SPECIALCHARACTERA])
+	{
+		skillLevels[SK_SPECIALCHARACTERB] = 0;
+	}
+}
+
+/*
 ================
 BG_LegalizedForcePowers
 
@@ -1271,11 +1421,17 @@ freeSaber - Players get the saber combat skill for free.
 */
 qboolean BG_LegalizedForcePowers(char *powerOut, int maxRank, qboolean freeSaber, int teamForce, int gametype, int fpDisabled)
 {
-	char powerBuf[128];
-	char readBuf[128];
+	char powerBuf[MAX_FORCE_PROFILE_STRING];
+	char readBuf[MAX_FORCE_PROFILE_STRING];
 	qboolean maintainsValidity = qtrue;
 	int powerLen = strlen(powerOut);
 	int i = 0;
+
+	/* R97: vanilla JA's 128-byte limit is too small for OBP. With 121
+	 * Force/skill digits, a three-digit experience rank plus the UI newline
+	 * reaches 128 characters before the terminating NUL. Treating that valid
+	 * profile as corrupt replaced it with DEFAULT_FORCEPOWERS and zeroed the
+	 * extended chosen skills. */
 	int c = 0;
 	int allowedPoints = 0;
 	int usedPoints = 0;
@@ -1289,7 +1445,7 @@ qboolean BG_LegalizedForcePowers(char *powerOut, int maxRank, qboolean freeSaber
 
 
 
-	if (powerLen >= 128)
+	if (powerLen >= MAX_FORCE_PROFILE_STRING)
 	{ //This should not happen. If it does, this is obviously a bogus string.
 		//They can have this string. Because I said so.
 		//[ExpSys]
@@ -1301,18 +1457,19 @@ qboolean BG_LegalizedForcePowers(char *powerOut, int maxRank, qboolean freeSaber
 	{
 		Q_strncpyz(powerBuf, powerOut, sizeof(powerBuf)); //copy it as the original
 	}
+	BG_UpgradeSpecialCharacterProfile(powerBuf, sizeof(powerBuf));
 
 	//first of all, print the max rank into the string as the rank
-	Q_strncpyz(powerOut, va("%i-", maxRank), 128);
+	Q_strncpyz(powerOut, va("%i-", maxRank), MAX_FORCE_PROFILE_STRING);
 
 	//racc - skip over the maxRank in the string and the following '-'
-	while (i < 128 && powerBuf[i] && powerBuf[i] != '-')
+	while (i < MAX_FORCE_PROFILE_STRING && powerBuf[i] && powerBuf[i] != '-')
 	{
 		i++;
 	}
 	i++;
 	//racc - read the force side part of powerBuf into the readBuf.
-	while (i < 128 && powerBuf[i] && powerBuf[i] != '-')
+	while (i < MAX_FORCE_PROFILE_STRING && powerBuf[i] && powerBuf[i] != '-')
 	{
 		readBuf[c] = powerBuf[i];
 		c++;
@@ -1344,7 +1501,7 @@ qboolean BG_LegalizedForcePowers(char *powerOut, int maxRank, qboolean freeSaber
 	//Read the force powers in, and cut them down based on the various rules supplied.
 	c = 0;
 	//[BugFix36]
-	while (i < 128 && powerBuf[i] && powerBuf[i] != '\n' && powerBuf[i] != '\r'  //standard sanity checks
+	while (i < MAX_FORCE_PROFILE_STRING && powerBuf[i] && powerBuf[i] != '\n' && powerBuf[i] != '\r'  //standard sanity checks
 	//[ExpSys]
 		&& powerBuf[i] >= '0' && powerBuf[i] <= '3' && c < NUM_TOTAL_SKILLS)
 		//&& powerBuf[i] >= '0' && powerBuf[i] <= '3' && c < NUM_FORCE_POWERS)
@@ -1399,6 +1556,8 @@ qboolean BG_LegalizedForcePowers(char *powerOut, int maxRank, qboolean freeSaber
 		final_Powers[FP_TEAM_FORCE] = 0;
 	}
 */
+	BG_NormalizeSpecialCharacterSkills(final_Powers + NUM_FORCE_POWERS);
+
 	//racc - calculate the total cost of our current selection of force powers.
 	usedPoints = 0;
 	i = 0;
@@ -1718,10 +1877,13 @@ qboolean BG_LegalizedForcePowers(char *powerOut, int maxRank, qboolean freeSaber
 		final_Powers[FP_SABERTHROW] = 0;
 	}
 
+	// Budget reduction can remove the appended parent after retaining A's old slot.
+	BG_NormalizeSpecialCharacterSkills(final_Powers + NUM_FORCE_POWERS);
+
 	//We finally have all the force powers legalized and stored locally.
 	//Put them all into the string and return the result. We already have
 	//the rank there, so print the side and the powers now.
-	Q_strcat(powerOut, 128, va("%i-", final_Side));
+	Q_strcat(powerOut, MAX_FORCE_PROFILE_STRING, va("%i-", final_Side));
 
 	i = strlen(powerOut);
 	c = 0;
@@ -2048,7 +2210,7 @@ Do not place. For siege classes ONLY.
 		{ "models/items/psgun.glm", //replace me
 		0, 0, 0} ,
 /* view */		NULL,			
-/* icon */		"gfx/hud/i_icon_squadteam",
+/* icon */		"gfx/hud/i_icon_empire",
 /* pickup *///	"Sentry Gun",
 		120,
 		IT_HOLDABLE,
@@ -2922,6 +3084,21 @@ qboolean BG_HasYsalamiri(int gametype, playerState_t *ps)
 	return qfalse;
 }
 
+qboolean BG_IsSpecialCharacterPilot(const playerState_t *ps)
+{
+	return ps && ps->clientNum >= 0 && ps->clientNum < MAX_CLIENTS &&
+		ps->m_iVehicleNum > 0 && ps->m_iVehicleNum < ENTITYNUM_WORLD &&
+		ps->stats[STAT_SPECIAL_CHARACTER] == ps->m_iVehicleNum;
+}
+
+qboolean BG_IsSpecialCharacterBody(const playerState_t *ps)
+{
+	return ps && ps->clientNum >= MAX_CLIENTS && ps->clientNum < ENTITYNUM_WORLD &&
+		ps->stats[STAT_SPECIAL_CHARACTER] > 0 &&
+		ps->stats[STAT_SPECIAL_CHARACTER] <= MAX_CLIENTS &&
+		(!ps->m_iVehicleNum || ps->m_iVehicleNum == ps->stats[STAT_SPECIAL_CHARACTER]);
+}
+
 qboolean BG_CanUseFPNow(int gametype, playerState_t *ps, int time, forcePowers_t power)
 {
 	if (BG_HasYsalamiri(gametype, ps))
@@ -2939,8 +3116,8 @@ qboolean BG_CanUseFPNow(int gametype, playerState_t *ps, int time, forcePowers_t
 		return qfalse;
 	}
 
-	if (ps->m_iVehicleNum)
-	{ //can't use powers while riding a vehicle (this may change, I don't know)
+	if (ps->m_iVehicleNum && !BG_IsSpecialCharacterPilot(ps))
+	{ //Special-character bodies retain their normal player's Force abilities.
 		return qfalse;
 	}
 
@@ -3404,7 +3581,7 @@ qboolean BG_CanItemBeGrabbed( int gametype, const entityState_t *ent, const play
 			return qfalse;
 		}
 		//[CoOp]
-		if ( gametype == GT_SINGLE_PLAYER ) {
+		if ( BG_IsCooperativeGametype(gametype) ) {
 			int ammoIndex = weaponData[item->giTag].ammoIndex;
 			if (COM_BitCheck(&ps->stats[STAT_WEAPONS], item->giTag) && ps->ammo[ammoIndex] >= ammoData[ammoIndex].max &&
 				item->giTag != WP_THERMAL && item->giTag != WP_TRIP_MINE && item->giTag != WP_DET_PACK)
@@ -4100,7 +4277,10 @@ void BG_PlayerStateToEntityState( playerState_t *ps, entityState_t *s, qboolean 
 	} else if ( ps->stats[STAT_HEALTH] <= GIB_HEALTH ) {
 		s->eType = ET_INVISIBLE;
 	} else {
-		s->eType = ET_PLAYER;
+		// A scripted NPC has a playerState for animation/movement, but no
+		// player clientinfo slot. Never publish it as ET_PLAYER: the client
+		// rejects its high entity/client number (e.g. Yavin Swamp ROFF).
+		s->eType = (ps->clientNum >= MAX_CLIENTS) ? ET_NPC : ET_PLAYER;
 	}
 
 	s->number = ps->clientNum;
@@ -4119,10 +4299,7 @@ void BG_PlayerStateToEntityState( playerState_t *ps, entityState_t *s, qboolean 
 		SnapVector( s->apos.trBase );
 	}
 
-	s->trickedentindex = ps->fd.forceMindtrickTargetIndex;
-	s->trickedentindex2 = ps->fd.forceMindtrickTargetIndex2;
-	s->trickedentindex3 = ps->fd.forceMindtrickTargetIndex3;
-	s->trickedentindex4 = ps->fd.forceMindtrickTargetIndex4;
+	memcpy(s->trickedentindex, ps->fd.mindTrickTargets, sizeof(s->trickedentindex));
 
 	s->forceFrame = ps->saberLockFrame;
 
@@ -4205,7 +4382,8 @@ void BG_PlayerStateToEntityState( playerState_t *ps, entityState_t *s, qboolean 
 	s->generic1 = ps->generic1;
 
 	//[FatigueSys]
-	s->userInt3 = ps->userInt3;
+	s->userInt1 = ps->userInt1; // FLAG2_JETPACK2..18 for remote clients
+	s->userInt3 = ps->userInt3; // independent thrower/advanced thrower flags
 	//[/FatigueSys]
 
 	//NOT INCLUDED IN ENTITYSTATETOPLAYERSTATE:
@@ -4254,7 +4432,10 @@ void BG_PlayerStateToEntityStateExtraPolate( playerState_t *ps, entityState_t *s
 	} else if ( ps->stats[STAT_HEALTH] <= GIB_HEALTH ) {
 		s->eType = ET_INVISIBLE;
 	} else {
-		s->eType = ET_PLAYER;
+		// A scripted NPC has a playerState for animation/movement, but no
+		// player clientinfo slot. Never publish it as ET_PLAYER: the client
+		// rejects its high entity/client number (e.g. Yavin Swamp ROFF).
+		s->eType = (ps->clientNum >= MAX_CLIENTS) ? ET_NPC : ET_PLAYER;
 	}
 
 	s->number = ps->clientNum;
@@ -4277,10 +4458,7 @@ void BG_PlayerStateToEntityStateExtraPolate( playerState_t *ps, entityState_t *s
 		SnapVector( s->apos.trBase );
 	}
 
-	s->trickedentindex = ps->fd.forceMindtrickTargetIndex;
-	s->trickedentindex2 = ps->fd.forceMindtrickTargetIndex2;
-	s->trickedentindex3 = ps->fd.forceMindtrickTargetIndex3;
-	s->trickedentindex4 = ps->fd.forceMindtrickTargetIndex4;
+	memcpy(s->trickedentindex, ps->fd.mindTrickTargets, sizeof(s->trickedentindex));
 
 	s->forceFrame = ps->saberLockFrame;
 
@@ -4361,7 +4539,8 @@ void BG_PlayerStateToEntityStateExtraPolate( playerState_t *ps, entityState_t *s
 	s->generic1 = ps->generic1;
 
 	//[FatigueSys]
-	s->userInt3 = ps->userInt3;
+	s->userInt1 = ps->userInt1; // FLAG2_JETPACK2..18 for remote clients
+	s->userInt3 = ps->userInt3; // independent thrower/advanced thrower flags
 	//[/FatigueSys]
 
 	//NOT INCLUDED IN ENTITYSTATETOPLAYERSTATE:
@@ -4452,23 +4631,23 @@ int BG_ModelCache(const char *modelName, const char *skinName)
 //with casted datatypes, which is why it is so large.
 
 
-static char		bg_pool[MAX_POOL_SIZE];
+static union { double align; void *ptr; char bytes[MAX_POOL_SIZE]; } bg_pool;
 static int		bg_poolSize = 0;
 static int		bg_poolTail = MAX_POOL_SIZE;
 
 void *BG_Alloc ( int size )
 {
-	bg_poolSize = ((bg_poolSize + 0x00000003) & 0xfffffffc);
+	bg_poolSize = (bg_poolSize + 7) & ~7;
 
-	if (bg_poolSize + size > bg_poolTail)
+	if (size < 0 || size > bg_poolTail - bg_poolSize)
 	{
-		Com_Error( ERR_DROP, "BG_Alloc: buffer exceeded tail (%d > %d)", bg_poolSize + size, bg_poolTail);
+		Com_Error( ERR_DROP, "BG_Alloc: requested %d bytes with %d available", size, bg_poolTail - bg_poolSize);
 		return 0;
 	}
 
 	bg_poolSize += size;
 
-	return &bg_pool[bg_poolSize-size];
+	return &bg_pool.bytes[bg_poolSize-size];
 }
 void BG_ResetAlloc(void) {
 	// Reset BOTH ends of the shared BG memory pool.
@@ -4478,20 +4657,22 @@ void BG_ResetAlloc(void) {
 }
 void *BG_AllocUnaligned ( int size )
 {
-	if (bg_poolSize + size > bg_poolTail)
+	if (size < 0 || size > bg_poolTail - bg_poolSize)
 	{
-		Com_Error( ERR_DROP, "BG_AllocUnaligned: buffer exceeded tail (%d > %d)", bg_poolSize + size, bg_poolTail);
+		Com_Error( ERR_DROP, "BG_AllocUnaligned: requested %d bytes with %d available", size, bg_poolTail - bg_poolSize);
 		return 0;
 	}
 
 	bg_poolSize += size;
 
-	return &bg_pool[bg_poolSize-size];
+	return &bg_pool.bytes[bg_poolSize-size];
 }
 
 void *BG_TempAlloc( int size )
 {
-	size = ((size + 0x00000003) & 0xfffffffc);
+	if (size < 0 || size > MAX_POOL_SIZE)
+		Com_Error(ERR_DROP, "Invalid temporary pool size %d", size);
+	size = (size + 7) & ~7;
 
 	if (bg_poolTail - size < bg_poolSize)
 	{
@@ -4501,12 +4682,14 @@ void *BG_TempAlloc( int size )
 
 	bg_poolTail -= size;
 
-	return &bg_pool[bg_poolTail];
+	return &bg_pool.bytes[bg_poolTail];
 }
 
 void BG_TempFree( int size )
 {
-	size = ((size + 0x00000003) & 0xfffffffc);
+	if (size < 0 || size > MAX_POOL_SIZE)
+		Com_Error(ERR_DROP, "Invalid temporary pool size %d", size);
+	size = (size + 7) & ~7;
 
 	if (bg_poolTail+size > MAX_POOL_SIZE)
 	{
@@ -4527,7 +4710,7 @@ char *BG_StringAlloc ( const char *source )
 
 qboolean BG_OutOfMemory ( void )
 {
-	return bg_poolSize >= MAX_POOL_SIZE;
+	return bg_poolSize >= bg_poolTail;
 }
 
 //[ExpandedMOTD]
@@ -4541,6 +4724,73 @@ qboolean BG_IsWhiteSpace(char c)
 	return qfalse;
 }
 //[/ExpandedMOTD]
+
+/* Arena categories are exact, whitespace-delimited tokens shared by game and
+ * UI. Singleplayer and Cooperative opt in independently; listing both tokens
+ * deliberately supports both modes without duplicating the map entry. */
+static qboolean BG_ArenaTypeHasToken( const char *type, const char *token ) {
+	const char *p;
+	int tokenLen;
+
+	if ( !type || !*type || !token || !*token ) {
+		return qfalse;
+	}
+
+	tokenLen = strlen( token );
+	p = type;
+	while ( *p ) {
+		while ( *p && *p <= ' ' ) {
+			p++;
+		}
+		if ( !*p ) {
+			break;
+		}
+		if ( !Q_stricmpn( p, token, tokenLen ) && ( p[tokenLen] <= ' ' || !p[tokenLen] ) ) {
+			return qtrue;
+		}
+		while ( *p && *p > ' ' ) {
+			p++;
+		}
+	}
+
+	return qfalse;
+}
+
+int BG_GetArenaTypeBits(const char *type)
+{
+    static const struct { const char *token; gametype_t gametype; } types[] = {
+        { "singleplayer", GT_SINGLEPLAYER }, { "single", GT_SINGLEPLAYER },
+        { "ffa", GT_FFA }, { "holocron", GT_HOLOCRON },
+        { "jedimaster", GT_JEDIMASTER }, { "duel", GT_DUEL },
+        { "powerduel", GT_POWERDUEL }, { "power", GT_POWERDUEL },
+        { "powerfuel", GT_POWERDUEL }, /* Legacy arena spelling. */
+        { "coop", GT_COOPERATIVE }, { "cooperative", GT_COOPERATIVE },
+        { "team", GT_TEAM }, { "siege", GT_SIEGE },
+        { "ctf", GT_CTF }, { "cty", GT_CTY }
+    };
+    int i, bits = 0;
+
+    if (!type || !*type)
+        return 1 << GT_FFA;
+    for (i = 0; i < (int)(sizeof(types) / sizeof(types[0])); ++i)
+    {
+        if (BG_ArenaTypeHasToken(type, types[i].token))
+            bits |= 1 << types[i].gametype;
+    }
+    return bits;
+}
+
+qboolean BG_IsCooperativeGametype(int gametype)
+{
+	return (qboolean)(gametype == GT_COOPERATIVE || gametype == GT_SINGLEPLAYER);
+}
+
+qboolean BG_IsTeamGametype(int gametype)
+{
+	return (qboolean)(BG_IsCooperativeGametype(gametype) ||
+		gametype == GT_TEAM || gametype == GT_SIEGE ||
+		gametype == GT_CTF || gametype == GT_CTY);
+}
 
 //[LastManStanding]
 qboolean BG_IsLMSGametype(int gametype)

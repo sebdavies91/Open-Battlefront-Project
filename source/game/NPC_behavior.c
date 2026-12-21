@@ -219,7 +219,6 @@ void NPC_BSCinematic( void )
 		WeaponThink( qtrue );
 	}
 	//[CoOp]
-	/* RAFIXME - Impliment flag
 	if (NPCInfo->scriptFlags&SCF_FIRE_WEAPON_NO_ANIM)
 	{
 		if (TIMER_Done(NPC, "NoAnimFireDelay"))
@@ -228,7 +227,6 @@ void NPC_BSCinematic( void )
 			FireWeapon(NPC, (NPCInfo->scriptFlags&SCF_ALT_FIRE)) ;
 		}
 	}
-	*/
 	//[/CoOp]
 
 	if ( UpdateGoal() )
@@ -677,6 +675,23 @@ void NPC_BSFollowLeader_UpdateEnemy(void)
 
 qboolean NPC_BSFollowLeader_AttackEnemy(void)
 {//attack our enemy!
+	if (NPC->client->NPC_class == CLASS_SQUADTEAM_MELEE && NPC->client->leader)
+	{
+		/* Defend the leader locally. Only an explicit attack order permits
+		 * pursuit beyond this radius. Otherwise continue normal following. */
+		const float guardRadius = 256.0f;
+		int chaseFlag = NPCInfo->scriptFlags & SCF_CHASE_ENEMIES;
+		if (!G_ValidEnemy(NPC, NPC->enemy) ||
+			DistanceSquared(NPC->client->leader->r.currentOrigin, NPC->enemy->r.currentOrigin) > guardRadius * guardRadius ||
+			DistanceSquared(NPC->client->leader->r.currentOrigin, NPC->r.currentOrigin) > guardRadius * guardRadius)
+			return qfalse;
+
+		NPCInfo->scriptFlags |= SCF_CHASE_ENEMIES;
+		NPC_BSJedi_Default();
+		if (!chaseFlag)
+			NPCInfo->scriptFlags &= ~SCF_CHASE_ENEMIES;
+		return qtrue;
+	}
 	if ( NPC->client->ps.weapon == WP_SABER )//|| NPCInfo->confusionTime>level.time )
 	{//lightsaber user or charmed enemy
 		if ( NPCInfo->tempBehavior != BS_FOLLOW_LEADER )
@@ -769,6 +784,286 @@ void NPC_BSFollowLeader_LookAtLeader(void)
 //[/CoOp]
 
 qboolean NPC_SlideMoveToGoal(void);
+
+// Nearby owned squad members have distinct arrival positions. The real owner
+// remains the navigation/ICARUS goal; a blocked local slot falls back to the
+// ordinary owner route and can be occupied after the passage opens again.
+typedef struct {
+	gclient_t *client;
+	int spawnCount, enterTime;
+	vec3_t anchor, forward;
+	/* One width probe per squad leader, shared by all three followers. */
+	int laneProbeAt;
+	qboolean singleFile;
+	vec3_t laneProbeOrigin;
+} squadFormationHeading_t;
+static squadFormationHeading_t squadFormationHeadings[MAX_CLIENTS];
+static int squadFormationMapTime, squadFormationLastTime;
+
+extern void G_UcmdMoveForDir(gentity_t *self, usercmd_t *cmd, vec3_t dir);
+extern float gBotEdit;
+
+static float NPC_SquadHullRadius(const gentity_t *self)
+{
+	const float x = fmaxf(fabsf(self->r.mins[0]), fabsf(self->r.maxs[0]));
+	const float y = fmaxf(fabsf(self->r.mins[1]), fabsf(self->r.maxs[1]));
+	return sqrtf(x * x + y * y);
+}
+
+static qboolean NPC_SquadFormationMove(void)
+{
+	gentity_t *owner = NPC->client->leader;
+	if (gBotEdit || !G_IsSquadTeamClass(NPC->client->NPC_class) || !G_CrowdWalker(NPC) ||
+		NPCInfo->behaviorState != BS_FOLLOW_LEADER ||
+		(NPCInfo->tempBehavior != BS_DEFAULT && NPCInfo->tempBehavior != BS_FOLLOW_LEADER) ||
+		NPCInfo->charmedTime > level.time || trap_ICARUS_TaskIDPending(NPC, TID_MOVE_NAV) ||
+		ucmd.upmove > 0 || NPC->client->pers.cmd.upmove > 0 ||
+		NPC->client->ps.fd.forceJumpCharge || NPC->client->ps.emplacedIndex ||
+		(NPC->client->ps.legsAnim >= BOTH_PAIN1 && NPC->client->ps.legsAnim <= BOTH_PAIN18 &&
+			NPC->client->ps.legsTimer > 0) ||
+		(NPC->client->ps.pm_time > 0 && (NPC->client->ps.pm_flags &
+			(PMF_TIME_KNOCKBACK | PMF_TIME_NOFRICTION | PMF_TIME_WATERJUMP))) ||
+		!owner || !owner->inuse || !owner->client || owner->health <= 0 ||
+		owner->s.number < 0 || owner->s.number >= level.maxclients || owner->s.number >= MAX_CLIENTS ||
+		owner->client->pers.connected != CON_CONNECTED || owner->client->sess.sessionTeam == TEAM_SPECTATOR ||
+		NPC->originalactivator != owner || NPCInfo->goalEntity != owner)
+		return qfalse;
+	const int ground = owner->client->ps.groundEntityNum;
+	if (ground == ENTITYNUM_NONE || (ground >= 0 && ground < ENTITYNUM_WORLD &&
+		g_entities[ground].s.eType == ET_MOVER))
+		return qfalse;
+
+	gentity_t *members[3] = {owner->client->SquadTeam, owner->client->SquadTeam2, owner->client->SquadTeam3};
+	int slot = -1, count = 0;
+	float radius = 0, memberRadius = 0;
+	for (int i = 0; i < 3; ++i) {
+		gentity_t *member = members[i];
+		if (!member || !member->inuse || !member->client || !member->NPC || member->health <= 0 ||
+			!G_IsSquadTeamClass(member->client->NPC_class) || member->originalactivator != owner ||
+			member->client->leader != owner)
+			continue;
+		++count;
+		if (member == NPC) slot = i;
+		radius = fmaxf(radius, member->NPC->followDist > 0 ? member->NPC->followDist : 110);
+		memberRadius = fmaxf(memberRadius, NPC_SquadHullRadius(member));
+	}
+	if (slot < 0 || count < 2) return qfalse; // retain ordinary single-member following
+	radius = fmaxf(radius, NPC_SquadHullRadius(owner) + memberRadius + 8);
+	if (!(radius > 0 && radius <= 128)) return qfalse;
+
+	if (squadFormationMapTime != level.startTime || level.time < squadFormationLastTime) {
+		memset(squadFormationHeadings, 0, sizeof(squadFormationHeadings));
+		squadFormationMapTime = level.startTime;
+	}
+	squadFormationLastTime = level.time;
+	squadFormationHeading_t *heading = &squadFormationHeadings[owner->s.number];
+	if (heading->client != owner->client || heading->spawnCount != owner->client->ps.persistant[PERS_SPAWN_COUNT] ||
+		heading->enterTime != owner->client->pers.enterTime) {
+		heading->client = owner->client;
+		heading->spawnCount = owner->client->ps.persistant[PERS_SPAWN_COUNT];
+		heading->enterTime = owner->client->pers.enterTime;
+		heading->laneProbeAt = 0;
+		VectorCopy(owner->r.currentOrigin, heading->anchor);
+		vec3_t angles = {0, owner->client->ps.viewangles[YAW], 0};
+		AngleVectors(angles, heading->forward, NULL, NULL);
+	}
+	vec3_t travel;
+	VectorSubtract(owner->r.currentOrigin, heading->anchor, travel);
+	travel[2] = 0;
+	if (VectorLengthSquared(travel) >= 64 * 64) {
+		VectorNormalize(travel);
+		VectorCopy(travel, heading->forward);
+		VectorCopy(owner->r.currentOrigin, heading->anchor);
+	}
+	// Aim changes alone do not rotate a settled squad. Actual travel updates
+	// the common heading, keeping all three slots in one consistent triangle.
+	vec3_t right = {heading->forward[1], -heading->forward[0], 0};
+	/* R188: a three-point formation cannot fit in a one-person corridor.
+	 * Probe the actual ground-supported width from the LEADER once per brief
+	 * interval, not once for every follower and every command. Allow native
+	 * single-file follow to own narrow passages and elevator landings. The
+	 * normal triangle resumes automatically in a genuinely open space.
+	 * These probes ignore temporary actor bodies, but not world/cliff edges. */
+	if (heading->laneProbeAt <= level.time ||
+		DistanceSquared(heading->laneProbeOrigin, owner->client->ps.origin) >= 96.0f*96.0f) {
+		vec3_t left;
+		const float laneReach = fmaxf(48.0f, 0.8660254f * radius + memberRadius + 10.0f);
+		VectorNegate(right, left);
+		heading->singleFile =
+			!G_CheckGroundPath(owner, right, laneReach, STEPSIZE * 2) ||
+			!G_CheckGroundPath(owner, left, laneReach, STEPSIZE * 2);
+		heading->laneProbeAt = level.time + 400 + (owner->s.number * 13 & 127);
+		VectorCopy(owner->client->ps.origin, heading->laneProbeOrigin);
+	}
+	if (heading->singleFile) return qfalse;
+	vec3_t target, desired, supported;
+	VectorMA(owner->r.currentOrigin, (slot ? .5f : -1.0f) * radius, heading->forward, target);
+	if (slot) VectorMA(target, (slot == 1 ? 1 : -1) * .8660254f * radius, right, target);
+	VectorSubtract(target, NPC->client->ps.origin, desired);
+	if (!(fabsf(desired[2]) <= STEPSIZE * 2)) return qfalse;
+	desired[2] = 0;
+	const float distance = VectorNormalize(desired);
+	if (!(distance >= 0 && distance <= 192)) return qfalse;
+	if (distance <= 8) {
+		/* R188: reaching a formation slot is NOT permission to obstruct a
+		 * passage. Accept a checked crowd-yield request even when this NPC's
+		 * authored formation intention is zero. Previously its returned
+		 * clearance direction was discarded before ucmd could use it, so
+		 * queued NPCs stayed permanently idle behind a stationary squad. */
+		vec3_t yieldDir;
+		const qboolean yielding = G_CrowdAvoidMove(NPC, vec3_origin,
+			NPC->client->ps.origin, yieldDir) && VectorLengthSquared(yieldDir) > 0.01f;
+		NPCInfo->combatMove = qtrue;
+		NPCInfo->distToGoal = distance;
+		ucmd.forwardmove = ucmd.rightmove = 0;
+		VectorClear(NPC->client->ps.moveDir);
+		if (yielding) {
+			ucmd.buttons |= BUTTON_WALKING;
+			NPC->client->ps.speed = NPCInfo->stats.walkSpeed;
+			G_UcmdMoveForDir(NPC, &ucmd, yieldDir);
+			if (!NPC_MoveDirClear(ucmd.forwardmove, ucmd.rightmove, qfalse)) {
+				ucmd.forwardmove = ucmd.rightmove = 0;
+				VectorClear(NPC->client->ps.moveDir);
+			}
+		}
+		return qtrue;
+	}
+	if (!G_FindGroundPathAt(NPC, NPC->client->ps.origin, desired,
+		distance, STEPSIZE * 2, supported) || fabsf(supported[2] - target[2]) > STEPSIZE * 2)
+		return qfalse;
+	VectorCopy(supported, target);
+	NPCInfo->combatMove = qtrue;
+	NPCInfo->distToGoal = distance;
+	vec3_t direction;
+	if (!G_CrowdAvoidMove(NPC, desired, target, direction)) VectorCopy(desired, direction);
+	if (distance < 64) ucmd.buttons |= BUTTON_WALKING;
+	else ucmd.buttons &= ~BUTTON_WALKING;
+	const int baseSpeed = (ucmd.buttons & BUTTON_WALKING) ? NPCInfo->stats.walkSpeed : NPCInfo->stats.runSpeed;
+	NPC->client->ps.speed = baseSpeed;
+	G_UcmdMoveForDir(NPC, &ucmd, direction);
+	const float speed = BG_CalculateClientSpeed(&NPC->client->ps, &ucmd, level.time, baseSpeed, qtrue);
+	if (speed > distance * 3 && speed > 0) {
+		const float scale = distance * 3 / speed;
+		ucmd.forwardmove = ClampChar((int)roundf(ucmd.forwardmove * scale));
+		ucmd.rightmove = ClampChar((int)roundf(ucmd.rightmove * scale));
+	}
+	if (!NPC_MoveDirClear(ucmd.forwardmove, ucmd.rightmove, qfalse)) {
+		ucmd.forwardmove = ucmd.rightmove = 0;
+		VectorClear(NPC->client->ps.moveDir);
+	}
+	return qtrue;
+}
+
+extern qboolean G_AIVerticalLift(const gentity_t *mover);
+extern qboolean G_AILiftBoardingPoint(gentity_t *self, gentity_t *mover, vec3_t target);
+extern qboolean G_AILiftPathClear(gentity_t *self, const vec3_t target);
+extern qboolean G_AILiftPathClearAt(gentity_t *self, const vec3_t origin, const vec3_t target);
+
+/* R186: SquadTeams no longer have a second, incompatible, five-second
+ * boarding controller. The follow AI still identifies candidate cars (and
+ * maintains its own formation and owner goal), but the SHARED final-command
+ * controller handles every body's capacity, queue, boarding, ride and exit.
+ * This eliminates competing 5-second stops and overlapping reservations. */
+extern void G_AIRegisterLiftCandidate(gentity_t *self,
+    const gentity_t *mover,float goalZ);
+static int squadLiftInventory[MAX_GENTITIES];
+static int squadLiftCount,squadLiftInventoryTime,squadLiftMapTime,squadLiftLastTime;
+
+static float NPC_SquadLiftGap(const gentity_t *mover, const vec3_t point)
+{
+    float distance=0;
+    for(int axis=0;axis<2;axis++) {
+        const float gap=fmaxf(mover->r.absmin[axis]-point[axis],
+            fmaxf(point[axis]-mover->r.absmax[axis],0));
+        distance+=gap*gap;
+    }
+    return distance;
+}
+
+static qboolean NPC_SquadLiftEligible(gentity_t *owner)
+{
+	playerState_t *ps = &NPC->client->ps;
+	return !gBotEdit && G_IsSquadTeamClass(NPC->client->NPC_class) &&
+		NPC->inuse && NPC->health > 0 && (NPC->r.contents & CONTENTS_BODY) &&
+		(NPC->clipmask & CONTENTS_BODY) && ps->pm_type == PM_NORMAL &&
+		ps->groundEntityNum != ENTITYNUM_NONE && ps->gravity > 0 &&
+		!(ps->userInt1 & LOCK_ALL_MASK) && ps->forceHandExtend == HANDEXTEND_NONE &&
+		ps->saberLockTime <= level.time && !PM_InKnockDown(ps) && !BG_InRoll(ps, ps->legsAnim) &&
+		!NPC->m_pVehicle && !ps->m_iVehicleNum && !NPC->client->noclip && NPC->waterlevel <= 1 &&
+		!(ps->pm_flags & (PMF_STUCK_TO_WALL | PMF_GRAPPLE_PULL)) &&
+		!(ps->eFlags2 & (EF2_FLYING | EF2_HELD_BY_MONSTER)) && !ps->heldByClient &&
+		!ps->forceGripChangeMovetype && !(NPC->r.svFlags & SVF_ICARUS_FREEZE) &&
+		NPC->next_roff_time <= level.time && !NPC->client->jetPackOn &&
+		!(ps->eFlags & (EF_JETPACK_ACTIVE | EF_JETPACK_FLAMING)) &&
+		NPCInfo->behaviorState == BS_FOLLOW_LEADER &&
+		(NPCInfo->tempBehavior == BS_DEFAULT || NPCInfo->tempBehavior == BS_FOLLOW_LEADER) &&
+		!(NPCInfo->scriptFlags & SCF_FORCED_MARCH) && !(NPCInfo->aiFlags & NPCAI_CUSTOM_GRAVITY) &&
+		NPCInfo->jumpState == JS_WAITING && NPCInfo->charmedTime <= level.time &&
+		!trap_ICARUS_TaskIDPending(NPC, TID_MOVE_NAV) && ucmd.upmove <= 0 &&
+		NPC->client->pers.cmd.upmove <= 0 && !ps->fd.forceJumpCharge && !ps->emplacedIndex &&
+		!((ps->legsAnim >= BOTH_PAIN1 && ps->legsAnim <= BOTH_PAIN18) && ps->legsTimer > 0) &&
+		!(ps->pm_time > 0 && (ps->pm_flags & (PMF_TIME_KNOCKBACK | PMF_TIME_NOFRICTION | PMF_TIME_WATERJUMP))) &&
+		owner && owner->inuse && owner->client && owner->health > 0 &&
+		owner->s.number >= 0 && owner->s.number < level.maxclients && owner->s.number < MAX_CLIENTS &&
+		owner->client->pers.connected == CON_CONNECTED && owner->client->sess.sessionTeam != TEAM_SPECTATOR &&
+		NPC->originalactivator == owner && NPCInfo->goalEntity == owner;
+}
+
+static qboolean NPC_SquadLiftMove(void)
+{
+    gentity_t *owner=NPC->client->leader;
+    gentity_t *car=NULL;
+    int ground,ownerGround;
+    if(!NPC_SquadLiftEligible(owner))return qfalse;
+    if(owner->client->SquadTeam!=NPC && owner->client->SquadTeam2!=NPC &&
+       owner->client->SquadTeam3!=NPC)return qfalse;
+    if(squadLiftMapTime!=level.startTime || level.time<squadLiftLastTime) {
+        squadLiftCount=squadLiftInventoryTime=0;
+        squadLiftMapTime=level.startTime;
+    }
+    squadLiftLastTime=level.time;
+    ground=NPC->client->ps.groundEntityNum;
+    ownerGround=owner->client->ps.groundEntityNum;
+    if(ground>=0 && ground<ENTITYNUM_WORLD && G_AIVerticalLift(&g_entities[ground]))
+        car=&g_entities[ground];
+    if(!car && ownerGround>=0 && ownerGround<ENTITYNUM_WORLD &&
+       G_AIVerticalLift(&g_entities[ownerGround]) &&
+       NPC_SquadLiftGap(&g_entities[ownerGround],NPC->client->ps.origin)<192.0f*192.0f)
+        car=&g_entities[ownerGround];
+    /* The leader might have already left the car for a different floor.
+     * Only consider a physically nearby lift connecting both floor heights. */
+    if(!car && fabsf(owner->client->ps.origin[2]-NPC->client->ps.origin[2])>STEPSIZE*2) {
+        if(!squadLiftInventoryTime || level.time-squadLiftInventoryTime>=500) {
+            squadLiftCount=0;
+            for(int i=level.maxclients;i<level.num_entities && i<ENTITYNUM_WORLD;i++)
+                if(G_AIVerticalLift(&g_entities[i]))squadLiftInventory[squadLiftCount++]=i;
+            squadLiftInventoryTime=level.time ? level.time : 1;
+        }
+        float nearest=192.0f*192.0f;
+        for(int i=0;i<squadLiftCount;i++) {
+            gentity_t *candidate=&g_entities[squadLiftInventory[i]];
+            if(!G_AIVerticalLift(candidate) ||
+               NPC_SquadLiftGap(candidate,owner->client->ps.origin)>384.0f*384.0f)
+                continue;
+            const float gap=NPC_SquadLiftGap(candidate,NPC->client->ps.origin);
+            const float low=fminf(candidate->pos1[2],candidate->pos2[2])+candidate->r.maxs[2]-64;
+            const float high=fmaxf(candidate->pos1[2],candidate->pos2[2])+candidate->r.maxs[2]+64;
+            const float foot=NPC->client->ps.origin[2]+NPC->r.mins[2];
+            const float ownerFoot=owner->client->ps.origin[2]+owner->r.mins[2];
+            if(gap<=nearest && foot>=low && foot<=high &&
+               ownerFoot>=low && ownerFoot<=high) {
+                nearest=gap;
+                car=candidate;
+            }
+        }
+    }
+    if(car)
+        G_AIRegisterLiftCandidate(NPC,car,owner->client->ps.origin[2]);
+    /* Return to normal follow steering until final movement composition.
+     * Never hold a stationary command while a car is absent or full. */
+    return qfalse;
+}
+
 void NPC_BSFollowLeader (void)
 {
 	vec3_t		vec;
@@ -973,8 +1268,15 @@ void NPC_BSFollowLeader (void)
 
 	//[RAFIXME] - Replace the below with SP Navigation code!
 
-	//leader visible?
-	leaderVis = NPC_CheckVisibility( NPC->client->leader, CHECK_PVS|CHECK_360|CHECK_SHOOT );//			ent->e_UseFunc = useF_NULL;
+	/* R188: shared lift and proved squad formation are independent of the
+	 * owner visibility result. Try them first: their successful move would
+	 * otherwise waste a PVS/visibility/shoot trace for every follower at every
+	 * AI tick (up to 384 such followers in a 512-shooter battle). Preserve
+	 * the original visibility logic unchanged whenever native follow runs. */
+	if (NPC_SquadLiftMove() || NPC_SquadFormationMove())
+		return;
+	// Leader visibility is needed only for the ordinary follow fallback.
+	leaderVis = NPC_CheckVisibility( NPC->client->leader, CHECK_PVS|CHECK_360|CHECK_SHOOT );
 
 
 	//Follow leader, stay within visibility and a certain distance, maintain a distance from.
@@ -1920,6 +2222,7 @@ qboolean NPC_CanSurrender( void )
 		case CLASS_PROTOCOL:			// droid
 		case CLASS_R2D2:				// droid
 		case CLASS_R5D2:				// droid
+		case CLASS_SQUADTEAM_MELEE:
 		case CLASS_REBORN:
 		case CLASS_REELO:
 		case CLASS_REMOTE:
@@ -2782,4 +3085,10 @@ void NPC_BSEmplaced( void )
 }
 //[/SPPortComplete]
 
-
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_behavior
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_behavior
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

@@ -6,142 +6,141 @@
    		fullscreen 					0
 		outOfBoundsClick	
 		//rect					105 40 430 425
-		rect						15 45 610 425
-		focusColor					1 1 1 1			
+		rect						0 45 640 440
+		focusColor			1 1 1 1
 		style						1
 		border					1
 		descX						320
-		descY						438
-		descScale					0.7
-		descColor					.79 .64 .22 .7		
+		descY					421
+		descScale					0.75
+		descColor			1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER
 		onClose 
-		{ 
-			hide			seconddescA
-			hide			seconddescB
-			hide			seconddescC
-			hide			seconddescD
-			hide			seconddescE
-			hide			seconddescF
-			hide			seconddescG
-			hide			secondpicA
-			hide			secondpicB
-			hide			secondpicC
-			hide			secondpicD
-			hide			secondpicE
-			hide			secondpicF
-			hide			secondpicG
-			hide			secondpic_text
-			hide			missionpics
-		}
+		{
+				hide obp_word_hover ;
+				hide			seconddescA ;
+			hide			seconddescB ;
+			hide			seconddescC ;
+			hide			seconddescD ;
+			hide			seconddescE ;
+			hide			seconddescF ;
+			hide			seconddescG ;
+			hide			secondpicA ;
+			hide			secondpicB ;
+			hide			secondpicC ;
+			hide			secondpicD ;
+			hide			secondpicE ;
+			hide			secondpicF ;
+			hide			secondpicG ;
+			hide			secondpic_text ;
+			hide			missionpics ;
+			}
 		onOpen 
-		{ 
-			show			primeicon
-			hide			seconddescA
-			hide			seconddescB
-			hide			seconddescC
-			hide			seconddescD
-			hide			seconddescE
-			hide			seconddescF
-			hide			seconddescG
-			hide			secondpicA
-			hide			secondpicB
-			hide			secondpicC
-			hide			secondpicD
-			hide			secondpicE
-			hide			secondpicF
-			hide			secondpicG
-			exec			"siegeCvarUpdate"
-			setitembackground	mappic "*siege_mapgraphic"
-			setitembackground	primeicon "*siege_primobj_mapicon"
-			setitembackground	primepic "*siege_primobj_gfx"
-			setitembackground	secondpicA "*siege_objective1_gfx"
-			setitembackground	secondpicB "*siege_objective2_gfx"
-			setitembackground	secondpicC "*siege_objective3_gfx"
-			setitembackground	secondpicD "*siege_objective4_gfx"
-			setitembackground	secondpicE "*siege_objective5_gfx"
-			setitembackground	secondpicF "*siege_objective6_gfx"
-			setitembackground	secondpicG "*siege_objective7_gfx"
-			setitembackground	secondiconA "*siege_objective1_mapicon"
-			setitembackground	secondiconB "*siege_objective2_mapicon"
-			setitembackground	secondiconC "*siege_objective3_mapicon"
-			setitembackground	secondiconD "*siege_objective4_mapicon"
-			setitembackground	secondiconE "*siege_objective5_mapicon"
-			setitembackground	secondiconF "*siege_objective6_mapicon"
-			setitembackground	secondiconG "*siege_objective7_mapicon"
-			setitemrectcvar	primeicon	"siege_primobj_mappos"
-			setitemrectcvar	secondiconA	"siege_objective1_mappos"
-			setitemrectcvar	secondiconB	"siege_objective2_mappos"
-			setitemrectcvar	secondiconC	"siege_objective3_mappos"
-			setitemrectcvar	secondiconD	"siege_objective4_mappos"
-			setitemrectcvar	secondiconE	"siege_objective5_mappos"
-			setitemrectcvar	secondiconF	"siege_objective6_mappos"
-			setitemrectcvar	secondiconG	"siege_objective7_mappos"
-		}
+		{
+				hide obp_word_hover ;
+				hide missionpics ;
+				show primeicon ;
+				hide secondpic_text ;
+			hide			seconddescA ;
+			hide			seconddescB ;
+			hide			seconddescC ;
+			hide			seconddescD ;
+			hide			seconddescE ;
+			hide			seconddescF ;
+			hide			seconddescG ;
+			hide			secondpicA ;
+			hide			secondpicB ;
+			hide			secondpicC ;
+			hide			secondpicD ;
+			hide			secondpicE ;
+			hide			secondpicF ;
+			hide			secondpicG ;
+			exec			"siegeCvarUpdate" ;
+
+			}
 		onESC 
-		{ 
-			hide			seconddescA
-			hide			seconddescB
-			hide			seconddescC
-			hide			seconddescD
-			hide			seconddescE
-			hide			seconddescF
-			hide			seconddescG
-			hide			secondpicA
-			hide			secondpicB
-			hide			secondpicC
-			hide			secondpicD
-			hide			secondpicE
-			hide			secondpicF
-			hide			secondpicG
-			hide			secondpic_text
-			hide			missionpics
+		{
+				hide obp_word_hover ;
+				hide			seconddescA ;
+			hide			seconddescB ;
+			hide			seconddescC ;
+			hide			seconddescD ;
+			hide			seconddescE ;
+			hide			seconddescF ;
+			hide			seconddescG ;
+			hide			secondpicA ;
+			hide			secondpicB ;
+			hide			secondpicC ;
+			hide			secondpicD ;
+			hide			secondpicE ;
+			hide			secondpicF ;
+			hide			secondpicG ;
+			hide			secondpic_text ;
+			hide			missionpics ;
 			close 		all;
-		}
+			}
 
 		// Overall window backdrop
 		itemDef 
 		{
 			name				background_pic
 			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				0 0 610 425
-			background			"gfx/menus/menu_box_ingame"
+			style				WINDOW_STYLE_FILLED
+			rect				0 3 639 437
+			border				1
+			bordercolor			.33 .33 .33 1
+			backcolor			0.1 0.1 0.1 0.5
 			forecolor			1 1 1 1
-			visible			1
+			visible				1
 			decoration
 		}
+
+		// R12: same gray frame as Controls, with sufficient room for mission content.
+		itemDef
+		{
+			name obp_ingame_content_panel
+			rect 134 45 478 330
+			style WINDOW_STYLE_FILLED
+			backcolor 0.1 0.1 0.1 0.5
+			border 1
+			bordercolor .33 .33 .33 1
+			bordersize 1
+			visible 1
+			decoration
+		}
+
 
 		itemDef 
 		{
 			name				mappic
 			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				420 42 180 348
-			forecolor			1 1 1 .6
+			style				WINDOW_STYLE_EMPTY
+			rect				8 96 118 228
+			forecolor			1 1 1 1
 			visible			1
 			border			1
-			bordercolor			.2 .3 .7 1
+			bordercolor			.33 .33 .33 1
 			decoration
-			background			"*siege_mapgraphic"
+
 		}
 
 		itemDef 
 		{
-			name 				objectivetitle
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/menus/menu_blendbox"
-			text 				@MENUS_MISSION_OBJECTIVES
-			rect				120 5 390 28
+			name				objectivetitle
+			style				WINDOW_STYLE_FILLED
+			text				"@OBP_UI_MISSION_OBJECTIVES_4685636591"
+			rect				3 6 633 21
 			textalign			ITEM_ALIGN_CENTER		
-			textalignx			195
-			textaligny			2
-			outlinecolor		1 .5 .5 .5
-			font				3
-			textscale			0.9
-			forecolor			1  1  1  1
-			visible 			1		
-			decoration
+			textalignx			316
+			textaligny			-2
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0.1 0.1 0.1 0.5
+			font				4
+			textscale			1.25
+			forecolor			1 1 1 1
+			border				0
+			bordercolor			.33 .33 .33 1
+			visible				1 
 		}
 	
 //-------------------------------------------
@@ -153,36 +152,36 @@
 		itemDef 
 		{
 			name 				primaryobj
-			rect 				10 42 200 24
+			rect 				144 52 200 24
 			type 				ITEM_TYPE_TEXT
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_PRIMARY_OBJECTIVES
-			font				2
-			textscale 			.8
+			text 				"@OBP_UI_PRIMARY_MISSION_OBJECTIVE_EF2C03786F"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_LEFT
 			textalignx 			5
 			textaligny 			-2
-			backcolor			.2 .3 .7 1
-			forecolor 			1 1 1 1
+			backcolor			0.1 0.1 0.1 0.5
+			forecolor			1 1 1 1
 			visible 			1
 			border			1
-			bordercolor			.79 .64 .22 1
+			bordercolor			.33 .33 .33 1
 			decoration
 		}
 
 		itemDef 
 		{
 			name 				primedesc
-			rect 				10 68 402 76
+			rect 				144 78 458 68
 			type 				ITEM_TYPE_TEXT
 			cvar 				"siege_primobj_desc"
-			font				2
-			textscale 			.8
+			font				4
+			textscale 			0.75
 			textstyle 			0
 			textalign 			ITEM_ALIGN_LEFT
 			textalignx 			6
-			forecolor 			1 1 1 1
+			forecolor			1 1 1 1
 			visible 			1
 			autowrapped
 			decoration
@@ -201,21 +200,21 @@
 		itemDef 
 		{
 			name 				secondobj
-			rect 				10 150 200 24
+			rect 				144 150 200 24
 			type 				ITEM_TYPE_TEXT
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_SECONDARY_OBJECTIVES
-			font				2
-			textscale 			.8
+			text 				"@OBP_UI_SECONDARY_OBJECTIVES_7EF51D4D82"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_LEFT
 			textalignx 			5
 			textaligny 			-2
-			backcolor			.2 .3 .7 1
-			forecolor 			1 1 1 1
+			backcolor			0.1 0.1 0.1 0.5
+			forecolor			1 1 1 1
 			visible 			1
 			border			1
-			bordercolor			.79 .64 .22 1
+			bordercolor			.33 .33 .33 1
 			decoration
 		}
 
@@ -226,350 +225,483 @@
 		itemDef 
 		{
 			name 				secondobjA
-			rect 				215 150 24 24
+			rect 				349 150 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_1
-			font				2
-			textscale 			.8
+			text 				"1"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_1_DETAILS_C70D69B321"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
-			backcolor			.2 .3 .7 1
-			forecolor 			1 1 1 1
+			backcolor			0.1 0.1 0.1 0.5
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border			1
-			bordercolor			.79 .64 .22 1
+			bordercolor			.33 .33 .33 1
 			cvartest			"siege_objective1_inuse"
 			showcvar
 			{
 				"2"
 			}
-			action
+			
+			mouseEnter
 			{
-				show			secondpic_text
-				show			seconddescA
-				hide			seconddescB
-				hide			seconddescC
-				hide			seconddescD
-				hide			seconddescE
-				hide			seconddescF
-				hide			seconddescG
-				show			secondpicA
-				hide			secondpicB
-				hide			secondpicC
-				hide			secondpicD
-				hide			secondpicE
-				hide			secondpicF
-				hide			secondpicG
-				show			secondiconA
-				hide			secondiconB
-				hide			secondiconC
-				hide			secondiconD
-				hide			secondiconE
-				hide			secondiconF
-				hide			secondiconG
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_6 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				show			secondpic_text ;
+				show			seconddescA ;
+				hide			seconddescB ;
+				hide			seconddescC ;
+				hide			seconddescD ;
+				hide			seconddescE ;
+				hide			seconddescF ;
+				hide			seconddescG ;
+				show			secondpicA ;
+				hide			secondpicB ;
+				hide			secondpicC ;
+				hide			secondpicD ;
+				hide			secondpicE ;
+				hide			secondpicF ;
+				hide			secondpicG ;
+				show			secondiconA ;
+				hide			secondiconB ;
+				hide			secondiconC ;
+				hide			secondiconD ;
+				hide			secondiconE ;
+				hide			secondiconF ;
+				hide			secondiconG ;
 			}
 		}
 
 		itemDef 
 		{
 			name 				secondobjB
-			rect 				244 150 24 24
+			rect 				378 150 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_2
-			font				2
-			textscale 			.8
+			text 				"2"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_2_DETAILS_BE4074ADDE"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
-			backcolor			.2 .3 .7 1
-			forecolor 			1 1 1 1
+			backcolor			0.1 0.1 0.1 0.5
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border			1
-			bordercolor			.79 .64 .22 1
+			bordercolor			.33 .33 .33 1
 			cvartest			"siege_objective2_inuse"
 			showcvar
 			{
 				"2"
 			}
-			action
+			
+			mouseEnter
 			{
-				show			secondpic_text
-				hide			seconddescA
-				show			seconddescB
-				hide			seconddescC
-				hide			seconddescD
-				hide			seconddescE
-				hide			seconddescF
-				hide			seconddescG
-				hide			secondpicA
-				show			secondpicB
-				hide			secondpicC
-				hide			secondpicD
-				hide			secondpicE
-				hide			secondpicF
-				hide			secondpicG
-				hide			secondiconA
-				show			secondiconB
-				hide			secondiconC
-				hide			secondiconD
-				hide			secondiconE
-				hide			secondiconF
-				hide			secondiconG
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_7 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				show			secondpic_text ;
+				hide			seconddescA ;
+				show			seconddescB ;
+				hide			seconddescC ;
+				hide			seconddescD ;
+				hide			seconddescE ;
+				hide			seconddescF ;
+				hide			seconddescG ;
+				hide			secondpicA ;
+				show			secondpicB ;
+				hide			secondpicC ;
+				hide			secondpicD ;
+				hide			secondpicE ;
+				hide			secondpicF ;
+				hide			secondpicG ;
+				hide			secondiconA ;
+				show			secondiconB ;
+				hide			secondiconC ;
+				hide			secondiconD ;
+				hide			secondiconE ;
+				hide			secondiconF ;
+				hide			secondiconG ;
 			}
 		}
 
 		itemDef 
 		{
 			name 				secondobjC
-			rect 				273 150 24 24
+			rect 				407 150 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_3
-			font				2
-			textscale 			.8
+			text 				"3"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_3_DETAILS_9AFB8606D5"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
-			backcolor			.2 .3 .7 1
-			forecolor 			1 1 1 1
+			backcolor			0.1 0.1 0.1 0.5
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border			1
-			bordercolor			.79 .64 .22 1
+			bordercolor			.33 .33 .33 1
 			cvartest			"siege_objective3_inuse"
 			showcvar
 			{
 				"2"
 			}
-			action
+			
+			mouseEnter
 			{
-				show			secondpic_text
-				hide			seconddescA
-				hide			seconddescB
-				show			seconddescC
-				hide			seconddescD
-				hide			seconddescE
-				hide			seconddescF
-				hide			seconddescG
-				hide			secondpicA
-				hide			secondpicB
-				show			secondpicC
-				hide			secondpicD
-				hide			secondpicE
-				hide			secondpicF
-				hide			secondpicG
-				hide			secondiconA
-				hide			secondiconB
-				show			secondiconC
-				hide			secondiconD
-				hide			secondiconE
-				hide			secondiconF
-				hide			secondiconG
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_8 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				show			secondpic_text ;
+				hide			seconddescA ;
+				hide			seconddescB ;
+				show			seconddescC ;
+				hide			seconddescD ;
+				hide			seconddescE ;
+				hide			seconddescF ;
+				hide			seconddescG ;
+				hide			secondpicA ;
+				hide			secondpicB ;
+				show			secondpicC ;
+				hide			secondpicD ;
+				hide			secondpicE ;
+				hide			secondpicF ;
+				hide			secondpicG ;
+				hide			secondiconA ;
+				hide			secondiconB ;
+				show			secondiconC ;
+				hide			secondiconD ;
+				hide			secondiconE ;
+				hide			secondiconF ;
+				hide			secondiconG ;
 			}
 		}
 
 		itemDef 
 		{
 			name 				secondobjD
-			rect 				302 150 24 24
+			rect 				436 150 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_4
-			font				2
-			textscale 			.8
+			text 				"4"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_4_DETAILS_002761A27C"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
-			backcolor			.2 .3 .7 1
-			forecolor 			1 1 1 1
+			backcolor			0.1 0.1 0.1 0.5
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border			1
-			bordercolor			.79 .64 .22 1
+			bordercolor			.33 .33 .33 1
 			cvartest			"siege_objective4_inuse"
 			showcvar
 			{
 				"2"
 			}
-			action
+			
+			mouseEnter
 			{
-				show			secondpic_text
-				hide			seconddescA
-				hide			seconddescB
-				hide			seconddescC
-				show			seconddescD
-				hide			seconddescE
-				hide			seconddescF
-				hide			seconddescG
-				hide			secondpicA
-				hide			secondpicB
-				hide			secondpicC
-				show			secondpicD
-				hide			secondpicE
-				hide			secondpicF
-				hide			secondpicG
-				hide			secondiconA
-				hide			secondiconB
-				hide			secondiconC
-				show			secondiconD
-				hide			secondiconE
-				hide			secondiconF
-				hide			secondiconG
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_9 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				show			secondpic_text ;
+				hide			seconddescA ;
+				hide			seconddescB ;
+				hide			seconddescC ;
+				show			seconddescD ;
+				hide			seconddescE ;
+				hide			seconddescF ;
+				hide			seconddescG ;
+				hide			secondpicA ;
+				hide			secondpicB ;
+				hide			secondpicC ;
+				show			secondpicD ;
+				hide			secondpicE ;
+				hide			secondpicF ;
+				hide			secondpicG ;
+				hide			secondiconA ;
+				hide			secondiconB ;
+				hide			secondiconC ;
+				show			secondiconD ;
+				hide			secondiconE ;
+				hide			secondiconF ;
+				hide			secondiconG ;
 			}
 		}
 
 		itemDef 
 		{
 			name 				secondobjE
-			rect 				331 150 24 24
+			rect 				465 150 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_5
-			font				2
-			textscale 			.8
+			text 				"5"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_5_DETAILS_2A3C4BB8F3"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
-			backcolor			.2 .3 .7 1
-			forecolor 			1 1 1 1
+			backcolor			0.1 0.1 0.1 0.5
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border			1
-			bordercolor			.79 .64 .22 1
+			bordercolor			.33 .33 .33 1
 			cvartest			"siege_objective5_inuse"
 			showcvar
 			{
 				"2"
 			}
-			action
+			
+			mouseEnter
 			{
-				show			secondpic_text
-				hide			seconddescA
-				hide			seconddescB
-				hide			seconddescC
-				hide			seconddescD
-				show			seconddescE
-				hide			seconddescF
-				hide			seconddescG
-				hide			secondpicA
-				hide			secondpicB
-				hide			secondpicC
-				hide			secondpicD
-				show			secondpicE
-				hide			secondpicF
-				hide			secondpicG
-				hide			secondiconA
-				hide			secondiconB
-				hide			secondiconC
-				hide			secondiconD
-				show			secondiconE
-				hide			secondiconF
-				hide			secondiconG
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_10 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				show			secondpic_text ;
+				hide			seconddescA ;
+				hide			seconddescB ;
+				hide			seconddescC ;
+				hide			seconddescD ;
+				show			seconddescE ;
+				hide			seconddescF ;
+				hide			seconddescG ;
+				hide			secondpicA ;
+				hide			secondpicB ;
+				hide			secondpicC ;
+				hide			secondpicD ;
+				show			secondpicE ;
+				hide			secondpicF ;
+				hide			secondpicG ;
+				hide			secondiconA ;
+				hide			secondiconB ;
+				hide			secondiconC ;
+				hide			secondiconD ;
+				show			secondiconE ;
+				hide			secondiconF ;
+				hide			secondiconG ;
 			}
 		}
 
 		itemDef 
 		{
 			name 				secondobjF
-			rect 				360 150 24 24
+			rect 				494 150 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_6
-			font				2
-			textscale 			.8
+			text 				"6"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_6_DETAILS_820EE9D061"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
-			backcolor			.2 .3 .7 1
-			forecolor 			1 1 1 1
+			backcolor			0.1 0.1 0.1 0.5
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border			1
-			bordercolor			.79 .64 .22 1
+			bordercolor			.33 .33 .33 1
 			cvartest			"siege_objective6_inuse"
 			showcvar
 			{
 				"2"
 			}
-			action
+			
+			mouseEnter
 			{
-				show			secondpic_text
-				hide			seconddescA
-				hide			seconddescB
-				hide			seconddescC
-				hide			seconddescD
-				hide			seconddescE
-				show			seconddescF
-				hide			seconddescG
-				hide			secondpicA
-				hide			secondpicB
-				hide			secondpicC
-				hide			secondpicD
-				hide			secondpicE
-				show			secondpicF				
-				hide			secondpicG	
-				hide			secondiconA
-				hide			secondiconB
-				hide			secondiconC
-				hide			secondiconD
-				hide			secondiconE
-				show			secondiconF
-				hide			secondiconG
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_11 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				show			secondpic_text ;
+				hide			seconddescA ;
+				hide			seconddescB ;
+				hide			seconddescC ;
+				hide			seconddescD ;
+				hide			seconddescE ;
+				show			seconddescF ;
+				hide			seconddescG ;
+				hide			secondpicA ;
+				hide			secondpicB ;
+				hide			secondpicC ;
+				hide			secondpicD ;
+				hide			secondpicE ;
+				show			secondpicF ;
+				hide			secondpicG ;
+				hide			secondiconA ;
+				hide			secondiconB ;
+				hide			secondiconC ;
+				hide			secondiconD ;
+				hide			secondiconE ;
+				show			secondiconF ;
+				hide			secondiconG ;
 			}
 		}
 
 		itemDef 
 		{
 			name 				secondobjG
-			rect 				389 150 24 24
+			rect 				523 150 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_7
-			font				2
-			textscale 			.8
+			text 				"7"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_7_DETAILS_DEB6B35825"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
-			backcolor			.2 .3 .7 1
-			forecolor 			1 1 1 1
+			backcolor			0.1 0.1 0.1 0.5
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border			1
-			bordercolor			.79 .64 .22 1
+			bordercolor			.33 .33 .33 1
 			cvartest			"siege_objective7_inuse"
 			showcvar
 			{
 				"2"
 			}
-			action
+			
+			mouseEnter
 			{
-				show			secondpic_text
-				hide			seconddescA
-				hide			seconddescB
-				hide			seconddescC
-				hide			seconddescD
-				hide			seconddescE
-				hide			seconddescF
-				show			seconddescG
-				hide			secondpicA
-				hide			secondpicB
-				hide			secondpicC
-				hide			secondpicD
-				hide			secondpicE
-				hide			secondpicF				
-				show			secondpicG	
-				hide			secondiconA
-				hide			secondiconB
-				hide			secondiconC
-				hide			secondiconD
-				hide			secondiconE
-				hide			secondiconF
-				show			secondiconG
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_12 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				show			secondpic_text ;
+				hide			seconddescA ;
+				hide			seconddescB ;
+				hide			seconddescC ;
+				hide			seconddescD ;
+				hide			seconddescE ;
+				hide			seconddescF ;
+				show			seconddescG ;
+				hide			secondpicA ;
+				hide			secondpicB ;
+				hide			secondpicC ;
+				hide			secondpicD ;
+				hide			secondpicE ;
+				hide			secondpicF ;
+				show			secondpicG ;
+				hide			secondiconA ;
+				hide			secondiconB ;
+				hide			secondiconC ;
+				hide			secondiconD ;
+				hide			secondiconE ;
+				hide			secondiconF ;
+				show			secondiconG ;
 			}
 		}
 
@@ -582,15 +714,15 @@
 		itemDef 
 		{
 			name 				seconddescA
-			rect 				10 176 402 76
+			rect 				144 176 458 73
 			type 				ITEM_TYPE_TEXT
 			cvar 				"siege_objective1_desc"
-			font				2
-			textscale 			.8
+			font				4
+			textscale 			0.75
 			textstyle 			0
 			textalign 			ITEM_ALIGN_LEFT
 			textalignx 			6
-			forecolor 			1 1 1 1
+			forecolor			1 1 1 1
 			visible 			0
 			autowrapped
 			decoration
@@ -599,15 +731,15 @@
 		itemDef 
 		{
 			name 				seconddescB
-			rect 				10 176 402 76
+			rect 				144 176 458 73
 			type 				ITEM_TYPE_TEXT
 			cvar 				"siege_objective2_desc"
-			font				2
-			textscale 			.8
+			font				4
+			textscale 			0.75
 			textstyle 			0
 			textalign 			ITEM_ALIGN_LEFT
 			textalignx 			6
-			forecolor 			1 1 1 1
+			forecolor			1 1 1 1
 			visible 			0
 			autowrapped
 			decoration
@@ -616,15 +748,15 @@
 		itemDef 
 		{
 			name 				seconddescC
-			rect 				10 176 402 76
+			rect 				144 176 458 73
 			type 				ITEM_TYPE_TEXT
 			cvar 				"siege_objective3_desc"
-			font				2
-			textscale 			.8
+			font				4
+			textscale 			0.75
 			textstyle 			0
 			textalign 			ITEM_ALIGN_LEFT
 			textalignx 			6
-			forecolor 			1 1 1 1
+			forecolor			1 1 1 1
 			visible 			0
 			autowrapped
 			decoration
@@ -633,15 +765,15 @@
 		itemDef 
 		{
 			name 				seconddescD
-			rect 				10 176 402 76
+			rect 				144 176 458 73
 			type 				ITEM_TYPE_TEXT
 			cvar 				"siege_objective4_desc"
-			font				2
-			textscale 			.8
+			font				4
+			textscale 			0.75
 			textstyle 			0
 			textalign 			ITEM_ALIGN_LEFT
 			textalignx 			6
-			forecolor 			1 1 1 1
+			forecolor			1 1 1 1
 			visible 			0
 			autowrapped
 			decoration
@@ -650,15 +782,15 @@
 		itemDef 
 		{
 			name 				seconddescE
-			rect 				10 176 402 76
+			rect 				144 176 458 73
 			type 				ITEM_TYPE_TEXT
 			cvar 				"siege_objective5_desc"
-			font				2
-			textscale 			.8
+			font				4
+			textscale 			0.75
 			textstyle 			0
 			textalign 			ITEM_ALIGN_LEFT
 			textalignx 			6
-			forecolor 			1 1 1 1
+			forecolor			1 1 1 1
 			visible 			0
 			autowrapped
 			decoration
@@ -667,15 +799,15 @@
 		itemDef 
 		{
 			name 				seconddescF
-			rect 				10 176 402 76
+			rect 				144 176 458 73
 			type 				ITEM_TYPE_TEXT
 			cvar 				"siege_objective6_desc"
-			font				2
-			textscale 			.8
+			font				4
+			textscale 			0.75
 			textstyle 			0
 			textalign 			ITEM_ALIGN_LEFT
 			textalignx 			6
-			forecolor 			1 1 1 1
+			forecolor			1 1 1 1
 			visible 			0
 			autowrapped
 			decoration
@@ -684,15 +816,15 @@
 		itemDef 
 		{
 			name 				seconddescG
-			rect 				10 176 402 76
+			rect 				144 176 458 73
 			type 				ITEM_TYPE_TEXT
 			cvar 				"siege_objective7_desc"
-			font				2
-			textscale 			.8
+			font				4
+			textscale 			0.75
 			textstyle 			0
 			textalign 			ITEM_ALIGN_LEFT
 			textalignx 			6
-			forecolor 			1 1 1 1
+			forecolor			1 1 1 1
 			visible 			0
 			autowrapped
 			decoration
@@ -709,9 +841,9 @@
 			name 				primeicon
 			group				missionpics
 			//rectcvar 			"siege_primobj_mappos"
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/2d/select"
-			forecolor 			1 1 1 1
+			style				WINDOW_STYLE_EMPTY
+
+			forecolor			1 1 1 1
 			visible 			1
 			decoration
 		}
@@ -721,9 +853,9 @@
 			name 				secondiconA
 			group				missionpics
 			//rectcvar 			"siege_objective1_mappos"
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/2d/select"
-			forecolor 			1 1 1 1
+			style				WINDOW_STYLE_EMPTY
+
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 		}
@@ -733,9 +865,9 @@
 			name 				secondiconB
 			group				missionpics
 			//rectcvar 			"siege_objective2_mappos"
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/2d/select"
-			forecolor 			1 1 1 1
+			style				WINDOW_STYLE_EMPTY
+
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 		}
@@ -745,9 +877,9 @@
 			name 				secondiconC
 			group				missionpics
 			//rectcvar 			"siege_objective3_mappos"
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/2d/select"
-			forecolor 			1 1 1 1
+			style				WINDOW_STYLE_EMPTY
+
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 		}
@@ -757,9 +889,9 @@
 			name 				secondiconD
 			group				missionpics
 			//rectcvar 			"siege_objective4_mappos"
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/2d/select"
-			forecolor 			1 1 1 1
+			style				WINDOW_STYLE_EMPTY
+
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 		}
@@ -769,9 +901,9 @@
 			name 				secondiconE
 			group				missionpics
 			//rectcvar 			"siege_objective5_mappos"
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/2d/select"
-			forecolor 			1 1 1 1
+			style				WINDOW_STYLE_EMPTY
+
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 		}
@@ -781,9 +913,9 @@
 			name 				secondiconF
 			group				missionpics
 			//rectcvar 			"siege_objective6_mappos"
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/2d/select"
-			forecolor 			1 1 1 1
+			style				WINDOW_STYLE_EMPTY
+
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 		}
@@ -793,9 +925,9 @@
 			name 				secondiconG
 			group				missionpics
 			//rectcvar 			"siege_objective7_mappos"
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/2d/select"
-			forecolor 			1 1 1 1
+			style				WINDOW_STYLE_EMPTY
+
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 		}
@@ -809,15 +941,15 @@
 		itemDef 
 		{
 			name 				primepic_text
-			rect 				10 382 192 14
+			rect 				144 337 220 14
 			type 				ITEM_TYPE_TEXT
 			text 				@MENUS_PRIMARY_OBJECTIVES
-			font				2
-			textscale 			.6
+			font				4
+			textscale 			0.75
 			textstyle 			0
-			textalign 			ITEM_ALIGN_LEFT
-			textalignx 			2
-			forecolor 			.79 .64 .22 1	
+			textalign 			ITEM_ALIGN_CENTER
+			textalignx 			110
+			forecolor			1 1 1 1
 			visible 			1
 			autowrapped
 			decoration
@@ -826,15 +958,15 @@
 		itemDef 
 		{
 			name 				secondpic_text
-			rect 				212 382 192 14
+			rect 				378 337 220 14
 			type 				ITEM_TYPE_TEXT
 			text 				@MENUS_SECONDARY_OBJECTIVES
-			font				2
-			textscale 			.6
+			font				4
+			textscale 			0.75
 			textstyle 			0
-			textalign 			ITEM_ALIGN_LEFT
-			textalignx 			2
-			forecolor 			.79 .64 .22 1	
+			textalign 			ITEM_ALIGN_CENTER
+			textalignx 			110
+			forecolor			1 1 1 1
 			visible 			0
 			autowrapped
 			decoration
@@ -844,12 +976,12 @@
 		{
 			name 				primepic
 			group				primepic
-			rect 				10 254 192 128
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/2d/select"
-			forecolor 			1 1 1 1
+			rect 				191 251 126 84
+			style				WINDOW_STYLE_EMPTY
+
+			forecolor			1 1 1 1
 			border			1
-			bordercolor			.79 .64 .22 1	
+			bordercolor			.33 .33 .33 1	
 			visible 			1
 			decoration
 		}
@@ -858,12 +990,12 @@
 		{
 			name 				secondpicA
 			group				missionpics
-			rect 				212 254 192 128
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/2d/select"
-			forecolor 			1 1 1 1
+			rect 				425 251 126 84
+			style				WINDOW_STYLE_EMPTY
+
+			forecolor			1 1 1 1
 			border			1
-			bordercolor			.79 .64 .22 1	
+			bordercolor			.33 .33 .33 1	
 			visible 			0
 			decoration
 		}
@@ -872,12 +1004,12 @@
 		{
 			name 				secondpicB
 			group				missionpics
-			rect 				212 254 192 128
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/2d/select"
-			forecolor 			1 1 1 1
+			rect 				425 251 126 84
+			style				WINDOW_STYLE_EMPTY
+
+			forecolor			1 1 1 1
 			border			1
-			bordercolor			.79 .64 .22 1	
+			bordercolor			.33 .33 .33 1	
 			visible 			0
 			decoration
 		}
@@ -886,12 +1018,12 @@
 		{
 			name 				secondpicC
 			group				missionpics
-			rect 				212 254 192 128
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/2d/select"
-			forecolor 			1 1 1 1
+			rect 				425 251 126 84
+			style				WINDOW_STYLE_EMPTY
+
+			forecolor			1 1 1 1
 			border			1
-			bordercolor			.79 .64 .22 1	
+			bordercolor			.33 .33 .33 1	
 			visible 			0
 			decoration
 		}
@@ -900,12 +1032,12 @@
 		{
 			name 				secondpicD
 			group				missionpics
-			rect 				212 254 192 128
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/2d/select"
-			forecolor 			1 1 1 1
+			rect 				425 251 126 84
+			style				WINDOW_STYLE_EMPTY
+
+			forecolor			1 1 1 1
 			border			1
-			bordercolor			.79 .64 .22 1	
+			bordercolor			.33 .33 .33 1	
 			visible 			0
 			decoration
 		}
@@ -914,12 +1046,12 @@
 		{
 			name 				secondpicE
 			group				missionpics
-			rect 				212 254 192 128
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/2d/select"
-			forecolor 			1 1 1 1
+			rect 				425 251 126 84
+			style				WINDOW_STYLE_EMPTY
+
+			forecolor			1 1 1 1
 			border			1
-			bordercolor			.79 .64 .22 1	
+			bordercolor			.33 .33 .33 1	
 			visible 			0
 			decoration
 		}
@@ -928,12 +1060,12 @@
 		{
 			name 				secondpicF
 			group				missionpics
-			rect 				212 254 192 128
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/2d/select"
-			forecolor 			1 1 1 1
+			rect 				425 251 126 84
+			style				WINDOW_STYLE_EMPTY
+
+			forecolor			1 1 1 1
 			border			1
-			bordercolor			.79 .64 .22 1	
+			bordercolor			.33 .33 .33 1	
 			visible 			0
 			decoration
 		}
@@ -942,46 +1074,208 @@
 		{
 			name 				secondpicG
 			group				missionpics
-			rect 				212 254 192 128
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/2d/select"
-			forecolor 			1 1 1 1
+			rect 				425 251 126 84
+			style				WINDOW_STYLE_EMPTY
+
+			forecolor			1 1 1 1
 			border			1
-			bordercolor			.79 .64 .22 1	
+			bordercolor			.33 .33 .33 1	
 			visible 			0
 			decoration
 		}
 
-
 		itemDef 
 		{
 			name 				exit
-			text 				@MENUS_OKAY
-			type 				1
-			textscale 			1
+			text 				"@OBP_UI_OKAY_16584052FD"
+			descText			"@OBP_DESC_CLOSE_THIS_MENU_5864992A24"
+
+			font 4
+			textscale 			1.0
 			group 			grpControlbutton
 			type 				ITEM_TYPE_BUTTON
-			rect 				160 392 300 26
+			rect 				223 353 300 20
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			150
-			forecolor 			.79 .64 .22 1	
-			backcolor 			.37 .1 .1 1
+			forecolor			0.8 0.8 0.8 1
+			backcolor 			0 0 0 0
 			visible 			1
 			action 
-			{ 
-				play 			"sound/misc/nomenu.wav" ;
-				hide			missionpics 
-				close 		ingame_siegeobjectives ; 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+				
+				hide			missionpics ;
+				close 		ingame_siegeobjectives ;
 			}
 			mouseEnter 
-			{ 
-				setitemcolor 	1 1 1 1
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_38 ;
 			} 
 			mouseExit 
-			{ 
-				setitemcolor 	.79 .64 .22 1 
+			{
+				hide obp_word_hover ;
 			} 
 		}
 	
+	
+
+		// Shared hover glow for text buttons that use dynamic setitemrect.
+		
+
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+			name obp_word_6
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 349 150 24 24
+			text "1"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_7
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 378 150 24 24
+			text "2"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_8
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 407 150 24 24
+			text "3"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_9
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 436 150 24 24
+			text "4"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_10
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 465 150 24 24
+			text "5"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_11
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 494 150 24 24
+			text "6"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_12
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 523 150 24 24
+			text "7"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			font 4
+
+			name obp_word_38
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 223 353 300 20
+			text "@OBP_UI_OKAY_16584052FD"
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 150
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
 	}
 }

@@ -278,6 +278,13 @@ typedef struct bot_state_s
 	float				wpTravelTime;
 	float				wpDestSwitchTime;
 	float				wpSwitchTime;
+	int                 nextRouteOptimizeTime;
+	wpobject_t          *liftWaitWaypoint;
+	int                 liftWaitUntil, liftDetourTime;
+	vec3_t              liftWaitDir;
+	int                 combatStepUntil, combatStepTarget, combatStepStance, combatStepSpeed;
+	int                 coverSearchTime, coverTarget, combatLaneBlockedUntil;
+	vec3_t              combatStepDir;
 	float				wpDestIgnoreTime;
 
 	//RACC - Time to react to a newly found enemy.
@@ -557,6 +564,18 @@ void B_Free(void *ptr);
 
 //resets the whole bot state
 void BotResetState(bot_state_t *bs);
+
+/*
+ * Safe access to the per-client bot-state table.  NPC entity numbers start at
+ * MAX_CLIENTS and must never be used as botstates[] indices.
+ */
+qboolean BotAI_IsValidClientIndex(int clientNum);
+bot_state_t *BotAI_GetState(int clientNum);
+// Read-only route intent for the shared physical lift controller.
+qboolean BotTrafficWantsLift(int clientNum, const gentity_t *mover);
+// Shared mover recognition; generic navigation/mover code only dispatches it.
+qboolean G_AIVerticalLift(const gentity_t *mover);
+
 //returns the number of bots in the game
 int NumBots(void);
 
@@ -579,6 +598,16 @@ void AOTC_StandardBotAI(bot_state_t *bs, float thinktime);
 
 // Navigation / reroute
 qboolean TrySwitchWPBranch(bot_state_t* bs);
+int BotWaypointRouteAvoiding(const bot_state_t *bs, int start, int goal, int avoid,
+                            int *route, int capacity);
+int BotWaypointRouteAvoidingStarts(const bot_state_t *bs, const int *starts, int numStarts,
+                                  int goal, int avoid, int *route, int capacity);
+int BotWaypointRouteJumpLevel(const bot_state_t *bs, int from, int to);
+int BotWaypointRouteAvoidingMask(const bot_state_t *bs, const int *starts, int numStarts,
+	int goal, const unsigned int *mask, int *route, int capacity);
+int BotWaypointRouteAvoidingEdges(const bot_state_t *bs, const int *starts, int numStarts,
+	int goal, const unsigned int *mask, const int *blockedFrom, const int *blockedTo,
+	int numBlocked, int *route, int capacity);
 
 // Movement helpers
 void BotHandleJetpack(bot_state_t* bs, bot_input_t* bi, const vec3_t fwd);
@@ -650,4 +679,6 @@ typedef enum
 } bot_behave_state_t;
 //[/TABBots]
 
+
+void BotWaypoint_ResetMapState(void);
 #endif

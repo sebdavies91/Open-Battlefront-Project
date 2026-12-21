@@ -1,0 +1,1648 @@
+//----------------------------------------------------------------------------------------------
+// CHARACTER CREATION MENU
+//
+//	
+//
+//----------------------------------------------------------------------------------------------
+{						   
+	menuDef 
+	{
+		name					"characterMenu"
+		fullScreen				1			
+		rect					0 0 640 480	
+		visible					1		
+		focusColor				1 1 1 1
+		descX					320
+		descY				426
+		descScale				0.75
+		descColor 1 1 1 1
+		descAlignment				ITEM_ALIGN_CENTER
+	
+
+		onOpen
+		{
+				hide obp_word_hover ;
+				uiScript 		 	"getcharcvars"
+			uiScript 		 	"character"
+			hide				heads
+			show				torso
+			hide				lower
+			}
+									
+		onESC 
+		{
+				hide obp_word_hover ;
+				close			all ; 
+							open			newgameMenu
+			}
+
+//----------------------------------------------------------------------------------------------
+//	MENU BACKGROUND
+//----------------------------------------------------------------------------------------------
+		itemDef 
+		{
+			name				really_background
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				156 154 320 240
+			background			"gfx/menus/main_centerblue"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				background_text
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				0 0 160 480
+			background			"gfx/menus/menu_side_text"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				background_text_b
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				480 0 160 480
+			background			"gfx/menus/menu_side_text_right"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}	
+	
+		itemDef 
+		{
+			name				background
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				0 0 640 480
+//			background			"gfx/menus/main_background"
+			background			"gfx/menus/charmenu"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		// The starwars logo on the top
+		/*itemDef 
+		{
+			name				starwars
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				107 8 428 112
+			background			"gfx/menus/jediacademy"	
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}*/
+
+
+
+		itemDef 
+		{
+			name				left_frame
+			group				lf_fr
+			style				WINDOW_STYLE_SHADER
+			rect				0 -60 320 160
+			background			"gfx/menus/menu_boxes_left"	
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				right_frame
+			group				rt_fr
+			style				WINDOW_STYLE_SHADER
+			rect				320 -60 320 160
+			background			"gfx/menus/menu_boxes_right"	
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+//----------------------------------------------------------------------------------------------
+//   CHARACTER MENU specific stuff
+//----------------------------------------------------------------------------------------------
+		// CREATION title
+		itemDef 
+		{
+			name				creation_title
+			group				title
+			style				WINDOW_STYLE_SHADER
+			background			"gfx/menus/menu_blendbox"
+			text				"@OBP_UI_CUSTOMIZED_CHARACTER_4A56EC6441"
+	      		rect				100 54 440 16
+			font				4
+			textscale			1.25
+			textalign			ITEM_ALIGN_CENTER		
+			textalignx			225
+			textaligny			-1	
+			forecolor 1 1 1 1
+	      		visible				1 
+	      		decoration 
+		}
+
+		itemDef
+		{
+			name				character
+			group				models
+			type 				ITEM_TYPE_MODEL
+//			rect				52 84 900 1000
+			rect				355 84 300 340
+			
+			model_g2anim 			"BOTH_WALK1"
+			asset_model			"ui_char_model"
+			model_angle			180
+			model_g2mins			-10 -15 -10
+			model_g2maxs			20 15 30
+			model_rotation			50
+			model_fovx			50
+			model_fovy			50
+			isCharacter			1
+			visible				1
+			decoration
+			
+		}
+
+		itemDef 
+		{
+			name				background2
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				320 360 320 120
+			background			"gfx/menus/charmenu_bottom"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+//----------------------------------------------------------------------------------------------
+// SPECIES BUTTON
+//----------------------------------------------------------------------------------------------
+		itemDef
+		{
+			name				species
+			group				none
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				30 88 140 24
+			forecolor 1 1 1 1
+			text				"@OBP_UI_SPECIES_56205E12C2"
+			textalign			ITEM_ALIGN_LEFT
+			textalignx			0
+			textaligny			-1
+			font				4
+			textscale 			1.0
+			visible 			1
+			decoration
+		
+			mouseEnter
+			{
+				
+				
+			}
+
+			mouseExit
+			{
+				
+			}
+}
+
+		
+
+		itemDef 
+		{
+			name				speciesbut
+			group				none
+			text				" "
+			descText			@MENUS_CHOOSE_SPECIES
+			type				ITEM_TYPE_MULTI
+			style				WINDOW_STYLE_EMPTY
+			rect				176 92 150 16
+			font				4
+			textscale			1.0
+			textaligny			-5
+			textalign			ITEM_ALIGN_LEFT
+			textstyle			0
+			textalignx			0
+			backcolor			0 0 0 0
+			forecolor 0.8 0.8 0.8 1
+			feeder				16	//FEEDER_PLAYER_SPECIES
+			cvar				"ui_char_model"
+			cvarStrList			feeder
+
+			visible			1
+			 
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_11 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				uiScript 		"characterchanged"
+				uiScript		"resetcharacterlistboxes"
+			}
+		}
+
+//----------------------------------------------------------------------------------------------
+// COLOR TINT AREA
+//----------------------------------------------------------------------------------------------
+		itemDef
+		{
+			name				color
+			group				none
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				30 144 160 24
+			forecolor 1 1 1 1
+			text				"@OBP_UI_COLOR_6B73191A0A"
+			textalign			ITEM_ALIGN_LEFT
+			textalignx			0
+			textaligny			-1
+			font				4
+			textscale 			1.0
+			visible 			1
+			decoration
+		
+			mouseEnter
+			{
+				
+				
+			}
+
+			mouseExit
+			{
+				
+			}
+}
+
+		//RGBPlayer
+		itemDef 
+		{
+			name				colorpresetbut
+			group				none
+			text				"@OBP_UI_PRESETS_954F93FE1C"
+
+			descText			"@OBP_DESC_PRESET_COLOR_MENU_E029A1EEC9"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				125 149 90 16
+			font				4
+			textscale			1.0
+			textaligny			-5
+			textalign			ITEM_ALIGN_LEFT
+			textstyle			0
+			textalignx			0
+			backcolor			0 0 0 0
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_13 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				show			tints
+				hide			tints2
+				
+				setitemcolor		colorrgbbut forecolor 1 1 1 1
+				setitemcolor		colorpresetbut forecolor 1 1 1 1
+			}
+		}
+
+		itemDef 
+		{
+			name				colorrgbbut
+			group				none
+			text				"@OBP_UI_RGB_88B5990F3F"
+			descText			"@OBP_DESC_RGB_COLORS_MENU_BA6ED92A57"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				225 149 90 16
+			font				4
+			textscale			1.0
+			textaligny			-5
+			textalign			ITEM_ALIGN_LEFT
+			textstyle			0
+			textalignx			0
+			backcolor			0 0 0 0
+			forecolor 0.8 0.8 0.8 1
+			visible				1
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_14 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				show			tints2
+				hide			tints
+				
+				setitemcolor		colorpresetbut forecolor 1 1 1 1
+				setitemcolor		colorrgbbut forecolor 1 1 1 1
+			}
+		}
+
+		itemDef 
+		{
+			name				charred
+			group				tints2
+			type				ITEM_TYPE_SLIDER
+			text				"@OBP_UI_RED_A23C8D8F02"
+
+			cvarfloat			"ui_char_color_red" 50 0 255
+			rect				30 165 210 18
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			70
+			textaligny			0
+			font 				4
+			textscale 			1.0
+			forecolor 0.8 0.8 0.8 1
+			visible				0
+			// appearance_slot		3
+			descText			"@OBP_DESC_RED_CHANNEL_2382E837EE"
+			
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_15 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	
+			action 
+			{ 
+				}
+		}
+
+		itemDef 
+		{
+			name				chargreen
+			group				tints2
+			type				ITEM_TYPE_SLIDER
+			text				"@OBP_UI_GREEN_90D3FE4E22"
+
+			cvarfloat			"ui_char_color_green" 50 0 255
+			rect				30 183 210 18
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			70
+			textaligny			0
+			font 				4
+			textscale 			1.0
+			forecolor 0.8 0.8 0.8 1
+			visible				0
+			// appearance_slot		3
+			descText			"@OBP_DESC_GREEN_CHANNEL_BC69C711E7"
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_16 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	
+			action 
+			{ 
+				}
+		}
+
+		itemDef 
+		{
+			name				charblue
+			group				tints2
+			type				ITEM_TYPE_SLIDER
+			text				"@OBP_UI_BLUE_548482CD9E"
+
+			cvarfloat			"ui_char_color_blue" 50 0 255
+			rect				30 201 210 18
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			70
+			textaligny			0
+			font 				4
+			textscale 			1.0
+			forecolor 0.8 0.8 0.8 1
+			visible				0
+			// appearance_slot		3
+			descText			"@OBP_DESC_BLUE_CHANNEL_66EDBA1FEE"
+			
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_17 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	
+			action 
+			{ 
+				}
+		}
+
+		//RGB float values
+		itemDef 
+		{
+			name				charred_value
+			group				tints2
+			type 				ITEM_TYPE_EDITFIELD		
+			text				"@OBP_UI_R_12F1D3FF20"
+			cvar 				"ui_char_color_red"
+			maxchars 			10
+			maxPaintChars 			10 
+			rect 				242 165 100 18
+			textalign			ITEM_ALIGN_RIGHT		
+			textalignx 			20
+			textaligny 			-2
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor 0.38 0.41 0.46 .5
+			backcolor 			0 0 0 0
+			border 				1
+			bordercolor 			0 0 0 0
+			visible 			0
+			descText			"@OBP_DESC_RED_CHANNEL_FLOAT_VALUE_0_255_58EFA87A58"
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_18 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	
+			action 
+			{ 
+				}
+		}
+
+		itemDef 
+		{
+			name				chargreen_value
+			group				tints2
+			type 				ITEM_TYPE_EDITFIELD		
+			text				"@OBP_UI_G_8709F044C2"
+			cvar 				"ui_char_color_green"
+			maxchars 			10
+			maxPaintChars 			10 
+			rect 				242 183 100 18
+			textalign			ITEM_ALIGN_RIGHT		
+			textalignx 			20
+			textaligny 			-2
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor 0.38 0.41 0.46 .5
+			backcolor 			0 0 0 0
+			border 				1
+			bordercolor 			0 0 0 0
+			visible 			0
+			descText			"@OBP_DESC_GREEN_CHANNEL_FLOAT_VALUE_0_255_F8EFD710B0"
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_19 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	
+			action 
+			{ 
+				}
+		}
+
+		itemDef 
+		{
+			name				charblue_value
+			group				tints2
+			type 				ITEM_TYPE_EDITFIELD		
+			text				"@OBP_UI_B_4B9FE0D5D7"
+			cvar 				"ui_char_color_blue"
+			maxchars 			10
+			maxPaintChars 			10 
+			rect 				242 201 100 18
+			textalign			ITEM_ALIGN_RIGHT		
+			textalignx 			20
+			textaligny 			-2
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor 0.38 0.41 0.46 .5
+			backcolor 			0 0 0 0
+			border 				1
+			bordercolor 			0 0 0 0
+			visible 			0
+			descText			"@OBP_DESC_BLUE_CHANNEL_FLOAT_VALUE_0_255_2730A03A4A"
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_20 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	
+			action 
+			{ 
+				}
+		}
+
+		//Glows
+		
+
+		
+
+		
+
+		
+
+		
+
+		//RGBPlayer
+
+		itemDef
+		{
+			name				colorbox
+			group				tints
+			type				ITEM_TYPE_LISTBOX
+			style				WINDOW_STYLE_FILLED
+			desctext			@MENUS_CHANGE_PLAYER_TINT
+			elementwidth			32
+			elementheight			32
+			elementtype			1 			//LISTBOX_IMAGE
+			feeder				20			//FEEDER_COLORCHOICES
+			horizontalscroll
+			border				1
+			bordersize			1
+			backcolor			.66 .66 1 .25
+			bordercolor 0.38 0.41 0.46 1
+			rect				30 168 292 48
+			visible				1
+			action 
+			{
+				}
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+
+
+		
+
+//----------------------------------------------------------------------------------------------
+//	APPEARANCE TABS
+//----------------------------------------------------------------------------------------------
+		itemDef
+		{
+			name				appear
+			group				none
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				30 252 180 24
+			forecolor 1 1 1 1
+			text				"@OBP_UI_APPEARANCE_3907FA7F80"
+			textalign			ITEM_ALIGN_LEFT
+			textalignx			0
+			textaligny			-1
+			font				4
+			textscale 			1.0
+			visible 			1
+			decoration
+		
+			mouseEnter
+			{
+				
+				
+			}
+
+			mouseExit
+			{
+				
+			}
+}
+
+		// HEAD BUTTON
+		
+
+		itemDef 
+		{
+			name				headbut
+			group				none
+			text				"@OBP_UI_HEAD_9BB0AACC6D"
+			descText			@MENUS_SELECT_HEAD
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				30 280 90 16
+			font				4
+			textscale			1.0
+			textaligny			-5
+			textalign			ITEM_ALIGN_LEFT
+			textstyle			0
+			textalignx			0
+			backcolor			0 0 0 0
+			forecolor 0.8 0.8 0.8 1
+			visible			1
+			 
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_29 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				show			heads
+				hide			torso
+				hide			lower
+				transition2		character 52 84 900 1000 20 25
+				
+				setitemcolor		legsbut forecolor 1 1 1 1
+				setitemcolor		torsobut forecolor 1 1 1 1
+				setitemcolor		headbut forecolor 1 1 1 1
+			}
+		}
+
+
+		// TORSO BUTTON
+		
+
+		itemDef 
+		{
+			name				torsobut
+			group				none
+			text				"@OBP_UI_TORSO_5DCECDC811"
+			descText			@MENUS_SELECT_TORSO
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				126 280 90 16
+			font				4
+			textscale			1.0
+			textaligny			-5
+			textalign			ITEM_ALIGN_LEFT
+			textstyle			0
+			textalignx			0
+			backcolor			0 0 0 0
+			forecolor			0.8 0.8 0.8 1
+			visible			1
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_31 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				show			torso
+				hide			heads
+				hide			lower
+				transition2		character 355 84 300 340 20 25
+				
+				setitemcolor		legsbut forecolor 1 1 1 1
+				setitemcolor		torsobut forecolor 1 1 1 1
+				setitemcolor		headbut forecolor 1 1 1 1
+			}
+		}
+
+		// LEGS BUTTON
+		
+
+		itemDef 
+		{
+			name				legsbut
+			group				none
+			text				"@OBP_UI_LEGS_38557594D0"
+			descText			@MENUS_SELECT_LEGS
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				224 280 90 16
+			font				4
+			textscale			1.0
+			textaligny			-5
+			textalign			ITEM_ALIGN_LEFT
+			textstyle			0
+			textalignx			0
+			backcolor			0 0 0 0
+			forecolor 0.8 0.8 0.8 1
+			visible				1
+			 
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_33 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				show			lower
+				hide			heads
+				hide			torso
+				transition2		character 355 84 300 340 20 25
+				
+				setitemcolor		legsbut forecolor 1 1 1 1
+				setitemcolor		torsobut forecolor 1 1 1 1
+				setitemcolor		headbut forecolor 1 1 1 1
+			}
+		}
+
+//----------------------------------------------------------------------------------------------
+//	APPEARANCE LISTBOXES
+//----------------------------------------------------------------------------------------------
+		itemDef
+		{
+			name				headlistbox
+			group				heads
+			type				ITEM_TYPE_LISTBOX
+			style				WINDOW_STYLE_FILLED
+			descText			@MENUS_SELECT_HEAD
+			elementwidth			72
+			elementheight			72
+			elementtype			1 			//LISTBOX_IMAGE
+			feeder				17 			//FEEDER_PLAYER_SKIN_HEAD
+			horizontalscroll
+			border				1
+			bordersize			1
+			backcolor			.66 .66 1 .25
+			bordercolor 0.38 0.41 0.46 1
+			forecolor			-1			//use playercolor
+			rect				30 306 292 93
+			visible				0
+			action
+			{
+				uiScript 		"char_skin"
+			}
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+
+		itemDef
+		{
+			name				torsolistbox
+			group				torso
+			type				ITEM_TYPE_LISTBOX
+			style				WINDOW_STYLE_FILLED
+			descText			@MENUS_SELECT_TORSO
+			elementwidth			72
+			elementheight			72
+			elementtype			1 			//LISTBOX_IMAGE
+			feeder				18 			//FEEDER_PLAYER_SKIN_TORSO
+			horizontalscroll
+			border				1
+			bordersize			1
+			backcolor			.66 .66 1 .25
+			bordercolor 0.38 0.41 0.46 1
+			forecolor			-1			//use playercolor
+			rect				30 306 292 93
+			visible				1
+			action
+			{
+				uiScript 		"char_skin"
+			}
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+
+		itemDef
+		{
+			name				lowerlistbox
+			group				lower
+			type				ITEM_TYPE_LISTBOX
+			style				WINDOW_STYLE_FILLED
+			descText			@MENUS_SELECT_LEGS
+			elementwidth			72
+			elementheight			72
+			elementtype			1 			//LISTBOX_IMAGE
+			feeder				19 			//FEEDER_PLAYER_SKIN_LEGS
+			horizontalscroll
+			border				1
+			bordersize			1
+			backcolor			.66 .66 1 .25
+			bordercolor 0.38 0.41 0.46 1
+			forecolor			-1			//use playercolor
+			rect				30 306 292 93
+			visible				0
+			action
+			{
+				uiScript 		"char_skin"
+			}
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+		
+//----------------------------------------------------------------------------------------------
+//	TOP MAIN MENU BUTTONS
+//----------------------------------------------------------------------------------------------
+		// Big button "NEW"
+		
+
+		itemDef 
+		{
+			name				newgamebutton
+			group				nbut
+			style				WINDOW_STYLE_EMPTY
+			type				ITEM_TYPE_BUTTON
+			rect				7 16 130 24
+			text				"@OBP_UI_MISSION_SELECTION_E2AF0678CF"
+			descText			@MENUS_START_A_NEW_GAME
+			font				4
+			textscale			1.0
+			textaligny			0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			0
+			textalignx			65
+			forecolor			0.8 0.8 0.8 1
+			visible			1
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_38 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+		}
+
+		// Big button "LOAD"
+		
+
+		itemDef 
+		{
+			name				loadgamebutton
+			group				lbut
+			text				"@OBP_UI_LOAD_8A6BDB6B18"
+			descText			@MENUS_LOAD_A_SAVED_GAME
+			style				WINDOW_STYLE_EMPTY
+			type				ITEM_TYPE_BUTTON
+			rect				170 16 130 24
+			textaligny			0
+			font				4
+			textscale			1.0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			0
+			textalignx			65
+			forecolor 0.8 0.8 0.8 1
+			visible			1
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_40 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				close			all
+				open			loadgameMenu
+			}
+		}
+
+		// Big button "CONTROLS"
+		
+
+		itemDef {
+			name				controlsbutton
+			group				cbut
+			text				"@OBP_UI_CONTROLS_799C269135"
+			descText			@MENUS_CONFIGURE_GAME_CONTROLS
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				340 16 130 24
+			font				4
+			textscale			1.0
+			textaligny			0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			0
+			textalignx			65
+			backcolor			0 0 0 0
+			forecolor 0.8 0.8 0.8 1
+			visible			1
+			 
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_42 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				close			all
+				open			controlsMenu
+			}
+		}
+
+		// Big button "SETUP"
+		
+
+		itemDef 
+		{
+			name				setupbutton
+			group				sbut
+			text				"@OBP_UI_SETUP_7013AF4C42"
+			descText			@MENUS_CONFIGURE_GAME_SETTINGS
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				502 16 130 24
+			font				4
+			textscale			1.0
+			textaligny			0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			0
+			textalignx			65
+			backcolor			0 0 0 0
+			forecolor 0.8 0.8 0.8 1
+			visible			1
+			 
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_44 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				close			all
+				open			setupMenu
+			}
+		}
+
+//----------------------------------------------------------------------------------------------
+//	LOWER MAIN MENU BUTTONS
+//----------------------------------------------------------------------------------------------
+		// BACK button in lower left corner
+		
+
+		itemDef 
+		{
+			name				backbutton
+			group				exit
+			text				"@OBP_UI_BACK_76900F1BFD"
+			descText			@MENUS_BACKUP_ONE_MENU
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				59 444 130 24  
+			font				4
+			textscale			1.0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			3
+			textalignx			65
+			textaligny			-1
+			forecolor 0.8 0.8 0.8 1
+			visible				1
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_46 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				close			all ; 
+				open			newgameMenu
+			}
+		}
+		// EXIT button in lower left corner
+		
+
+		itemDef 
+		{
+			name				exitgamebutton
+			group				exit
+			text				"@OBP_UI_EXIT_D17D84A604"
+			descText			@MENUS_JEDI_KNIGHT_II
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				255 444 130 24 
+			font				4
+			textscale			1.0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			3
+			textalignx			65
+			textaligny			-1
+			forecolor 0.8 0.8 0.8 1
+			visible				1
+
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_48 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				close			all
+				open			quitMenu
+			}
+		}
+
+		
+
+		itemDef 
+		{
+			name				next
+			group				none
+			text				"@OBP_UI_NEXT_1FF57A29D7"
+			descText			@MENUS_NEXT_DESC
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				455 444 130 24 
+			font				4
+			textscale			1.0
+			textalignx			65
+			textaligny			-1
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			3
+			forecolor 0.8 0.8 0.8 1
+			visible				1
+	      		action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				close			all 
+				uiScript 		"updatecharcvars"
+				setcvar			saber_menu  0
+				setcvar			ui_saber_type  single
+				open			saberMenu
+			}
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_50 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+		}
+		
+
+	
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+		name obp_word_11
+		group obp_word_hover
+		type ITEM_TYPE_MULTI
+		style WINDOW_STYLE_EMPTY
+		rect 176 92 150 16
+		text " "
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_LEFT
+		textalignx 0
+		textaligny -5
+		cvar "ui_char_model"
+		cvarstrlist { feeder }
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			name obp_word_13
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 125 149 90 16
+			text "@OBP_UI_PRESETS_954F93FE1C"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny -5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_14
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 225 149 90 16
+			text "@OBP_UI_RGB_88B5990F3F"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny -5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_15
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 30 165 210 18
+			text "@OBP_UI_RED_A23C8D8F02"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 70
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_16
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 30 183 210 18
+			text "@OBP_UI_GREEN_90D3FE4E22"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 70
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_17
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 30 201 210 18
+			text "@OBP_UI_BLUE_548482CD9E"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 70
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+		name obp_word_18
+		group obp_word_hover
+		type ITEM_TYPE_EDITFIELD
+		style WINDOW_STYLE_EMPTY
+		rect 242 165 100 18
+		text "@OBP_UI_R_12F1D3FF20"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 20
+		textaligny -2
+		maxpaintchars 10
+		maxchars 10
+		cvar "ui_char_color_red"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_19
+		group obp_word_hover
+		type ITEM_TYPE_EDITFIELD
+		style WINDOW_STYLE_EMPTY
+		rect 242 183 100 18
+		text "@OBP_UI_G_8709F044C2"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 20
+		textaligny -2
+		maxpaintchars 10
+		maxchars 10
+		cvar "ui_char_color_green"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_20
+		group obp_word_hover
+		type ITEM_TYPE_EDITFIELD
+		style WINDOW_STYLE_EMPTY
+		rect 242 201 100 18
+		text "@OBP_UI_B_4B9FE0D5D7"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 20
+		textaligny -2
+		maxpaintchars 10
+		maxchars 10
+		cvar "ui_char_color_blue"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			name obp_word_29
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 30 280 90 16
+			text "@OBP_UI_HEAD_9BB0AACC6D"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny -5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_31
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 126 280 90 16
+			text "@OBP_UI_TORSO_5DCECDC811"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny -5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_33
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 224 280 90 16
+			text "@OBP_UI_LEGS_38557594D0"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny -5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_38
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 7 16 130 24
+			text "@OBP_UI_MISSION_SELECTION_E2AF0678CF"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 65
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_40
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 170 16 130 24
+			text "@OBP_UI_LOAD_8A6BDB6B18"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 65
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_42
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 340 16 130 24
+			text "@OBP_UI_CONTROLS_799C269135"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 65
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_44
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 502 16 130 24
+			text "@OBP_UI_SETUP_7013AF4C42"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 65
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_46
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 59 444 130 24
+			text "@OBP_UI_BACK_76900F1BFD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 65
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_48
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 255 444 130 24
+			text "@OBP_UI_EXIT_D17D84A604"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 65
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_50
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 455 444 130 24
+			text "@OBP_UI_NEXT_1FF57A29D7"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 65
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+	}
+}

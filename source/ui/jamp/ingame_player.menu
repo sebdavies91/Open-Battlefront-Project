@@ -6,13 +6,8 @@
 //	Choose light saber
 //	Allocate force powers
 //
-//	g_gametypes
-//		"Free For All" 		0
-//		"Duel" 			3
-//		"Power Duel" 		4
-//		"Team FFA" 		6 
-//		"Siege" 		7
-//		"Capture the Flag" 	8
+//	g_gametype enum: Singleplayer 0, FFA 1, Holocron 2, Jedi Master 3,
+//	Duel 4, Power Duel 5, Cooperative 6, Team FFA 7, Siege 8, CTF 9, CTY 10.
 //
 //	ui_net_gametype
 //		0 = FFA
@@ -28,45 +23,49 @@
 		name						"ingame_player"
 		visible						0
 		fullscreen					0
-		outOfBoundsClick										// this closes the window if it gets a click out of the rectangle
+//		outOfBoundsClick										// this closes the window if it gets a click out of the rectangle
 		rect						0 45 640 480
-		focusColor					0 0.4 0.8 1				// Focus color for text and items
+		focusColor			1 1 1 1
 		style						1
 		border						1
-		descX						380
-		descY						422
-		descScale					1
-		descColor					0 0.4 0.8 1
+		descX						320
+		descY					421
+		descScale					0.75
+		descColor			1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER		
 		onOpen  
-		{ 
-			uiScript				update "ui_GetName"
+		{
+				hide obp_word_hover ;
+				uiScript				update "ui_GetName"
 			uiScript				updateForceStatus
 			hide					highlights
 			
 			show					startpage ;
 			hide					name ;
 			hide					character ;
-			setitemcolor			namebutton			forecolor 0.8 0.8 0.8 1 ;
-			setitemcolor			characterbutton		forecolor 0.8 0.8 0.8 1 ;
-			setitemcolor			forcebutton			forecolor 0.8 0.8 0.8 1 ;
-			setitemcolor			lightsaberbutton	forecolor 0.8 0.8 0.8 1 ;
-			setitemcolor			gunnery1button		forecolor 0.8 0.8 0.8 1 ;
-			setitemcolor			gunnery2button		forecolor 0.8 0.8 0.8 1 ;
-			setitemcolor			gunnery3button		forecolor 0.8 0.8 0.8 1 ;
-			setitemcolor			gadgets1button		forecolor 0.8 0.8 0.8 1 ;
-			setitemcolor			gadgets2button		forecolor 0.8 0.8 0.8 1 ;
-			setitemcolor			abilitiesbutton		forecolor 0.8 0.8 0.8 1 ;
-			setitemcolor			vehiclesbutton		forecolor 0.8 0.8 0.8 1 ;
-		}
+			setitemcolor		characterbutton	forecolor 1 1 1 1 ;
+			setitemcolor		force1button	forecolor 1 1 1 1 ;
+			setitemcolor		force2button	forecolor 1 1 1 1 ;
+			setitemcolor		lightsaberbutton	forecolor 1 1 1 1 ;
+			setitemcolor		gunnery1button	forecolor 1 1 1 1 ;
+			setitemcolor		gunnery2button	forecolor 1 1 1 1 ;
+			setitemcolor		gunnery3button	forecolor 1 1 1 1 ;
+			setitemcolor		gadgets1button	forecolor 1 1 1 1 ;
+			setitemcolor		gadgets2button	forecolor 1 1 1 1 ;
+			setitemcolor		abilitiesbutton	forecolor 1 1 1 1 ;
+			setitemcolor		vehiclesbutton	forecolor 1 1 1 1 ;
+			setitemcolor		vehicles2button	forecolor 1 1 1 1 ;
+			}
 		onClose 
-		{ 
-			uiScript				update "ui_SetName"
+		{
+				hide obp_word_hover ;
+				uiScript				update "ui_SetName"
 			uiScript				updateForceStatus
 			hide					highlights
 			close					ingame_playerforce1
 			close					ingame_playerforce2
-		}
+			close					ingame_player3
+			}
 		
 //------------------------------------------------------------------------------------------------
 // Overall window backdrop
@@ -76,9 +75,9 @@
 			name				background_pic
 			group				none
 			style				WINDOW_STYLE_FILLED
-			rect				0 0 120 400
+			rect				0 3 120 399
 			border				1
-			bordercolor			0 0 0 1
+			bordercolor			.33 .33 .33 1
 			backcolor			0.1 0.1 0.1 0.5
 			forecolor			1 1 1 1
 			visible				1
@@ -90,9 +89,9 @@
 			name				background2
 			group				none
 			style				WINDOW_STYLE_FILLED
-			rect				125 0 520 400
+			rect			125 3 514 399
 			border				1
-			bordercolor			0 0 0 1
+			bordercolor			.33 .33 .33 1
 			backcolor			0.1 0.1 0.1 0.5
 			forecolor			1 1 1 1
 			visible				1
@@ -104,9 +103,9 @@
 			name				background3
 			group				none
 			style				WINDOW_STYLE_FILLED
-			rect				0 405 640 30
+			rect			0 405 639 30
 			border				1
-			bordercolor			0 0 0 1
+			bordercolor			.33 .33 .33 1
 			backcolor			0.1 0.1 0.1 0.5
 			forecolor			1 1 1 1
 			visible				1
@@ -122,18 +121,18 @@
 		{
 			name				playerconfigtitle
 			style				WINDOW_STYLE_FILLED
-			text				@MENUS_PROFILE_LOWER
-			rect				0 0 120 25
+			text				"@OBP_UI_PROFILE_D696A35BDD"
+			rect				3 6 116 21
 			textalign			ITEM_ALIGN_CENTER		
-			textalignx			48
-			textaligny			0
-			outlinecolor		1 .5 .5 .5
-			backcolor			0 0 0 1
-			font				3
-			textscale			1
+			textalignx			58
+			textaligny			-2
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0.1 0.1 0.1 0.5
+			font				4
+			textscale			1.25
 			forecolor			1 1 1 1
 			border				0
-			bordercolor			0 0 0 0
+			bordercolor			.33 .33 .33 1
 			visible				1 
 		}
 		
@@ -142,81 +141,55 @@
 //------------------------------------------------------------------------------------------------
 
 		// Name Button
-		itemDef
-		{
-			name				namebutton
-			group				none
-			text				"General"
-			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_EMPTY
-			rect				15 40 90 15
-			font				3
-			textscale			0.7
-			textalign			ITEM_ALIGN_CENTER
-			textalignx			44
-			textaligny			0
-			textstyle			3
-			forecolor			0.8 0.8 0.8 1
-			visible				1
-			
-			action
-			{
-				play			"sound/interface/button1.wav" ;
-				hide			startpage ;
-				show			name ;
-				hide			character ;
-				close			ingame_playerforce1 ;
-				close			ingame_playerforce2 ;
-				close			ingame_player2 ;
-				close			ingame_playergunnery1 ;
-				close			ingame_playergunnery2 ;
-				close			ingame_playergunnery3 ;
-				close			ingame_saber ;
-				close			ingame_playergadgets1 ;
-				close			ingame_playergadgets2 ;
-				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;				
-				setitemcolor	namebutton			forecolor 0 0.4 0.8 1 ;
-				setitemcolor	characterbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	forcebutton			forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	lightsaberbutton	forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery3button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	abilitiesbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	vehiclesbutton		forecolor 0.8 0.8 0.8 1 ;
-			}
-		}
+		
 		
 		// Character Button
 		itemDef
 		{
 			name				characterbutton
 			group				none
-			text				"Character"
+			text				"@OBP_UI_CHARACTER_1405A63E8A"
+			descText			"@OBP_DESC_OPEN_CHARACTER_SELECTION_6120D0293C"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				15 70 90 15
-			font				3
-			textscale			0.7
+			rect				4 38 114 20
+			font				4
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx			44
+			textalignx			57
 			textaligny			0
-			textstyle			3
+			textstyle			0
 			forecolor			0.8 0.8 0.8 1
 			visible				1
 			
-			action
+			
+			mouseEnter
 			{
-				play			"sound/interface/button1.wav" ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_4 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				
 				hide			startpage ;
 				hide			name ;
 				show			character ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;
 				close			ingame_player2 ;	
+				close			ingame_player3 ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
 				close			ingame_playergunnery3 ;	
@@ -224,18 +197,20 @@
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
-				setitemcolor	namebutton			forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	characterbutton		forecolor 0 0.4 0.8 1 ;
-				setitemcolor	forcebutton			forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	lightsaberbutton	forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery3button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	abilitiesbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	vehiclesbutton		forecolor 0.8 0.8 0.8 1 ;
+				close			ingame_playervehicles1 ;
+				close			ingame_playervehicles2 ;	
+				setitemcolor		characterbutton	forecolor 1 1 1 1 ;
+				setitemcolor		force1button	forecolor 1 1 1 1 ;
+				setitemcolor		force2button	forecolor 1 1 1 1 ;
+				setitemcolor		lightsaberbutton	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery1button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery2button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery3button	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets1button	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets2button	forecolor 1 1 1 1 ;
+				setitemcolor		abilitiesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehiclesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehicles2button	forecolor 1 1 1 1 ;
 			}
 		}
 		// Abilities Button
@@ -243,89 +218,130 @@
 		{
 			name				abilitiesbutton
 			group				none
-			text				"Abilities"
+			text				"@OBP_UI_ABILITIES_81932B99D9"
+			descText			"@OBP_DESC_OPEN_ABILITIES_SETTINGS_C268957C5E"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				15 100 90 15
-			font				3
-			textscale			0.7
+			rect				4 68 114 20
+			font				4
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx			44
+			textalignx			57
 			textaligny			0
-			textstyle			3
+			textstyle			0
 			forecolor			0.8 0.8 0.8 1
 			visible				1
 			cvarTest			"ui_about_gametype"
 			hideCvar 
 			{ 
-				"1" ;
+				"2" ;
 
 			}
 			
-			action
+			
+			mouseEnter
 			{
-				play			"sound/interface/button1.wav" ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_5 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				
 				hide			startpage ;
 				hide			name ;
 				hide			character ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				open			ingame_playerabilities ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
 				close			ingame_playergunnery3 ;	
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
-				close			ingame_playervehicles ;	
+				close			ingame_playervehicles1 ;
+				close			ingame_playervehicles2 ;	
 				close			ingame_saber ;
-				setitemcolor	namebutton			forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	characterbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	force1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	force2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	lightsaberbutton	forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery3button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	abilitiesbutton		forecolor 0 0.4 0.8 1 ;
-				setitemcolor	vehiclesbutton		forecolor 0.8 0.8 0.8 1 ;
+				setitemcolor		characterbutton	forecolor 1 1 1 1 ;
+				setitemcolor		force1button	forecolor 1 1 1 1 ;
+				setitemcolor		force2button	forecolor 1 1 1 1 ;
+				setitemcolor		lightsaberbutton	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets1button	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets2button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery1button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery2button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery3button	forecolor 1 1 1 1 ;
+				setitemcolor		abilitiesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehiclesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehicles2button	forecolor 1 1 1 1 ;
 			}
 		}		
 		// Force Powers 1 Button
 		itemDef
 		{
-			name				forcebutton
+			name				force1button
 			group				none
-			text				"Force"
+			text				"@OBP_UI_FORCE_CFDA1755FF"
+			descText			"@OBP_DESC_OPEN_FORCE_POWERS_SETTINGS_57534BDCCB"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				15 130 90 15
-			font				3
-			textscale			0.7
+			rect				4 98 114 20
+			font				4
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx			44
+			textalignx			57
 			textaligny			0
-			textstyle			3
+			textstyle			0
 			forecolor			0.8 0.8 0.8 1
 			visible				1
 			cvarTest			"ui_about_gametype"
 			hideCvar 
 			{ 
-				"1" ;
-				"2"
+				"2" ;
+				"3"
 			}
 			
-			action
+			
+			mouseEnter
 			{
-				play			"sound/interface/button1.wav" ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_6 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				
 				hide			startpage ;
 				hide			name ;
 				hide			character ;
 				open			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
 				close			ingame_playergunnery3 ;	
@@ -333,54 +349,75 @@
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
-				setitemcolor	namebutton			forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	characterbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	force1button		forecolor 0 0.4 0.8 1 ;
-				setitemcolor	force2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	lightsaberbutton	forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery3button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	abilitiesbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	vehiclesbutton		forecolor 0.8 0.8 0.8 1 ;
+				close			ingame_playervehicles1 ;
+				close			ingame_playervehicles2 ;	
+				setitemcolor		characterbutton	forecolor 1 1 1 1 ;
+				setitemcolor		force1button	forecolor 1 1 1 1 ;
+				setitemcolor		force2button	forecolor 1 1 1 1 ;
+				setitemcolor		lightsaberbutton	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery1button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery2button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery3button	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets1button	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets2button	forecolor 1 1 1 1 ;
+				setitemcolor		abilitiesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehiclesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehicles2button	forecolor 1 1 1 1 ;
 			}
 		}
 		// Force Powers 2 Button
 		itemDef
 		{
-			name				forcebutton
+			name				force2button
 			group				none
-			text				"Other Force"
+			text				"@OBP_UI_OTHER_FORCE_F15718E11A"
+			descText			"@OBP_DESC_OPEN_ADDITIONAL_FORCE_POWERS_SETTINGS_9951CC84F1"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				15 160 90 15
-			font				3
-			textscale			0.7
+			rect				4 128 114 20
+			font				4
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx			44
+			textalignx			57
 			textaligny			0
-			textstyle			3
+			textstyle			0
 			forecolor			0.8 0.8 0.8 1
 			visible				1
 			cvarTest			"ui_about_gametype"
 			hideCvar 
 			{ 
-				"1" ;
-				"2"
+				"2" ;
+				"3"
 			}
 			
-			action
+			
+			mouseEnter
 			{
-				play			"sound/interface/button1.wav" ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_7 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				
 				hide			startpage ;
 				hide			name ;
 				hide			character ;
 				close			ingame_playerforce1 ;
 				open			ingame_playerforce2 ;
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
 				close			ingame_playergunnery3 ;	
@@ -388,19 +425,20 @@
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
-				setitemcolor	namebutton			forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	characterbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	force1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	force2button		forecolor 0 0.4 0.8 1 ;
-				setitemcolor	lightsaberbutton	forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery3button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	abilitiesbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	vehiclesbutton		forecolor 0.8 0.8 0.8 1 ;
+				close			ingame_playervehicles1 ;
+				close			ingame_playervehicles2 ;	
+				setitemcolor		characterbutton	forecolor 1 1 1 1 ;
+				setitemcolor		force1button	forecolor 1 1 1 1 ;
+				setitemcolor		force2button	forecolor 1 1 1 1 ;
+				setitemcolor		lightsaberbutton	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery1button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery2button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery3button	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets1button	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets2button	forecolor 1 1 1 1 ;
+				setitemcolor		abilitiesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehiclesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehicles2button	forecolor 1 1 1 1 ;
 			}
 		}
 
@@ -409,22 +447,41 @@
 		{
 			name				lightsaberbutton
 			group				none
-			text				"Lightsaber"
+			text				"@OBP_UI_LIGHTSABER_987A817DE9"
+			descText			"@OBP_DESC_OPEN_LIGHTSABER_SETTINGS_4B63D907C7"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				15 190 90 15
-			font				3
-			textscale			0.7
+			rect				4 158 114 20
+			font				4
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx			44
+			textalignx			57
 			textaligny			0
-			textstyle			3
+			textstyle			0
 			forecolor			0.8 0.8 0.8 1
 			visible				1
 			
-			action
+			
+			mouseEnter
 			{
-				play			"sound/interface/button1.wav" ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_8 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				
 				hide			startpage ;
 				close			ingame_force ;
 				hide			name ;
@@ -432,26 +489,28 @@
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
 				close			ingame_playergunnery3 ;	
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
+				close			ingame_playervehicles1 ;
+				close			ingame_playervehicles2 ;	
 				open			ingame_saber ;
-				setitemcolor	namebutton			forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	characterbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	force1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	force2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	lightsaberbutton	forecolor 0 0.4 0.8 1 ;
-				setitemcolor	gunnery1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery3button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	abilitiesbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	vehiclesbutton		forecolor 0.8 0.8 0.8 1 ;
+				setitemcolor		characterbutton	forecolor 1 1 1 1 ;
+				setitemcolor		force1button	forecolor 1 1 1 1 ;
+				setitemcolor		force2button	forecolor 1 1 1 1 ;
+				setitemcolor		lightsaberbutton	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery1button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery2button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery3button	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets1button	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets2button	forecolor 1 1 1 1 ;
+				setitemcolor		abilitiesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehiclesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehicles2button	forecolor 1 1 1 1 ;
 			}
 		}
 		
@@ -460,54 +519,75 @@
 		{
 			name				gunnery1button
 			group				none
-			text				"L. Weapons"
+			text				"@OBP_UI_L_WEAPONS_E5E5AD5D36"
+			descText			"@OBP_DESC_OPEN_LIGHT_WEAPONS_SETTINGS_1F10242329"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				15 220 90 15
-			font				3
-			textscale			0.7
+			rect				4 188 114 20
+			font				4
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx			44
+			textalignx			57
 			textaligny			0
-			textstyle			3
+			textstyle			0
 			forecolor			0.8 0.8 0.8 1
 			visible				1
 			cvarTest			"ui_about_gametype"
 			hideCvar 
 			{ 
-				"1" 
+				"2" 
 			
 			}
 			
-			action
+			
+			mouseEnter
 			{
-				play			"sound/interface/button1.wav" ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_9 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				
 				hide			startpage ;
 				hide			name ;
 				hide			character ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				open			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
 				close			ingame_playergunnery3 ;	
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
+				close			ingame_playervehicles1 ;
+				close			ingame_playervehicles2 ;	
 				close			ingame_saber ;
-				setitemcolor	namebutton			forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	characterbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	force1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	force2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	lightsaberbutton	forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery1button		forecolor 0 0.4 0.8 1 ;
-				setitemcolor	gunnery2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery3button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	abilitiesbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	vehiclesbutton		forecolor 0.8 0.8 0.8 1 ;
+				setitemcolor		characterbutton	forecolor 1 1 1 1 ;
+				setitemcolor		force1button	forecolor 1 1 1 1 ;
+				setitemcolor		force2button	forecolor 1 1 1 1 ;
+				setitemcolor		lightsaberbutton	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets1button	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets2button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery1button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery2button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery3button	forecolor 1 1 1 1 ;
+				setitemcolor		abilitiesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehiclesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehicles2button	forecolor 1 1 1 1 ;
 			}
 		}
 		// Gunnery2 Button
@@ -515,54 +595,75 @@
 		{
 			name				gunnery2button
 			group				none
-			text				"H. Weapons"
+			text				"@OBP_UI_H_WEAPONS_0C72E608F3"
+			descText			"@OBP_DESC_OPEN_HEAVY_WEAPONS_SETTINGS_3A064BDF9A"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				15 250 90 15
-			font				3
-			textscale			0.7
+			rect				4 218 114 20
+			font				4
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx			44
+			textalignx			57
 			textaligny			0
-			textstyle			3
+			textstyle			0
 			forecolor			0.8 0.8 0.8 1
 			visible				1
 			cvarTest			"ui_about_gametype"
 			hideCvar 
 			{ 
-				"1"
+				"2"
 				
 			}
 			
-			action
+			
+			mouseEnter
 			{
-				play			"sound/interface/button1.wav" ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_10 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				
 				hide			startpage ;
 				hide			name ;
 				hide			character ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				close			ingame_playergunnery1 ;
 				open			ingame_playergunnery2 ;
 				close			ingame_playergunnery3 ;	
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
+				close			ingame_playervehicles1 ;
+				close			ingame_playervehicles2 ;	
 				close			ingame_saber ;
-				setitemcolor	namebutton			forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	characterbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	force1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	force2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	lightsaberbutton	forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery2button		forecolor 0 0.4 0.8 1 ;
-				setitemcolor	gunnery3button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	abilitiesbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	vehiclesbutton		forecolor 0.8 0.8 0.8 1 ;
+				setitemcolor		characterbutton	forecolor 1 1 1 1 ;
+				setitemcolor		force1button	forecolor 1 1 1 1 ;
+				setitemcolor		force2button	forecolor 1 1 1 1 ;
+				setitemcolor		lightsaberbutton	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets1button	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets2button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery1button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery2button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery3button	forecolor 1 1 1 1 ;
+				setitemcolor		abilitiesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehiclesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehicles2button	forecolor 1 1 1 1 ;
 			}
 		}
 		// Gunnery3 Button
@@ -570,54 +671,75 @@
 		{
 			name				gunnery3button
 			group				none
-			text				"Explosives"
+			text				"@OBP_UI_EXPLOSIVES_BD53A0FF71"
+			descText			"@OBP_DESC_OPEN_EXPLOSIVES_SETTINGS_F1DE626747"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				15 280 90 15
-			font				3
-			textscale			0.7
+			rect				4 248 114 20
+			font				4
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx			44
+			textalignx			57
 			textaligny			0
-			textstyle			3
+			textstyle			0
 			forecolor			0.8 0.8 0.8 1
 			visible				1
 			cvarTest			"ui_about_gametype"
 			hideCvar 
 			{ 
-				"1"
+				"2"
 
 			}
 			
-			action
+			
+			mouseEnter
 			{
-				play			"sound/interface/button1.wav" ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_11 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				
 				hide			startpage ;
 				hide			name ;
 				hide			character ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
 				open			ingame_playergunnery3 ;	
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
+				close			ingame_playervehicles1 ;
+				close			ingame_playervehicles2 ;	
 				close			ingame_saber ;
-				setitemcolor	namebutton			forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	characterbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	force1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	force2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	lightsaberbutton	forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery3button		forecolor 0 0.4 0.8 1 ;
-				setitemcolor	abilitiesbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	vehiclesbutton		forecolor 0.8 0.8 0.8 1 ;
+				setitemcolor		characterbutton	forecolor 1 1 1 1 ;
+				setitemcolor		force1button	forecolor 1 1 1 1 ;
+				setitemcolor		force2button	forecolor 1 1 1 1 ;
+				setitemcolor		lightsaberbutton	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets1button	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets2button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery1button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery2button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery3button	forecolor 1 1 1 1 ;
+				setitemcolor		abilitiesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehiclesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehicles2button	forecolor 1 1 1 1 ;
 			}
 		}
 		// gadgets1 Button
@@ -625,54 +747,75 @@
 		{
 			name				gadgets1button
 			group				none
-			text				"Items"
+			text				"@OBP_UI_ITEMS_FB8E7A1A3C"
+			descText			"@OBP_DESC_OPEN_ITEM_SETTINGS_F0A9EA18F5"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				15 310 90 15
-			font				3
-			textscale			0.7
+			rect				4 278 114 20
+			font				4
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx			44
+			textalignx			57
 			textaligny			0
-			textstyle			3
+			textstyle			0
 			forecolor			0.8 0.8 0.8 1
 			visible				1
 			cvarTest			"ui_about_gametype"
 			hideCvar 
 			{ 
-				"1"
+				"2"
 
 			}
 			
-			action
+			
+			mouseEnter
 			{
-				play			"sound/interface/button1.wav" ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_12 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				
 				hide			startpage ;
 				hide			name ;
 				hide			character ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
 				close			ingame_playergunnery3 ;	
 				open			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
+				close			ingame_playervehicles1 ;
+				close			ingame_playervehicles2 ;	
 				close			ingame_saber ;
-				setitemcolor	namebutton			forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	characterbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	force1button			forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	force2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	lightsaberbutton	forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets1button		forecolor 0 0.4 0.8 1 ;
-				setitemcolor	gadgets2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery3button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	abilitiesbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	vehiclesbutton		forecolor 0.8 0.8 0.8 1 ;
+				setitemcolor		characterbutton	forecolor 1 1 1 1 ;
+				setitemcolor		force1button	forecolor 1 1 1 1 ;
+				setitemcolor		force2button	forecolor 1 1 1 1 ;
+				setitemcolor		lightsaberbutton	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets1button	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets2button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery1button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery2button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery3button	forecolor 1 1 1 1 ;
+				setitemcolor		abilitiesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehiclesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehicles2button	forecolor 1 1 1 1 ;
 			}
 		}
 
@@ -681,54 +824,75 @@
 		{
 			name				gadgets2button
 			group				none
-			text				"Other Items"
+			text				"@OBP_UI_OTHER_ITEMS_E975BA4C36"
+			descText			"@OBP_DESC_OPEN_ADDITIONAL_ITEM_SETTINGS_9ADB4CE62C"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				15 340 90 15
-			font				3
-			textscale			0.7
+			rect				4 308 114 20
+			font				4
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx			44
+			textalignx			57
 			textaligny			0
-			textstyle			3
+			textstyle			0
 			forecolor			0.8 0.8 0.8 1
 			visible				1
 			cvarTest			"ui_about_gametype"
 			hideCvar 
 			{ 
-				"1"
+				"2"
 
 			}
 			
-			action
+			
+			mouseEnter
 			{
-				play			"sound/interface/button1.wav" ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_13 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				
 				hide			startpage ;
 				hide			name ;
 				hide			character ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
 				close			ingame_playergunnery3 ;	
 				open			ingame_playergadgets2 ;
 				close			ingame_playergadgets1 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
+				close			ingame_playervehicles1 ;
+				close			ingame_playervehicles2 ;	
 				close			ingame_saber ;
-				setitemcolor	namebutton			forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	characterbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	force1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	force2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	lightsaberbutton	forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets2button		forecolor 0 0.4 0.8 1 ;
-				setitemcolor	gadgets1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery3button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	abilitiesbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	vehiclesbutton		forecolor 0.8 0.8 0.8 1 ;
+				setitemcolor		characterbutton	forecolor 1 1 1 1 ;
+				setitemcolor		force1button	forecolor 1 1 1 1 ;
+				setitemcolor		force2button	forecolor 1 1 1 1 ;
+				setitemcolor		lightsaberbutton	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets2button	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets1button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery1button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery2button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery3button	forecolor 1 1 1 1 ;
+				setitemcolor		abilitiesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehiclesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehicles2button	forecolor 1 1 1 1 ;
 			}
 		}		
 		
@@ -738,35 +902,56 @@
 		{
 			name				vehiclesbutton
 			group				none
-			text				"Vehicles"
+			text				"@OBP_UI_LAND_VEHICLES_49142FC6EA"
+			descText			"@OBP_DESC_OPEN_LAND_VEHICLE_SETTINGS_DDFB0A3431"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				15 370 90 15
-			font				3
-			textscale			0.7
+			rect				4 338 114 20
+			font				4
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx			44
+			textalignx			57
 			textaligny			0
-			textstyle			3
+			textstyle			0
 			forecolor			0.8 0.8 0.8 1
 			visible				1
 			cvarTest			"ui_about_gametype"
 			hideCvar 
 			{ 
-				"1"
+				"2"
 
 			}
 			
-			action
+			
+			mouseEnter
 			{
-				play			"sound/interface/button1.wav" ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_14 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				
 				hide			startpage ;
 				hide			name ;
 				hide			character ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;
 				close			ingame_player2 ;
-				open			ingame_playervehicles ;					
+				close			ingame_player3 ;
+				close				ingame_playervehicles2 ;
+				open				ingame_playervehicles1 ;					
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
 				close			ingame_playergunnery3 ;	
@@ -775,18 +960,96 @@
 				close			ingame_playerabilities ;
 
 				close			ingame_saber ;
-				setitemcolor	namebutton			forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	characterbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	force1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	force2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	lightsaberbutton	forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gadgets2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery1button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery2button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	gunnery3button		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	abilitiesbutton		forecolor 0.8 0.8 0.8 1 ;
-				setitemcolor	vehiclesbutton		forecolor 0 0.4 0.8 1 ;
+				setitemcolor		characterbutton	forecolor 1 1 1 1 ;
+				setitemcolor		force1button	forecolor 1 1 1 1 ;
+				setitemcolor		force2button	forecolor 1 1 1 1 ;
+				setitemcolor		lightsaberbutton	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets1button	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets2button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery1button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery2button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery3button	forecolor 1 1 1 1 ;
+				setitemcolor		abilitiesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehiclesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehicles2button	forecolor 1 1 1 1 ;
+			}
+		}
+
+		// Other Vehicles Button
+		itemDef
+		{
+			name				vehicles2button
+			group				none
+			text				"@OBP_UI_SPACE_VEHICLES_8F75E0602E"
+			descText			"@OBP_DESC_OPEN_SPACE_VEHICLE_SETTINGS_D17BFF2755"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				4 368 114 20
+			font				4
+			textscale			1.0
+			textalign			ITEM_ALIGN_CENTER
+			textalignx			57
+			textaligny			0
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			cvarTest			"ui_about_gametype"
+			hideCvar 
+			{ 
+				"2"
+
+			}
+			
+			
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_15 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				
+				hide			startpage ;
+				hide			name ;
+				hide			character ;
+				close			ingame_playerforce1 ;
+				close			ingame_playerforce2 ;
+				close			ingame_player2 ;
+				close			ingame_player3 ;
+				close				ingame_playervehicles1 ;
+				open				ingame_playervehicles2 ;					
+				close			ingame_playergunnery1 ;
+				close			ingame_playergunnery2 ;
+				close			ingame_playergunnery3 ;	
+				close			ingame_playergadgets1 ;
+				close			ingame_playergadgets2 ;
+				close			ingame_playerabilities ;
+
+				close			ingame_saber ;
+				setitemcolor		characterbutton	forecolor 1 1 1 1 ;
+				setitemcolor		force1button	forecolor 1 1 1 1 ;
+				setitemcolor		force2button	forecolor 1 1 1 1 ;
+				setitemcolor		lightsaberbutton	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets1button	forecolor 1 1 1 1 ;
+				setitemcolor		gadgets2button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery1button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery2button	forecolor 1 1 1 1 ;
+				setitemcolor		gunnery3button	forecolor 1 1 1 1 ;
+				setitemcolor		abilitiesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehiclesbutton	forecolor 1 1 1 1 ;
+				setitemcolor		vehicles2button	forecolor 1 1 1 1 ;
 			}
 		}
 //------------------------------------------------------------------------------------------------
@@ -798,18 +1061,18 @@
 			name 				startpagetitle
 			group				startpage
 			style				WINDOW_STYLE_FILLED
-			text				@MENUS_PLAYER_CONFIGURATION
-			rect				125 0 520 25
+			text				"@OBP_UI_PLAYER_CONFIGURATION_8A9A161E6C"
+			rect			128 6 508 21
 			textalign			ITEM_ALIGN_CENTER		
-			textalignx			255
-			textaligny			0
-			outlinecolor		1 .5 .5 .5
-			backcolor			0 0 0 1
-			font				3
-			textscale			1
+			textalignx			254
+			textaligny			-2
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0.1 0.1 0.1 0.5
+			font				4
+			textscale			1.25
 			forecolor			1 1 1 1
 			border				0
-			bordercolor			0 0 0 0
+			bordercolor			.33 .33 .33 1
 			visible				1 
 		}
 		// Starting Page Welcome Text
@@ -818,18 +1081,18 @@
 			name				startpageshit
 			group				startpage
 			style				WINDOW_STYLE_EMPTY	
-			text				"Please choose an option from the right."
+			text				""
 			rect				260 45 0 0
 			textalign			ITEM_ALIGN_LEFT
 			textalignx			0
 			textaligny			0
-			font				2
-			textscale			0.7
+			font				4
+			textscale			1.0
 			forecolor			1 1 1 1
-			outlinecolor		1 .5 .5 .5
+			outlinecolor		.5 .5 .5 .5
 			backcolor			0 0 0 0
 			border				0
-			bordercolor			0 0 0 0
+			bordercolor			.33 .33 .33 1
 			visible				1 
 			decoration
 		}
@@ -841,19 +1104,19 @@
 			name				siderank
 			group				startpage
 			style				WINDOW_STYLE_EMPTY	
-			text				@MENUS_POINTS_REMAINING
+			text				"@OBP_UI_POINTS_REMAINING_0290BF4E21"
 			ownerdraw			UI_FORCE_POINTS
 			rect				305 250 150 32
 			textalign			ITEM_ALIGN_LEFT
 			textalignx			5
 			textaligny			5
-			font				2
-			textscale			0.7
+			font				4
+			textscale			1.0
 			forecolor			1 1 1 1
-			outlinecolor		1 .5 .5 .5
+			outlinecolor		.5 .5 .5 .5
 			backcolor			0 0 0 0
-			border				1
-			bordercolor			0 0 0 1
+			border				0
+			bordercolor			.33 .33 .33 1
 			visible				1 
 			decoration
 		}
@@ -867,49 +1130,23 @@
 			name 				nametitle
 			group				name
 			style				WINDOW_STYLE_FILLED
-			text				"General"
-			rect				125 0 520 25
+			text				"@OBP_UI_GENERAL_C910D474DC"
+			rect				127 6 516 21
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			255
-			textaligny			0
-			outlinecolor		1 .5 .5 .5
-			backcolor			0 0 0 1
-			font				3
-			textscale			1
+			textaligny			-2
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0.1 0.1 0.1 0.5
+			font				4
+			textscale			1.25
 			forecolor			1 1 1 1
 			border				0
-			bordercolor			0 0 0 0
+			bordercolor			.33 .33 .33 1
 			visible				1 
 		}
 		
 
 
-		itemDef 
-		{
-			name 				namefield
-			group				name
-			type 				ITEM_TYPE_EDITFIELD
-			style 				0
-			text 				@MENUS_NAME1
-			cvar 				"ui_Name"
-			maxchars 			35
-			rect 				300 75 300 20
-			textalign			ITEM_ALIGN_RIGHT		
-			textalignx 			0
-			textaligny 			0
-			font				2
-			textscale			0.7
-			forecolor			0.8 0.8 0.8 1
-			outlinecolor 		1 .5 .5 .5
-			backcolor 			0 0 0 0
-			border 				0
-			bordercolor 		0 0 0 0
-			visible 			1 
-			action 
-			{ 
-				play			"sound/interface/button1"
-			}
-		}
 		
 
 	
@@ -923,19 +1160,19 @@
 			name 				charactertitle
 			group				character
 			style				WINDOW_STYLE_FILLED
-			text				"Choose Your Character"
-			rect				125 0 520 25
+			text				"@OBP_UI_CHOOSE_YOUR_CHARACTER_404E869B0E"
+			rect				127 6 516 21
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			255
-			textaligny			0
-			outlinecolor		1 .5 .5 .5
-			backcolor			0 0 0 1
-			font				3
-			textscale			1
+			textaligny			-2
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0.1 0.1 0.1 0.5
+			font				4
+			textscale			1.25
 			forecolor			1 1 1 1
 			border				0
-			bordercolor			0 0 0 0
-			visible				1 
+			bordercolor			.33 .33 .33 1
+			visible				0 
 		}
 		
 		itemDef
@@ -944,7 +1181,7 @@
 			group				character
 			style				0
 			rect				5 390 520 20
-			backcolor			0 0 0 1
+			backcolor			0.1 0.1 0.1 0.5
 			forecolor			1 1 1 1
 			border				0
 			visible				1
@@ -955,20 +1192,20 @@
 			name				setcolor
 			group				character
 			style				0	
-			text				"Faction"
+			text				"@OBP_UI_FACTION_7AE3197CD3"
 			ownerdraw			UI_SKIN_COLOR
-			rect				340 45 160 20
+			rect				410 45 160 20
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			0
 			textaligny			0
-			outlinecolor		1 .5 .5 .5
+			outlinecolor		.5 .5 .5 .5
 			backcolor			0 0 0 0
-			font				2
-			textscale			.7
+			font				4
+			textscale			1.0
 			forecolor			0.8 0.8 0.8 1
 			border				0
-			bordercolor			0 0 0 0
-			descText			"Choose the character faction skin category"
+			bordercolor			.33 .33 .33 1
+			descText			@MENUS_CHOOSE_THE_COLOR_FOR
 			cvarTest			"ui_about_gametype"
 			hideCvar 
 			{ 
@@ -978,14 +1215,76 @@
 			//	"9"
 			}
 			visible				1 
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_22 ;
+			}
+
 			action 
 			{ 
-				play			"sound/interface/button1"
+				play				"sound/interface/button1.mp3" ;
+				
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
 			}
 		}
 
 
 		
+
+		itemDef 
+		{
+			name 				character_namefield
+			group				character
+			type 				ITEM_TYPE_EDITFIELD
+			style 				0
+			text 				"@OBP_UI_NAME_2683CAD48A"
+			cvar 				"ui_Name"
+			maxchars 			35
+			rect 				180 45 205 20
+			textalign			ITEM_ALIGN_RIGHT		
+			textalignx 			0
+			textaligny 			0
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor 		.5 .5 .5 .5
+			backcolor 			0 0 0 0
+			border 				0
+			bordercolor 		.33 .33 .33 1
+			visible 			1 
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_23 ;
+			}
+
+			action 
+			{ 
+				play				"sound/interface/button1.mp3" ;
+				
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+
 		// Scroll box with portraits.
 		itemDef 
 		{
@@ -998,48 +1297,77 @@
 			elementheight 		64
 			elementtype 		LISTBOX_IMAGE
 			feeder 				FEEDER_Q3HEADS
-			backcolor 			0 0 0 1
+			backcolor 			0.1 0.1 0.1 0.5
 			border 				1
-			bordercolor 		0 0 0 1
-			forecolor 			1 1 1 1
+			bordercolor 		.33 .33 .33 1
+			forecolor			1 1 1 1
 			descText			@MENUS_CHOOSE_THE_MODEL_FOR
 			visible 			1
 			textscale 			0.7
+			mouseEnter
+			{
+				setitemcolor 	headlist bordercolor .33 .33 .33 1 ;
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
+			}
+
 			action 
 			{ 
-				play			"sound/interface/button1"
+				play				"sound/interface/button1.mp3" ;
+				
 			}
-			mouseenter 
-			{ 
-				setitemcolor 	headlist bordercolor 0 0.4 0.8 1 
-			}
+			
 			mouseexit 
-			{ 
-				setitemcolor 	headlist bordercolor 0 0 0 1
+			{
+				setitemcolor 	headlist bordercolor .33 .33 .33 1 ;
+				hide obp_word_hover ;
 			}
 		}
 		
 		itemDef
 		{
-			name				customchar
+			textaligny 0
+
+			name				specialchar
 			group				character
-			text				@MENUS_CUSTOMPLAYER_DESC
-			descText			@MENUS_CUSTOMPLAYER_DESC
+			text				"@OBP_UI_SPECIAL_997C544F1B"
+			descText			@OBP_MENUS_SPECIAL_DESC
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				560 342 160 15
-			font				2
-			textscale			0.8
-			textalign			ITEM_ALIGN_RIGHT
+			rect				380 342 108 18
+			font				4
+			textscale			1.0
+			textalign			ITEM_ALIGN_CENTER
+			textalignx			54
 			textstyle			3
-			forecolor			1 1 1 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
-			action 
-			{ 
-				play			"sound/interface/button1.wav" 
+			
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_special ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				
 				uiScript		updateForceStatus
+				hide			startpage ;
 				hide			name ;
-				hide			character ;
+				// Keep the parent character page alive underneath the special overlay.
+				// Closing player3 returns to character selection.
 				hide			lightsaber ;
 				hide			gunnery1 ;
 				hide			gunnery2 ;
@@ -1048,171 +1376,241 @@
 				hide			gadgets2 ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;
-				open			ingame_player2 ;
+				close			ingame_playergunnery1 ;
+				close			ingame_playergunnery2 ;
+				close			ingame_playergunnery3 ;
+				close			ingame_playergadgets1 ;
+				close			ingame_playergadgets2 ;
+				close			ingame_playerabilities ;
+				close				ingame_playervehicles1 ;
+				close				ingame_playervehicles2 ;
+				close			ingame_saber ;
+				close			ingame_player2 ;
+				open			ingame_player3 ;
 			}  	  
 		}
 		
-		itemDef 
+		itemDef
 		{
-			name				forceranktitle
-			group				character
-			style				0	
-			text				"Special Character"
-			rect				300 345 0 0
-			textalign			ITEM_ALIGN_RIGHT		
-			textalignx			0
-			textaligny			0
-			forecolor			1 1 1 1
-			outlinecolor		1 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			0 0 0 0
-			font				4
-			textscale		   	1 
-			visible				1 
-			decoration
-		}
+			textaligny 0
 
-		itemDef 
-		{
-			name				forceranktitle2
+			textalignx 54
+
+			name				customchar
 			group				character
-			style				0	
-			text				@MENUS_1_2_3
-			rect				250 345 0 0
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			0
-			forecolor			1 1 1 1
-			outlinecolor		1 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			0 0 0 0
+			text				"@OBP_UI_CUSTOM_494CA78F73"
+			descText			@MENUS_CUSTOMPLAYER_DESC
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				505 342 108 18
 			font				4
-			textscale		    1
-			visible				1 
-			decoration
-		}
-				// specialcharacter title
-		itemDef 
-		{
-			name					setsk_specialcharacter
-			group					character
-			style					0	
-			text					"Mark-1 / Droideka:"
-			rect					300 360 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			forecolor			1 1 1 1
-			outlinecolor		1 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			0 0 0 0
-			visible					1 
-			decoration
-		}
-	
-		// specialcharacter assign
-		itemDef 
-		{
-			name					setsk_specialcharacter
-			group					character
-			style					0	
-			ownerdraw				UI_FORCE_RANK_SPECIALCHARACTER
-			rect					200 360 175 15
-			textalign				ITEM_ALIGN_RIGHT		
-			textalignx				115
-			textaligny				-5
-			textscale				.25        
-			forecolor			1 1 1 1
-			outlinecolor		1 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			0 0 0 0
-			descText				"Kuat Mark-1 Assault Droid / CCN Droideka Destroyer Droid"
-			visible					1 
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			textscale			1.0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			3
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_25 ;
 			}
 
-			mouseenter 
-			{ 
-				setitemcolor	setsk_specialcharacter forecolor 1 1 1 1
+			mouseExit
+			{
+				hide obp_word_hover ;
 			}
-			mouseexit 
-			{ 
-				setitemcolor	setsk_specialcharacter forecolor 0.8 0.8 0.8 1
-			}
+action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				
+				uiScript		updateForceStatus
+				hide			startpage ;
+				hide			name ;
+				// Keep parent character page alive underneath player2.
+				// player2 draws its own backdrop over it, so closing player2 returns cleanly.
+				hide			lightsaber ;
+				hide			gunnery1 ;
+				hide			gunnery2 ;
+				hide			gunnery3 ;
+				hide			gadgets1 ;
+				hide			gadgets2 ;
+				close			ingame_playerforce1 ;
+				close			ingame_playerforce2 ;
+				close			ingame_playergunnery1 ;
+				close			ingame_playergunnery2 ;
+				close			ingame_playergunnery3 ;
+				close			ingame_playergadgets1 ;
+				close			ingame_playergadgets2 ;
+				close			ingame_playerabilities ;
+				close				ingame_playervehicles1 ;
+				close				ingame_playervehicles2 ;
+				close			ingame_saber ;
+				close			ingame_player3 ;
+				open			ingame_player2 ;
+			}  	  
 		}
-	
+
 //---------------------------------------------
 //	APPLY BUTTON
 //---------------------------------------------
 // APPLY, already on a team
-		itemDef 
-		{
-			name				applycurrent
-			group				"playerapply"
-			text				@MENUS_APPLY
-			type				1
-			style				WINDOW_STYLE_EMPTY
-			rect				5 405 105 32
-			textalign			ITEM_ALIGN_CENTER
-			textalignx			52
-			textaligny			-2
-			font				2
-			textscale			1
-			forecolor			0.8 0.8 0.8 1
-			descText			@MENUS_APPLY_CHANGES_AND_JOIN
-			visible			1
-			action 
-			{ 
-				play			"sound/interface/button1"
-				uiScript		setForce "none"
-				hide			highlights
-				uiScript		closeingame
-			}
-			mouseEnter 
-			{ 
-			}
-			mouseExit 
-			{ 
-			}
-		}
+// Removed for homogeneous gametype lower-button layouts.
+// The active join/spectate buttons below are shown by gametype instead.
 
+		// Join Game is shared by Singleplayer and Multiplayer.
 		// APPLY Free
 		itemDef 
 		{
 			name				applyjoin
 			group				"playerforcejoin"
-			text				@MENUS_JOIN_GAME
+			text				"@OBP_UI_JOIN_GAME_DB62962233"
 			type				1
 			style				WINDOW_STYLE_EMPTY
-			rect				5 405 105 32
+			rect			5 409 152 26
 			textalign			ITEM_ALIGN_CENTER
-			textalignx			53
+			textalignx			76
 			textaligny			-1
-			font				2
-			textscale			1
+			font				4
+			textscale			1.0
 			forecolor			0.8 0.8 0.8 1
+			cvarTest			"ui_about_gametype"
+			hideCvar 
+			{
+					"8"
+			}
 			descText			@MENUS_APPLY_CHANGES_AND_JOIN
 			visible			1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_32 ;
+			}
+
 			action 
-			{ 
-				play			"sound/interface/button1"
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
 				uiScript 		setForce "free"
 				hide			highlights
 				uiScript 		closeingame
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
+			{
+				hide obp_word_hover ;
+			}
+		}
+
+// APPLY POWER DUEL SINGLE
+		itemDef 
+		{
+			name				applysingle
+			group				"playerforcejoin"
+			text				"@OBP_UI_JOIN_SINGLE_8C983BEA0D"
+			type				1
+			style				WINDOW_STYLE_EMPTY
+			rect			164 409 152 26
+			textalign			ITEM_ALIGN_CENTER
+			textalignx			76
+			textaligny			-1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			cvarTest			"ui_about_gametype"
+			showCvar 
 			{ 
+				"5"
+			}
+			descText			@MP_INGAME_JOIN_SINGLE
+			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_33 ;
+			}
+
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+				uiScript 		setForce "free"
+				exec			"cmd duelteam single" ;
+				hide			highlights
+				uiScript 		closeingame
+			}
+			
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}
+		}
+
+// APPLY POWER DUEL DOUBLE
+		itemDef 
+		{
+			name				applydouble
+			group				"playerforcejoin"
+			text				"@OBP_UI_JOIN_DOUBLE_3DA32BED53"
+			type				1
+			style				WINDOW_STYLE_EMPTY
+			rect			323 409 152 26
+			textalign			ITEM_ALIGN_CENTER
+			textalignx			76
+			textaligny			-1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			cvarTest			"ui_about_gametype"
+			showCvar 
+			{ 
+				"5"
+			}
+			descText			@MP_INGAME_JOIN_DOUBLE
+			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_34 ;
+			}
+
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+				uiScript 		setForce "free"
+				exec			"cmd duelteam double" ;
+				hide			highlights
+				uiScript 		closeingame
+			}
+			
+			mouseExit 
+			{
+				hide obp_word_hover ;
 			}
 		}
 
@@ -1221,43 +1619,56 @@
 		{
 			name				applyred
 			group				"playerforcered"
-			text				@MENUS_JOIN_RED
+			text				"@OBP_UI_JOIN_RED_C2A1B8990D"
 			type				1
 			style				WINDOW_STYLE_EMPTY
-			rect				110 405 105 32
+			rect			164 409 152 26
 			textalign			ITEM_ALIGN_CENTER
-			textalignx			52
+			textalignx			76
 			textaligny			-1
-			font				2
-			textscale			1
+			font				4
+			textscale			1.0
 			forecolor			0.8 0.8 0.8 1
 			cvarTest			"ui_about_gametype"
 			hideCvar 
-			{ 
-				"0" ;
+			{
+				"0" ; 
 				"1" ;
 				"2" ;
 				"3" ;
-				//[CoOp]
 				"4" ;
-				"5"
+				//[CoOp]
+				"5" ;
+				"8"
 				//"4"
 				//[/CoOp]
 			}
 			descText			@MENUS_CHANGES_AND_JOIN_THE
 			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_35 ;
+			}
+
 			action 
-			{ 
-				play			"sound/interface/button1"
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
 				uiScript		setForce "red"
 				hide			highlights
 				uiScript 		closeingame
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
-			{ 
+			{
+				hide obp_word_hover ;
 			}
 		}
 
@@ -1266,43 +1677,56 @@
 		{
 			name				applyblue
 			group				"playerforceblue"
-			text				@MENUS_JOIN_BLUE
+			text				"@OBP_UI_JOIN_BLUE_353DA02A91"
 			type				1
 			style				WINDOW_STYLE_EMPTY
-			rect				215 405 105 32
+			rect			323 409 152 26
 			textalign			ITEM_ALIGN_CENTER
-			textalignx			52
+			textalignx			76
 			textaligny			-1
-			font				2
-			textscale			1
+			font				4
+			textscale			1.0
 			forecolor			0.8 0.8 0.8 1
 			cvarTest			"ui_about_gametype"
 			hideCvar 
-			{ 
-				"0" ;
+			{
+				"0" ; 
 				"1" ;
 				"2" ;
 				"3" ;
-				//[CoOp]
 				"4" ;
-				"5"
+				//[CoOp]
+				"5" ;
+				"8"
 				//"4"
 				//[/CoOp]
 			}
 			descText			@MENUS_AND_JOIN_THE_BLUE_TEAM
 			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_36 ;
+			}
+
 			action 
-			{ 
-				play			"sound/interface/button1"
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
 				uiScript 		setForce "blue"
 				hide			highlights
 				uiScript 		closeingame
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
-			{ 
+			{
+				hide obp_word_hover ;
 			}
 		}
 
@@ -1311,34 +1735,462 @@
 		{
 			name				applyspectate
 			group				"playerforcespectate"
-			text				@MENUS_SPECTATE
+			text				"@OBP_UI_SPECTATE_F56E0A1E1E"
 			type				1
 			style				WINDOW_STYLE_EMPTY
-			rect				320 405 105 32
+			rect			482 409 152 26
 			textalign			ITEM_ALIGN_CENTER
-			textalignx			52
-			textaligny			-2
-			font				2
-			textscale			1
+			textalignx			76
+			textaligny			-1
+			font				4
+			textscale			1.0
 			forecolor			0.8 0.8 0.8 1
 			descText			@MENUS_APPLY_CHANGES_BUT_REMAIN
+			cvarTest "g_gametype"
+			hideCvar { "0" }
 			visible			1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_37 ;
+			}
+
 			action 
-			{ 
-				play			"sound/interface/button1"
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
 				uiScript 		setForce "s"
 				hide			highlights
 				uiScript 		closeingame
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
-			{ 
+			{
+				hide obp_word_hover ;
 			}
 		}
 		
+	
+
+		// Shared hover glow for text buttons that use dynamic setitemrect.
+		
+
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+			name obp_word_4
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 38 114 20
+			text "@OBP_UI_CHARACTER_1405A63E8A"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 57
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_5
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 68 114 20
+			text "@OBP_UI_ABILITIES_81932B99D9"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 57
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_6
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 98 114 20
+			text "@OBP_UI_FORCE_CFDA1755FF"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 57
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_7
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 128 114 20
+			text "@OBP_UI_OTHER_FORCE_F15718E11A"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 57
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_8
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 158 114 20
+			text "@OBP_UI_LIGHTSABER_987A817DE9"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 57
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_9
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 188 114 20
+			text "@OBP_UI_L_WEAPONS_E5E5AD5D36"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 57
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_10
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 218 114 20
+			text "@OBP_UI_H_WEAPONS_0C72E608F3"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 57
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_11
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 248 114 20
+			text "@OBP_UI_EXPLOSIVES_BD53A0FF71"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 57
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_12
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 278 114 20
+			text "@OBP_UI_ITEMS_FB8E7A1A3C"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 57
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_13
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 308 114 20
+			text "@OBP_UI_OTHER_ITEMS_E975BA4C36"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 57
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_14
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 338 114 20
+			text "@OBP_UI_LAND_VEHICLES_49142FC6EA"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 57
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_15
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 368 114 20
+			text "@OBP_UI_SPACE_VEHICLES_8F75E0602E"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 57
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+		name obp_word_22
+		group obp_word_hover
+		type ITEM_TYPE_OWNERDRAW
+		style WINDOW_STYLE_EMPTY
+		rect 410 45 160 20
+		text "@OBP_UI_FACTION_7AE3197CD3"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 0
+		textaligny 0
+		ownerdraw UI_SKIN_COLOR
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_23
+		group obp_word_hover
+		type ITEM_TYPE_EDITFIELD
+		style WINDOW_STYLE_EMPTY
+		rect 180 45 205 20
+		text "@OBP_UI_NAME_2683CAD48A"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 0
+		textaligny 0
+		maxchars 35
+		cvar "ui_Name"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			textaligny 0
+
+			textalignx 54
+
+			name obp_word_25
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 505 342 108 18
+			text "@OBP_UI_CUSTOM_494CA78F73"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			textaligny 0
+
+			name obp_word_special
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 380 342 108 18
+			text "@OBP_UI_SPECIAL_997C544F1B"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 54
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		
+		itemDef
+		{
+			name obp_word_32
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 5 409 152 26
+			text "@OBP_UI_JOIN_GAME_DB62962233"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 76
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_33
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 164 409 152 26
+			text "@OBP_UI_JOIN_SINGLE_8C983BEA0D"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 76
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_34
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 323 409 152 26
+			text "@OBP_UI_JOIN_DOUBLE_3DA32BED53"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 76
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_35
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 164 409 152 26
+			text "@OBP_UI_JOIN_RED_C2A1B8990D"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 76
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_36
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 323 409 152 26
+			text "@OBP_UI_JOIN_BLUE_353DA02A91"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 76
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_37
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 482 409 152 26
+			text "@OBP_UI_SPECTATE_F56E0A1E1E"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 76
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
 	}
 }
 //[/NewMenus]
-

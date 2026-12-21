@@ -3,6 +3,8 @@
 // cg_ents.c -- present snapshot entities, happens every single frame
 
 #include "cg_local.h"
+#include "../shared/obp_projectile_visibility.h"
+#include "../shared/obp_force_charge.h"
 
 static qboolean CG_BinocularThermalEntActive( void )
 {
@@ -50,15 +52,15 @@ static void CG_Missile( centity_t *cent );
 extern void BG_EnsureVehWeaponAssetsLoaded( int weaponIndex );
 extern int numVehicleWeapons;
 
-static qboolean CG_IsVehicleWeaponMissile( const entityState_t *es )
+qboolean CG_IsVehicleWeaponMissile( const entityState_t *es )
 {
 	int idx;
-	if ( !es || es->eType != ET_MISSILE )
+	if ( !es || es->eType != ET_MISSILE || !(es->eFlags & EF_JETPACK_ACTIVE) )
 	{
 		return qfalse;
 	}
 	idx = es->otherEntityNum2;
-	if ( idx <= VEH_WEAPON_NONE || idx >= numVehicleWeapons )
+	if ( idx <= VEH_WEAPON_NONE || idx >= numVehicleWeapons || idx >= MAX_VEH_WEAPONS )
 	{
 		return qfalse;
 	}
@@ -308,13 +310,13 @@ void CG_S_UpdateLoopingSounds(int entityNum)
 		Sil: even if he is not there anymore
 	*/
 	if ( (cent->currentState.eFlags & EF_SOUNDTRACKER)
-		&& (!cg.snap || cent->currentState.trickedentindex != cg.snap->ps.clientNum) )
+		&& (!cg.snap || cent->currentState.trickedentindex[0] != cg.snap->ps.clientNum) )
 	{//keep sound for this entity updated in accordance with its attached entity at all times
 		//entity out of range
-		if ( !cg_entities[cent->currentState.trickedentindex].currentValid )
+		if ( !cg_entities[cent->currentState.trickedentindex[0]].currentValid )
 			return;
 
-		VectorCopy( cg_entities[cent->currentState.trickedentindex].lerpOrigin, lerpOrg );
+		VectorCopy( cg_entities[cent->currentState.trickedentindex[0]].lerpOrigin, lerpOrg );
 	}
 
 	while (i < cent->numLoopingSounds)
@@ -367,7 +369,7 @@ static void CG_EntityEffects( centity_t *cent ) {
 		}
 		else
 		{
-			realSoundIndex = cgs.gameSounds[ cent->currentState.loopSound ];
+			realSoundIndex = CG_GameSoundForIndex(cent->currentState.loopSound);
 		}
 
 		//rww - doors and things with looping sounds have a crazy origin (being brush models and all)
@@ -514,7 +516,7 @@ void FX_DrawPortableShield(centity_t *cent)
 
 	if (team == TEAM_RED)
 	{
-		if (cent->currentState.trickedentindex)
+		if (cent->currentState.trickedentindex[0])
 		{
 			shader = trap_R_RegisterShader( "gfx/misc/red_dmgshield" );
 		}
@@ -525,7 +527,7 @@ void FX_DrawPortableShield(centity_t *cent)
 	}
 	else
 	{
-		if (cent->currentState.trickedentindex)
+		if (cent->currentState.trickedentindex[0])
 		{
 			shader = trap_R_RegisterShader( "gfx/misc/blue_dmgshield" );
 		}
@@ -865,7 +867,7 @@ static void CG_SiegeEntRenderAboveHead(centity_t *cent)
 	else
 	{
 		ent.ghoul2 = NULL;
-		ent.hModel = cgs.gameModels[cent->currentState.modelindex];
+		ent.hModel = CG_GameModelForIndex(cent->currentState.modelindex);
 	}
 
 	//Scale it up
@@ -884,8 +886,12 @@ static void CG_SiegeEntRenderAboveHead(centity_t *cent)
 }
 */
 
-void CG_AddRadarEnt(centity_t *cent) 
+void CG_AddRadarEnt(centity_t *cent)
 {
+ int i;
+ /* Entities can be collected by their renderer and by the generic scan. */
+ for (i = 0; i < cg.radarEntityCount; ++i)
+  if (cg.radarEntities[i] == cent->currentState.number) return;
 	if (cg.radarEntityCount == sizeof(cg.radarEntities)/sizeof(cg.radarEntities[0]))
 	{	
 #ifdef _DEBUG
@@ -920,6 +926,14 @@ extern void CG_BodyQueueCopy(centity_t *cent, int clientNum, int knownWeapon);
 
 extern qboolean BG_GetRootSurfNameWithVariant( void *ghoul2, const char *rootSurfName, char *returnSurfName, int returnSize );
 
+/* Generic campaign props carry their authored frame rate in s.speed. */
+static float CG_CampaignModelAnimationSpeed(const entityState_t *state)
+{
+    if (!BG_IsCooperativeGametype(cgs.gametype) || state->eType != ET_GENERAL) return 1.0f;
+    if (state->speed >= -64.0f && state->speed <= 64.0f && state->speed != 0.0f) return state->speed;
+    return state->torsoAnim > state->legsAnim ? -1.0f : 1.0f;
+}
+
 static void CG_General( centity_t *cent ) {
 	refEntity_t			ent;
 	entityState_t		*s1;
@@ -931,6 +945,19 @@ static void CG_General( centity_t *cent ) {
 
 	if (cent->currentState.modelGhoul2 == 127)
 	{ //not ready to be drawn or initialized..
+		return;
+	}
+
+	// A faded body can stay in snapshots after its last visible frame.
+	// Release its instance before any pose update, model init or scene submission.
+	if (cent->currentState.eType == ET_BODY &&
+		!(cent->currentState.eFlags & EF_DISINTEGRATION) &&
+		cent->bodyFadeTime && cent->bodyFadeTime <= cg.time)
+	{
+		if (cent->ghoul2)
+		{
+			trap_G2API_CleanGhoul2Models(&cent->ghoul2);
+		}
 		return;
 	}
 
@@ -1018,11 +1045,7 @@ static void CG_General( centity_t *cent ) {
 	if (cent->currentState.boltToPlayer)
 	{ //Shove it into the player's left hand then.
 		centity_t *pl = &cg_entities[cent->currentState.boltToPlayer-1];
-		if (CG_IsMindTricked(pl->currentState.trickedentindex,
-			pl->currentState.trickedentindex2,
-			pl->currentState.trickedentindex3,
-			pl->currentState.trickedentindex4,
-			cg.predictedPlayerState.clientNum))
+		if (CG_IsMindTricked(pl->currentState.trickedentindex, cg.predictedPlayerState.clientNum))
 		{ //don't show if this guy is mindtricking
             return;
 		}
@@ -1122,7 +1145,8 @@ static void CG_General( centity_t *cent ) {
 			cent->currentState.torsoFlip != cent->pe.torso.lastFlip)
 		{
 			trap_G2API_SetBoneAnim(cent->ghoul2, 0, "model_root", cent->currentState.torsoAnim,
-				cent->currentState.legsAnim, (BONE_ANIM_OVERRIDE_FREEZE|BONE_ANIM_BLEND), 1.0f, cg.time, -1, 100);
+				cent->currentState.legsAnim, (BONE_ANIM_OVERRIDE_FREEZE|BONE_ANIM_BLEND),
+                CG_CampaignModelAnimationSpeed(&cent->currentState), cg.time, -1, 100);
 
 			cent->pe.torso.animationNumber = cent->currentState.torsoAnim;
 			cent->pe.legs.animationNumber = cent->currentState.legsAnim;
@@ -1136,6 +1160,13 @@ static void CG_General( centity_t *cent ) {
 	ent.shaderRGBA[1] = cent->currentState.customRGBA[1];
 	ent.shaderRGBA[2] = cent->currentState.customRGBA[2];
 	ent.shaderRGBA[3] = cent->currentState.customRGBA[3];
+	// Uncoloured static props have zero-filled network colour fields. Their
+	// MD3 shaders may use rgbGen entity; the neutral default is opaque white.
+	if (cent->currentState.eType == ET_GENERAL && !cent->currentState.modelGhoul2 &&
+		!ent.shaderRGBA[0] && !ent.shaderRGBA[1] && !ent.shaderRGBA[2] && !ent.shaderRGBA[3])
+	{
+		memset(ent.shaderRGBA, 255, sizeof(ent.shaderRGBA));
+	}
 
 	if (cent->currentState.modelGhoul2 >= G2_MODELPART_HEAD &&
 		cent->currentState.modelGhoul2 <= G2_MODELPART_RLEG &&
@@ -1564,6 +1595,7 @@ Ghoul2 Insert End
 			TurretClientRun(cent);
 		}
 
+		ent.ghoul2 = cent->ghoul2;
 		if (cent->ghoul2)
 		{ //give us a proper radius
 			ent.radius = cent->currentState.g2radius;
@@ -1597,11 +1629,11 @@ Ghoul2 Insert End
 	}
 	else if (!doNotSetModel)
 	{
-		ent.hModel = cgs.gameModels[s1->modelindex];
+		ent.hModel = CG_GameModelForIndex(s1->modelindex);
 	}
 
 	// player model
-	if (s1->number == cg.snap->ps.clientNum) {
+	if (s1->number == cg.snap->ps.clientNum && !CG_CampaignRemoteView()) {
 		ent.renderfx |= RF_THIRD_PERSON;	// only draw from mirrors
 	}
 
@@ -1783,16 +1815,6 @@ Ghoul2 Insert End
 
 			return;
 		}
-		//[NOBODYQUE]
-		else if ( cent->bodyFadeTime )
-		{//ok, the body fade effect is over.  remove the ghoul2 model to prevent the sanity
-			//check from grabbing it later.
-			if (trap_G2_HaveWeGhoul2Models(cent->ghoul2))
-			{
-				trap_G2API_CleanGhoul2Models(&(cent->ghoul2));
-			}
-		}
-		//[/NOBODYQUE]
 		else
 		{
 			cent->dustTrailTime = 0;
@@ -1805,6 +1827,8 @@ Ghoul2 Insert End
 	{
 		return;
 	}
+
+	CG_CampaignActorRender(cent, &ent, cent->lerpAngles);
 
 	// add to refresh list
 	trap_R_AddRefEntityToScene (&ent);
@@ -1847,8 +1871,8 @@ Ghoul2 Insert End
 			trap_FX_AddSprite(&fxSArgs);
 		}
 	}
-	else if (cent->currentState.trickedentindex3)
-	{ //holocron special effects
+	else if (s1->eType == ET_HOLOCRON && s1->trickedentindex[2])
+	{ //holocron special effects must never tint unrelated campaign props
 		vec3_t org;
 		float wv;
 		addspriteArgStruct_t fxSArgs;
@@ -1859,13 +1883,13 @@ Ghoul2 Insert End
 		ent.renderfx = RF_RGB_TINT;
 		wv = sin( cg.time * 0.005f ) * 0.08f + 0.1f; //* 0.08f + 0.1f;
 
-		if (cent->currentState.trickedentindex3 == 1)
+		if (cent->currentState.trickedentindex[2] == 1)
 		{ //dark
 			ent.shaderRGBA[0] = wv*255;
 			ent.shaderRGBA[1] = 0;
 			ent.shaderRGBA[2] = 0;
 		}
-		else if (cent->currentState.trickedentindex3 == 2)
+		else if (cent->currentState.trickedentindex[2] == 2)
 		{ //light
 			ent.shaderRGBA[0] = wv*255;
 			ent.shaderRGBA[1] = wv*255;
@@ -1917,14 +1941,14 @@ Ghoul2 Insert End
 
 		fxSArgs.flags = 0x08000000|0x00000001;
 
-		if (cent->currentState.trickedentindex3 == 1)
+		if (cent->currentState.trickedentindex[2] == 1)
 		{ //dark
 			fxSArgs.sAlpha *= 3;
 			fxSArgs.eAlpha *= 3;
 			fxSArgs.shader = cgs.media.redSaberGlowShader;
 			trap_FX_AddSprite(&fxSArgs);
 		}
-		else if (cent->currentState.trickedentindex3 == 2)
+		else if (cent->currentState.trickedentindex[2] == 2)
 		{ //light
 			fxSArgs.sAlpha *= 1.5;
 			fxSArgs.eAlpha *= 1.5;
@@ -2055,7 +2079,7 @@ Speaker entities can automatically play sounds
 ==================
 */
 static void CG_Speaker( centity_t *cent ) {
-	if (cent->currentState.trickedentindex)
+	if (cent->currentState.trickedentindex[0])
 	{
 		CG_S_StopLoopingSound(cent->currentState.number, -1);
 	}
@@ -2084,9 +2108,9 @@ static void CG_Speaker( centity_t *cent ) {
 			trap_S_StartSound(NULL, cent->currentState.number, CHAN_ITEM, sfx);
 		}
 	}
-	else if (cent->currentState.eventParm > 0 && cgs.gameSounds[cent->currentState.eventParm])
+	else if (cent->currentState.eventParm > 0 && CG_GameSoundForIndex(cent->currentState.eventParm))
 	{
-		trap_S_StartSound (NULL, cent->currentState.number, CHAN_ITEM, cgs.gameSounds[cent->currentState.eventParm] );
+		trap_S_StartSound (NULL, cent->currentState.number, CHAN_ITEM, CG_GameSoundForIndex(cent->currentState.eventParm) );
 	}
 
 	//	ent->s.frame = ent->wait * 10;
@@ -2674,6 +2698,385 @@ extern void CG_AddSaberBlade( centity_t *cent, centity_t *scent, refEntity_t *sa
 							 qboolean dontDraw);
 extern void CG_DoSaberLight( saberInfo_t *saber , int cnum, int bnum);
 //[/SaberThrowSys]
+/* R124: compare this client receipt with OBP_SHOT on the server.
+ * A trajectory timestamp distinguishes reuse of an entity number. */
+static void CG_OBP_VehicleShotDiagnostics( const centity_t *cent )
+{
+    static int seenTime[MAX_GENTITIES];
+    static qboolean seen[MAX_GENTITIES];
+    char debug[16];
+    const entityState_t *es = &cent->currentState;
+    int id = es->otherEntityNum2;
+    if ( !(es->eFlags & EF_JETPACK_ACTIVE) ) return;
+    trap_Cvar_VariableStringBuffer( "obp_vehicleDebug", debug, sizeof(debug) );
+    if ( atoi(debug) < 2 ) return;
+    if ( seen[es->number] && seenTime[es->number] == es->pos.trTime ) return;
+    seen[es->number] = qtrue;
+    seenTime[es->number] = es->pos.trTime;
+    if ( id <= VEH_WEAPON_NONE || id >= numVehicleWeapons || id >= MAX_VEH_WEAPONS )
+    {
+        Com_Printf( "OBP_RECEIVE projectile=%d INVALID weaponId=%d tableSize=%d\n",
+            es->number, id, numVehicleWeapons );
+        return;
+    }
+    Com_Printf( "OBP_RECEIVE projectile=%d weapon=%s id=%d shotFX=%d model=%d muzzleFX=%d impactFX=%d\n",
+        es->number, g_vehWeaponInfo[id].name ? g_vehWeaponInfo[id].name : "<unnamed>",
+        id, g_vehWeaponInfo[id].iShotFX, g_vehWeaponInfo[id].iModel,
+        g_vehWeaponInfo[id].iMuzzleFX, g_vehWeaponInfo[id].iImpactFX );
+}
+
+/* R127: vehicle weapons are renderer models/FX, not character Ghoul2
+ * entities. Build the same clean refEntity used by testmodel and submit it
+ * directly. The server's muzzle mask is never a visibility mask here. */
+static void CG_DrawVehicleProjectile( centity_t *cent )
+{
+    const entityState_t *es = &cent->currentState;
+    const vehWeaponInfo_t *info;
+    vec3_t velocity, forward, angles;
+    refEntity_t ent;
+    static int seenTime[MAX_GENTITIES];
+    static qboolean seen[MAX_GENTITIES];
+    char debug[16];
+
+    BG_EnsureVehWeaponAssetsLoaded( es->otherEntityNum2 );
+    info = &g_vehWeaponInfo[es->otherEntityNum2];
+    BG_EvaluateTrajectoryDelta( &es->pos, cg.time, velocity );
+    if ( VectorNormalize2( velocity, forward ) == 0.0f )
+        VectorSet( forward, 0.0f, 0.0f, 1.0f );
+
+    if ( info->iShotFX )
+        trap_FX_PlayEffectID( info->iShotFX, cent->lerpOrigin, forward, -1, -1 );
+    if ( info->iLoopSound )
+        trap_S_AddLoopingSound( es->number, cent->lerpOrigin, velocity, info->iLoopSound );
+
+    if ( info->iModel != NULL_HANDLE )
+    {
+        memset( &ent, 0, sizeof(ent) );
+        ent.reType = RT_MODEL;
+        ent.hModel = info->iModel;
+        ent.renderfx = RF_NOSHADOW;
+        ent.shaderRGBA[0] = ent.shaderRGBA[1] =
+            ent.shaderRGBA[2] = ent.shaderRGBA[3] = 255;
+        VectorCopy( cent->lerpOrigin, ent.origin );
+        VectorCopy( cent->lerpOrigin, ent.oldorigin );
+        vectoangles( forward, angles );
+        AnglesToAxis( angles, ent.axis );
+        trap_R_AddRefEntityToScene( &ent );
+    }
+
+    trap_Cvar_VariableStringBuffer( "obp_vehicleDebug", debug, sizeof(debug) );
+    if ( atoi(debug) >= 2 &&
+         (!seen[es->number] || seenTime[es->number] != es->pos.trTime) )
+    {
+        seen[es->number] = qtrue;
+        seenTime[es->number] = es->pos.trTime;
+        Com_Printf( "OBP_DRAW R127 projectile=%d weapon=%s fx=%d model=%d origin=%.1f,%.1f,%.1f speed=%.0f\n",
+            es->number, info->name ? info->name : "<unnamed>",
+            info->iShotFX, info->iModel, cent->lerpOrigin[0],
+            cent->lerpOrigin[1], cent->lerpOrigin[2], VectorLength(velocity) );
+    }
+}
+
+
+/*
+=============================
+CG_OBP_MassFirePresentation
+
+2026-scale projectile presentation.  Do not make live bolts depend on the
+legacy FX scheduler when a 128-player/NPC battle is in progress.  The decision
+is cached once per rendered frame.  Preserve all three existing thresholds,
+but stop counting as soon as one of them determines the result.
+=============================
+*/
+qboolean CG_OBP_MassFirePresentation( void )
+{
+    static int cachedFrame = -1;
+    static qboolean cachedResult = qfalse;
+    int i, actors = 1, missiles = 0;
+
+    if (!cg.snap)
+        return qfalse;
+    if (cachedFrame == cg.clientFrame)
+        return cachedResult;
+
+    cachedFrame = cg.clientFrame;
+    if (cg.snap->numEntities >= 320)
+    {
+        cachedResult = qtrue;
+        return cachedResult;
+    }
+    for (i = 0; i < cg.snap->numEntities; ++i)
+    {
+        const entityState_t *es = &cg.snap->entities[i];
+        if (es->eType == ET_PLAYER || es->eType == ET_NPC)
+            actors++;
+        else if (es->eType == ET_MISSILE)
+            missiles++;
+
+        if (actors >= 96 || missiles >= 48)
+        {
+            cachedResult = qtrue;
+            return cachedResult;
+        }
+    }
+
+    cachedResult = qfalse;
+    return cachedResult;
+}
+
+static int CG_OBP_EnergyBoltOption( const entityState_t *es )
+{
+    /* Match CG_Missile's trail dispatch even if multiple option bits arrive. */
+    if (es->eFlags2 & EF2_WP_OPTION_6) return 5;
+    if (es->eFlags2 & EF2_WP_OPTION_5) return 4;
+    if (es->eFlags2 & EF2_WP_OPTION_4) return 3;
+    if (es->eFlags2 & EF2_WP_OPTION_3) return 2;
+    if (es->eFlags2 & EF2_WP_OPTION_2) return 1;
+    return 0;
+}
+
+static int CG_OBP_EWebBoltTeam( const entityState_t *es )
+{
+    if (es->weapon == WP_BOWCASTER && es->generic1 == OBP_PROJTAG_EWEB)
+    {
+        if (es->teamowner == TEAM_BLUE) return TEAM_BLUE;
+        if (es->teamowner == TEAM_RED) return TEAM_RED;
+    }
+    return TEAM_FREE;
+}
+
+static void CG_OBP_EnergyBoltStyle( const entityState_t *es, byte color[3], float *length, float *radius )
+{
+    /* These are the existing per-family trail fallback colours, not a common
+     * option palette: old Bryar and repeater options intentionally differ. */
+    static const byte colors[6][6][3] = {
+        { {255,55,45}, {45,255,55}, {70,130,255}, {255,145,35}, {190,70,255}, {255,55,45} },
+        { {255,145,35}, {45,255,55}, {70,130,255}, {255,220,45}, {190,70,255}, {255,55,45} },
+        { {45,255,55}, {255,145,35}, {255,55,45}, {255,55,45}, {255,255,255}, {255,145,35} },
+        /* Bowcaster: BC green, ST-C orange, never team-tinted. */
+        { {45,255,55}, {255,55,45}, {70,130,255}, {255,220,45}, {190,70,255}, {255,145,35} },
+        /* Repeaters: TL-50A white, DC-17M cyan, FWMB-10 red. */
+        { {255,255,255}, {255,55,45}, {70,130,255}, {255,95,45}, {0,255,255}, {255,0,0} },
+        /* Concussion: Stouker white, LJ-70 red, Pulse orange,
+         * Geonosian yellow, Z-6 orange, Z-12 white. */
+        { {255,255,255}, {255,45,45}, {255,145,35}, {255,235,40}, {255,145,35}, {255,255,255} }
+    };
+    int family = 0;
+    const int option = CG_OBP_EnergyBoltOption(es);
+    const int team = CG_OBP_EWebBoltTeam(es);
+
+    *length = 42.0f;
+    *radius = 3.0f;
+    switch (es->weapon)
+    {
+    case WP_BRYAR_PISTOL:
+        family = 1;
+        *length = (es->eFlags & EF_ALT_FIRING) ? 40.0f : 38.0f;
+        *radius = (es->eFlags & EF_ALT_FIRING) ? 3.0f : 2.8f;
+        break;
+    case WP_DISRUPTOR:
+        /* PSG retains the original red beam colour as a travelling bolt. */
+        color[0] = 255; color[1] = 55; color[2] = 45;
+        *length = 52.0f; *radius = 3.0f;
+        return;
+    case WP_BRYAR_OLD:
+        family = 2; *length = 40.0f; break;
+    case WP_BOWCASTER:
+        family = 3; *length = 44.0f; *radius = 3.2f; break;
+    case WP_REPEATER:
+        family = 4; *length = 46.0f; *radius = 3.3f; break;
+    case WP_TURRET:
+        family = 4; *length = 40.0f; break;
+    case WP_CONCUSSION:
+        family = 5;
+        *length = option == 5 ? 44.0f : 40.0f;
+        *radius = option == 5 ? 3.2f : 3.0f;
+        break;
+    case WP_DEMP2:
+        /* A compact pale-blue core supplements the authored electrical
+         * projectile; the wider ion effect still runs below. */
+        color[0] = 110; color[1] = 190; color[2] = 255;
+        *length = 24.0f; *radius = 3.0f;
+        return;
+    case WP_STUN_BATON:
+        /* Same red as FX_DestructionProjectileThink's distant fallback. */
+        color[0] = 255; color[1] = 45; color[2] = 45;
+        *length = 40.0f; *radius = 3.0f;
+        if (es->generic1 >= OBP_FORCE_MIN_PERCENT && es->generic1 <= 100)
+        {
+            float scale = 0.5f + 0.5f * (es->generic1 - OBP_FORCE_MIN_PERCENT) / (100 - OBP_FORCE_MIN_PERCENT);
+            *length *= scale; *radius *= scale;
+        }
+        return;
+    default:
+        break;
+    }
+    if (es->weapon == WP_TURRET)
+	{
+		color[0] = 255; color[1] = 70; color[2] = 45;
+	}
+	else memcpy(color, colors[family][option], 3);
+    if (team != TEAM_FREE)
+    {
+        *length = 48.0f;
+        *radius = 5.0f;
+        color[0] = team == TEAM_RED ? 255 : 31;
+        color[1] = team == TEAM_RED ? 122 : 255;
+        color[2] = team == TEAM_RED ? 20 : 31;
+    }
+}
+
+void CG_OBP_ResetProjectileVisibility( void )
+{
+    int i;
+    for (i = 0; i < MAX_GENTITIES; ++i)
+    {
+        cg_entities[i].projectileSeenGeneration = 0;
+        cg_entities[i].projectileCoreSubmitted = qfalse;
+        cg_entities[i].projectileReceipt.activeIndex = 0;
+        cg_entities[i].projectileReceipt.generation = 0;
+    }
+    cg.projectileReceiptCount = 0;
+    cg.projectileVisibilityClockValid = qtrue;
+    cg.projectileVisibilityTime = cg.time;
+}
+
+static void CG_OBP_CheckProjectileVisibilityTime( void )
+{
+    if (!cg.projectileVisibilityClockValid || cg.time < cg.projectileVisibilityTime)
+        CG_OBP_ResetProjectileVisibility();
+    cg.projectileVisibilityTime = cg.time;
+}
+
+static void CG_OBP_RemoveBoltImpactReceipt( centity_t *cent )
+{
+    cgProjectileReceipt_t *receipt = &cent->projectileReceipt;
+    if (receipt->activeIndex)
+    {
+        const int index = receipt->activeIndex - 1;
+        const int last = cg.projectileReceiptEntities[--cg.projectileReceiptCount];
+        cg.projectileReceiptEntities[index] = last;
+        cg_entities[last].projectileReceipt.activeIndex = index + 1;
+        receipt->activeIndex = 0;
+    }
+}
+
+void CG_OBP_RecordBoltImpactReceipt( centity_t *cent )
+{
+    const entityState_t *es;
+    cgProjectileReceipt_t *receipt;
+    vec3_t delta;
+    float length, unusedLength;
+    int i;
+
+    if (!cent || !cg.snap)
+        return;
+    es = &cent->currentState;
+    if (!OBP_IsEnergyBoltImpactReceipt(es) || es->number < 0 || es->number >= ENTITYNUM_WORLD)
+        return;
+    CG_OBP_CheckProjectileVisibilityTime();
+    if (cent->projectileSeenGeneration == es->userInt2 ||
+        cent->projectileReceipt.generation == es->userInt2)
+        return;
+
+    /* Accept a fresh authoritative event, not an old retained event replayed
+     * by a seek/restart.  Display lifetime begins when it reaches this client. */
+    if (es->time > cg.snap->serverTime ||
+        (unsigned)cg.snap->serverTime - (unsigned)es->time > EVENT_VALID_MSEC)
+        return;
+    for (i = 0; i < 3; ++i)
+    {
+        /* These comparisons reject NaN/Inf as well as coordinates outside
+         * the engine world bounds, before length/normalization arithmetic. */
+        if (!(es->angles2[i] >= MIN_WORLD_COORD && es->angles2[i] <= MAX_WORLD_COORD &&
+              es->pos.trBase[i] >= MIN_WORLD_COORD && es->pos.trBase[i] <= MAX_WORLD_COORD))
+            return;
+    }
+    VectorSubtract(es->pos.trBase, es->angles2, delta);
+    length = VectorNormalize(delta);
+    if (length < 0.5f)
+        return;
+
+    receipt = &cent->projectileReceipt;
+    if (!receipt->activeIndex)
+    {
+        /* One slot per entity: the list cannot overflow while each slot has
+         * one activeIndex, even across several snapshots in a busy frame. */
+        if (cg.projectileReceiptCount >= MAX_GENTITIES)
+            return;
+        cg.projectileReceiptEntities[cg.projectileReceiptCount++] = es->number;
+        receipt->activeIndex = cg.projectileReceiptCount;
+    }
+    VectorCopy(es->pos.trBase, receipt->end);
+    if (length > OBP_BOLT_IMPACT_MAX_LENGTH)
+        VectorMA(receipt->end, -OBP_BOLT_IMPACT_MAX_LENGTH, delta, receipt->start);
+    else
+        VectorCopy(es->angles2, receipt->start);
+    receipt->generation = es->userInt2;
+    receipt->startTime = cg.time;
+    receipt->isPortal = es->isPortalEnt ? qtrue : qfalse;
+    CG_OBP_EnergyBoltStyle(es, receipt->color, &unusedLength, &receipt->radius);
+}
+
+static void CG_OBP_AddBoltImpactReceipts( qboolean isPortal )
+{
+    int i = 0;
+    CG_OBP_CheckProjectileVisibilityTime();
+    while (i < cg.projectileReceiptCount)
+    {
+        centity_t *cent = &cg_entities[cg.projectileReceiptEntities[i]];
+        const cgProjectileReceipt_t *receipt = &cent->projectileReceipt;
+        if ((unsigned)cg.time - (unsigned)receipt->startTime >= OBP_BOLT_IMPACT_LIFETIME_MSEC ||
+            (cent->currentValid && cent->currentState.userInt2 != receipt->generation))
+        {
+            CG_OBP_RemoveBoltImpactReceipt(cent);
+            continue;
+        }
+        if (receipt->isPortal == isPortal)
+        {
+            if (CG_OBP_DrawProjectileCore(receipt->start, receipt->end,
+                receipt->color[0], receipt->color[1], receipt->color[2], receipt->radius))
+                cent->projectileSeenGeneration = receipt->generation;
+        }
+        ++i;
+    }
+}
+
+static qboolean CG_OBP_R156_DrawProtectedEnergyBolt( centity_t *cent, qboolean massFire )
+{
+    const entityState_t *es = &cent->currentState;
+    vec3_t forward, velocity;
+    float speed, length, radius;
+    byte color[3];
+    const int team = CG_OBP_EWebBoltTeam(es);
+
+    BG_EvaluateTrajectoryDelta(&es->pos, cg.time, velocity);
+    if (!CG_OBP_ProjectileVectorIsFinite(velocity))
+        return qfalse;
+    speed = VectorNormalize2(velocity, forward);
+    if (speed <= 0.0f)
+    {
+        VectorSet(forward, 0.0f, 0.0f, 1.0f);
+        speed = 1000.0f;
+    }
+    if (team != TEAM_FREE)
+    {
+        CG_OBP_DrawEWebProjectileBolt(cent, forward, team);
+        return cent->projectileCoreSubmitted;
+    }
+
+    CG_OBP_EnergyBoltStyle(es, color, &length, &radius);
+    if (massFire)
+    {
+        /* Retain the established mass-fire streak, without changing ordinary
+         * nearby authored effects into long, oversized ribbons. */
+        length = Com_Clamp(54.0f, 180.0f, speed * 0.050f);
+        radius = 3.4f + (speed > 2400.0f ? 0.6f : 0.0f);
+    }
+    CG_OBP_DrawCheapProjectileBolt(cent, forward, color[0], color[1], color[2], length, radius);
+    return cent->projectileCoreSubmitted;
+}
+
 static void CG_Missile( centity_t *cent ) {
 	refEntity_t			ent;
 	entityState_t		*s1;
@@ -2682,6 +3085,31 @@ static void CG_Missile( centity_t *cent ) {
 //	int	col;
 
 	s1 = &cent->currentState;
+	CG_OBP_CheckProjectileVisibilityTime();
+	CG_OBP_RemoveBoltImpactReceipt(cent);
+	cent->projectileCoreSubmitted = qfalse;
+	/* Reject malformed presentation before its core, trails, lights or sound.
+	 * Do not mark the generation seen: a later valid impact receipt can still
+	 * represent a flight that this client could not submit. */
+	if (!CG_OBP_ProjectileVectorIsFinite(cent->lerpOrigin) ||
+		!CG_OBP_ProjectileVectorIsFinite(s1->pos.trDelta))
+		return;
+    if ( CG_IsVehicleWeaponMissile( s1 ) )
+    {
+        CG_DrawVehicleProjectile( cent );
+        return;
+    }
+
+	/* Ballistic and knocked-away sabers render independently of CG_Player. */
+	if (s1->weapon == WP_SABER && s1->owner >= 0 && s1->owner < ENTITYNUM_WORLD)
+	{
+		const centity_t *owner = &cg_entities[s1->owner];
+		if ((owner->currentState.eType == ET_PLAYER || owner->currentState.eType == ET_NPC) &&
+			CG_SaberWielderHidden(owner))
+			return;
+	}
+
+	CG_OBP_VehicleShotDiagnostics( cent );
 //	Com_Printf( "^3CL: %i\n", s1->otherEntityNum2 );
 //	Com_Printf( "^4CL-WP_name: %s\n", g_vehWeaponInfo[s1->otherEntityNum2].iShotFX );
 	if ( (s1->weapon <= WP_NONE || s1->weapon >= MAX_WEAPONS) && s1->weapon != G2_MODEL_PART ) {
@@ -2695,6 +3123,23 @@ static void CG_Missile( centity_t *cent ) {
 	else
 	{
 		weapon = &cg_weapons[s1->weapon];
+	}
+
+	/* Every active energy bolt has a core even when the full trail is scheduled:
+	 * FX exhaustion need not coincide with a high visible snapshot count.
+	 * Only decorative work is load-dependent; below the threshold preserve
+	 * the existing trail, dynamic light, looping sound and model paths. */
+	if (OBP_HasProtectedProjectileCore(s1) && s1->pos.trType != TR_STATIONARY)
+	{
+		/* Special projectiles retain their authored trails, lights and sounds.
+		 * Only ordinary gunfire uses the reduced dense-scene decoration path. */
+		const qboolean massFire = OBP_IsOrdinaryEnergyBolt(s1) && CG_OBP_MassFirePresentation();
+		if (!CG_OBP_R156_DrawProtectedEnergyBolt(cent, massFire))
+			return;
+		if (cent->projectileCoreSubmitted && s1->userInt2 > 0)
+			cent->projectileSeenGeneration = s1->userInt2;
+		if (massFire)
+			return;
 	}
 
 	if (cent->currentState.eFlags & EF_RADAROBJECT)
@@ -2852,6 +3297,7 @@ static void CG_Missile( centity_t *cent ) {
 	//VectorCopy( s1->angles, cent->lerpAngles);
 	//[/SaberThrowSys]
 
+	if ( (s1->eFlags & EF_JETPACK_ACTIVE) && !CG_IsVehicleWeaponMissile( s1 ) ) return;
 		if ( s1->otherEntityNum2 && s1->weapon != WP_SABER )
 	{//using an over-ridden trail effect!
 		vec3_t forward;
@@ -2869,6 +3315,7 @@ static void CG_Missile( centity_t *cent ) {
 			&& (g_vehWeaponInfo[s1->otherEntityNum2].iShotFX
 				|| g_vehWeaponInfo[s1->otherEntityNum2].iModel != NULL_HANDLE) )
 		{ //a vehicle with an override for the weapon trail fx or model
+			if ( g_vehWeaponInfo[s1->otherEntityNum2].iShotFX )
 			trap_FX_PlayEffectID( g_vehWeaponInfo[s1->otherEntityNum2].iShotFX, cent->lerpOrigin, forward, -1, -1 );
 			if ( g_vehWeaponInfo[s1->otherEntityNum2].iLoopSound )
 			{
@@ -2882,9 +3329,9 @@ static void CG_Missile( centity_t *cent ) {
 				return;
 			}
 		}
-		else
+		else if ( !(s1->eFlags & EF_JETPACK_ACTIVE) )
 		{//a regular missile
-			trap_FX_PlayEffectID( cgs.gameEffects[s1->otherEntityNum2], cent->lerpOrigin, forward, -1, -1 );
+			trap_FX_PlayEffectID( CG_GameEffectForIndex(s1->otherEntityNum2), cent->lerpOrigin, forward, -1, -1 );
 			if ( s1->loopSound )
 			{
 				vec3_t	velocity;
@@ -2899,35 +3346,35 @@ static void CG_Missile( centity_t *cent ) {
 	{
 		// add trails
 
-		if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_4 )
+		if (cent->currentState.eFlags2 & EF2_WP_OPTION_6 )
 		{
 		if (weapon->altMissileTrailFunc6)
 		{
 			weapon->altMissileTrailFunc6( cent, weapon );			
 		}			
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_5  )
 		{
 		if (weapon->altMissileTrailFunc5)
 		{
 			weapon->altMissileTrailFunc5( cent, weapon );			
 		}				
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_4  )
 		{
 		if (weapon->altMissileTrailFunc4)
 		{
 			weapon->altMissileTrailFunc4( cent, weapon );			
 		}			
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_3  )
 		{
 		if (weapon->altMissileTrailFunc3)
 		{
 			weapon->altMissileTrailFunc3( cent, weapon );			
 		}			
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_2  )
 		{
 		if (weapon->altMissileTrailFunc2)
 		{
@@ -2968,35 +3415,35 @@ static void CG_Missile( centity_t *cent ) {
 	{
 		// add trails
 
-		if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		if (cent->currentState.eFlags2 & EF2_WP_OPTION_6  )
 		{
 		if (weapon->missileTrailFunc6)
 		{
 			weapon->missileTrailFunc6( cent, weapon );					
 		}	
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_5  )
 		{
 		if (weapon->missileTrailFunc5)
 		{
 			weapon->missileTrailFunc5( cent, weapon );					
 		}			
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_4  )
 		{
 		if (weapon->missileTrailFunc4)
 		{
 			weapon->missileTrailFunc4( cent, weapon );					
 		}				
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_3  )
 		{
 		if (weapon->missileTrailFunc3)
 		{
 			weapon->missileTrailFunc3( cent, weapon );					
 		}			
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_2  )
 		{
 		if (weapon->missileTrailFunc2)
 		{
@@ -3062,23 +3509,23 @@ Ghoul2 Insert End
 			{
 				if (s1->weapon == WP_THERMAL)
 				{
-					if(cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_4)
+					if(cent->currentState.eFlags2 & EF2_WP_OPTION_6)
 					{
 					ent.hModel = weapon->altMissileModel6;
 					}
-					else if(cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_3)
+					else if(cent->currentState.eFlags2 & EF2_WP_OPTION_5)
 					{
 					ent.hModel = weapon->altMissileModel5;
 					}
-					else if(cent->currentState.eFlags  & EF_WP_OPTION_4)
+					else if(cent->currentState.eFlags2  & EF2_WP_OPTION_4)
 					{
 					ent.hModel = weapon->altMissileModel4;
 					}	
-					else if(cent->currentState.eFlags  & EF_WP_OPTION_3)
+					else if(cent->currentState.eFlags2  & EF2_WP_OPTION_3)
 					{
 					ent.hModel = weapon->altMissileModel3;
 					}	
-					else if(cent->currentState.eFlags  & EF_WP_OPTION_2)
+					else if(cent->currentState.eFlags2  & EF2_WP_OPTION_2)
 					{
 					ent.hModel = weapon->altMissileModel2;
 					}				
@@ -3096,23 +3543,23 @@ Ghoul2 Insert End
 			{
 				if (s1->weapon == WP_THERMAL)
 				{
-					if(cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_4)
+					if(cent->currentState.eFlags2 & EF2_WP_OPTION_6)
 					{
 					ent.hModel = weapon->missileModel6;
 					}	
-					else if(cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_3)
+					else if(cent->currentState.eFlags2 & EF2_WP_OPTION_5)
 					{
 					ent.hModel = weapon->missileModel5;
 					}	
-					else if(cent->currentState.eFlags  & EF_WP_OPTION_4)
+					else if(cent->currentState.eFlags2  & EF2_WP_OPTION_4)
 					{
 					ent.hModel = weapon->missileModel4;
 					}	
-					else if(cent->currentState.eFlags  & EF_WP_OPTION_3)
+					else if(cent->currentState.eFlags2  & EF2_WP_OPTION_3)
 					{
 					ent.hModel = weapon->missileModel3;
 					}	
-					else if(cent->currentState.eFlags  & EF_WP_OPTION_2)
+					else if(cent->currentState.eFlags2  & EF2_WP_OPTION_2)
 					{
 					ent.hModel = weapon->missileModel2;
 					}				
@@ -3135,7 +3582,7 @@ Ghoul2 Insert End
 			{
 				BG_EnsureVehWeaponAssetsLoaded( s1->otherEntityNum2 );
 			}
-		if ( g_vehWeaponInfo[s1->otherEntityNum2].iModel != NULL_HANDLE )
+		if ( CG_IsVehicleWeaponMissile( s1 ) && g_vehWeaponInfo[s1->otherEntityNum2].iModel != NULL_HANDLE )
 		{
 			ent.hModel = g_vehWeaponInfo[s1->otherEntityNum2].iModel;
 		}
@@ -3468,7 +3915,7 @@ Ghoul2 Insert End
 	} 
 	else 
 	{
-		ent.hModel = cgs.gameModels[s1->modelindex];
+		ent.hModel = CG_GameModelForIndex(s1->modelindex);
 	}
 
 	if ( s1->eFlags & EF_SHADER_ANIM )
@@ -3485,7 +3932,7 @@ Ghoul2 Insert End
 	if ( s1->modelindex2 ) 
 	{
 		ent.skinNum = 0;
-		ent.hModel = cgs.gameModels[s1->modelindex2];
+		ent.hModel = CG_GameModelForIndex(s1->modelindex2);
 		if (s1->iModelScale)
 		{ //custom model2 scale
 			//[Asteroids]
@@ -3518,6 +3965,17 @@ void CG_Beam( centity_t *cent ) {
 
 	s1 = &cent->currentState;
 
+    if (BG_IsCooperativeGametype(cgs.gametype) && s1->time2 > 0) {
+        fxHandle_t effect;
+        if (s1->time2 >= MAX_FX || (s1->eFlags & EF_NODRAW) || s1->time <= cg.time) return;
+        effect = CG_GameEffectForIndex(s1->time2);
+        if (effect && (cent->miscTime <= cg.time || cent->miscTime > cg.time + 100)) {
+            trap_FX_PlayBeamEffectID(effect, s1->pos.trBase, s1->origin2);
+            cent->miscTime = cg.time + 50;
+        }
+        return;
+    }
+
 	// create the render entity
 	memset (&ent, 0, sizeof(ent));
 	VectorCopy( s1->pos.trBase, ent.origin );
@@ -3538,6 +3996,50 @@ Ghoul2 Insert End
 	trap_R_AddRefEntityToScene(&ent);
 }
 
+
+/* Raven's SP cloud disk/tube geometry, submitted through MP's existing
+ * polygon API. At most 60 quads are generated; no renderer enum is redefined. */
+static void CG_CampaignCloud(centity_t *cent)
+{
+    static const float diskRadius[] = { 0, .4f, .7f, 1 };
+    static const float diskColor[] = { 1, 1, .4f, 0 };
+    static const float diskCurve[] = { 0, 0, .008f, .02f };
+    static const float tubeRadius[] = { 0, .05f, .1f, .5f, .7f, 1 };
+    static const float tubeColor[] = { 0, .45f, 1, 1, .45f, 0 };
+    static const float tubeCurve[] = { 0, .004f, .006f, .01f, .006f, 0 };
+    const entityState_t *state = &cent->currentState;
+    const qboolean tube = (state->generic1 & 1) != 0;
+    const float *radiusDef = tube ? tubeRadius : diskRadius;
+    const float *colorDef = tube ? tubeColor : diskColor;
+    const float *curveDef = tube ? tubeCurve : diskCurve;
+    float outer = state->angles2[0], inner = tube ? state->angles2[1] : 0;
+    float curve = state->angles2[2] * (tube ? -1 : 1);
+    int count = tube ? 6 : 4, ring, segment, vertex, k;
+    qhandle_t shader;
+    if (!BG_IsCooperativeGametype(cgs.gametype) || (state->eFlags & EF_NODRAW) ||
+        !(outer > 0 && outer <= 131072) || !(inner >= 0 && inner < outer) ||
+        !(curve >= -1000 && curve <= 1000)) return;
+    for (k = 0; k < 3; ++k)
+        if (!(cent->lerpOrigin[k] >= -10000000 && cent->lerpOrigin[k] <= 10000000)) return;
+    shader = trap_R_RegisterShader((state->generic1 & 2) ? "gfx/world/haze2" : "gfx/world/haze");
+    if (!shader) return;
+    for (ring = 0; ring < count - 1; ++ring) for (segment = 0; segment < 12; ++segment) {
+        polyVert_t vertices[4];
+        for (vertex = 0; vertex < 4; ++vertex) {
+            int band = ring + ((vertex == 1 || vertex == 2) ? 1 : 0);
+            float angle = (segment + (vertex >= 2 ? 1 : 0)) * (M_PI / 6.0f);
+            float radius = inner + radiusDef[band] * (outer - inner);
+            vertices[vertex].xyz[0] = cent->lerpOrigin[0] + cosf(angle) * radius;
+            vertices[vertex].xyz[1] = cent->lerpOrigin[1] + sinf(angle) * radius;
+            vertices[vertex].xyz[2] = cent->lerpOrigin[2] + curveDef[band] * outer * curve;
+            vertices[vertex].st[0] = vertices[vertex].xyz[0] * .1f;
+            vertices[vertex].st[1] = vertices[vertex].xyz[1] * .1f;
+            for (k = 0; k < 3; ++k) vertices[vertex].modulate[k] = (byte)(255 * colorDef[band]);
+            vertices[vertex].modulate[3] = 255;
+        }
+        trap_R_AddPolyToScene(shader, 4, vertices);
+    }
+}
 
 /*
 ===============
@@ -3865,13 +4367,16 @@ static void CG_FX( centity_t *cent )
 		fxDir[1] = 1;
 	}
 
-	if ( cgs.gameEffects[ s1->modelindex ] )
+	if (s1->modelindex <= 0 || s1->modelindex >= MAX_FX)
 	{
-		efxIndex = cgs.gameEffects[s1->modelindex];
+		CG_Printf("CG_FX: rejected invalid effect index %d\n", s1->modelindex);
+		return;
 	}
-	else
+
+	efxIndex = CG_GameEffectForIndex(s1->modelindex);
+	if (!efxIndex)
 	{
-		s = CG_ConfigString( CS_EFFECTS + s1->modelindex );
+		s = CG_GameEffectConfigStringForIndex(s1->modelindex);
 		if (s && s[0])
 		{
 			efxIndex = trap_FX_RegisterEffect(s);
@@ -3951,6 +4456,16 @@ Ghoul2 Insert Start
 /*
 Ghoul2 Insert End
 */
+	/* Additional sensor contacts; never expose hidden/non-spawned pickups. */
+	if (!(cent->currentState.eFlags & EF_NODRAW) &&
+		(cent->currentState.eType == ET_ITEM || cent->currentState.eType == ET_HOLOCRON ||
+		 (cent->currentState.eType == ET_MISSILE &&
+		  (cent->currentState.weapon == WP_ROCKET_LAUNCHER ||
+		   cent->currentState.weapon == WP_THERMAL ||
+		   cent->currentState.weapon == WP_TRIP_MINE ||
+		   cent->currentState.weapon == WP_DET_PACK))))
+		CG_AddRadarEnt(cent);
+
 	switch ( cent->currentState.eType ) {
 	default:
 		CG_Error( "Bad entity type: %i\n", cent->currentState.eType );
@@ -3975,7 +4490,30 @@ Ghoul2 Insert End
 		CG_Item( cent );
 		break;
 	case ET_MISSILE:
-		CG_Missile( cent );
+		{
+			/* Cosmetic launch offset only. Never change server trajectory,
+			 * hits, impact marks, sound origin after flight, or collision. */
+			const entityState_t *es = &cent->currentState;
+			vec3_t saved, barrel, offset, travel;
+			VectorCopy(cent->lerpOrigin, saved);
+			if (((unsigned)es->time2 & OBP_MUZZLE_TAG_MASK) == OBP_MUZZLE_TAG &&
+				es->pos.trType == TR_LINEAR && !(es->eFlags & (EF_JETPACK_ACTIVE | EF_NODRAW)) &&
+				!CG_IsVehicleWeaponMissile(es) && cg.time >= es->pos.trTime &&
+				cg.time - es->pos.trTime < 150)
+			{
+				float distance;
+				VectorSubtract(saved, es->pos.trBase, travel);
+				distance = VectorLength(travel);
+				if (distance < 220.0f && CG_OBP_GetVisualMuzzle(es->time2 & OBP_MUZZLE_OWNER_MASK,
+					(es->time2 & OBP_MUZZLE_LEFT) ? 1 : 0, es->weapon, es->eFlags2, es->pos.trBase, barrel))
+				{
+					VectorSubtract(barrel, es->pos.trBase, offset);
+					VectorMA(saved, 1.0f - distance / 220.0f, offset, cent->lerpOrigin);
+				}
+			}
+			CG_Missile(cent);
+			VectorCopy(saved, cent->lerpOrigin);
+		}
 		break;
 	case ET_SPECIAL:
 		CG_Special( cent );
@@ -3988,6 +4526,9 @@ Ghoul2 Insert End
 		break;
 	case ET_BEAM:
 		CG_Beam( cent );
+		break;
+	case ET_CAMPAIGN_CLOUD:
+		CG_CampaignCloud(cent);
 		break;
 	case ET_PORTAL:
 		CG_Portal( cent );
@@ -4052,6 +4593,7 @@ void CG_AddPacketEntities( qboolean isPortal ) {
 				CG_AddCEntity( cent );
 			}
 		}
+		CG_OBP_AddBoltImpactReceipts(qtrue);
 		return;
 	}
 
@@ -4091,11 +4633,11 @@ void CG_AddPacketEntities( qboolean isPortal ) {
 
 	/*
 	 * Keep the predicted entityState in sync before refreshing the local G2
-	 * weapon attachment.  CG_G2WeaponInstance() selects EF_WP_OPTION_* model
+	 * weapon attachment.  CG_G2WeaponInstance() selects the EF2_WP_OPTION_* model
 	 * variants from cent->currentState.eFlags, and Siege does not always have
 	 * enough clientinfo/skill data to recover the new variant before the entity
 	 * state is updated.  Updating first prevents one frame of the previous/base
-	 * weapon model while switching EF_WP_OPTION weapons.
+	 * weapon model while switching EF2_WP_OPTION weapons.
 	 */
 	BG_PlayerStateToEntityState( ps, &cg_entities[cg.predictedPlayerState.clientNum].currentState, qfalse );
 	CG_CheckPlayerG2Weapons(ps, &cg_entities[cg.predictedPlayerState.clientNum]);
@@ -4131,6 +4673,10 @@ void CG_AddPacketEntities( qboolean isPortal ) {
 		if (cg.snap->entities[ num ].number != cg.snap->ps.clientNum)
 		{
 			cent = &cg_entities[ cg.snap->entities[ num ].number ];
+			/* Portal energy bolts already belong to the portal scene. */
+			if (cent->currentState.isPortalEnt && cent->currentState.eType == ET_MISSILE &&
+				OBP_HasProtectedProjectileCore(&cent->currentState))
+				continue;
 			if (cent->currentState.eType == ET_PLAYER &&
 				cent->currentState.m_iVehicleNum)
 			{ //add his veh first
@@ -4169,6 +4715,7 @@ void CG_AddPacketEntities( qboolean isPortal ) {
 			CG_AddCEntity( cent );
 		}
 	}
+	CG_OBP_AddBoltImpactReceipts(qfalse);
 }
 
 void CG_ROFF_NotetrackCallback( centity_t *cent, const char *notetrack)

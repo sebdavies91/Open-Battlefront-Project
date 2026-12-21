@@ -1,7 +1,7 @@
 //[dynamicMusic]
 
 //dynamic music code header
-#define DMS_INFO_SIZE	30000	//size of DMS file buffer
+#define DMS_INFO_SIZE	262144	//size of DMS file buffer
 
 #define DMS_DEATH_MUSIC		"music/death_music.mp3"	//death music for the DMS
 #define DMS_DEATH_MUSIC_TIME 5000	//length of death music
@@ -12,7 +12,7 @@
 #define DMS_MUSICLENGTH_FILENAME "ext_data/musiclength.dat"	
 #define DMS_MUSICFILE_DEFAULT 21000	//default musicfile length
 
-#define DMS_TRANSITIONFUDGEFACTOR	500 //how close do we have to be to the exit point 
+#define DMS_TRANSITIONFUDGEFACTOR	1000 //how close do we have to be to the exit point 
 										//to use it. in msecs.
 
 //dynamic music stats
@@ -67,6 +67,8 @@ typedef struct DynamicMusicGroup_s DynamicMusicGroup_t;
 
 extern DynamicMusicGroup_t DMSData;		//holds all our dynamic music data
 
+void DMS_ClearData(void);
+void LoadDynamicMusic(void);
 void SetDMSState( int DMSState );
 void G_DynamicMusicUpdate( void );
 //[/dynamicMusic]

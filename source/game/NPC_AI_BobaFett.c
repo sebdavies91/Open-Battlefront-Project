@@ -12,6 +12,135 @@ extern gentity_t *FindClosestPlayer( vec3_t position, int enemyTeam );
 extern qboolean G_ValidEnemy( gentity_t *self, gentity_t *enemy );
 extern float G_GroundDistance( gentity_t *self );
 
+/* Orbiting is a combat move, not a way through a doorway. Check the actual
+ * body clearance at our flight height before selecting it. Body collisions
+ * belong to normal NPC avoidance, so another actor does not force a landing. */
+static qboolean Boba_FlightPathBlocked( gentity_t *goal, qboolean scriptedMove )
+{
+	trace_t tr;
+	vec3_t end, mins;
+	int mask = (NPC->clipmask & ~CONTENTS_BODY) | CONTENTS_BOTCLIP;
+
+	VectorCopy( NPC->r.mins, mins );
+	mins[2] += STEPSIZE;
+	if ( !Boba_Flying( NPC ) )
+	{
+		VectorCopy( NPC->r.currentOrigin, end );
+		end[2] += 96.0f;
+		trap_Trace( &tr, NPC->r.currentOrigin, mins, NPC->r.maxs,
+			end, NPC->s.number, mask );
+		if ( tr.startsolid || tr.allsolid || tr.fraction < 1.0f )
+		{
+			return qtrue;
+		}
+	}
+
+	VectorCopy( goal->r.currentOrigin, end );
+	if ( !scriptedMove ) end[2] += 96.0f;
+	trap_Trace( &tr, NPC->r.currentOrigin, mins, NPC->r.maxs,
+		end, NPC->s.number, mask );
+	if ( !scriptedMove && !tr.startsolid && !tr.allsolid && tr.fraction < 1.0f &&
+		end[2] < NPC->r.currentOrigin[2] && tr.plane.normal[2] >= 0.7f &&
+		!(tr.contents & (CONTENTS_BOTCLIP | CONTENTS_LAVA | CONTENTS_SLIME)) )
+	{
+		/* A descending pursuit trace can hit the platform we are standing
+		 * over before it reaches a lower enemy. That is not a doorway: landing
+		 * here repeatedly renews bobaGroundRoute and prevents the takeoff
+		 * needed to leave the ledge. Keep powered pursuit when the horizontal
+		 * hull sweep is clear; Pmove still enforces the floor and every wall.
+		 * Authored navigation keeps its original route and landing policy. */
+		end[2] = NPC->r.currentOrigin[2];
+		trap_Trace( &tr, NPC->r.currentOrigin, mins, NPC->r.maxs,
+			end, NPC->s.number, mask );
+	}
+	return (qboolean)(tr.startsolid || tr.allsolid || tr.fraction < 1.0f);
+}
+
+/* Never turn off the pack over a shaft merely because a door/wall is ahead.
+ * Land only on nearby walkable support; otherwise retain powered navigation. */
+static qboolean Boba_HasLandingFloor( void )
+{
+	trace_t tr;
+	vec3_t end;
+
+	VectorCopy( NPC->r.currentOrigin, end );
+	end[2] -= 128.0f;
+	trap_Trace( &tr, NPC->r.currentOrigin, NPC->r.mins, NPC->r.maxs,
+		end, NPC->s.number, (NPC->clipmask & ~CONTENTS_BODY) |
+		CONTENTS_BOTCLIP | CONTENTS_LAVA | CONTENTS_SLIME );
+	return (qboolean)(!tr.startsolid && !tr.allsolid && tr.fraction < 1.0f &&
+		tr.plane.normal[2] >= 0.7f && /* Same walkable slope as Pmove. */
+		!(tr.contents & (CONTENTS_BOTCLIP | CONTENTS_LAVA | CONTENTS_SLIME)));
+}
+
+static qboolean Boba_FollowBlockedRoute( void )
+{
+	qboolean scriptedMove, needsRoute, moving;
+	gentity_t *goal;
+
+	scriptedMove = trap_ICARUS_TaskIDPending( NPC, TID_MOVE_NAV );
+	goal = scriptedMove ? NPCInfo->goalEntity : NPC->enemy;
+	if ( !goal )
+	{
+		return qfalse;
+	}
+	needsRoute = Boba_FlightPathBlocked( goal, scriptedMove );
+	if ( !needsRoute && !scriptedMove && TIMER_Done( NPC, "bobaGroundRoute" ) )
+	{
+		return qfalse;
+	}
+	if ( needsRoute )
+	{
+		/* Keep weapon/takeoff decisions from immediately undoing the landing.
+		 * Brief hysteresis lets the whole hull leave the door frame. */
+		TIMER_Set( NPC, "bobaGroundRoute", 500 );
+	}
+	if ( needsRoute && Boba_Flying( NPC ) && Boba_HasLandingFloor() )
+	{
+		Boba_FlyStop( NPC );
+		if ( NPC->client->ps.pm_type == PM_JETPACK )
+		{
+			NPC->client->ps.pm_type = PM_NORMAL;
+		}
+		if ( NPC->client->ps.velocity[2] > 0.0f )
+		{
+			NPC->client->ps.velocity[2] = 0.0f;
+		}
+	}
+
+	Boba_FireDecide();
+	ucmd.forwardmove = ucmd.rightmove = ucmd.upmove = 0;
+	VectorClear( NPC->client->ps.moveDir );
+	if ( !scriptedMove )
+	{
+		if ( !(NPCInfo->scriptFlags & SCF_CHASE_ENEMIES) )
+		{
+			NPC_FaceEnemy( qtrue );
+			NPC_UpdateAngles( qtrue, qtrue );
+			return qtrue;
+		}
+		NPCInfo->goalEntity = NPC->enemy;
+		NPCInfo->goalRadius = 32;
+	}
+	NPCInfo->combatMove = qtrue;
+	moving = NPC_MoveToGoal( qtrue );
+	if ( !moving )
+	{
+		/* No reachable route is not permission to push through a locked door. */
+		ucmd.forwardmove = ucmd.rightmove = 0;
+		VectorClear( NPC->client->ps.moveDir );
+	}
+	else if ( Boba_Flying( NPC ) )
+	{
+		vec3_t dir;
+		AngleVectors( NPCInfo->lastPathAngles, dir, NULL, NULL );
+		ucmd.upmove = (dir[2] > 0.1f) ? 127 : ((dir[2] < -0.1f) ? -127 : 0);
+	}
+	NPC_FaceEnemy( qtrue );
+	NPC_UpdateAngles( qtrue, qtrue );
+	return qtrue;
+}
+
 void NPC_BehaviorSet_BobaFett( int bState )
 {
 	// SP intent: Boba has a dedicated flight "mode" and should keep hunting/orbiting while in the air.
@@ -39,6 +168,12 @@ void NPC_BehaviorSet_BobaFett( int bState )
 				NPC->enemy = closestPlayer;
 			}
 		}
+	}
+
+	if ( Boba_FollowBlockedRoute() )
+	{
+		G_CheckCharmed( NPC );
+		return;
 	}
 
 	// If we're not flying, use normal humanoid ground behavior.
@@ -133,19 +268,54 @@ void NPC_BehaviorSet_BobaFett( int bState )
 			}
 		}
 
-		// Timed strafe orbit.
-		ucmd.rightmove = ( ((level.time / 600) + NPC->s.number) & 1 ) ? 127 : -127;
-
-		// Horizontal pursuit band.
-		if ( distSq2D > ( 700.0f * 700.0f ) )
-			ucmd.forwardmove = 127;
-		else if ( distSq2D < ( 220.0f * 220.0f ) )
-			ucmd.forwardmove = -64;
-		else
-			ucmd.forwardmove = 80;
+		/* SP Boba advances outside roughly 200 units. Stay near that range
+		 * instead of spending most of the pursuit circling at full strafe. */
+		{
+			float nearDist = 160.0f, farDist = 224.0f;
+			int strafe = 64;
+			if ( (NPC->enemy->s.weapon == WP_SABER &&
+				 (!NPC->enemy->client || NPC->enemy->client->ps.saberHolstered != 2)) ||
+				NPC->enemy->s.weapon == WP_MELEE || NPC->enemy->s.weapon == WP_STUN_BATON )
+			{
+				/* Leave extra room for a currently equipped close-combat weapon. */
+				nearDist = 176.0f;
+				farDist = 224.0f;
+			}
+			if ( NPC->client->ps.weapon == WP_ROCKET_LAUNCHER &&
+				(Boba_CloseRangeWeapon( NPC ) == WP_NONE ||
+				 (NPCInfo->scriptFlags & (SCF_FIRE_WEAPON | SCF_FIRE_WEAPON_NO_ANIM))) )
+			{
+				nearDist = BOBA_ROCKET_SAFE_DISTANCE;
+				farDist = nearDist + 64.0f;
+			}
+			if ( !(NPCInfo->scriptFlags & SCF_CHASE_ENEMIES) )
+			{
+				ucmd.forwardmove = ucmd.rightmove = ucmd.upmove = 0;
+				VectorClear( NPC->client->ps.moveDir );
+			}
+			else
+			{
+				if ( distSq2D > farDist * farDist )
+				{
+					ucmd.forwardmove = 127;
+					strafe = 32;
+				}
+				else if ( distSq2D < nearDist * nearDist )
+				{
+					ucmd.forwardmove = -64;
+				}
+				else
+				{
+					ucmd.forwardmove = 0;
+				}
+				ucmd.rightmove = ( ((level.time / 600) + NPC->s.number) & 1 ) ? strafe : -strafe;
+			}
+		}
 
 		// Add mild ranged pressure like SP Boba: if we have bowcaster and target is visible, shoot in bursts.
 		if ( NPC->enemy
+			&& !(NPCInfo->scriptFlags & (SCF_DONT_FIRE | SCF_FIRE_WEAPON | SCF_FIRE_WEAPON_NO_ANIM))
+			&& !(NPC->enemy->flags & FL_DONT_SHOOT)
 			&& (NPC->client->ps.stats[STAT_WEAPONS] & (1 << WP_BOWCASTER))
 			&& NPC->client->ps.weapon == WP_BOWCASTER
 			&& NPC_ClearLOS4( NPC->enemy )

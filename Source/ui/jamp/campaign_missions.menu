@@ -1,0 +1,92 @@
+// OBP campaign continuation: the server resolves the next scripts/coop.arena entry.
+{
+    menuDef {
+        name "ingameMissionSelect" visible 0 fullScreen 0 rect 0 45 640 440
+        outOfBoundsClick
+        focusColor 1 1 1 1 disableColor .82 .84 .88 1 style 1 border 1
+        descX 320 descY 421 descScale 0.75 descColor 1 1 1 1 descAlignment ITEM_ALIGN_CENTER
+        onOpen { hide obp_word_hover ; }
+        onESC { hide obp_word_hover ; uiScript closeingame ; }
+        // The same backdrop and title bar as OBP's ingame_about.menu.
+        itemDef { name background_pic group none style WINDOW_STYLE_FILLED rect 0 3 639 437
+            backcolor .1 .1 .1 .5 forecolor 1 1 1 1 border 1 bordercolor .33 .33 .33 1 visible 1 decoration }
+        itemDef { name playerconfigtitle style WINDOW_STYLE_FILLED text "@OBP_UI_MISSION_SELECTION_E2AF0678CF"
+            rect 3 6 633 21 textalign ITEM_ALIGN_CENTER textalignx 316 textaligny -2
+            outlinecolor .5 .5 .5 .5 backcolor .1 .1 .1 .5 font 4 textscale 1.25
+            forecolor 1 1 1 1 border 0 bordercolor .33 .33 .33 1 visible 1 decoration }
+        itemDef {
+			bordersize 1
+ name setup_background2 group none style WINDOW_STYLE_FILLED rect 134 45 478 330
+            backcolor 0.1 0.1 0.1 0.5 forecolor 1 1 1 1 border 1 bordercolor .33 .33 .33 1 visible 1 decoration }
+        itemDef {
+            name continue text "@OBP_UI_CONTINUE_THE_STORY_32D6512D01"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 203 183 340 32
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 170 textaligny 0
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            cvarTest "ui_campaignContinue" enableCvar { "1" }
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show continue_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript chooseCampaignMission 5 ; }
+        }
+        itemDef {
+            name continue_hover group obp_word_hover text "@OBP_UI_CONTINUE_THE_STORY_32D6512D01"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 203 183 340 32
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 170 textaligny 0
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+            cvarTest "ui_campaignContinue" showCvar { "1" }
+        }
+    }
+
+    // Mission objectives use the same framed ingame template as View and Optimize.
+    menuDef {
+        name "ingame_campaign_objectives" visible 0 fullScreen 0 rect 0 45 640 440
+        outOfBoundsClick
+        focusColor 1 1 1 1 disableColor .82 .84 .88 1 style 1 border 1
+        descX 320 descY 421 descScale 0.75 descColor 1 1 1 1 descAlignment ITEM_ALIGN_CENTER
+        onOpen { hide obp_word_hover ; setcvar ui_campaignObjectivesOpen "1" ; }
+        onClose { setcvar ui_campaignObjectivesOpen "0" ; }
+        onESC { hide obp_word_hover ; uiScript closeingame ; }
+        itemDef { name background_pic group none style WINDOW_STYLE_FILLED rect 0 3 639 437
+            backcolor .1 .1 .1 .5 forecolor 1 1 1 1 border 1 bordercolor .33 .33 .33 1 visible 1 decoration }
+        itemDef { name playerconfigtitle style WINDOW_STYLE_FILLED text "@OBP_UI_MISSION_E6B85BFBF5"
+            rect 3 6 633 21 textalign ITEM_ALIGN_CENTER textalignx 316 textaligny -2
+            outlinecolor .5 .5 .5 .5 backcolor .1 .1 .1 .5 font 4 textscale 1.25
+            forecolor 1 1 1 1 border 0 bordercolor .33 .33 .33 1 visible 1 decoration }
+        itemDef {
+			bordersize 1
+ name setup_background2 group none style WINDOW_STYLE_FILLED rect 134 45 478 330
+            backcolor 0.1 0.1 0.1 0.5 forecolor 1 1 1 1 border 1 bordercolor .33 .33 .33 1 visible 1 decoration }
+        itemDef { name objectives type ITEM_TYPE_OWNERDRAW ownerdraw UI_CAMPAIGN_OBJECTIVES
+            rect 205 62 336 268 font 4 textscale 1.0 textstyle ITEM_TEXTSTYLE_NORMAL
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name previous text "@OBP_UI_PREVIOUS_A57B08A480"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 205 346 80 20
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 40 textaligny 0
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            cvarTest "ui_campaignObjectivePrevious" showCvar { "1" }
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show previous_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript campaignObjectivesPrevious ; } }
+        itemDef { name previous_hover group obp_word_hover text "@OBP_UI_PREVIOUS_A57B08A480"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 205 346 80 20
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 40 textaligny 0
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+            cvarTest "ui_campaignObjectivePrevious" showCvar { "1" } }
+        itemDef { name page type ITEM_TYPE_EDITFIELD cvar "ui_campaignObjectivePageLabel"
+            rect 392 346 72 20 font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 36 textaligny 0
+            forecolor .8 .8 .8 1 visible 0 decoration }
+        itemDef { name next text "@OBP_UI_NEXT_1FF57A29D7"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 461 346 80 20
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 40 textaligny 0
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            cvarTest "ui_campaignObjectiveNext" showCvar { "1" }
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show next_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript campaignObjectivesNext ; } }
+        itemDef { name next_hover group obp_word_hover text "@OBP_UI_NEXT_1FF57A29D7"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 461 346 80 20
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 40 textaligny 0
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+            cvarTest "ui_campaignObjectiveNext" showCvar { "1" } }
+    }
+}

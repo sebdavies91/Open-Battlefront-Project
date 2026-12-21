@@ -1,0 +1,3032 @@
+//----------------------------------------------------------------------------------------------
+//
+// MP SABER CREATION MENU - called from main menu at the the start of a new game, 
+//     and also when player is allowed to upgrade is style and choose a new saber
+//
+//----------------------------------------------------------------------------------------------
+{
+						   
+	menuDef 
+	{
+		name					"saberMenu"
+		fullScreen				1						// MENU_TRUE				
+		rect					0 0 640 480					// Size and position of the menu
+		visible					1						// Visible on open
+		focusColor				1 1 1 1					// Focus color for text and items
+		descX					320
+		descY				426
+		descScale				0.75		
+		descColor 1 1 1 1
+		descAlignment				ITEM_ALIGN_CENTER
+	
+		onOpen
+		{
+				hide obp_word_hover ;
+				uiScript			setsaberboxesandhilts			
+			uiScript  			"getsabercvars"
+			uiScript  			"saber_hilt"
+			uiScript  			"saber_color"
+			uiScript  			"saber2_hilt"
+			uiScript  			"saber2_color"
+			setitemcolor			typebut_single forecolor 1 1 1 1
+			setitemcolor			typebut_dual forecolor 1 1 1 1
+			setitemcolor			typebut_staff forecolor 1 1 1 1
+			uiScript			getsaberhiltinfo
+			show 			typebut
+			show 			typebut_single
+			show 			typebut_dual
+			show 			typebut_staff
+			show 			hilttype
+			show			hiltbut
+			show			hiltbut1
+			show			hiltbut2
+			show 			hiltbut_staves
+			show			sabericons
+			show			sabericons2
+			show			box1
+			show 			box3top
+			show 			box3middle
+			show 			box3bottom
+			hide 			rgboptions
+			}
+									
+		onESC 
+		{
+				hide obp_word_hover ;
+				uiScript 			"updatesabercvars"
+			close				saberMenu
+			open				characterMenu
+			}
+
+
+//----------------------------------------------------------------------------------------------
+//	OBP MENU BACKGROUND
+//----------------------------------------------------------------------------------------------
+
+
+
+		itemDef 
+		{
+			name				really_background
+			group				none
+			style				WINDOW_STYLE_FILLED
+			rect				156 154 320 240
+			backcolor			0 0 0 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				background
+			group				none
+			style				WINDOW_STYLE_FILLED
+			rect				0 0 640 480
+			backcolor			0 0 0 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				background_text
+			group				none
+			style				WINDOW_STYLE_FILLED
+			rect				0 0 160 480
+			backcolor			0 0 0 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				background_text_b
+			group				none
+			style				WINDOW_STYLE_FILLED
+			rect				480 0 160 480
+			backcolor			0 0 0 1
+			visible				1
+			decoration
+		}	
+
+		itemDef
+		{
+			name				bgpic
+			style				WINDOW_STYLE_SHADER
+			rect				23 98 594 324
+			background			"obp/menu/5"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			name				mainbackground
+			style				WINDOW_STYLE_FILLED
+			rect				23 98 594 324
+			backcolor			0 0 0 0.8
+			visible				1
+			decoration
+		}
+	
+		itemDef 
+		{
+			name				bluewire
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				115 -40 150 150
+			background			"obp/menu/bluewire"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+
+
+		itemDef 
+		{
+			name				redwire
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				375 -40 150 150
+			background			"obp/menu/redwire"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				line1
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				10 104 26 370
+			background			"obp/menu/boltblue"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				line2
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				604 104 26 370
+			background			"obp/menu/boltred"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		
+		itemDef 
+		{
+			name				red_emitter
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				601 85 32 32
+			background			"obp/menu/red_emitter"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				blue_emitter
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				7 85 32 32
+			background			"obp/menu/blue_emitter"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+		itemDef 
+		{
+			name				emitter1
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				601 450 32 -32
+			background			"obp/menu/blue_emitter"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				emitter2
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				7 450 32 -32
+			background			"obp/menu/blue_emitter"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemdef
+		{
+			name				lowbar
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				0 462 640 18
+			background			"obp/menu/lowbar"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemdef
+		{
+			name				topbar
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				0 85 640 18
+			background			"obp/menu/topbar"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				bluebeam
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				0 0 320 80
+			background			"obp/menu/bluebeam"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				redbeam
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				320 1 320 72
+			background			"obp/menu/redbeam"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				mpi_fboon
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				0 -5 80 80
+			background			"gfx/hud/mpi_fboon"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				redspin
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				560 -5 80 80
+			background			"obp/menu/redspin"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				lightside
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				-1.5 -5 80 80
+			background			"obp/menu/lightside"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				darkside
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				560 -5 80 80
+			background			"obp/menu/darkside"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		
+		itemDef 
+		{
+			name				obplogo
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				220 0 200 90
+			background			"obp/menu/obplogo"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		
+
+
+
+//----------------------------------------------------------------------------------------------
+//	BOTTOM MENU BUTTONS
+//----------------------------------------------------------------------------------------------
+
+
+
+		
+		itemDef 
+		{
+			name				playbutton
+			group				main_button
+			style				WINDOW_STYLE_EMPTY
+			type				ITEM_TYPE_BUTTON
+			rect				4 410 124 24
+			text				"@OBP_UI_PLAY_436E61016E"					
+			font				4
+			textscale			1.0
+			textaligny			0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			0
+			textalignx			62
+			forecolor 0.8 0.8 0.8 1
+			visible				1
+
+
+			
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_23 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 			
+			 
+			close			all;
+			open			multiplayermenu;
+			}
+		}
+
+		// Big button "PLAYER PROFILE"
+
+		
+		itemDef 
+		{
+			name				profilebutton
+			group				main_button
+			text				"@OBP_UI_PROFILE_D696A35BDD"
+			style				WINDOW_STYLE_EMPTY
+			type				ITEM_TYPE_BUTTON
+			rect				145 410 130 24
+			textaligny			0
+			font				4
+			textscale			1.0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			0
+			textalignx			65
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+
+ 	  
+			
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_24 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+
+				 
+				close			all;
+				open			playermenu;
+			}
+		}
+
+		// Big button "CONTROLS"
+		
+		itemDef 
+		{
+			name				controlsbutton
+			group				main_button
+			text				"@OBP_UI_CONTROLS_799C269135"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				340 410 160 24
+			font				4
+			textscale			1.0
+			textaligny			0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			0
+			textalignx			65
+			backcolor			0 0 0 0
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			 
+	  	  
+			
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_25 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				 
+				close			all ;
+				open			controlsMenu;
+			}
+		}
+
+		// Big button "SETUP"
+
+
+		itemDef 
+		{
+			name				setupbutton
+			group				main_button
+			text				"@OBP_UI_SETUP_7013AF4C42"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				505 410 130 24
+			font				4
+			textscale			1.0
+			textaligny			0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			0
+			textalignx			65
+			backcolor			0 0 0 0
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			 	  	  
+			
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_26 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				 
+				close			all ; 
+				open			setup_menu ;
+			}
+		}
+
+
+
+//----------------------------------------------------------------------------------------------
+//	OTHER MAIN MENU BUTTONS
+//----------------------------------------------------------------------------------------------
+		// Credits hidden button
+		itemDef 
+		{
+			name				creditsbutton
+			group				othermain
+//			text				@CREDITS
+			descText			@MENUS_SHOW_GAME_CREDITS
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				200 144 256 256
+			font				2
+			textscale			1
+			textaligny			0
+			textalign			ITEM_ALIGN_CENTER
+			textalignx			46
+			backcolor			0 0 0 0
+			forecolor 1 1 1 1
+			visible				0
+
+			mouseEnter
+			{
+				
+				
+				play "sound/interface/button2.wav" ;
+			}		
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}		
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				 	
+				close			all ; 
+				open			creditsMenu
+			}
+		}
+
+		itemDef 
+		{
+			name				exitgamebutton
+			group				othermain
+			text				"@OBP_UI_EXIT_D17D84A604"
+			descText			@MENUS_LEAVE_JEDI_KNIGHT_II
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				512 440 124 24 
+			font				4
+			textscale			1.0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			0
+			textalignx			62
+			textaligny			5
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+
+	  	  
+			
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_28 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				 
+				close			all
+				open			mainmenu
+			}
+		}
+
+
+
+//----------------------------------------------------------------------------------------------
+// SABER TYPE BUTTONS (standard, dual, two handed)
+//----------------------------------------------------------------------------------------------
+		itemDef 
+		{
+			name				typebut
+			group				none
+			text				"@OBP_UI_SABER_TYPE_911529E0F1"
+			descText			@MENUS_SABER_TYPE_DESC
+			style				WINDOW_STYLE_EMPTY
+			rect				32 112 160 24
+			font				4
+			textscale			1.0
+			textstyle			0
+			textalignx			0
+			textaligny			0
+			textalign			ITEM_ALIGN_LEFT
+			backcolor			0 0 0 0
+			forecolor 1 1 1 1
+			visible				1
+			decoration
+		}
+
+		
+
+		
+
+		
+
+		itemDef 
+		{
+			name				typebut_single
+			group				none
+			text				"@OBP_UI_SINGLE_SABER_BC3F70A213"
+			descText			@MENUS_SINGLESABER_DESC
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				32 148 160 16
+			font				4
+			textscale			1.0
+			textstyle			0
+			textalign			ITEM_ALIGN_LEFT
+			textalignx			0
+			textaligny			0
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_33 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}
+			action 
+			{
+				play				"sound/weapons/saber/saberon.mp3" ;
+				setcvar			ui_saber_type	"single"
+				uiScript  		"saber_type"
+				setcvar			ui_saber	"single_1"
+				setcvar			ui_saber2	"none"
+				uiScript  		"saber_hilt"
+				uiScript  		"saber_color"
+				uiScript  		"saber2_hilt"
+				uiScript  		"saber2_color"
+				setitemcolor		typebut_single forecolor 1 1 1 1
+				setitemcolor		typebut_dual forecolor 1 1 1 1
+				setitemcolor		typebut_staff forecolor 1 1 1 1
+//				transition2 		box2middle 212 126 219 0 20 5
+//				transition2 		box2bottom 212 126 219 60 20 5
+				transition2 		box3middle 418 126 219 0 20 5
+				transition2 		box3bottom 418 126 219 60 20 5
+				show 			sabstyle
+				transition2 		saber 12 "-80" 615 615 20 10
+			}
+		}
+
+		itemDef 
+		{
+			name				typebut_dual
+			group				none
+			text				"@OBP_UI_DUAL_SABERS_0397D4A624"
+			descText			@MENUS_DUALSABERS_DESC
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				32 168 160 16
+			font				4
+			textscale			1.0
+			textstyle			0
+			textalign			ITEM_ALIGN_LEFT
+			textalignx			0
+			textaligny		 	0
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+	  	  	mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_34 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/weapons/saber/saberon.mp3" ;
+				setcvar			ui_saber_type	"dual"
+				uiScript  		"saber_type"
+				setcvar			ui_saber		"single_1"
+				setcvar			ui_saber2		"single_1"
+				uiScript  		"saber_hilt"
+				uiScript  		"saber_color"
+				uiScript  		"saber2_hilt"
+				uiScript  		"saber2_color"
+				setitemcolor		typebut_single forecolor 1 1 1 1
+				setitemcolor		typebut_dual forecolor 1 1 1 1
+				setitemcolor		typebut_staff forecolor 1 1 1 1
+//				transition2 		box2middle 212 126 219 44 20 5
+//				transition2 		box2bottom 212 170 219 60 20 5
+				transition2 		box3middle 418 126 219 44 20 5
+				transition2 		box3bottom 418 170 219 60 20 5
+				hide 			sabstyle
+				transition2 		saber 12 "-130" 615 615 20 5
+			}
+		}
+
+		itemDef 
+		{
+			name				typebut_staff
+			group				none
+			text				"@OBP_UI_SABERSTAFF_4E567BAA5D"
+			descText			@MENUS_SABERSTAFF_DESC
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				32 188 160 16
+			font				4
+			textscale			1.0
+			textstyle			0
+			textalign			ITEM_ALIGN_LEFT
+			textalignx			0
+			textaligny			0
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_35 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			} 
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/weapons/saber/saberon.mp3" ;
+				setcvar			ui_saber_type	"staff"
+				uiScript  		"saber_type"
+				setcvar			ui_saber		"dual_1"
+				setcvar			ui_saber2		"none"
+				uiScript  		"saber_hilt"
+				uiScript  		"saber_color"
+				uiScript  		"saber2_hilt"
+				uiScript  		"saber2_color"
+				setitemcolor		typebut_single forecolor 1 1 1 1
+				setitemcolor		typebut_dual forecolor 1 1 1 1
+				setitemcolor		typebut_staff forecolor 1 1 1 1
+//				transition2 		box2middle 212 126 219 44 20 5
+//				transition2 		box2bottom 212 170 219 60 20 5
+				transition2 		box3middle 418 126 219 44 20 5
+				transition2 		box3bottom 418 170 219 60 20 5
+				hide 			sabstyle
+				transition2 		saber 12 "-80" 615 615 20 10
+			}
+		}
+
+//----------------------------------------------------------------------------------------------
+//HILTS
+//----------------------------------------------------------------------------------------------
+		itemDef 
+		{
+			name				hilttype
+			group				none
+			text				"@OBP_UI_HILT_DCB6FF9D4E"
+			descText			@MENUS_HILT1_DESC
+			style				WINDOW_STYLE_EMPTY
+			rect				240 96 160 24
+			font				4
+			textscale			1.0
+			textstyle			0
+			textalignx			80
+			textaligny			0
+			textalign			ITEM_ALIGN_CENTER
+			backcolor			0 0 0 0
+			forecolor 1 1 1 1
+			visible				1
+			decoration
+		}
+
+		// HILT BUTTON 1 - SINGLE 
+		itemDef 
+		{
+			name				hiltbut
+			group				none			
+			rect				240 111 160 120
+			type				ITEM_TYPE_LISTBOX
+			style				WINDOW_STYLE_EMPTY
+			elementwidth 			120
+			elementheight			20
+			font				4
+			textaligny			2
+			textscale			1.0
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			forecolor 1 1 1 1
+			backcolor			0 0 .5 .25
+			outlinecolor			.5 .5 .5 .5
+			elementtype			LISTBOX_TEXT
+			feeder 				FEEDER_SABER_SINGLE_INFO
+			
+//			text				@MENUS_HILT1
+			descText			@MENUS_HILT1_DESC
+			elementtype			LISTBOX_TEXT
+			textalign			ITEM_ALIGN_LEFT
+			
+			cvarTest			ui_saber_type
+			hideCvar			{ "staff" ; "dual" }
+
+			visible				1			 
+			action 
+			{
+				play				"sound/interface/choose_hilt.mp3" ;
+				uiScript		"setscreensaberhilt"			
+				uiScript  		"saber_hilt"
+			}
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+
+		// HILT BUTTON 1 - STAVES
+		itemDef 
+		{
+			name				hiltbut_staves
+			group				none			
+			rect				240 111 160 120
+			type				ITEM_TYPE_LISTBOX
+			style				WINDOW_STYLE_EMPTY
+			elementwidth 			120
+			elementheight			20
+			font				4
+			textaligny			2
+			textscale			1.0
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			forecolor 1 1 1 1
+			backcolor			0 0 .5 .25
+			outlinecolor			.5 .5 .5 .5
+			elementtype			LISTBOX_TEXT
+			feeder 				FEEDER_SABER_STAFF_INFO
+
+			descText			@MENUS_HILT1_DESC
+			
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "dual" }
+
+			visible				1
+			action 
+			{
+				play				"sound/interface/choose_hilt.mp3" ;
+				uiScript		"setscreensaberstaff"			
+				uiScript  		"saber_hilt"
+			}
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+
+		itemDef 
+		{
+			name				hilttype
+			group				none
+			text				"@OBP_UI_HILT_2_48A166DF2D"
+			descText			@MENUS_HILT2_DESC
+			style				WINDOW_STYLE_EMPTY
+			rect				240 166 160 24
+			font				4
+			textscale			1.0
+			textstyle			0
+			textalignx			80
+			textaligny			0
+			textalign			ITEM_ALIGN_CENTER
+			backcolor			0 0 0 0
+			forecolor 1 1 1 1
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "staff" }
+			visible				1
+			decoration
+		}
+
+		// HILT BUTTON 1 - DUAL
+		itemDef 
+		{
+			name				hiltbut1
+			group				none			
+			rect				240 111 160 54
+			type				ITEM_TYPE_LISTBOX
+			style				WINDOW_STYLE_EMPTY
+			elementwidth 			120
+			elementheight			20
+			font				4
+			textaligny			2
+			textscale			1.0
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			forecolor 1 1 1 1
+			backcolor			0 0 .5 .25
+			outlinecolor			.5 .5 .5 .5
+			elementtype			LISTBOX_TEXT
+			feeder 				FEEDER_SABER_SINGLE_INFO
+			
+//			text				@MENUS_HILT1
+			descText			@MENUS_HILT1_DESC
+			elementtype			LISTBOX_TEXT
+			textalign			ITEM_ALIGN_LEFT
+			
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "staff" }
+
+			visible				1			 
+			action 
+			{
+				play				"sound/interface/choose_hilt.mp3" ;
+				uiScript		"setscreensaberhilt1"			
+				uiScript  		"saber_hilt"
+			}
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+
+		// HILT BUTTON 2 - DUAL
+		itemDef 
+		{
+			name				hiltbut2
+			group				none
+
+			rect				240 181 160 54
+			type				ITEM_TYPE_LISTBOX
+			style				WINDOW_STYLE_EMPTY
+			elementwidth 			120
+			elementheight			20
+			font				4
+			textaligny			2
+			textscale			1.0
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			forecolor 1 1 1 1
+			backcolor			0 0 .5 .25
+			outlinecolor			.5 .5 .5 .5
+			elementtype			LISTBOX_TEXT
+			feeder 				FEEDER_SABER_SINGLE_INFO
+
+
+//			text				@MENUS_HILT2
+			descText			@MENUS_HILT2_DESC
+			forecolor 1 1 1 1
+			
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "staff" }
+
+			visible				1
+			action 
+			{
+				play				"sound/interface/choose_hilt.mp3" ;
+				uiScript		"setscreensaberhilt2"			
+				uiScript  		"saber2_hilt"
+			}
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+//----------------------------------------------------------------------------------------------
+// Tchouky's RGB menu
+//----------------------------------------------------------------------------------------------
+
+		itemDef 
+		{
+			name				rgbsetupbutton
+			group				none
+			text				"@OBP_UI_RGB_SETUP_A5087688C2"
+			descText			"@OBP_MENUS_RGBSABERS_SETUP_DESC"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				500 300 100 24
+			font				4
+			textscale			1.0
+			textstyle			0
+			textalign			ITEM_ALIGN_LEFT
+			textalignx			0
+			textaligny		 	0
+			forecolor 0.8 0.8 0.8 1
+			visible			1
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_42 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				hide 			typebut
+				hide 			typebut_single
+				hide 			typebut_dual
+				hide 			typebut_staff
+				hide 			hilttype
+				hide			hiltbut
+				hide			hiltbut1
+				hide			hiltbut2
+				hide			hiltbut_staves
+				hide			box1
+				hide 			box3top
+				hide 			box3middle
+				hide 			box3bottom
+				hide 			sabericons
+				hide 			sabericons2
+				show 			rgboptions
+				setcvar 		ui_saber_color	 "rgb"
+				setcvar 		ui_saber2_color	 "rgb"
+			}
+		}
+
+		itemDef 
+		{
+			name				rgbsetupapply
+			group				rgboptions
+			text				"@OBP_UI_APPLY_31E392D1C0"
+			descText			"@OBP_MENUS_RGBSABERS_SETUP_APPLY_DESC"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				290 206 100 24
+			font				4
+			textscale			1.0
+			textstyle			0
+			textalign			ITEM_ALIGN_LEFT
+			textalignx			0
+			textaligny		 	0
+			forecolor 0.8 0.8 0.8 1
+			visible			1
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_43 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ;
+				show 			typebut
+				show 			typebut_single
+				show 			typebut_dual
+				show 			typebut_staff
+				show 			hilttype
+				show			hiltbut
+				show			hiltbut1
+				show			hiltbut2
+				show 			hiltbut_staves
+				show			box1
+				show 			box3top
+				show 			box3middle
+				show 			box3bottom
+				show 			sabericons
+				show 			sabericons2
+				hide 			rgboptions
+				uiScript  		"saber_color"
+				uiScript  		"saber2_color"
+			}
+		}
+
+//-------------------------------------- SABER 1
+		itemDef 
+		{
+			name				red_bar1
+			group				rgboptions
+			//[INTSLIDER]
+			type				ITEM_TYPE_INTSLIDER
+			text				"@OBP_UI_SAB1_R_2411EC0CE2"
+
+			cvarint				"ui_sab1_r" 255 1 255
+			//[/INTSLIDER]
+			rect				100 106 105 30
+	   		textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			-4
+			font 				4
+			textscale 			1.0
+			forecolor			0.8 0.8 0.8 1
+			visible			0
+			// appearance_slot	1
+			descText			"@OBP_MENUS_RGBSABERS_SETUP_SLIDER_RED1"
+			action
+			{ 
+				 
+			}
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_44 ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+
+		itemDef 
+		{
+			group				rgboptions
+			type 				ITEM_TYPE_EDITFIELD
+			style 0
+			text 				"@OBP_UI_R_12F1D3FF20"
+			cvar 				"ui_sab1_r"
+			maxchars 3
+			maxPaintChars 3 
+			rect 				210 106 30 20
+			textalign			ITEM_ALIGN_LEFT		
+			textalignx 			0
+			textaligny 			-5
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor 0.38 0.41 0.46 .5
+			backcolor 0 0 0 0
+			border 1
+			bordercolor 0 0 0 0
+			descText			"@OBP_MENUS_RGBSABERS_SETUP_RED1_DESC"
+			visible 1 
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_45 ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+
+		itemDef 
+		{
+			group				rgboptions
+			//[INTSLIDER]
+			type				ITEM_TYPE_INTSLIDER
+			text				"@OBP_UI_SAB1_G_258A56922D"
+
+			cvarint				"ui_sab1_g" 255 1 255
+			//[/INTSLIDER]
+			rect				100 141 105 30
+	   		textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			-4
+			font 				4
+			textscale 			1.0
+			forecolor			0.8 0.8 0.8 1
+			visible			0
+			// appearance_slot	1
+			descText			"@OBP_MENUS_RGBSABERS_SETUP_SLIDER_GREEN1"
+			action
+			{ 
+				 
+			}
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_46 ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+
+		itemDef 
+		{
+			group				rgboptions
+			type 				ITEM_TYPE_EDITFIELD
+			style 0
+			text 				"@OBP_UI_G_8709F044C2"
+			cvar 				"ui_sab1_g"
+			maxchars 3
+			maxPaintChars 3 
+			rect 				210 141 30 20
+			textalign			ITEM_ALIGN_LEFT		
+			textalignx 			0
+			textaligny 			-5
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor 0.38 0.41 0.46 .5
+			backcolor 0 0 0 0
+			border 1
+			bordercolor 0 0 0 0
+			descText			"@OBP_MENUS_RGBSABERS_SETUP_GREEN1_DESC"
+			visible 1 
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_47 ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+
+		itemDef 
+		{
+			group				rgboptions
+			//[INTSLIDER]
+			type				ITEM_TYPE_INTSLIDER
+			text				"@OBP_UI_SAB1_B_0076B92264"
+
+			cvarint				"ui_sab1_b" 255 1 255
+			//[/INTSLIDER]
+			rect				100 176 105 30
+	   		textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			-4
+			font 				4
+			textscale 			1.0
+			forecolor			0.8 0.8 0.8 1
+			visible			0
+			// appearance_slot	1
+			descText			"@OBP_MENUS_RGBSABERS_SETUP_SLIDER_BLUE1"
+			action
+			{ 
+				 
+			}
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_48 ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+
+		itemDef 
+		{
+			group				rgboptions
+			type 				ITEM_TYPE_EDITFIELD
+			style 0
+			text 				"@OBP_UI_B_4B9FE0D5D7"
+			cvar 				"ui_sab1_b"
+			maxchars 3
+			maxPaintChars 3 
+			rect 				210 176 30 20
+			textalign			ITEM_ALIGN_LEFT		
+			textalignx 			0
+			textaligny 			-5
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor 0.38 0.41 0.46 .5
+			backcolor 0 0 0 0
+			border 1
+			bordercolor 0 0 0 0
+			descText			"@OBP_MENUS_RGBSABERS_SETUP_BLUE1_DESC"
+			visible 1 
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_49 ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+
+//-------------------------------SABER 2
+
+		itemDef 
+		{
+			group				rgboptions
+			//[INTSLIDER]
+			type				ITEM_TYPE_INTSLIDER
+			text				"@OBP_UI_SAB2_R_E3A8E131FD"
+
+			cvarint				"ui_sab2_r" 255 1 255
+			//[/INTSLIDER]
+			rect				400 106 105 30
+	   		textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			-4
+			font 				4
+			textscale 			1.0
+			forecolor			0.8 0.8 0.8 1
+			visible			0
+			// appearance_slot	1
+			descText			"@OBP_MENUS_RGBSABERS_SETUP_SLIDER_RED2"
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "staff" }
+			action
+			{ 
+				 
+			}
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_50 ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+
+		itemDef 
+		{
+			group				rgboptions
+			type 				ITEM_TYPE_EDITFIELD
+			style 0
+			text 				"@OBP_UI_R_12F1D3FF20"
+			cvar 				"ui_sab2_r"
+			maxchars 3
+			maxPaintChars 3 
+			rect 				510 106 30 20
+			textalign			ITEM_ALIGN_LEFT		
+			textalignx 			0
+			textaligny 			-5
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor 0.38 0.41 0.46 .5
+			backcolor 0 0 0 0
+			border 1
+			bordercolor 0 0 0 0
+			descText			"@OBP_MENUS_RGBSABERS_SETUP_RED2_DESC"
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "staff" }
+			visible 1 
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_51 ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+
+		itemDef 
+		{
+			group				rgboptions
+			//[INTSLIDER]
+			type				ITEM_TYPE_INTSLIDER
+			text				"@OBP_UI_SAB2_G_1E3F9287E0"
+
+			cvarint				"ui_sab2_g" 255 1 255
+			//[/INTSLIDER]
+			rect				400 141 105 30
+	   		textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			-4
+			font 				4
+			textscale 			1.0
+			forecolor			0.8 0.8 0.8 1
+			visible			0
+			// appearance_slot	1
+			descText			"@OBP_MENUS_RGBSABERS_SETUP_SLIDER_GREEN2"
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "staff" }
+			action
+			{ 
+				 
+			}
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_52 ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+
+		itemDef 
+		{
+			group				rgboptions
+			type 				ITEM_TYPE_EDITFIELD
+			style 0
+			text 				"@OBP_UI_G_8709F044C2"
+			cvar 				"ui_sab2_g"
+			maxchars 3
+			maxPaintChars 3 
+			rect 				510 141 30 20
+			textalign			ITEM_ALIGN_LEFT		
+			textalignx 			0
+			textaligny 			-5
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor 0.38 0.41 0.46 .5
+			backcolor 0 0 0 0
+			border 1
+			bordercolor 0 0 0 0
+			descText			"@OBP_MENUS_RGBSABERS_SETUP_GREEN2_DESC"
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "staff" }
+			visible 1 
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_53 ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+
+		itemDef 
+		{
+			group				rgboptions
+			//[INTSLIDER]
+			type				ITEM_TYPE_INTSLIDER
+			text				"@OBP_UI_SAB2_B_8DEFDD9AD7"
+
+			cvarint				"ui_sab2_b" 255 1 255
+			//[/INTSLIDER]
+			rect				400 176 105 30
+	   		textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			-4
+			font 				4
+			textscale 			1.0
+			forecolor			0.8 0.8 0.8 1
+			visible			0
+			// appearance_slot	1
+			descText			"@OBP_MENUS_RGBSABERS_SETUP_SLIDER_BLUE2"
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "staff" }
+			action
+			{ 
+				 
+			}
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_54 ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+
+		itemDef 
+		{
+			group				rgboptions
+			type 				ITEM_TYPE_EDITFIELD
+			style 0
+			text 				"@OBP_UI_B_4B9FE0D5D7"
+			cvar 				"ui_sab2_b"
+			maxchars 3
+			maxPaintChars 3 
+			rect 				510 176 30 20
+			textalign			ITEM_ALIGN_LEFT		
+			textalignx 			0
+			textaligny 			-5
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor 0.38 0.41 0.46 .5
+			backcolor 0 0 0 0
+			border 1
+			bordercolor 0 0 0 0
+			descText			"@OBP_MENUS_RGBSABERS_SETUP_BLUE2_DESC"
+			visible 1 
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "staff" }
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_55 ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
+		}
+
+
+//----------------------------------------------------------------------------------------------
+//BLADE COLORS
+//----------------------------------------------------------------------------------------------
+		itemDef 
+		{
+			name				color_title
+			group				sabericons
+			text				"@OBP_UI_COLOR_1_571461F36F"
+			descText			@MENUS_BLADE_COLOR_DESC
+			style				WINDOW_STYLE_EMPTY
+			rect				450 112 55 20
+			font				4
+			textscale			1.0
+			textstyle			0
+			textalignx			0
+			textaligny			4
+			textalign			ITEM_ALIGN_LEFT
+			backcolor			0 0 0 0
+			forecolor 1 1 1 1
+			visible			1
+			decoration
+		}
+
+		itemDef 
+		{
+			name				whiteicon
+			group				sabericons
+			style				WINDOW_STYLE_SHADER
+			type				ITEM_TYPE_BUTTON
+			rect				500 115 24 24
+			background			"gfx/menus/saber_icon_white"
+			forecolor			1 1 1 1
+			descText			@MENUS_BLADE_COLOR_DESC
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			visible			1
+			mouseEnter 
+			{
+				setitemcolor		whiteicon forecolor 1 1 1 1
+				setitemcolor		whiteicon bordercolor 0.38 0.41 0.46 1
+				
+				
+				play "sound/interface/button2.wav" ;
+			}
+			mouseExit 
+			{
+				setitemcolor		whiteicon forecolor 1 1 1 1
+				setitemcolor		whiteicon bordercolor 0.38 0.41 0.46 1
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				play				"sound/interface/choose_blade.mp3" ;
+				setcvar 		ui_saber_color	 "white"
+			}
+		}
+		itemDef 
+		{
+			name				blackicon
+			group				sabericons
+			style				WINDOW_STYLE_SHADER
+			type				ITEM_TYPE_BUTTON
+			rect				527 115 24 24
+			background			"gfx/menus/saber_icon_black"
+			forecolor			1 1 1 1
+			descText			@MENUS_BLADE_COLOR_DESC
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			visible			1
+			mouseEnter 
+			{
+				setitemcolor		blackicon forecolor 1 1 1 1
+				setitemcolor		blackicon bordercolor 0.38 0.41 0.46 1
+				
+				
+				play "sound/interface/button2.wav" ;
+			}
+			mouseExit 
+			{
+				setitemcolor		blackicon forecolor 1 1 1 1
+				setitemcolor		blackicon bordercolor 0.38 0.41 0.46 1
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				play				"sound/interface/choose_blade.mp3" ;
+				setcvar 		ui_saber_color	 "black"
+			}
+		}
+
+		itemDef 
+		{
+			name				pimpicon
+			group				sabericons
+			style				WINDOW_STYLE_SHADER
+			type				ITEM_TYPE_BUTTON
+			rect				554 115 24 24
+			background			"gfx/menus/saber_icon_pimp"
+			forecolor			1 1 1 1
+			descText			"@OBP_MENUS_RGBSABERS_PIMP_DESC"
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			visible			1
+			mouseEnter 
+			{
+				setitemcolor		pimpicon forecolor 1 1 1 1
+				setitemcolor		pimpicon bordercolor 0.38 0.41 0.46 1
+				
+				
+				play "sound/interface/button2.wav" ;
+			}
+			mouseExit 
+			{
+				setitemcolor		pimpicon forecolor 1 1 1 1
+				setitemcolor		pimpicon bordercolor 0.38 0.41 0.46 1
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				play				"sound/interface/choose_blade.mp3" ;
+				setcvar 		ui_saber_color	 "pimp"
+			}
+		}
+
+		itemDef 
+		{
+			name				rgbicon
+			group				sabericons
+			style				WINDOW_STYLE_SHADER
+			type				ITEM_TYPE_BUTTON
+			rect				581 115 24 24
+			background			"gfx/menus/saber_icon_rgb"
+			forecolor			1 1 1 1
+			descText			"@OBP_MENUS_RGBSABERS_RGB_DESC"
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			visible			1
+			mouseEnter 
+			{
+				setitemcolor		rgbicon forecolor 1 1 1 1
+				setitemcolor		rgbicon bordercolor 0.38 0.41 0.46 1
+				
+				
+				play "sound/interface/button2.wav" ;
+			}
+			mouseExit 
+			{
+				setitemcolor		rgbicon forecolor 1 1 1 1
+				setitemcolor		rgbicon bordercolor 0.38 0.41 0.46 1
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				play				"sound/interface/choose_blade.mp3" ;
+				setcvar 		ui_saber_color	 "rgb"
+			}
+		}
+
+		itemDef 
+		{
+			name				blueicon
+			group				sabericons
+			descText			@MENUS_COLOR1_DESC
+			style				WINDOW_STYLE_SHADER
+			type				ITEM_TYPE_BUTTON
+			rect				446 140 24 24
+			background			"gfx/menus/saber_icon_blue"
+			forecolor			1 1 1 1
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			visible			1
+			mouseEnter 
+			{
+				setitemcolor		blueicon forecolor 1 1 1 1
+				setitemcolor		blueicon bordercolor 0.38 0.41 0.46 1
+				
+				
+				play "sound/interface/button2.wav" ;
+			}
+			mouseExit 
+			{
+				setitemcolor		blueicon forecolor 1 1 1 1
+				setitemcolor		blueicon bordercolor 0.38 0.41 0.46 1
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				play				"sound/interface/choose_blade.mp3" ;
+				setcvar		ui_saber_color	 "blue"
+			}
+		}
+
+		itemDef 
+		{
+			name				greenicon
+			group				sabericons
+			descText			@MENUS_COLOR1_DESC
+			style				WINDOW_STYLE_SHADER
+			type				ITEM_TYPE_BUTTON
+			rect				473 140 24 24
+			background			"gfx/menus/saber_icon_green"
+			forecolor			1 1 1 1
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			visible			1
+			mouseEnter 
+			{
+				setitemcolor		greenicon forecolor 1 1 1 1
+				setitemcolor		greenicon bordercolor 0.38 0.41 0.46 1
+				
+				
+				play "sound/interface/button2.wav" ;
+			}
+			mouseExit 
+			{
+				setitemcolor		greenicon forecolor 1 1 1 1
+				setitemcolor		greenicon bordercolor 0.38 0.41 0.46 1
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				play				"sound/interface/choose_blade.mp3" ;
+				setcvar 		ui_saber_color  "green"
+			}
+		}
+
+		itemDef 
+		{
+			name				orangeicon
+			group				sabericons
+			descText			@MENUS_COLOR1_DESC
+			style				WINDOW_STYLE_SHADER
+			type				ITEM_TYPE_BUTTON
+			rect				500 140 24 24
+			background			"gfx/menus/saber_icon_orange"
+			forecolor			1 1 1 1
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			visible			1
+			mouseEnter 
+			{
+				setitemcolor		orangeicon forecolor 1 1 1 1
+				setitemcolor		orangeicon bordercolor 0.38 0.41 0.46 1
+				
+				
+				play "sound/interface/button2.wav" ;
+			}
+			mouseExit 
+			{
+				setitemcolor		orangeicon forecolor 1 1 1 1
+				setitemcolor		orangeicon bordercolor 0.38 0.41 0.46 1
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				play				"sound/interface/choose_blade.mp3" ;
+				setcvar 		ui_saber_color   "orange"
+			}
+		}
+
+		itemDef 
+		{
+			name				purpleicon
+			group				sabericons
+			descText			@MENUS_COLOR1_DESC
+			style				WINDOW_STYLE_SHADER
+			type				ITEM_TYPE_BUTTON
+			rect				527 140 24 24
+			background			"gfx/menus/saber_icon_purple"
+			forecolor			1 1 1 1
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			visible			1
+			mouseEnter 
+			{
+				setitemcolor		purpleicon forecolor 1 1 1 1
+				setitemcolor		purpleicon bordercolor 0.38 0.41 0.46 1
+				
+				
+				play "sound/interface/button2.wav" ;
+			}
+			mouseExit 
+			{
+				setitemcolor		purpleicon forecolor 1 1 1 1
+				setitemcolor		purpleicon bordercolor 0.38 0.41 0.46 1
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				play				"sound/interface/choose_blade.mp3" ;
+				setcvar 		ui_saber_color   "purple"
+			}
+		}
+
+		itemDef 
+		{
+			name				yellowicon
+			group				sabericons
+			descText			@MENUS_COLOR1_DESC
+			style				WINDOW_STYLE_SHADER
+			type				ITEM_TYPE_BUTTON
+			rect				554 140 24 24
+			background			"gfx/menus/saber_icon_yellow"
+			forecolor			1 1 1 1
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			visible			1
+			mouseEnter 
+			{
+				setitemcolor		yellowicon forecolor 1 1 1 1
+				setitemcolor		yellowicon bordercolor 0.38 0.41 0.46 1
+				
+				
+				play "sound/interface/button2.wav" ;
+			}
+			mouseExit 
+			{
+				setitemcolor		yellowicon forecolor 1 1 1 1
+				setitemcolor		yellowicon bordercolor 0.38 0.41 0.46 1
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				play				"sound/interface/choose_blade.mp3" ;
+				setcvar 		ui_saber_color	 "yellow"
+			}
+		}
+
+		itemDef 
+		{
+			name				redicon
+			group				sabericons
+			descText			@MENUS_COLOR1_DESC
+			style				WINDOW_STYLE_SHADER
+			type				ITEM_TYPE_BUTTON
+			rect				581 140 24 24
+			background			"gfx/menus/saber_icon_red"
+			forecolor			1 1 1 1
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			visible			1
+			mouseEnter 
+			{
+				setitemcolor		redicon forecolor 1 1 1 1
+				setitemcolor		redicon bordercolor 0.38 0.41 0.46 1
+				
+				
+				play "sound/interface/button2.wav" ;
+			}
+			mouseExit 
+			{
+				setitemcolor		redicon forecolor 1 1 1 1
+				setitemcolor		redicon bordercolor 0.38 0.41 0.46 1
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				play				"sound/interface/choose_blade.mp3" ;
+				setcvar 		ui_saber_color	 "red"
+			}
+		}
+
+
+		// COLOR 2 BUTTON
+		itemDef 
+		{
+			name				colorbut2
+			group				sabericons2
+			text				"@OBP_UI_COLOR_2_EF792D2878"
+			descText			@MENUS_COLOR2_DESC
+			//type				ITEM_TYPE_MULTI
+			style				WINDOW_STYLE_EMPTY
+			rect				450 171 55 20
+			font				4
+			textscale			1.0
+			textstyle			0
+			textalign			ITEM_ALIGN_LEFT
+			textalignx			0
+			textaligny			-4
+			forecolor 1 1 1 1
+			visible			1
+			decoration			 
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "staff" }
+		}
+
+		itemDef 
+		{
+			name				whiteicon2
+			group				sabericons2
+			style				WINDOW_STYLE_SHADER
+			type				ITEM_TYPE_BUTTON
+			rect				500 165 24 24
+			background			"gfx/menus/saber_icon_white"
+			forecolor			1 1 1 1
+			descText			@MENUS_COLOR2_DESC
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			visible			1
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "staff" }
+			mouseEnter 
+			{
+				setitemcolor		whiteicon2 forecolor 1 1 1 1
+				setitemcolor		whiteicon2 bordercolor 0.38 0.41 0.46 1
+				
+				
+				play "sound/interface/button2.wav" ;
+			}
+			mouseExit 
+			{
+				setitemcolor		whiteicon2 forecolor 1 1 1 1
+				setitemcolor		whiteicon2 bordercolor 0.38 0.41 0.46 1
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				play				"sound/interface/choose_blade.mp3" ;
+				setcvar 		ui_saber2_color	 "white"
+			}
+		}
+
+		itemDef 
+		{
+			name				blackicon2
+			group				sabericons2
+			style				WINDOW_STYLE_SHADER
+			type				ITEM_TYPE_BUTTON
+			rect				527 165 24 24
+			background			"gfx/menus/saber_icon_black"
+			forecolor			1 1 1 1
+			descText			@MENUS_COLOR2_DESC
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			visible			1
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "staff" }
+			mouseEnter 
+			{
+				setitemcolor		blackicon2 forecolor 1 1 1 1
+				setitemcolor		blackicon2 bordercolor 0.38 0.41 0.46 1
+				
+				
+				play "sound/interface/button2.wav" ;
+			}
+			mouseExit 
+			{
+				setitemcolor		blackicon2 forecolor 1 1 1 1
+				setitemcolor		blackicon2 bordercolor 0.38 0.41 0.46 1
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				play				"sound/interface/choose_blade.mp3" ;
+				setcvar 		ui_saber2_color	 "black"
+			}
+		}
+
+		itemDef 
+		{
+			name				pimpicon2
+			group				sabericons2
+			style				WINDOW_STYLE_SHADER
+			type				ITEM_TYPE_BUTTON
+			rect				554 165 24 24
+			background			"gfx/menus/saber_icon_pimp"
+			forecolor			1 1 1 1
+			descText			"@OBP_MENUS_RGBSABERS_PIMP_DESC"
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			visible			1
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "staff" }
+			mouseEnter 
+			{
+				setitemcolor		pimpicon2 forecolor 1 1 1 1
+				setitemcolor		pimpicon2 bordercolor 0.38 0.41 0.46 1
+				
+				
+				play "sound/interface/button2.wav" ;
+			}
+			mouseExit 
+			{
+				setitemcolor		pimpicon2 forecolor 1 1 1 1
+				setitemcolor		pimpicon2 bordercolor 0.38 0.41 0.46 1
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				play				"sound/interface/choose_blade.mp3" ;
+				setcvar 		ui_saber2_color	 "pimp"
+			}
+		}
+
+		itemDef 
+		{
+			name				rgbicon2
+			group				sabericons2
+			style				WINDOW_STYLE_SHADER
+			type				ITEM_TYPE_BUTTON
+			rect				581 165 24 24
+			background			"gfx/menus/saber_icon_rgb"
+			forecolor			1 1 1 1
+			descText			"@OBP_MENUS_RGBSABERS_RGB_DESC"
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			visible			1
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "staff" }
+			mouseEnter 
+			{
+				setitemcolor		rgbicon2 forecolor 1 1 1 1
+				setitemcolor		rgbicon2 bordercolor 0.38 0.41 0.46 1
+				
+				
+				play "sound/interface/button2.wav" ;
+			}
+			mouseExit 
+			{
+				setitemcolor		rgbicon2 forecolor 1 1 1 1
+				setitemcolor		rgbicon2 bordercolor 0.38 0.41 0.46 1
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				play				"sound/interface/choose_blade.mp3" ;
+				setcvar 		ui_saber2_color	 "rgb"
+			}
+		}
+
+		itemDef 
+		{
+			name				blueicon2
+			group				sabericons2
+			style				WINDOW_STYLE_SHADER
+			type				ITEM_TYPE_BUTTON
+			rect				446 190 24 24
+			background			"gfx/menus/saber_icon_blue"
+			forecolor			1 1 1 1
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			visible				1
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "staff" }
+			mouseEnter 
+			{
+				setitemcolor		blueicon2 forecolor 1 1 1 1
+				setitemcolor		blueicon2 bordercolor 0.38 0.41 0.46 1
+				
+				
+				play "sound/interface/button2.wav" ;
+			}
+			mouseExit 
+			{
+				setitemcolor		blueicon2 forecolor 1 1 1 1
+				setitemcolor		blueicon2 bordercolor 0.38 0.41 0.46 1
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				play				"sound/interface/choose_blade.mp3" ;
+				setcvar 		ui_saber2_color "blue"				
+			}
+		}
+
+		itemDef 
+		{
+			name				greenicon2
+			group				sabericons2
+			style				WINDOW_STYLE_SHADER
+			type				ITEM_TYPE_BUTTON
+			rect				473 190 24 24
+			background			"gfx/menus/saber_icon_green"
+			forecolor			1 1 1 1
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			visible				1
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "staff" }
+			mouseEnter 
+			{
+				setitemcolor		greenicon2 forecolor 1 1 1 1
+				setitemcolor		greenicon2 bordercolor 0.38 0.41 0.46 1
+				
+				
+				play "sound/interface/button2.wav" ;
+			}
+			mouseExit 
+			{
+				setitemcolor		greenicon2 forecolor 1 1 1 1
+				setitemcolor		greenicon2 bordercolor 0.38 0.41 0.46 1
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				play				"sound/interface/choose_blade.mp3" ;
+				setcvar 		ui_saber2_color  "green"
+			}
+		}
+
+		itemDef 
+		{
+			name				orangeicon2
+			group				sabericons2
+			style				WINDOW_STYLE_SHADER
+			type				ITEM_TYPE_BUTTON
+			rect				500 190 24 24
+			background			"gfx/menus/saber_icon_orange"
+			forecolor			1 1 1 1
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			visible				1
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "staff" }
+			mouseEnter 
+			{
+				setitemcolor		orangeicon2 forecolor 1 1 1 1
+				setitemcolor		orangeicon2 bordercolor 0.38 0.41 0.46 1
+				
+				
+				play "sound/interface/button2.wav" ;
+			}
+			mouseExit 
+			{
+				setitemcolor		orangeicon2 forecolor 1 1 1 1
+				setitemcolor		orangeicon2 bordercolor 0.38 0.41 0.46 1
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				play				"sound/interface/choose_blade.mp3" ;
+				setcvar		ui_saber2_color	 "orange"
+			}
+		}
+
+		itemDef 
+		{
+			name				purpleicon2
+			group				sabericons2
+			style				WINDOW_STYLE_SHADER
+			type				ITEM_TYPE_BUTTON
+			rect				527 190 24 24
+			background			"gfx/menus/saber_icon_purple"
+			forecolor			1 1 1 1
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			visible				1
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "staff" }
+			mouseEnter 
+			{
+				setitemcolor		purpleicon2 forecolor 1 1 1 1
+				setitemcolor		purpleicon2 bordercolor 0.38 0.41 0.46 1
+				
+				
+				play "sound/interface/button2.wav" ;
+			}
+			mouseExit 
+			{
+				setitemcolor		purpleicon2 forecolor 1 1 1 1
+				setitemcolor		purpleicon2 bordercolor 0.38 0.41 0.46 1
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				play				"sound/interface/choose_blade.mp3" ;
+				setcvar		ui_saber2_color	 "purple"
+			}
+		}
+
+		itemDef 
+		{
+			name				yellowicon2
+			group				sabericons2
+			style				WINDOW_STYLE_SHADER
+			type				ITEM_TYPE_BUTTON
+			rect				554 190 24 24
+			background			"gfx/menus/saber_icon_yellow"
+			forecolor			1 1 1 1
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			visible				1
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "staff" }
+			mouseEnter 
+			{
+				setitemcolor		yellowicon2 forecolor 1 1 1 1
+				setitemcolor		yellowicon2 bordercolor 0.38 0.41 0.46 1
+				
+				
+				play "sound/interface/button2.wav" ;
+			}
+			mouseExit 
+			{
+				setitemcolor		yellowicon2 forecolor 1 1 1 1
+				setitemcolor		yellowicon2 bordercolor 0.38 0.41 0.46 1
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				play				"sound/interface/choose_blade.mp3" ;
+				setcvar		ui_saber2_color  "yellow"
+			}
+		}
+		
+		itemDef 
+		{
+			name				redicon2
+			group				sabericons2
+			style				WINDOW_STYLE_SHADER
+			type				ITEM_TYPE_BUTTON
+			rect				581 190 24 24
+			background			"gfx/menus/saber_icon_red"
+			forecolor			1 1 1 1
+			border				1
+			bordersize			1
+			bordercolor 0.38 0.41 0.46 1
+			visible			1
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "staff" }
+			mouseEnter 
+			{
+				setitemcolor		redicon2 forecolor 1 1 1 1
+				setitemcolor		redicon2 bordercolor 0.38 0.41 0.46 1
+				
+				
+				play "sound/interface/button2.wav" ;
+			}
+			mouseExit 
+			{
+				setitemcolor		redicon2 forecolor 1 1 1 1
+				setitemcolor		redicon2 bordercolor 0.38 0.41 0.46 1
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				play				"sound/interface/choose_blade.mp3" ;
+				setcvar 		ui_saber2_color	 "red"
+			}
+		}
+
+
+
+////////////////////////
+//SABER MODELS
+////////////////////////
+
+		//FIRST SABER
+		itemDef
+		{
+			name				saber
+			group				models
+			type 				ITEM_TYPE_MODEL
+			rect				12 -80 615 615
+			asset_model			"models/weapons2/saber_reborn/saber_w.glm"
+			isSaber			1
+			model_angle			180
+			model_rotation		20
+			model_g2mins		0 0 0
+			model_g2maxs		20 20 20
+			model_fovx			75
+			model_fovy			75
+			visible			1
+			decoration
+		}
+
+		//SECOND SABER
+		itemDef
+		{
+			name				saber2
+			group				models
+			type 				ITEM_TYPE_MODEL
+			rect				12 -50 615 615
+			asset_model			"models/weapons2/saber_reborn/saber_w.glm"
+			isSaber2			1
+			model_angle			180
+			model_rotation		20
+			model_g2mins		0 0 0
+			model_g2maxs		20 20 20
+			model_fovx			75
+			model_fovy			75
+			visible			1
+			cvarTest			ui_saber_type
+			hideCvar			{ "single"; "staff" }
+
+			decoration
+		}
+
+		//APPLY BUTTON
+		/*itemDef 
+		{
+			name				applybutton_glow
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				255 444 130 24
+			background			"gfx/menus/menu_buttonback"
+			forecolor			1 1 1 1
+			visible				0
+			decoration
+		}
+
+		itemDef 
+		{
+			name				apply
+			group				none
+			text				@MENUS_APPLY
+			descText			@MENUS_APPLY
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				255 444 130 24  
+			font				3
+			textscale			1
+			textalignx			65
+			textaligny			-1
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			3
+			forecolor 1 1 1 1
+			visible			1
+      		action 
+			{
+				play				"sound/interface/button1.mp3" ; 
+				uiScript 		"updatesabercvars"
+				close			all
+				open			mainMenu
+			}
+			mouseEnter 
+			{ 
+				show			applybutton_glow
+			}
+			mouseExit 
+			{ 
+				hide			applybutton_glow
+			}	  	  
+		}*/
+
+		//BEGIN GAME BUTTON
+		
+
+		itemDef 
+		{
+			name				newgame_begin
+			group				none
+			text				"@OBP_UI_APPLY_31E392D1C0"
+			descText			@MENUS_APPLY_SABER_CHANGES
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				355 440 124 24  
+			font				4
+			textscale			1.0
+			textalignx			62
+			textaligny			-1
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			3
+			forecolor 0.8 0.8 0.8 1
+			visible				1
+	      	action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				uiScript 		"updatesabercvars"
+				uiScript  		"saber_color"
+				uiScript  		"saber2_color"
+				close			all
+				open			main
+			}
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_81 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+		}
+		
+
+	
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+			name obp_word_23
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 410 124 24
+			text "@OBP_UI_PLAY_436E61016E"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_24
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 145 410 130 24
+			text "@OBP_UI_PROFILE_D696A35BDD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 65
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_25
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 340 410 160 24
+			text "@OBP_UI_CONTROLS_799C269135"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 65
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_26
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 505 410 130 24
+			text "@OBP_UI_SETUP_7013AF4C42"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 65
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_28
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 512 440 124 24
+			text "@OBP_UI_EXIT_D17D84A604"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_33
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 32 148 160 16
+			text "@OBP_UI_SINGLE_SABER_BC3F70A213"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_34
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 32 168 160 16
+			text "@OBP_UI_DUAL_SABERS_0397D4A624"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_35
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 32 188 160 16
+			text "@OBP_UI_SABERSTAFF_4E567BAA5D"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_42
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 500 300 100 24
+			text "@OBP_UI_RGB_SETUP_A5087688C2"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_43
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 290 206 100 24
+			text "@OBP_UI_APPLY_31E392D1C0"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_44
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 100 106 105 30
+			text "@OBP_UI_SAB1_R_2411EC0CE2"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny -4
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+		name obp_word_45
+		group obp_word_hover
+		type ITEM_TYPE_EDITFIELD
+		style WINDOW_STYLE_EMPTY
+		rect 210 106 30 20
+		text "@OBP_UI_R_12F1D3FF20"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_LEFT
+		textalignx 0
+		textaligny -5
+		maxpaintchars 3
+		maxchars 3
+		cvar "ui_sab1_r"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			name obp_word_46
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 100 141 105 30
+			text "@OBP_UI_SAB1_G_258A56922D"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny -4
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+		name obp_word_47
+		group obp_word_hover
+		type ITEM_TYPE_EDITFIELD
+		style WINDOW_STYLE_EMPTY
+		rect 210 141 30 20
+		text "@OBP_UI_G_8709F044C2"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_LEFT
+		textalignx 0
+		textaligny -5
+		maxpaintchars 3
+		maxchars 3
+		cvar "ui_sab1_g"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			name obp_word_48
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 100 176 105 30
+			text "@OBP_UI_SAB1_B_0076B92264"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny -4
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+		name obp_word_49
+		group obp_word_hover
+		type ITEM_TYPE_EDITFIELD
+		style WINDOW_STYLE_EMPTY
+		rect 210 176 30 20
+		text "@OBP_UI_B_4B9FE0D5D7"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_LEFT
+		textalignx 0
+		textaligny -5
+		maxpaintchars 3
+		maxchars 3
+		cvar "ui_sab1_b"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			name obp_word_50
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 400 106 105 30
+			text "@OBP_UI_SAB2_R_E3A8E131FD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny -4
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+		name obp_word_51
+		group obp_word_hover
+		type ITEM_TYPE_EDITFIELD
+		style WINDOW_STYLE_EMPTY
+		rect 510 106 30 20
+		text "@OBP_UI_R_12F1D3FF20"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_LEFT
+		textalignx 0
+		textaligny -5
+		maxpaintchars 3
+		maxchars 3
+		cvar "ui_sab2_r"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			name obp_word_52
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 400 141 105 30
+			text "@OBP_UI_SAB2_G_1E3F9287E0"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny -4
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+		name obp_word_53
+		group obp_word_hover
+		type ITEM_TYPE_EDITFIELD
+		style WINDOW_STYLE_EMPTY
+		rect 510 141 30 20
+		text "@OBP_UI_G_8709F044C2"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_LEFT
+		textalignx 0
+		textaligny -5
+		maxpaintchars 3
+		maxchars 3
+		cvar "ui_sab2_g"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			name obp_word_54
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 400 176 105 30
+			text "@OBP_UI_SAB2_B_8DEFDD9AD7"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny -4
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+		name obp_word_55
+		group obp_word_hover
+		type ITEM_TYPE_EDITFIELD
+		style WINDOW_STYLE_EMPTY
+		rect 510 176 30 20
+		text "@OBP_UI_B_4B9FE0D5D7"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_LEFT
+		textalignx 0
+		textaligny -5
+		maxpaintchars 3
+		maxchars 3
+		cvar "ui_sab2_b"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			name obp_word_81
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 355 440 124 24
+			text "@OBP_UI_APPLY_31E392D1C0"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+	}
+}

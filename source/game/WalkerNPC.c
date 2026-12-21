@@ -80,6 +80,9 @@ extern int PM_AnimLength( int index, animNumber_t anim );
 extern void Vehicle_SetAnim(gentity_t *ent,int setAnimParts,int anim,int setAnimFlags, int iBlend);
 extern void G_Knockdown( gentity_t *self, gentity_t *attacker, const vec3_t pushDir, float strength, qboolean breakSaberLock );
 extern void G_VehicleTrace( trace_t *results, const vec3_t start, const vec3_t tMins, const vec3_t tMaxs, const vec3_t end, int passEntityNum, int contentmask );
+#ifdef _JK2MP
+extern void G_VehUpdateShields( gentity_t *targ );
+#endif
 
 static void RegisterAssets( Vehicle_t *pVeh )
 {
@@ -121,6 +124,12 @@ static bool Board( Vehicle_t *pVeh, bgEntity_t *pEnt )
 //stuff available in the MP bgEntity (in SP, the bgEntity is #defined
 //as a gentity, but the MP-compatible access restrictions are based
 //on the bgEntity structure in the MP codebase) -rww
+/*
+ * OBP R124 AT-DP:
+ * AT-DP intentionally uses this unmodified VH_WALKER locomotion path.
+ * Its .veh carries AT-ST movement values, while its model supplies its own
+ * biped animation.  Do not route AT-DP through humanoid NPC locomotion.
+ */
 // ProcessMoveCommands the Vehicle.
 static void ProcessMoveCommands( Vehicle_t *pVeh )
 {
@@ -662,6 +671,7 @@ static void AnimateVehicle( Vehicle_t *pVeh )
 		//Do any nessesary change modes tasks
 
 		//Shields
+		// Publish mode changes immediately; full shields skip recharge updates.
 		if((pVeh->m_pVehicleInfo->MBFdisableshields & pVeh->eCurrentMode) && 
 			(!(pVeh->m_pVehicleInfo->MBFdisableshields & pVeh->eChangedModeFrom)))
 		{
@@ -670,6 +680,10 @@ static void AnimateVehicle( Vehicle_t *pVeh )
 			//and set the real armour value to 0
 			pVeh->m_iDisabledShieldStore = parent->client->ps.stats[STAT_ARMOR];
 			parent->client->ps.stats[STAT_ARMOR] = 0;
+			pVeh->m_iShields = parent->client->ps.stats[STAT_ARMOR];
+#ifdef _JK2MP
+			G_VehUpdateShields( parent );
+#endif
 		}
 		else if((pVeh->m_pVehicleInfo->MBFdisableshields & pVeh->eChangedModeFrom) && 
 			(!(pVeh->m_pVehicleInfo->MBFdisableshields & pVeh->eCurrentMode)))
@@ -677,6 +691,10 @@ static void AnimateVehicle( Vehicle_t *pVeh )
 			//We've just changed to a mode which enables shields
 			//We need to put the shields back up to the stored value
 			parent->client->ps.stats[STAT_ARMOR] = pVeh->m_iDisabledShieldStore;
+			pVeh->m_iShields = parent->client->ps.stats[STAT_ARMOR];
+#ifdef _JK2MP
+			G_VehUpdateShields( parent );
+#endif
 		}
 
 		//WalkToRun

@@ -420,13 +420,13 @@ qboolean Seeker_Fire( void )
 	/*
 	 * HI_SEEKER now uses the same WP_BOWCASTER projectile color path as
 	 * HI_EWEB/HI_SENTRY: default and TEAM_BLUE stay green, TEAM_RED uses
-	 * option 6 for orange.  Do not set EF_WP_OPTION_4 here; that was the
+	 * option 6 for orange.  Do not set EF2_WP_OPTION_4 here; that was the
 	 * old yellow bryar/electro-looking seeker bolt.
 	 */
-	if (g_gametype.integer >= GT_TEAM && seekerOwner &&
-		seekerOwner->client->sess.sessionTeam == TEAM_RED)
+	if (BG_IsTeamGametype(g_gametype.integer) && seekerOwner &&
+		G_EquipmentTeam(seekerOwner) == TEAM_RED)
 	{
-		missile->s.eFlags |= (EF_WP_OPTION_2|EF_WP_OPTION_4);
+		missile->s.eFlags2 |= EF2_WP_OPTION_6;
 	}
 
 	missileDamage = (NPC->damage > 0) ? NPC->damage : 40;
@@ -501,10 +501,10 @@ qboolean Seeker_Fire( void )
 
 	missile->classname = "bowcaster_alt_proj";
 	missile->s.weapon = WP_BOWCASTER;
-	if (g_gametype.integer >= GT_TEAM && seekerOwner &&
-		seekerOwner->client->sess.sessionTeam == TEAM_RED)
+	if (BG_IsTeamGametype(g_gametype.integer) && seekerOwner &&
+		G_EquipmentTeam(seekerOwner) == TEAM_RED)
 	{
-		missile->s.eFlags |= (EF_WP_OPTION_2|EF_WP_OPTION_4);
+		missile->s.eFlags2 |= EF2_WP_OPTION_6;
 	}
 
 	missileDamage = (NPC->damage > 0) ? NPC->damage : 40;
@@ -615,7 +615,7 @@ void Seeker_Attack(void)
 
 	// Rate our distance to the target, and our visibilty
 	distance = DistanceHorizontalSquared(NPC->r.currentOrigin, enemy->r.currentOrigin);
-	visible = NPC_ClearLOS4(enemy);
+	visible = NPC_OBPSpecializedClearLOS4(enemy);
 	advance = (qboolean)(distance > MIN_DISTANCE_SQR);
 
 	// don't shoot at dead people (extra protection)
@@ -718,7 +718,7 @@ void Seeker_FindEnemy( void )
 			closestDist = dis;
 
 		// try to find the closest visible one
-		if ( !NPC_ClearLOS4( ent ))
+		if ( !NPC_OBPSpecializedClearLOS4( ent ))
 		{
 			continue;
 		}
@@ -1169,3 +1169,11 @@ void NPC_BSSeeker_Default( void )
 	//[/CoOp]
 }
 //[/SPPortComplete]
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_AI_Seeker
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_AI_Seeker
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

@@ -1,0 +1,92 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="Current" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32"><Configuration>Debug</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Debug(Final)|Win32"><Configuration>Debug(Final)</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Final|Win32"><Configuration>Final</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32"><Configuration>Release</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64"><Configuration>Debug</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Debug(Final)|x64"><Configuration>Debug(Final)</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Final|x64"><Configuration>Final</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{A0F3AE43-C6B1-4C65-9F44-B2C0D0939F83}</ProjectGuid>
+    <Keyword>MakeFileProj</Keyword>
+    <ProjectName>Open Battlefront Project Engine</ProjectName>
+    <RootNamespace>OpenBattlefrontProjectEngine</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration"><ConfigurationType>Makefile</ConfigurationType><UseDebugLibraries>true</UseDebugLibraries><PlatformToolset>v143</PlatformToolset></PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug(Final)|Win32'" Label="Configuration"><ConfigurationType>Makefile</ConfigurationType><UseDebugLibraries>true</UseDebugLibraries><PlatformToolset>v143</PlatformToolset></PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Final|Win32'" Label="Configuration"><ConfigurationType>Makefile</ConfigurationType><UseDebugLibraries>false</UseDebugLibraries><PlatformToolset>v143</PlatformToolset></PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration"><ConfigurationType>Makefile</ConfigurationType><UseDebugLibraries>false</UseDebugLibraries><PlatformToolset>v143</PlatformToolset></PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration"><ConfigurationType>Makefile</ConfigurationType><UseDebugLibraries>true</UseDebugLibraries><PlatformToolset>v143</PlatformToolset></PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug(Final)|x64'" Label="Configuration"><ConfigurationType>Makefile</ConfigurationType><UseDebugLibraries>true</UseDebugLibraries><PlatformToolset>v143</PlatformToolset></PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Final|x64'" Label="Configuration"><ConfigurationType>Makefile</ConfigurationType><UseDebugLibraries>false</UseDebugLibraries><PlatformToolset>v143</PlatformToolset></PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration"><ConfigurationType>Makefile</ConfigurationType><UseDebugLibraries>false</UseDebugLibraries><PlatformToolset>v143</PlatformToolset></PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings" />
+  <ImportGroup Label="Shared" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <OBPSourceDir>$(MSBuildProjectDirectory)</OBPSourceDir>
+    <OBPGameDataDir>$([System.IO.Path]::GetDirectoryName('$(MSBuildProjectDirectory)'))</OBPGameDataDir>
+    <NMakeOutput>$(OBPGameDataDir)\openbattlefrontproject.exe</NMakeOutput>
+    <NMakeIncludeSearchPath>$(OBPSourceDir)\codemp;$(OBPSourceDir)\shared;$(NMakeIncludeSearchPath)</NMakeIncludeSearchPath>
+    <LocalDebuggerCommand>$(OBPGameDataDir)\openbattlefrontproject.exe</LocalDebuggerCommand>
+    <LocalDebuggerWorkingDirectory>$(OBPGameDataDir)</LocalDebuggerWorkingDirectory>
+    <LocalDebuggerCommandArguments>+set fs_game openbattlefrontproject +set logfile 2</LocalDebuggerCommandArguments>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Platform)'=='Win32'">
+    <OBPCMakePlatform>Win32</OBPCMakePlatform>
+    <OBPEngineBuildDir>$(MSBuildProjectDirectory)\build\engine-vs2022-x86</OBPEngineBuildDir>
+    <OBPEngineTargets>openbattlefrontproject openbattlefrontprojectded jampgamex86 cgamex86 uix86 rd-vanilla_x86 rd-rend2_x86</OBPEngineTargets>
+    <OBPCopyRuntimeCommand>cmake -E copy_if_different &quot;$(OBPSourceDir)\lib\SDL2\bin\x86\SDL2.dll&quot; &quot;$(OBPGameDataDir)\SDL2.dll&quot; &amp;&amp; cmake -E copy_if_different &quot;$(OBPSourceDir)\codemp\OpenAL32.dll&quot; &quot;$(OBPGameDataDir)\OpenAL32.dll&quot; &amp;&amp; cmake -E copy_if_different &quot;$(OBPSourceDir)\codemp\EaxMan.dll&quot; &quot;$(OBPGameDataDir)\EaxMan.dll&quot;</OBPCopyRuntimeCommand>
+    <OBPCleanRuntimeFiles>&quot;$(OBPGameDataDir)\openbattlefrontproject.exe&quot; &quot;$(OBPGameDataDir)\openbattlefrontprojectded.exe&quot; &quot;$(OBPGameDataDir)\rd-vanilla_x86.dll&quot; &quot;$(OBPGameDataDir)\rd-rend2_x86.dll&quot; &quot;$(OBPGameDataDir)\openbattlefrontproject\jampgamex86.dll&quot; &quot;$(OBPGameDataDir)\openbattlefrontproject\cgamex86.dll&quot; &quot;$(OBPGameDataDir)\openbattlefrontproject\uix86.dll&quot;</OBPCleanRuntimeFiles>
+    <NMakePreprocessorDefinitions>WIN32;_WINDOWS;$(NMakePreprocessorDefinitions)</NMakePreprocessorDefinitions>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Platform)'=='x64'">
+    <OBPCMakePlatform>x64</OBPCMakePlatform>
+    <OBPEngineBuildDir>$(MSBuildProjectDirectory)\build\engine-vs2022-x64</OBPEngineBuildDir>
+    <OBPEngineTargets>openbattlefrontproject openbattlefrontprojectded jampgamex86_64 cgamex86_64 uix86_64 rd-vanilla_x86_64 rd-rend2_x86_64</OBPEngineTargets>
+    <OBPCopyRuntimeCommand>cmake -E copy_if_different &quot;$(OBPSourceDir)\lib\SDL2\bin\x64\SDL2.dll&quot; &quot;$(OBPGameDataDir)\SDL2.dll&quot;</OBPCopyRuntimeCommand>
+    <OBPCleanRuntimeFiles>&quot;$(OBPGameDataDir)\openbattlefrontproject.exe&quot; &quot;$(OBPGameDataDir)\openbattlefrontprojectded.exe&quot; &quot;$(OBPGameDataDir)\rd-vanilla_x86_64.dll&quot; &quot;$(OBPGameDataDir)\rd-rend2_x86_64.dll&quot; &quot;$(OBPGameDataDir)\openbattlefrontproject\jampgamex86_64.dll&quot; &quot;$(OBPGameDataDir)\openbattlefrontproject\cgamex86_64.dll&quot; &quot;$(OBPGameDataDir)\openbattlefrontproject\uix86_64.dll&quot;</OBPCleanRuntimeFiles>
+    <NMakePreprocessorDefinitions>WIN64;_WIN64;_WINDOWS;$(NMakePreprocessorDefinitions)</NMakePreprocessorDefinitions>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'"><OBPEngineConfig>Debug</OBPEngineConfig></PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug(Final)'"><OBPEngineConfig>Debug</OBPEngineConfig></PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Final'"><OBPEngineConfig>Release</OBPEngineConfig></PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'"><OBPEngineConfig>Release</OBPEngineConfig></PropertyGroup>
+  <PropertyGroup>
+    <OBPConfigureCommand>cmake -S &quot;$(OBPSourceDir)&quot; -B &quot;$(OBPEngineBuildDir)&quot; -G &quot;Visual Studio 17 2022&quot; -A $(OBPCMakePlatform) &quot;-DProjectName:STRING=Open Battlefront Project&quot; &quot;-DOBP_GAME_DATA_DIR:PATH=$(OBPGameDataDir)&quot; -DBuildPortableVersion:BOOL=ON -DBuildMPEngine:BOOL=ON -DBuildMPRdVanilla:BOOL=ON -DBuildMPDed:BOOL=ON -DBuildMPGame:BOOL=ON -DBuildMPCGame:BOOL=ON -DBuildMPUI:BOOL=ON -DBuildMPRend2:BOOL=ON -DBuildSPEngine:BOOL=OFF -DBuildSPGame:BOOL=OFF -DBuildSPRdVanilla:BOOL=OFF -DBuildJK2SPEngine:BOOL=OFF -DBuildJK2SPGame:BOOL=OFF -DBuildJK2SPRdVanilla:BOOL=OFF</OBPConfigureCommand>
+    <NMakeBuildCommandLine>call &quot;$(OBPSourceDir)\BUILD_OBP.cmd&quot; $(OBPCMakePlatform) $(OBPEngineConfig)</NMakeBuildCommandLine>
+    <NMakeReBuildCommandLine>call &quot;$(OBPSourceDir)\BUILD_OBP.cmd&quot; $(OBPCMakePlatform) $(OBPEngineConfig) --clean</NMakeReBuildCommandLine>
+    <NMakeCleanCommandLine>cmake -E remove_directory &quot;$(OBPEngineBuildDir)&quot; &amp;&amp; cmake -E rm -f $(OBPCleanRuntimeFiles)</NMakeCleanCommandLine>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="CMakeLists.txt" />
+    <None Include="shared\qcommon\obp_runtime_ui_manifest.h" />
+    <None Include="cmake\InstallCampaignVideos.cmake" />
+    <None Include="codemp\CMakeLists.txt" />
+    <None Include="codemp\rd-vanilla\CMakeLists.txt" />
+    <None Include="codemp\rd-rend2\CMakeLists.txt" />
+    <None Include="game\CMakeLists.txt" />
+    <None Include="cgame\CMakeLists.txt" />
+    <None Include="ui\CMakeLists.txt" />
+    <None Include="examples\OBPServer.cfg" />
+    <None Include="examples\OBPConfig.cfg" />
+    <None Include="README.txt" />
+    <None Include="BUILD_OBP.cmd" />
+    <None Include="INSTALL_CAMPAIGN_VIDEOS.cmd" />
+    <None Include="STAMP_OBP_PACKAGES.cmd" />
+    <None Include="STAMP_OBP_PACKAGES.py" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets" />
+</Project>

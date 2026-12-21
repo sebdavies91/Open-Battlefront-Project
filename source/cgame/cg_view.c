@@ -1,8 +1,9 @@
-// Copyright (C) 1999-2000 Id Software, Inc.
+﻿// Copyright (C) 1999-2000 Id Software, Inc.
 //
 // cg_view.c -- setup all the parameters (position, angle, etc)
 // for a 3D rendering
 #include "cg_local.h"
+#include "../qcommon/obp_hud_layout.h"
 
 #include "../game/bg_saga.h"
 
@@ -1142,6 +1143,15 @@ qboolean CG_CalcFOVFromX( float fov_x )
 	float	fov_y;
 	qboolean	inwater;
 
+	// Script cameras were composed for 4:3. Preserve their vertical frame
+	// when widening the viewport, including the space inside the bars.
+	// Gameplay FOV is calculated separately in CG_CalcFov.
+	if (cg.refdef.width > 0 && cg.refdef.height > 0)
+	{
+		float aspect = (float)cg.refdef.width / (float)cg.refdef.height;
+		fov_x = atan(tan(fov_x * M_PI / 360.0f) * 0.75f * aspect) * 360.0f / M_PI;
+	}
+
 	x = cg.refdef.width / tan( fov_x / 360 * M_PI );
 	fov_y = atan2( cg.refdef.height, x );
 	fov_y = fov_y * 360 / M_PI;
@@ -1322,6 +1332,9 @@ static int CG_CalcFov( void ) {
 	{
 		fov_x=30;
 	}
+	/* Original panel controls use a fixed 90-degree view, independent of the
+	 * weapon/FOV/zoom settings of the player's parked physical body. */
+	if (CG_CampaignPanelView()) fov_x = 90;
 
 	x = cg.refdef.width / tan( fov_x / 360 * M_PI );
 	fov_y = atan2( cg.refdef.height, x );
@@ -1345,7 +1358,11 @@ static int CG_CalcFov( void ) {
 	cg.refdef.fov_x = fov_x;
 	cg.refdef.fov_y = fov_y;
 
-	if (cg.predictedPlayerState.zoomMode)
+	if (CG_CampaignPanelView())
+	{
+		cg.zoomSensitivity = 1;
+	}
+	else if (cg.predictedPlayerState.zoomMode)
 	{
 		cg.zoomSensitivity = zoomFov/cgFov;
 	}
@@ -2056,14 +2073,14 @@ void CG_UpdateSoundTrackers()
 		if (cent && (cent->currentState.eFlags & EF_SOUNDTRACKER) && cent->currentState.number == num)
 			//make sure the thing is valid at least.
 		{ //keep sound for this entity updated in accordance with its attached entity at all times
-			if (cg.snap && cent->currentState.trickedentindex == cg.snap->ps.clientNum)
+			if (cg.snap && cent->currentState.trickedentindex[0] == cg.snap->ps.clientNum)
 			{ //this is actually the player, so center the sound origin right on top of us
 				VectorCopy(cg.refdef.vieworg, cent->lerpOrigin);
 				trap_S_UpdateEntityPosition( cent->currentState.number, cent->lerpOrigin );
 			}
 			else
 			{
-				trap_S_UpdateEntityPosition( cent->currentState.number, cg_entities[cent->currentState.trickedentindex].lerpOrigin );
+				trap_S_UpdateEntityPosition( cent->currentState.number, cg_entities[cent->currentState.trickedentindex[0]].lerpOrigin );
 			}
 		}
 
@@ -2086,6 +2103,16 @@ Screen Effect stuff starts here
 #define MAX_SHAKE_INTENSITY			0.9f
 
 cgscreffects_t cgScreenEffects;
+
+void CG_ResetViewEffects(void)
+{
+    cameraLastFrame = 0;
+    cg_actionCamLastTime = 0;
+    VectorClear(cg_actionCamLastPos);
+    zoomFov = 80.0f;
+    memset(&cgScreenEffects, 0, sizeof(cgScreenEffects));
+    CGCam_SetMusicMult(1.0f, 0);
+}
 
 //[CoOp]
 /* replaced by new CoOp camera code.
@@ -2329,7 +2356,7 @@ static void CG_AddRefentForAutoMap(centity_t *cent)
 	}
 	else
 	{ //then assume a standard indexed model
-		ent.hModel = cgs.gameModels[cent->currentState.modelindex];
+		ent.hModel = CG_GameModelForIndex(cent->currentState.modelindex);
 	}
 
 	trap_R_AddRefEntityToScene(&ent);
@@ -2364,9 +2391,61 @@ autoMapInput_t cg_autoMapInput;
 int cg_autoMapInputTime = 0;
 #define	SIDEFRAME_WIDTH			16
 #define	SIDEFRAME_HEIGHT		32
+qboolean cg_autoMapInitialized = qfalse;
+static void CG_OBPAutoMapRect(float *x, float *y, float *w, float *h,
+    float *frameW, float *frameH);
+
+/* The radar and the optional automap share one reserved screen rectangle.
+ * Keep this predicate identical for both draw paths, including render support,
+ * so a missing/unsupported automap never removes the ordinary radar. */
+qboolean CG_AutoMapHudActive(void)
+{
+    float x, y, w, h, frameW, frameH;
+    /* Holocron is the only automatic radar mode. The optional map cannot
+     * bypass the skill requirement in Siege or any other game mode. */
+    if (cg.snap && cgs.gametype != GT_HOLOCRON &&
+        cg.snap->ps.stats[STAT_RADAR_LEVEL] <= 0) return qfalse;
+    if (!cg.snap || !cg_autoMapInitialized || !cg_autoMap.integer ||
+        !cg_draw2D.integer || cg.levelShot || cg_paused.integer || in_camera ||
+        cg.snap->ps.pm_type == PM_INTERMISSION || CG_ScoreboardVisible() ||
+        cg.snap->ps.zoomMode || cg.predictedPlayerState.zoomMode ||
+        cg.snap->ps.stats[STAT_HEALTH] <= 0 ||
+        (cg.predictedPlayerState.pm_flags & PMF_FOLLOW) ||
+        cg.predictedPlayerState.persistant[PERS_TEAM] == TEAM_SPECTATOR ||
+        !BG_IsTeamGametype(cgs.gametype)) return qfalse;
+    if (cg.predictedPlayerState.clientNum < 0 ||
+        cg.predictedPlayerState.clientNum >= MAX_CLIENTS ||
+        !cgs.clientinfo[cg.predictedPlayerState.clientNum].infoValid) return qfalse;
+    if (!(cg_autoMapW.value >= 1.0f && cg_autoMapW.value <= 65536.0f &&
+          cg_autoMapH.value >= 1.0f && cg_autoMapH.value <= 65536.0f)) return qfalse;
+    if (!cgs.media.wireframeAutomapFrame_left || !cgs.media.wireframeAutomapFrame_right ||
+        !cgs.media.wireframeAutomapFrame_top || !cgs.media.wireframeAutomapFrame_bottom)
+        return qfalse;
+    CG_OBPAutoMapRect(&x, &y, &w, &h, &frameW, &frameH);
+    if (cgs.glconfig.vidWidth <= 0 || cgs.glconfig.vidHeight <= 0 ||
+        w * cgs.glconfig.vidWidth < SCREEN_WIDTH ||
+        h * cgs.glconfig.vidHeight < SCREEN_HEIGHT) return qfalse;
+    return qtrue;
+}
+
+static void CG_OBPAutoMapRect(float *x, float *y, float *w, float *h,
+    float *frameW, float *frameH)
+{
+    float scale = 1.0f;
+    float totalW = cg_autoMapW.value + 2.0f * SIDEFRAME_WIDTH;
+    float totalH = cg_autoMapH.value + 2.0f * SIDEFRAME_HEIGHT;
+    if (scale > OBP_HUD_MAP_SIZE / totalW) scale = OBP_HUD_MAP_SIZE / totalW;
+    if (scale > OBP_HUD_MAP_SIZE / totalH) scale = OBP_HUD_MAP_SIZE / totalH;
+    *w = cg_autoMapW.value * scale;
+    *h = cg_autoMapH.value * scale;
+    *frameW = SIDEFRAME_WIDTH * scale;
+    *frameH = SIDEFRAME_HEIGHT * scale;
+    *x = OBP_HUD_MAP_LEFT + OBP_HUD_MAP_SIZE - *frameW - *w;
+    *y = OBP_HUD_MAP_TOP + *frameH;
+}
+
 void CG_DrawAutoMap(void)
 {
-	clientInfo_t	*local;
 	refdef_t		refdef;
 	trace_t			tr;
 	vec3_t			fwd;
@@ -2374,32 +2453,9 @@ void CG_DrawAutoMap(void)
 	int				vWidth, vHeight;
 	float			hScale, vScale;
 	float			x, y, w, h;
+	float			frameW, frameH;
 
-	if (!cg_autoMap.integer)
-	{ //don't do anything then
-		return;
-	}
-
-	if ( cg.snap->ps.stats[STAT_HEALTH] <= 0 )
-	{ //don't show when dead
-		return;
-	}
-
-	if ( (cg.predictedPlayerState.pm_flags & PMF_FOLLOW) || cg.predictedPlayerState.persistant[PERS_TEAM] == TEAM_SPECTATOR )
-	{ //don't show when spec
-		return;
-	}
-
-	local = &cgs.clientinfo[ cg.predictedPlayerState.clientNum ];
-	if ( !local->infoValid )
-	{ //don't show if bad ci
-		return;
-	}
-
-	if (cgs.gametype < GT_TEAM)
-	{ //don't show in non-team gametypes
-		return;
-	}
+	if (!CG_AutoMapHudActive()) return;
 
 	if (cg_autoMapInputTime >= cg.time)
 	{
@@ -2461,20 +2517,19 @@ void CG_DrawAutoMap(void)
 	hScale = vWidth/640.0f;
 	vScale = vHeight/480.0f;
 
-	x = cg_autoMapX.value;
-	y = cg_autoMapY.value;
-	w = cg_autoMapW.value;
-	h = cg_autoMapH.value;
+	/* Preserve requested viewport aspect, but keep its entire decorative frame
+	 * within the radar's top/right margins without changing archived cvars. */
+	CG_OBPAutoMapRect(&x, &y, &w, &h, &frameW, &frameH);
 
 	refdef.x = x*hScale;
 	refdef.y = y*vScale;
 	refdef.width = w*hScale;
 	refdef.height = h*vScale;
 
-	CG_DrawPic(x-SIDEFRAME_WIDTH, y, SIDEFRAME_WIDTH, h, cgs.media.wireframeAutomapFrame_left);
-	CG_DrawPic(x+w, y, SIDEFRAME_WIDTH, h, cgs.media.wireframeAutomapFrame_right);
-	CG_DrawPic(x-SIDEFRAME_WIDTH, y-SIDEFRAME_HEIGHT, w+(SIDEFRAME_WIDTH*2), SIDEFRAME_HEIGHT, cgs.media.wireframeAutomapFrame_top);
-	CG_DrawPic(x-SIDEFRAME_WIDTH, y+h, w+(SIDEFRAME_WIDTH*2), SIDEFRAME_HEIGHT, cgs.media.wireframeAutomapFrame_bottom);
+	CG_DrawPic(x-frameW, y, frameW, h, cgs.media.wireframeAutomapFrame_left);
+	CG_DrawPic(x+w, y, frameW, h, cgs.media.wireframeAutomapFrame_right);
+	CG_DrawPic(x-frameW, y-frameH, w+(frameW*2), frameH, cgs.media.wireframeAutomapFrame_top);
+	CG_DrawPic(x-frameW, y+h, w+(frameW*2), frameH, cgs.media.wireframeAutomapFrame_bottom);
 
 	refdef.time = cg.time;
 
@@ -2552,8 +2607,10 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 
 	if (cgQueueLoad)
 	{ //do this before you start messing around with adding ghoul2 refents and crap
-		CG_ActualLoadDeferredPlayers();
+		/* Clear before the call so CG_ActualLoadDeferredPlayers can re-arm the
+		   flag when additional deferred clients remain. */
 		cgQueueLoad = qfalse;
+		CG_ActualLoadDeferredPlayers();
 	}
 
 	cg.time = serverTime;
@@ -2688,32 +2745,8 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 	// this counter will be bumped for every valid scene we generate
 	cg.clientFrame++;
 
-	//[ROQFILES]
-	if(InCinematic)
-	{	
-		usercmd_t	cmd;
-		int			cmdNum;
+	if (CG_CampaignVideoFrame()) return;
 
-		cmdNum = trap_GetCurrentCmdNumber();
-		trap_GetUserCmd( cmdNum, &cmd );
-
-		//button presses skip the cutscene.
-		if(cmd.buttons & BUTTON_USE || cmd.buttons & BUTTON_ATTACK)
-		{//do nothing so we will skip the cutscene later
-		}
-		else if(trap_CIN_RunCinematic(CinematicNum))
-		{//roq file running
- 			trap_CIN_DrawCinematic(CinematicNum);
-			return;
-		}
-
-		//roq completed
-		CinematicNum = 0;
-		InCinematic = qfalse;
-		trap_CIN_StopCinematic(CinematicNum);
-		trap_SendClientCommand("EndCinematic");
-	}
-	//[/ROQFILES]
 
 	// update cg.predictedPlayerState
 	CG_PredictPlayerState();
@@ -2782,8 +2815,8 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 	{
 		// The camera takes over the view
 		CGCam_RenderScene();
-		//build the cg.refdef
-		inwater = CG_CalcFov();
+		// CGCam_RenderScene owns the scripted FOV and viewport.
+		inwater = qfalse;
 	}
 	else
 	{		
@@ -2791,6 +2824,11 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 		CGCam_UpdateFade();
 		// build cg.refdef
 		inwater = CG_CalcViewValues();
+		if (CG_CampaignRemoteView())
+		{
+			CG_CampaignApplyView();
+			inwater = CG_CalcFov();
+		}
 	}
 	// build cg.refdef
 	//inwater = CG_CalcViewValues();
@@ -2837,9 +2875,10 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 
 	//[CoOp]
 	//don't draw first person weapons while in camera
-	if(!in_camera)
+	if(!in_camera && !CG_CampaignRemoteView())
 	{
 		CG_AddViewWeapon( &cg.predictedPlayerState );
+        CG_DrawLocalForceCharge();
 	}
 	//CG_AddViewWeapon( &cg.predictedPlayerState );
 	//[/CoOp]
@@ -2877,16 +2916,31 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 		AnglesToAxis(lookAng, cg.refdef.viewaxis);
 	}
 
-	//This is done from the vieworg to get origin for non-attenuated sounds
-	cstr = CG_ConfigString( CS_GLOBAL_AMBIENT_SET );
-
-	if (cstr && cstr[0])
+	// A long chase camera can put the camera beyond the engine's audible range.
+	// Listen from the occupied vehicle while retaining the driver's view axes.
 	{
-		trap_S_UpdateAmbientSet( cstr, cg.refdef.vieworg );
+		vec_t *audioOrigin = cg.refdef.vieworg;
+		int vehicleNum = cg.predictedPlayerState.m_iVehicleNum;
+		if (cg.renderingThirdPerson && !in_camera && !gCGHasFallVector &&
+			cg.predictedPlayerState.stats[STAT_HEALTH] > 0 &&
+			vehicleNum > 0 && vehicleNum < ENTITYNUM_WORLD)
+		{
+			centity_t *vehicle = &cg_entities[vehicleNum];
+			Vehicle_t *veh = vehicle->m_pVehicle;
+			if (vehicle->currentValid && vehicle->currentState.NPC_class == CLASS_VEHICLE &&
+				veh && veh->m_pVehicleInfo &&
+				veh->m_pVehicleInfo->type > VH_NONE && veh->m_pVehicleInfo->type < VH_NUM_VEHICLES)
+			{
+				audioOrigin = cg.predictedPlayerState.origin;
+				inwater = (CG_PointContents(audioOrigin, -1) &
+					(CONTENTS_WATER | CONTENTS_SLIME | CONTENTS_LAVA)) != 0;
+			}
+		}
+		cstr = CG_ConfigString(CS_GLOBAL_AMBIENT_SET);
+		if (cstr && cstr[0])
+			trap_S_UpdateAmbientSet(cstr, audioOrigin);
+		trap_S_Respatialize(cg.snap->ps.clientNum, audioOrigin, cg.refdef.viewaxis, inwater);
 	}
-
-	// update audio positions
-	trap_S_Respatialize( cg.snap->ps.clientNum, cg.refdef.vieworg, cg.refdef.viewaxis, inwater );
 
 	// make sure the lagometerSample and frame timing isn't done twice when in stereo
 	if ( stereoView != STEREO_RIGHT ) {

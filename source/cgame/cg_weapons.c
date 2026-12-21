@@ -1,7 +1,8 @@
-﻿// Copyright (C) 1999-2000 Id Software, Inc.
+// Copyright (C) 1999-2000 Id Software, Inc.
 //
 // cg_weapons.c -- events and effects dealing with weapons
 #include "cg_local.h"
+#include "../qcommon/obp_hud_layout.h"
 #include "fx_local.h"
 
 // Vehicle weapon assets may be registered lazily by bg_vehicleLoad.c.
@@ -17,15 +18,162 @@ extern void CG_InvalidateHolsteredWeaponModelsForClient( int clientNum );
 // so it stays synchronized to EV_FIRE_WEAPON events (which are driven by
 // fireTime/altFireTime in game), without requiring changes to centity_t.
 static int s_dualMuzzleFlashTime[MAX_GENTITIES][2]; // [entnum][0]=right, [entnum][1]=left
+/* Last actually rendered barrel point. Per view and hand, never an
+ * inferred offset or the other pistol's last flash. */
+typedef struct {
+	vec3_t origin;
+	int time, weapon, option;
+	qboolean valid;
+} obpMuzzleSample_t;
+static obpMuzzleSample_t s_obpMuzzleSamples[MAX_GENTITIES][2][2];
+
+static void CG_OBP_RecordVisualMuzzle(const centity_t *cent, qboolean thirdPerson,
+	qboolean left, const vec3_t origin)
+{
+	int n = cent->currentState.number;
+	obpMuzzleSample_t *sample;
+	if (n < 0 || n >= ENTITYNUM_WORLD) return;
+	sample = &s_obpMuzzleSamples[n][thirdPerson ? 1 : 0][left ? 1 : 0];
+	VectorCopy(origin, sample->origin);
+	sample->time = cg.time;
+	sample->weapon = cent->currentState.weapon;
+	sample->option = cent->currentState.eFlags2 & EF2_WP_OPTION_MASK;
+	sample->valid = qtrue;
+}
+
+qboolean CG_OBP_GetVisualMuzzle(int n, int hand, int weapon, int flags, const vec3_t fallback, vec3_t out)
+{
+	qboolean world;
+	obpMuzzleSample_t *sample;
+	vec3_t offset;
+	if (n < 0 || n >= ENTITYNUM_WORLD || hand < 0 || hand > 1) return qfalse;
+	world = n != cg.predictedPlayerState.clientNum || cg.renderingThirdPerson || cg_trueguns.integer;
+	/* Scoped first person does not draw the rifle. The server muzzle is
+	 * authoritative and must not be replaced by a stale pre-zoom view tag. */
+	if (!world && cg.predictedPlayerState.zoomMode) return qfalse;
+	sample = &s_obpMuzzleSamples[n][world ? 1 : 0][hand];
+	if (!sample->valid || cg.time < sample->time || cg.time - sample->time > 100 ||
+		sample->weapon != weapon || sample->option != (flags & EF2_WP_OPTION_MASK)) return qfalse;
+	VectorSubtract(sample->origin, fallback, offset);
+	if (!(VectorLengthSquared(offset) < 48.0f * 48.0f)) return qfalse;
+	VectorCopy(sample->origin, out);
+	return qtrue;
+}
+
 static byte s_dualFireSide[MAX_GENTITIES];          // toggles 0/1 for alternating
 static int s_dualAltMuzzleFlashTime[MAX_GENTITIES][2]; // per-hand alt-fire muzzle flash timing
 
 static int s_weaponOptionFlags[MAX_GENTITIES][MAX_WEAPONS];
 static qboolean s_weaponOptionFlagsValid[MAX_GENTITIES][MAX_WEAPONS];
+static qboolean s_weaponOptionFlagsAuthoritative[MAX_GENTITIES][MAX_WEAPONS];
 static qboolean s_dualWeaponFlags[MAX_GENTITIES][MAX_WEAPONS];
 static qboolean s_dualWeaponFlagsValid[MAX_GENTITIES][MAX_WEAPONS];
 
-#define CG_WEAPON_OPTION_FLAG_MASK (EF_WP_OPTION_2|EF_WP_OPTION_3|EF_WP_OPTION_4)
+#define CG_WEAPON_OPTION_FLAG_MASK EF2_WP_OPTION_MASK
+
+
+/*
+ * OBP R144: mass-gunfire cosmetic budget.
+ *
+ * Weapon simulation, projectile spawning, damage and fire cadence stay fully
+ * authoritative.  Only remote muzzle presentation is allowed to degrade when
+ * a pathological number of fire events land in the same rendered frame.
+ */
+static int s_obpGunfireFrameTime = -1;
+static int s_obpGunfireEventsThisFrame = 0;
+
+static void CG_OBP_RecordGunfireEvent( void )
+{
+	if ( s_obpGunfireFrameTime != cg.time )
+	{
+		s_obpGunfireFrameTime = cg.time;
+		s_obpGunfireEventsThisFrame = 0;
+	}
+	s_obpGunfireEventsThisFrame++;
+}
+
+static int CG_OBP_GunfireEventsThisFrame( void )
+{
+	return ( s_obpGunfireFrameTime == cg.time ) ? s_obpGunfireEventsThisFrame : 0;
+}
+
+static qboolean CG_OBP_CullRemoteMuzzleFlash( const centity_t *cent )
+{
+	int eventCount = CG_OBP_GunfireEventsThisFrame();
+	float distSq;
+	int phase;
+
+	/* Staggered automatic fire can stay below 48 events in every render frame
+	 * even with 128 active shooters.  Share the cached actor/projectile load
+	 * predicate so that distant cosmetic work is still bounded in that case.
+	 * This applies only the ordinary-storm tier; local and nearby flashes stay. */
+	if (eventCount < OBP_GUNFIRE_STORM_EVENTS_PER_FRAME && CG_OBP_MassFirePresentation())
+		eventCount = OBP_GUNFIRE_STORM_EVENTS_PER_FRAME;
+
+	if ( !cent || cent->currentState.number == cg.predictedPlayerState.clientNum ||
+		eventCount < OBP_GUNFIRE_STORM_EVENTS_PER_FRAME )
+	{
+		return qfalse;
+	}
+
+	distSq = DistanceSquared( cent->lerpOrigin, cg.refdef.vieworg );
+	phase = cent->currentState.number + ( cg.time >> 5 );
+
+	if ( eventCount >= OBP_GUNFIRE_EXTREME_EVENTS_PER_FRAME )
+	{
+		/* R146 extreme storm: bolts remain visible independently, so expensive
+		 * remote Ghoul2 muzzle attachment/FX can be aggressively thinned. */
+		if ( distSq > (640.0f * 640.0f) )
+			return qtrue;
+		if ( distSq > (320.0f * 320.0f) && ( phase & 3 ) )
+			return qtrue; // keep one in four
+		if ( phase & 1 )
+			return qtrue; // keep half even in the dense immediate field
+		return qfalse;
+	}
+
+	if ( eventCount >= OBP_GUNFIRE_SEVERE_EVENTS_PER_FRAME )
+	{
+		/* Severe storm: retain every nearby flash, half of the mid-field flashes. */
+		if ( distSq > OBP_GUNFIRE_MUZZLE_NEAR_DIST * OBP_GUNFIRE_MUZZLE_NEAR_DIST )
+		{
+			return qtrue;
+		}
+		if ( distSq > ( OBP_GUNFIRE_MUZZLE_NEAR_DIST * 0.5f ) *
+					 ( OBP_GUNFIRE_MUZZLE_NEAR_DIST * 0.5f ) && ( phase & 1 ) )
+		{
+			return qtrue;
+		}
+		return qfalse;
+	}
+
+	/* Ordinary storm: only thin mid/far-field flashes. */
+	if ( distSq > OBP_GUNFIRE_MUZZLE_FAR_DIST * OBP_GUNFIRE_MUZZLE_FAR_DIST )
+	{
+		return qtrue;
+	}
+	if ( distSq > OBP_GUNFIRE_MUZZLE_NEAR_DIST * OBP_GUNFIRE_MUZZLE_NEAR_DIST && ( phase & 1 ) )
+	{
+		return qtrue;
+	}
+	return qfalse;
+}
+
+static qboolean CG_OBP_AllowMuzzleDlight( const centity_t *cent, const vec3_t origin )
+{
+	if ( !cent || cent->currentState.number == cg.predictedPlayerState.clientNum ||
+		(CG_OBP_GunfireEventsThisFrame() < OBP_GUNFIRE_STORM_EVENTS_PER_FRAME &&
+		 !CG_OBP_MassFirePresentation()) )
+	{
+		return qtrue;
+	}
+	if ( CG_OBP_GunfireEventsThisFrame() >= OBP_GUNFIRE_EXTREME_EVENTS_PER_FRAME )
+	{
+		return DistanceSquared( origin, cg.refdef.vieworg ) <= (512.0f * 512.0f);
+	}
+	return DistanceSquared( origin, cg.refdef.vieworg ) <=
+		OBP_GUNFIRE_DLIGHT_DIST * OBP_GUNFIRE_DLIGHT_DIST;
+}
 
 
 static int CG_WeaponOptionFlagsFromIndexChar( char c )
@@ -33,15 +181,15 @@ static int CG_WeaponOptionFlagsFromIndexChar( char c )
 	switch (c)
 	{
 	case '1':
-		return EF_WP_OPTION_2;
+		return EF2_WP_OPTION_2;
 	case '2':
-		return EF_WP_OPTION_3;
+		return EF2_WP_OPTION_3;
 	case '3':
-		return EF_WP_OPTION_4;
+		return EF2_WP_OPTION_4;
 	case '4':
-		return (EF_WP_OPTION_2|EF_WP_OPTION_3);
+		return EF2_WP_OPTION_5;
 	case '5':
-		return (EF_WP_OPTION_2|EF_WP_OPTION_4);
+		return EF2_WP_OPTION_6;
 	default:
 		return 0;
 	}
@@ -51,28 +199,36 @@ void CG_SetWeaponOptionFlagsFromConfigString( int clientNum, const char *weaponF
 {
 	int weapon;
 	qboolean changed = qfalse;
+	size_t flagCount = weaponFlags ? strlen(weaponFlags) : 0;
 
-	if (clientNum < 0 || clientNum >= MAX_GENTITIES || !weaponFlags)
+	if (clientNum < 0 || clientNum >= MAX_CLIENTS)
 	{
 		return;
 	}
 
 	for (weapon = WP_NONE + 1; weapon < MAX_WEAPONS; weapon++)
 	{
-		int flags;
-		int index = weapon - 1;
+		const int index = weapon - 1;
+		const qboolean hasSerializedFlag = ((size_t)index < flagCount) ? qtrue : qfalse;
+		const int flags = hasSerializedFlag ? CG_WeaponOptionFlagsFromIndexChar(weaponFlags[index]) : 0;
+		/*
+		 * A non-zero server value is authoritative for an inactive/holstered
+		 * weapon.  A serialized zero is still a valid base-model hint, but it
+		 * must not override the live replicated eFlags2 of the weapon currently
+		 * in the player's hands.  ClientSpawn can publish the player configstring
+		 * before the final profile skill array is restored, so treating every '0'
+		 * as authoritative made most third-person weapons fall back to their base
+		 * models immediately after spawn.
+		 */
+		const qboolean authoritative = (hasSerializedFlag && flags != 0) ? qtrue : qfalse;
 
-		if (!weaponFlags[index])
-		{
-			break;
-		}
-
-		flags = CG_WeaponOptionFlagsFromIndexChar(weaponFlags[index]);
-
-		if (!s_weaponOptionFlagsValid[clientNum][weapon] || s_weaponOptionFlags[clientNum][weapon] != flags)
+		if (s_weaponOptionFlags[clientNum][weapon] != flags ||
+			s_weaponOptionFlagsValid[clientNum][weapon] != hasSerializedFlag ||
+			s_weaponOptionFlagsAuthoritative[clientNum][weapon] != authoritative)
 		{
 			s_weaponOptionFlags[clientNum][weapon] = flags;
-			s_weaponOptionFlagsValid[clientNum][weapon] = qtrue;
+			s_weaponOptionFlagsValid[clientNum][weapon] = hasSerializedFlag;
+			s_weaponOptionFlagsAuthoritative[clientNum][weapon] = authoritative;
 			changed = qtrue;
 		}
 	}
@@ -87,28 +243,24 @@ void CG_SetDualWeaponFlagsFromConfigString( int clientNum, const char *dualFlags
 {
 	int weapon;
 	qboolean changed = qfalse;
+	size_t flagCount = dualFlags ? strlen(dualFlags) : 0;
 
-	if (clientNum < 0 || clientNum >= MAX_GENTITIES || !dualFlags)
+	if (clientNum < 0 || clientNum >= MAX_CLIENTS)
 	{
 		return;
 	}
 
 	for (weapon = WP_NONE + 1; weapon < MAX_WEAPONS; weapon++)
 	{
-		qboolean dualEnabled;
-		int index = weapon - 1;
+		const int index = weapon - 1;
+		const qboolean hasSerializedFlag = ((size_t)index < flagCount) ? qtrue : qfalse;
+		const qboolean dualEnabled = (hasSerializedFlag && dualFlags[index] == '1') ? qtrue : qfalse;
 
-		if (!dualFlags[index])
-		{
-			break;
-		}
-
-		dualEnabled = (dualFlags[index] == '1') ? qtrue : qfalse;
-
-		if (!s_dualWeaponFlagsValid[clientNum][weapon] || s_dualWeaponFlags[clientNum][weapon] != dualEnabled)
+		if (s_dualWeaponFlags[clientNum][weapon] != dualEnabled ||
+			s_dualWeaponFlagsValid[clientNum][weapon] != hasSerializedFlag)
 		{
 			s_dualWeaponFlags[clientNum][weapon] = dualEnabled;
-			s_dualWeaponFlagsValid[clientNum][weapon] = qtrue;
+			s_dualWeaponFlagsValid[clientNum][weapon] = hasSerializedFlag;
 			changed = qtrue;
 		}
 	}
@@ -132,6 +284,62 @@ qboolean CG_DualWeaponEnabledForClientWeapon( int clientNum, int weapon )
 	}
 
 	return s_dualWeaponFlags[clientNum][weapon];
+}
+
+
+void CG_ClearWeaponStateForClient( int clientNum )
+{
+	if (clientNum < 0 || clientNum >= MAX_CLIENTS)
+	{
+		return;
+	}
+
+	memset(s_weaponOptionFlags[clientNum], 0, sizeof(s_weaponOptionFlags[clientNum]));
+	memset(s_weaponOptionFlagsValid[clientNum], 0, sizeof(s_weaponOptionFlagsValid[clientNum]));
+	memset(s_weaponOptionFlagsAuthoritative[clientNum], 0, sizeof(s_weaponOptionFlagsAuthoritative[clientNum]));
+	memset(s_dualWeaponFlags[clientNum], 0, sizeof(s_dualWeaponFlags[clientNum]));
+	memset(s_dualWeaponFlagsValid[clientNum], 0, sizeof(s_dualWeaponFlagsValid[clientNum]));
+	memset(s_dualMuzzleFlashTime[clientNum], 0, sizeof(s_dualMuzzleFlashTime[clientNum]));
+	memset(s_dualAltMuzzleFlashTime[clientNum], 0, sizeof(s_dualAltMuzzleFlashTime[clientNum]));
+	s_dualFireSide[clientNum] = 0;
+	memset(s_obpMuzzleSamples[clientNum], 0, sizeof(s_obpMuzzleSamples[clientNum]));
+
+	CG_InvalidateHolsteredWeaponModelsForClient(clientNum);
+}
+
+qboolean CG_ShouldDisplayDualWeapon( const centity_t *cent, const playerState_t *ps, int weapon )
+{
+	int clientNum = -1;
+	int eFlags = 0;
+
+	if (weapon != WP_BRYAR_PISTOL && weapon != WP_BRYAR_OLD && weapon != WP_STUN_BATON)
+	{
+		return qfalse;
+	}
+
+	if (ps)
+	{
+		clientNum = ps->clientNum;
+		eFlags = ps->eFlags;
+	}
+	else if (cent)
+	{
+		eFlags = cent->currentState.eFlags;
+		if (cent->currentState.eType == ET_PLAYER)
+		{
+			clientNum = cent->currentState.number;
+		}
+	}
+
+	// The serialized client state is stable across snapshot transitions.  Use it
+	// whenever available so a transient zero eFlags snapshot cannot remove one
+	// hand and force a needless Ghoul2 recopy.
+	if (clientNum >= 0 && clientNum < MAX_CLIENTS && s_dualWeaponFlagsValid[clientNum][weapon])
+	{
+		return s_dualWeaponFlags[clientNum][weapon];
+	}
+
+	return (eFlags & EF_DUAL_WEAPONS) ? qtrue : qfalse;
 }
 
 
@@ -272,23 +480,23 @@ static qboolean CG_WeaponOptionFlagsFromClientInfoDirect( const clientInfo_t *ci
 	// A level 2, A level 3, B level 1, B level 2, B level 3.
 	if (optionALevel == FORCE_LEVEL_2)
 	{
-		*optionFlags = EF_WP_OPTION_2;
+		*optionFlags = EF2_WP_OPTION_2;
 	}
 	else if (optionALevel == FORCE_LEVEL_3)
 	{
-		*optionFlags = EF_WP_OPTION_3;
+		*optionFlags = EF2_WP_OPTION_3;
 	}
 	else if (optionBLevel == FORCE_LEVEL_1)
 	{
-		*optionFlags = EF_WP_OPTION_4;
+		*optionFlags = EF2_WP_OPTION_4;
 	}
 	else if (optionBLevel == FORCE_LEVEL_2)
 	{
-		*optionFlags = (EF_WP_OPTION_2|EF_WP_OPTION_3);
+		*optionFlags = EF2_WP_OPTION_5;
 	}
 	else if (optionBLevel == FORCE_LEVEL_3)
 	{
-		*optionFlags = (EF_WP_OPTION_2|EF_WP_OPTION_4);
+		*optionFlags = EF2_WP_OPTION_6;
 	}
 	else
 	{
@@ -324,55 +532,6 @@ static qboolean CG_WeaponOptionFlagsFromClientInfo( const centity_t *cent, int w
 	return CG_WeaponOptionFlagsFromClientInfoDirect(ci, weapon, optionFlags);
 }
 
-static void CG_RememberWeaponOptionFlags( const centity_t *cent, int weapon )
-{
-	int entNum;
-	int optionFlags;
-	int skillFlags = 0;
-
-	if (!cent || weapon <= WP_NONE || weapon >= MAX_WEAPONS)
-	{
-		return;
-	}
-
-	entNum = cent->currentState.number;
-	if (entNum < 0 || entNum >= MAX_GENTITIES)
-	{
-		return;
-	}
-
-	// If the server/clientinfo already tells cgame the correct skill-derived
-	// variant, never let transient hover/selection eFlags overwrite it.
-	// This prevents one-frame base/intermediate models while moving through
-	// the weapon list.
-	if (CG_WeaponOptionFlagsFromClientInfo(cent, weapon, &skillFlags))
-	{
-		if (!s_weaponOptionFlagsValid[entNum][weapon] || s_weaponOptionFlags[entNum][weapon] != skillFlags)
-		{
-			s_weaponOptionFlags[entNum][weapon] = skillFlags;
-			s_weaponOptionFlagsValid[entNum][weapon] = qtrue;
-			CG_InvalidateHolsteredWeaponModelsForClient(entNum);
-		}
-		return;
-	}
-
-	// Only remember live option flags for the weapon currently represented by
-	// this entity, and only as a fallback when skill-derived flags are not known.
-	if (cent->currentState.weapon != weapon)
-	{
-		return;
-	}
-
-	optionFlags = (cent->currentState.eFlags & CG_WEAPON_OPTION_FLAG_MASK);
-
-	if (!s_weaponOptionFlagsValid[entNum][weapon] || s_weaponOptionFlags[entNum][weapon] != optionFlags)
-	{
-		s_weaponOptionFlags[entNum][weapon] = optionFlags;
-		s_weaponOptionFlagsValid[entNum][weapon] = qtrue;
-		CG_InvalidateHolsteredWeaponModelsForClient(entNum);
-	}
-}
-
 static int CG_RememberedWeaponOptionFlags( const centity_t *cent, int weapon )
 {
 	int entNum;
@@ -390,15 +549,59 @@ static int CG_RememberedWeaponOptionFlags( const centity_t *cent, int weapon )
 		return 0;
 	}
 
-	// Skill/clientinfo-derived flags are authoritative for model variants.
-	// This fixes spawn holsters: they no longer depend on hovering/selecting the
-	// weapon once to populate EF_WP_OPTION_* for that weapon.
+	/*
+	 * Preserve original OBP third-person behaviour: the replicated state of the
+	 * weapon that is actually in the player's hands is the primary source for
+	 * its model variant.  This is especially important after spawn and during
+	 * profile restoration, when the per-client configstring can briefly contain
+	 * base ('0') entries even though playerState/entityState already carries the
+	 * correct EF2_WP_OPTION_* bit.
+	 *
+	 * Only accept a non-zero live value immediately.  A transient zero can occur
+	 * between weapon-switch snapshots, so a known non-zero server/clientinfo
+	 * value is allowed to bridge that one-frame gap below.
+	 */
+	if (cent->currentState.weapon == weapon)
+	{
+		liveFlags = (cent->currentState.eFlags2 & CG_WEAPON_OPTION_FLAG_MASK);
+		if (liveFlags != 0)
+		{
+			if (!s_weaponOptionFlagsValid[entNum][weapon] ||
+				s_weaponOptionFlags[entNum][weapon] != liveFlags ||
+				s_weaponOptionFlagsAuthoritative[entNum][weapon])
+			{
+				s_weaponOptionFlags[entNum][weapon] = liveFlags;
+				s_weaponOptionFlagsValid[entNum][weapon] = qtrue;
+				s_weaponOptionFlagsAuthoritative[entNum][weapon] = qfalse;
+				CG_InvalidateHolsteredWeaponModelsForClient(entNum);
+			}
+			return liveFlags;
+		}
+	}
+
+	/*
+	 * The compact per-weapon wpf configstring is the authoritative source for
+	 * inactive/holstered weapons and the bridge for a transient zero snapshot.
+	 * Check it before the legacy clientInfo force-profile fallback: the extended
+	 * OBP skill profile is longer than the original JA forcepowers string and is
+	 * not guaranteed to be present in clientInfo at full length.  Letting that
+	 * fallback overwrite wpf was another route back to the base model.
+	 */
+	if (s_weaponOptionFlagsValid[entNum][weapon] &&
+		s_weaponOptionFlagsAuthoritative[entNum][weapon])
+	{
+		return s_weaponOptionFlags[entNum][weapon];
+	}
+
+	/* Skill-derived clientinfo is only a fallback when no authoritative wpf value exists. */
 	if (CG_WeaponOptionFlagsFromClientInfo(cent, weapon, &skillFlags))
 	{
-		if (!s_weaponOptionFlagsValid[entNum][weapon] || s_weaponOptionFlags[entNum][weapon] != skillFlags)
+		if (!s_weaponOptionFlagsValid[entNum][weapon] ||
+			s_weaponOptionFlags[entNum][weapon] != skillFlags)
 		{
 			s_weaponOptionFlags[entNum][weapon] = skillFlags;
 			s_weaponOptionFlagsValid[entNum][weapon] = qtrue;
+			s_weaponOptionFlagsAuthoritative[entNum][weapon] = qfalse;
 			CG_InvalidateHolsteredWeaponModelsForClient(entNum);
 		}
 		return skillFlags;
@@ -406,10 +609,15 @@ static int CG_RememberedWeaponOptionFlags( const centity_t *cent, int weapon )
 
 	if (cent->currentState.weapon == weapon)
 	{
-		liveFlags = (cent->currentState.eFlags & CG_WEAPON_OPTION_FLAG_MASK);
-		s_weaponOptionFlags[entNum][weapon] = liveFlags;
-		s_weaponOptionFlagsValid[entNum][weapon] = qtrue;
-		return liveFlags;
+		if (!s_weaponOptionFlagsValid[entNum][weapon] ||
+			s_weaponOptionFlags[entNum][weapon] != 0)
+		{
+			s_weaponOptionFlags[entNum][weapon] = 0;
+			s_weaponOptionFlagsValid[entNum][weapon] = qtrue;
+			s_weaponOptionFlagsAuthoritative[entNum][weapon] = qfalse;
+			CG_InvalidateHolsteredWeaponModelsForClient(entNum);
+		}
+		return 0;
 	}
 
 	if (s_weaponOptionFlagsValid[entNum][weapon])
@@ -441,16 +649,25 @@ static void CG_InitWeaponOptionFlagsForClientNum( int clientNum )
 	{
 		int skillFlags = 0;
 
+		/* Never replace a compact serialized wpf value with the legacy force-profile fallback. */
+		if (s_weaponOptionFlagsValid[clientNum][weapon] &&
+			s_weaponOptionFlagsAuthoritative[clientNum][weapon])
+		{
+			continue;
+		}
+
 		if (!CG_WeaponOptionFlagsFromClientInfoDirect(ci, weapon, &skillFlags))
 		{
 			continue;
 		}
 
-		// A zero/base variant is still a valid remembered variant.
-		if (!s_weaponOptionFlagsValid[clientNum][weapon] || s_weaponOptionFlags[clientNum][weapon] != skillFlags)
+		// A zero/base variant is still a valid fallback variant.
+		if (!s_weaponOptionFlagsValid[clientNum][weapon] ||
+			s_weaponOptionFlags[clientNum][weapon] != skillFlags)
 		{
 			s_weaponOptionFlags[clientNum][weapon] = skillFlags;
 			s_weaponOptionFlagsValid[clientNum][weapon] = qtrue;
+			s_weaponOptionFlagsAuthoritative[clientNum][weapon] = qfalse;
 			changed = qtrue;
 		}
 	}
@@ -486,45 +703,36 @@ void CG_InitWeaponOptionFlagsForClient( centity_t *cent )
 	}
 }
 
-static int CG_GetWeaponOptionIndex( int eFlags )
+static int CG_GetWeaponOptionIndex( int eFlags2 )
 {
-	// option 1: no flags
-	// option 2: EF_WP_OPTION_2
-	// option 3: EF_WP_OPTION_3
-	// option 4: EF_WP_OPTION_4
-	// option 5: EF_WP_OPTION_2 | EF_WP_OPTION_3
-	// option 6: EF_WP_OPTION_2 | EF_WP_OPTION_4
-	const qboolean o2 = (eFlags & EF_WP_OPTION_2) ? qtrue : qfalse;
-	const qboolean o3 = (eFlags & EF_WP_OPTION_3) ? qtrue : qfalse;
-	const qboolean o4 = (eFlags & EF_WP_OPTION_4) ? qtrue : qfalse;
-
-	if (!o2 && !o3 && !o4) {
-		return 1;
-	}
-	if ( o2 && !o3 && !o4) {
-		return 2;
-	}
-	if (!o2 &&  o3 && !o4) {
-		return 3;
-	}
-	if (!o2 && !o3 &&  o4) {
-		return 4;
-	}
-	if ( o2 &&  o3 && !o4) {
-		return 5;
-	}
-	if ( o2 && !o3 &&  o4) {
+	if (eFlags2 & EF2_WP_OPTION_6)
+	{
 		return 6;
 	}
+	if (eFlags2 & EF2_WP_OPTION_5)
+	{
+		return 5;
+	}
+	if (eFlags2 & EF2_WP_OPTION_4)
+	{
+		return 4;
+	}
+	if (eFlags2 & EF2_WP_OPTION_3)
+	{
+		return 3;
+	}
+	if (eFlags2 & EF2_WP_OPTION_2)
+	{
+		return 2;
+	}
 
-	// Any other combination (shouldn't happen with your option scheme)
 	return 1;
 }
 
 static qboolean CG_DualAltFiresBoth( const centity_t *cent )
 {
 	const entityState_t *ent = &cent->currentState;
-	const int opt = CG_GetWeaponOptionIndex( ent->eFlags );
+	const int opt = CG_GetWeaponOptionIndex( ent->eFlags2 );
 
 	/*
 	Keep cgame synchronized with the actual QAGAME firing functions and the
@@ -586,24 +794,115 @@ static qboolean CG_DualMuzzleFlashActive( const centity_t *cent, qboolean leftHa
 	return (cg.time - flashTime <= MUZZLE_FLASH_TIME) ? qtrue : qfalse;
 }
 
-static qboolean CG_DualAltMuzzleFlashActive( const centity_t *cent, qboolean leftHand )
+/* The supplied blaster/pistol muzzle visuals last 50 ms by default (bowcaster
+ * sprites 30 ms, repeater sprites 30 ms), and their embedded lights/sounds are
+ * one-shot effects.  Replaying the whole effect on each frame of the 20 ms
+ * muzzle window creates several overlapping copies at high rendering rates.
+ * In a mass battle, emit those remote impulse effects once per firing hand.
+ * Keep view/local feedback and non-impulse weapons on their existing path.
+ * Stamping only after a real submission allows a culled/missing-model first
+ * frame to retry while its flash window is still active. */
+static void CG_OBP_PlayMuzzleEffect( centity_t *cent, fxHandle_t effect,
+    vec3_t origin, vec3_t axis[3], qboolean thirdPerson, qboolean leftHand )
 {
-	const int entnum = cent ? cent->currentState.number : -1;
-	const int side = leftHand ? 1 : 0;
-	int flashTime;
+    const int side = leftHand ? 1 : 0;
+    int flashTime;
+    qboolean oncePerShot = qfalse;
 
-	if ( entnum < 0 || entnum >= MAX_GENTITIES )
+    if (!cent || !effect)
+        return;
+
+    flashTime = cent->muzzleFlashTime;
+    if (CG_UsesTrackedDualMuzzleFlash(cent) &&
+        cent->currentState.number >= 0 && cent->currentState.number < MAX_GENTITIES)
+        flashTime = s_dualMuzzleFlashTime[cent->currentState.number][side];
+
+    switch (cent->currentState.weapon)
+    {
+    case WP_BRYAR_PISTOL: case WP_BRYAR_OLD: case WP_BLASTER:
+    case WP_BOWCASTER: case WP_REPEATER: case WP_DISRUPTOR:
+    case WP_CONCUSSION: case WP_FLECHETTE: case WP_ROCKET_LAUNCHER:
+        oncePerShot = qtrue;
+        break;
+    default:
+        break;
+    }
+
+    if (oncePerShot && cent->muzzleEffectTime[side] == flashTime)
+        return;
+
+    if (!thirdPerson)
+        trap_FX_PlayEntityEffectID(effect, origin, axis, -1, -1, -1, -1);
+    else
+        trap_FX_PlayEffectID(effect, origin, axis[0], -1, -1);
+
+    cent->muzzleEffectTime[side] = flashTime;
+}
+
+/*
+=============================
+CG_GetUnifiedMuzzleEffect
+
+Primary and alternate fire deliberately share the same muzzle visual.  Use the
+registered alt-muzzle handle as the single source of truth for every weapon
+option so the two firing modes cannot drift apart again.
+=============================
+*/
+static fxHandle_t CG_GetUnifiedMuzzleEffect( const weaponInfo_t *weapon, int eFlags2, qboolean altFire )
+{
+	fxHandle_t effect = 0;
+	if ( !weapon ) return 0;
+	if ( altFire )
 	{
-		return qfalse;
+		if ( eFlags2 & EF2_WP_OPTION_6 ) effect = weapon->altMuzzle6Effect;
+		else if ( eFlags2 & EF2_WP_OPTION_5 ) effect = weapon->altMuzzle5Effect;
+		else if ( eFlags2 & EF2_WP_OPTION_4 ) effect = weapon->altMuzzle4Effect;
+		else if ( eFlags2 & EF2_WP_OPTION_3 ) effect = weapon->altMuzzle3Effect;
+		else if ( eFlags2 & EF2_WP_OPTION_2 ) effect = weapon->altMuzzle2Effect;
+		else effect = weapon->altMuzzleEffect;
+	}
+	else
+	{
+		if ( eFlags2 & EF2_WP_OPTION_6 ) effect = weapon->muzzle6Effect;
+		else if ( eFlags2 & EF2_WP_OPTION_5 ) effect = weapon->muzzle5Effect;
+		else if ( eFlags2 & EF2_WP_OPTION_4 ) effect = weapon->muzzle4Effect;
+		else if ( eFlags2 & EF2_WP_OPTION_3 ) effect = weapon->muzzle3Effect;
+		else if ( eFlags2 & EF2_WP_OPTION_2 ) effect = weapon->muzzle2Effect;
+		else effect = weapon->muzzleEffect;
+	}
+	return effect;
+}
+
+/*
+=============================
+CG_BuildMuzzleEffectAxis
+
+Weapon assets use several different local tag/bolt axis conventions.  Keep the
+authored tag/bolt ORIGIN, but orient the purely cosmetic muzzle effect from the
+actual firing aim.  This prevents a valid model with a rotated tag axis from
+launching a long muzzle effect sideways/upwards while leaving projectile
+origins, trajectories, Ghoul2 attachments and network state untouched.
+=============================
+*/
+static void CG_BuildMuzzleEffectAxis( const playerState_t *ps, const centity_t *cent, vec3_t axis[3] )
+{
+	vec3_t aimAngles;
+
+	if ( ps )
+	{
+		VectorCopy( ps->viewangles, aimAngles );
+	}
+	else if ( cent )
+	{
+		/* BG_PlayerStateToEntityState serializes viewangles into apos.trBase. */
+		VectorCopy( cent->currentState.apos.trBase, aimAngles );
+	}
+	else
+	{
+		VectorClear( aimAngles );
 	}
 
-	flashTime = s_dualAltMuzzleFlashTime[entnum][side];
-	if ( flashTime <= 0 || cg.time < flashTime )
-	{
-		return qfalse;
-	}
-
-	return (cg.time - flashTime <= MUZZLE_FLASH_TIME + 10) ? qtrue : qfalse;
+	AnglesToAxis( aimAngles, axis );
 }
 
 static int CG_DualViewWeaponRecoilFrame( const playerState_t *ps, const centity_t *cent, qboolean leftHand )
@@ -903,6 +1202,20 @@ VIEW WEAPON
 //rww - this was done as a last resort. Forgive me.
 static int cgWeapFrame = 0;
 static int cgWeapFrameTime = 0;
+
+void CG_ResetWeaponEffects(void)
+{
+    int i;
+    for (i = 0; i < MAX_GENTITIES; ++i)
+        cg_entities[i].muzzleEffectTime[0] = cg_entities[i].muzzleEffectTime[1] = -1;
+    memset(s_dualMuzzleFlashTime, 0, sizeof(s_dualMuzzleFlashTime));
+    memset(s_dualAltMuzzleFlashTime, 0, sizeof(s_dualAltMuzzleFlashTime));
+    memset(s_dualFireSide, 0, sizeof(s_dualFireSide));
+	memset(s_obpMuzzleSamples, 0, sizeof(s_obpMuzzleSamples));
+    s_obpGunfireFrameTime = -1;
+    s_obpGunfireEventsThisFrame = 0;
+    cgWeapFrame = cgWeapFrameTime = 0;
+}
 #endif
 
 /*
@@ -1169,6 +1482,30 @@ static void CG_AddWeaponWithPowerups( refEntity_t *gun, int powerups ) {
 
 /*
 =============
+CG_RegisterWeaponVariantModel
+
+OBP R73: custom option weapons are asset-driven and some large installations can
+temporarily fail a local renderer registration or contain a bad variant path.
+Never turn that into an invisible first-person gun: keep the requested variant
+when it registers, otherwise fall back to the already-registered base weapon.
+The third-person Ghoul2 selector has the equivalent selected-or-base fallback.
+=============
+*/
+static qhandle_t CG_RegisterWeaponVariantModel( const char *modelPath, qhandle_t fallbackModel )
+{
+	qhandle_t model;
+
+	if ( !modelPath || !modelPath[0] )
+	{
+		return fallbackModel;
+	}
+
+	model = trap_R_RegisterModel( modelPath );
+	return model ? model : fallbackModel;
+}
+
+/*
+=============
 CG_AddPlayerWeapon
 
 Used for both the view weapon (ps is valid) and the world modelother character models (ps is NULL)
@@ -1218,51 +1555,51 @@ Ghoul2 Insert Start
 		if (ps)
 		{	// this player, in first person view
 			//gun.hModel = weapon->viewModel;
-			if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_4  )
+			if (cent->currentState.eFlags2 & EF2_WP_OPTION_6  )
 			{
 				if(cent->currentState.weapon == WP_BRYAR_PISTOL)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/SE-44C/blaster_pistol.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/SE-44C/blaster_pistol.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BLASTER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/f11d_blaster/blaster.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/f11d_blaster/blaster.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_DISRUPTOR)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/psg/disruptor.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/psg/disruptor.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BOWCASTER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/STCompRifle/bowcaster.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/STCompRifle/bowcaster.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_REPEATER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/FWMB-10/heavy_repeater.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/FWMB-10/heavy_repeater.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_DEMP2)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons/CarboniteRifle/model.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons/CarboniteRifle/model.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_FLECHETTE)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/junglerifle/c_rifle.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/junglerifle/c_rifle.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_CONCUSSION)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/minigun/minigun.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/minigun/minigun.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_ROCKET_LAUNCHER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons/Packered_MortarGun/model.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons/Packered_MortarGun/model.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_THERMAL)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/Stormi_TD/stormiTD.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/Stormi_TD/stormiTD.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BRYAR_OLD)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/concussion_new/c_rifle.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/concussion_new/c_rifle.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else
 				{
@@ -1270,51 +1607,51 @@ Ghoul2 Insert Start
 				}
 			
 			}
-			else if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_3  )
+			else if (cent->currentState.eFlags2 & EF2_WP_OPTION_5  )
 			{
 				if(cent->currentState.weapon == WP_BRYAR_PISTOL)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/Glie-44/blaster_pistol.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/Glie-44/blaster_pistol.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BLASTER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/EL-16/blaster.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/EL-16/blaster.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_DISRUPTOR)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/tusken_rifle/tusken_rifle.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/tusken_rifle/tusken_rifle.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BOWCASTER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons/Bowcaster_heavy/model.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons/Bowcaster_heavy/model.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_REPEATER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/dc-17m/dc-17m.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/dc-17m/dc-17m.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_DEMP2)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/CR-25_icerifle/rifle.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/CR-25_icerifle/rifle.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_FLECHETTE)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/CR-1_cannon/rifle.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/CR-1_cannon/rifle.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_CONCUSSION)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/z6_rotary/rotary_cannon.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/z6_rotary/rotary_cannon.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_ROCKET_LAUNCHER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons/Packered_MortarGun/model.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons/Packered_MortarGun/model.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_THERMAL)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/sonic_detonator/sonic_det.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/sonic_detonator/sonic_det.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BRYAR_OLD)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/noweap/noweap.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/noweap/noweap.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else
 				{
@@ -1322,51 +1659,51 @@ Ghoul2 Insert Start
 				}
 			
 			}
-			else if (cent->currentState.eFlags  & EF_WP_OPTION_4  )
+			else if (cent->currentState.eFlags2  & EF2_WP_OPTION_4  )
 			{
 				if(cent->currentState.weapon == WP_BRYAR_PISTOL)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/westar_if/blaster_pistol.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/westar_if/blaster_pistol.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BLASTER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/sad_e5/blaster.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/sad_e5/blaster.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_DISRUPTOR)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/proj_rifle/proj_rifle.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/proj_rifle/proj_rifle.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BOWCASTER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/canderous_blaster/cand_blaster.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/canderous_blaster/cand_blaster.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_REPEATER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/t-21/t-21.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/t-21/t-21.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_DEMP2)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/CR-24_flamerifle/rifle.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/CR-24_flamerifle/rifle.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_FLECHETTE)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons/ACP_ArrayGun/model.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons/ACP_ArrayGun/model.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_CONCUSSION)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/geonosian/sonicrifle.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/geonosian/sonicrifle.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_ROCKET_LAUNCHER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/e60r_launcher/e60r_launcher.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/e60r_launcher/e60r_launcher.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_THERMAL)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/V-59_Concussion/V-59_conc.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/V-59_Concussion/V-59_conc.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BRYAR_OLD)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/noweap/noweap.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/noweap/noweap.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else
 				{
@@ -1374,52 +1711,52 @@ Ghoul2 Insert Start
 				}
 			
 			}
-			else if (cent->currentState.eFlags  & EF_WP_OPTION_3  )
+			else if (cent->currentState.eFlags2  & EF2_WP_OPTION_3  )
 			{
 
 				if(cent->currentState.weapon == WP_BRYAR_PISTOL)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/dc-17/dc-17.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/dc-17/dc-17.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BLASTER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/dc-15s/blaster.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/dc-15s/blaster.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_DISRUPTOR)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/clone_disruptor/clone_disruptor.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/clone_disruptor/clone_disruptor.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BOWCASTER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/wbowcaster/wbowcaster1.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/wbowcaster/wbowcaster1.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_REPEATER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/dc-15a/dc-15a.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/dc-15a/dc-15a.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_DEMP2)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/dc-17p/demp2.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/dc-17p/demp2.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_FLECHETTE)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons/DoubleBarrel_ArrayGun/model.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons/DoubleBarrel_ArrayGun/model.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_CONCUSSION)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons/PulseCannon/model.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons/PulseCannon/model.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_ROCKET_LAUNCHER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/cw_launcher/cw_launcher.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/cw_launcher/cw_launcher.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_THERMAL)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/fraggrenade/thermal.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/fraggrenade/thermal.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BRYAR_OLD)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/sc-10_holdout/sc-10_holdout.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/sc-10_holdout/sc-10_holdout.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else
 				{
@@ -1427,52 +1764,52 @@ Ghoul2 Insert Start
 				}
 			
 			}
-			else if (cent->currentState.eFlags  & EF_WP_OPTION_2  )
+			else if (cent->currentState.eFlags2  & EF2_WP_OPTION_2  )
 			{
 
 				if(cent->currentState.weapon == WP_BRYAR_PISTOL)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/dh-17/dh-17_FA.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/dh-17/dh-17_FA.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BLASTER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/a280/a280.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/a280/a280.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_DISRUPTOR)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/DLT20A/dlt20a.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/DLT20A/dlt20a.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BOWCASTER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/ee-3/ee-3.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/ee-3/ee-3.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_REPEATER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/dlt-18_repeater/dlt-18_repeater.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/dlt-18_repeater/dlt-18_repeater.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_DEMP2)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/beamRIFLE/c_rifle.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/beamRIFLE/c_rifle.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_FLECHETTE)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons/Bryar_Rifle/model.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons/Bryar_Rifle/model.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_CONCUSSION)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons/LJ-70_ConcRifle/model.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons/LJ-70_ConcRifle/model.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_ROCKET_LAUNCHER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/MiniMag_launcher/launcher.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/MiniMag_launcher/launcher.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_THERMAL)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/plasma/plasma.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/plasma/plasma.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BRYAR_OLD)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/s5_heavy_pistol/s5_pistol.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/s5_heavy_pistol/s5_pistol.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else
 				{
@@ -1488,51 +1825,51 @@ Ghoul2 Insert Start
 		else
 		{
 			//gun.hModel = weapon->weaponModel;
-			if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_4  )
+			if (cent->currentState.eFlags2 & EF2_WP_OPTION_6  )
 			{
 				if(cent->currentState.weapon == WP_BRYAR_PISTOL)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/SE-44C/blaster_pistol.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/SE-44C/blaster_pistol.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BLASTER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/f11d_blaster/blaster.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/f11d_blaster/blaster.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_DISRUPTOR)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/psg/disruptor.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/psg/disruptor.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BOWCASTER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons/STCompRifle/bowcaster.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/STCompRifle/bowcaster.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_REPEATER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/FWMB-10/heavy_repeater.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/FWMB-10/heavy_repeater.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_DEMP2)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons/CarboniteRifle/model.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons/CarboniteRifle/model.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_FLECHETTE)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/junglerifle/c_rifle.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/junglerifle/c_rifle.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_CONCUSSION)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/minigun/minigun.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/minigun/minigun.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_ROCKET_LAUNCHER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons/Packered_MortarGun/model.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons/Packered_MortarGun/model.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_THERMAL)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/Stormi_TD/stormiTD.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/Stormi_TD/stormiTD.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BRYAR_OLD)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/concussion_new/c_rifle.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/concussion_new/c_rifle.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else
 				{
@@ -1540,51 +1877,51 @@ Ghoul2 Insert Start
 				}
 			
 			}
-			else if (cent->currentState.eFlags  & EF_WP_OPTION_2  && cent->currentState.eFlags  & EF_WP_OPTION_3  )
+			else if (cent->currentState.eFlags2 & EF2_WP_OPTION_5  )
 			{
 				if(cent->currentState.weapon == WP_BRYAR_PISTOL)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/Glie-44/blaster_pistol.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/Glie-44/blaster_pistol.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BLASTER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/EL-16/blaster.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/EL-16/blaster.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_DISRUPTOR)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/tusken_rifle/tusken_rifle.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/tusken_rifle/tusken_rifle.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BOWCASTER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons/Bowcaster_heavy/model.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons/Bowcaster_heavy/model.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_REPEATER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/dc-17m/dc-17m.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/dc-17m/dc-17m.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_DEMP2)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/CR-25_icerifle/rifle.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/CR-25_icerifle/rifle.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_FLECHETTE)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/CR-1_cannon/rifle.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/CR-1_cannon/rifle.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_CONCUSSION)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/z6_rotary/rotary_cannon.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/z6_rotary/rotary_cannon.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_ROCKET_LAUNCHER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons/Packered_MortarGun/model.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons/Packered_MortarGun/model.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_THERMAL)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/sonic_detonator/sonic_det.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/sonic_detonator/sonic_det.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BRYAR_OLD)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/noweap/noweap.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/noweap/noweap.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else
 				{
@@ -1592,51 +1929,51 @@ Ghoul2 Insert Start
 				}
 			
 			}
-			else if (cent->currentState.eFlags  & EF_WP_OPTION_4  )
+			else if (cent->currentState.eFlags2  & EF2_WP_OPTION_4  )
 			{
 				if(cent->currentState.weapon == WP_BRYAR_PISTOL)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/westar_if/blaster_pistol.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/westar_if/blaster_pistol.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BLASTER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/sad_e5/blaster.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/sad_e5/blaster.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_DISRUPTOR)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/proj_rifle/proj_rifle.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/proj_rifle/proj_rifle.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BOWCASTER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/canderous_blaster/cand_blaster.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/canderous_blaster/cand_blaster.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_REPEATER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/t-21/t-21.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/t-21/t-21.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_DEMP2)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/CR-24_flamerifle/rifle.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/CR-24_flamerifle/rifle.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_FLECHETTE)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons/ACP_ArrayGun/model.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons/ACP_ArrayGun/model.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_CONCUSSION)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/geonosian/sonicrifle.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/geonosian/sonicrifle.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_ROCKET_LAUNCHER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/e60r_launcher/e60r_launcher.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/e60r_launcher/e60r_launcher.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_THERMAL)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/V-59_Concussion/V-59_conc.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/V-59_Concussion/V-59_conc.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BRYAR_OLD)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/noweap/noweap.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/noweap/noweap.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else
 				{
@@ -1644,52 +1981,52 @@ Ghoul2 Insert Start
 				}
 			
 			}
-			else if (cent->currentState.eFlags  & EF_WP_OPTION_3  )
+			else if (cent->currentState.eFlags2  & EF2_WP_OPTION_3  )
 			{
 
 				if(cent->currentState.weapon == WP_BRYAR_PISTOL)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/dc-17/dc-17.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/dc-17/dc-17.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BLASTER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/dc-15s/blaster.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/dc-15s/blaster.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_DISRUPTOR)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/clone_disruptor/clone_disruptor.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/clone_disruptor/clone_disruptor.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BOWCASTER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/wbowcaster/wbowcaster1.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/wbowcaster/wbowcaster1.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_REPEATER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/dc-15a/dc-15a.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/dc-15a/dc-15a.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_DEMP2)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/dc-17p/demp2.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/dc-17p/demp2.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_FLECHETTE)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons/DoubleBarrel_ArrayGun/model.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons/DoubleBarrel_ArrayGun/model.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_CONCUSSION)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons/PulseCannon/model.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons/PulseCannon/model.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_ROCKET_LAUNCHER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/cw_launcher/cw_launcher.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/cw_launcher/cw_launcher.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_THERMAL)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/fraggrenade/thermal.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/fraggrenade/thermal.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BRYAR_OLD)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/sc-10_holdout/sc-10_holdout.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/sc-10_holdout/sc-10_holdout.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else
 				{
@@ -1697,52 +2034,52 @@ Ghoul2 Insert Start
 				}
 			
 			}
-			else if (cent->currentState.eFlags  & EF_WP_OPTION_2  )
+			else if (cent->currentState.eFlags2  & EF2_WP_OPTION_2  )
 			{
 
 				if(cent->currentState.weapon == WP_BRYAR_PISTOL)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/dh-17/dh-17_FA.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/dh-17/dh-17_FA.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BLASTER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/a280/a280.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/a280/a280.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_DISRUPTOR)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/DLT20A/dlt20a.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/DLT20A/dlt20a.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BOWCASTER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/ee-3/ee-3.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/ee-3/ee-3.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_REPEATER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/dlt-18_repeater/dlt-18_repeater.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/dlt-18_repeater/dlt-18_repeater.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_DEMP2)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/beamRIFLE/c_rifle.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/beamRIFLE/c_rifle.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_FLECHETTE)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons/Bryar_Rifle/model.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons/Bryar_Rifle/model.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_CONCUSSION)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons/LJ-70_ConcRifle/model.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons/LJ-70_ConcRifle/model.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_ROCKET_LAUNCHER)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/MiniMag_launcher/launcher.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/MiniMag_launcher/launcher.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_THERMAL)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/plasma/plasma.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/plasma/plasma.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else if(cent->currentState.weapon == WP_BRYAR_OLD)
 				{
-				gun.hModel = trap_R_RegisterModel("models/weapons2/s5_heavy_pistol/s5_pistol.md3");
+				gun.hModel = CG_RegisterWeaponVariantModel("models/weapons2/s5_heavy_pistol/s5_pistol.md3", ps ? weapon->viewModel : weapon->weaponModel);
 				}
 				else
 				{
@@ -1778,11 +2115,7 @@ Ghoul2 Insert Start
 		//gun.axis[2][1]=20;
 		CG_PositionEntityOnTag( &gun, parent, parent->hModel, "tag_weapon");
 
-		if (!CG_IsMindTricked(cent->currentState.trickedentindex,
-			cent->currentState.trickedentindex2,
-			cent->currentState.trickedentindex3,
-			cent->currentState.trickedentindex4,
-			cg.snap->ps.clientNum))
+		if (!CG_IsMindTricked(cent->currentState.trickedentindex, cg.snap->ps.clientNum))
 		{
 			CG_AddWeaponWithPowerups( &gun, cent->currentState.powerups ); //don't draw the weapon if the player is invisible
 			/*
@@ -1851,7 +2184,7 @@ Ghoul2 Insert Start
 				VectorCopy( parent->lightingOrigin, barrel.lightingOrigin );
 				barrel.shadowPlane = parent->shadowPlane;
 				barrel.renderfx = parent->renderfx;
-			if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_4  )
+			if (cent->currentState.eFlags2 & EF2_WP_OPTION_6  )
 			{
 				if(cent->currentState.weapon == WP_BRYAR_PISTOL)
 				{
@@ -1867,7 +2200,7 @@ Ghoul2 Insert Start
 				}
 				else if(cent->currentState.weapon == WP_BOWCASTER)
 				{
-				//barrel.hModel = trap_R_RegisterModel("models/weapons/STCompRifle/bowcaster.md3");
+				//barrel.hModel = trap_R_RegisterModel("models/weapons2/STCompRifle/bowcaster.md3");
 				}
 				else if(cent->currentState.weapon == WP_REPEATER)
 				{
@@ -1899,7 +2232,7 @@ Ghoul2 Insert Start
 				}
 			
 			}
-			else if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_3  )
+			else if (cent->currentState.eFlags2 & EF2_WP_OPTION_5  )
 			{
 				if(cent->currentState.weapon == WP_BRYAR_PISTOL)
 				{
@@ -1947,7 +2280,7 @@ Ghoul2 Insert Start
 				}
 			
 			}
-			else if (cent->currentState.eFlags  & EF_WP_OPTION_4  )
+			else if (cent->currentState.eFlags2  & EF2_WP_OPTION_4  )
 			{
 				if(cent->currentState.weapon == WP_BRYAR_PISTOL)
 				{
@@ -1995,7 +2328,7 @@ Ghoul2 Insert Start
 				}
 			
 			}
-			else if (cent->currentState.eFlags  & EF_WP_OPTION_3  )
+			else if (cent->currentState.eFlags2  & EF2_WP_OPTION_3  )
 			{
 				if(cent->currentState.weapon == WP_BRYAR_PISTOL)
 				{
@@ -2047,7 +2380,7 @@ Ghoul2 Insert Start
 				}
 			
 			}
-			else if (cent->currentState.eFlags  & EF_WP_OPTION_2  )
+			else if (cent->currentState.eFlags2  & EF2_WP_OPTION_2  )
 			{
 
 				if(cent->currentState.weapon == WP_BRYAR_PISTOL)
@@ -2110,7 +2443,7 @@ Ghoul2 Insert Start
 
 				AnglesToAxis( angles, barrel.axis );
 
-			if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_4)
+			if (cent->currentState.eFlags2 & EF2_WP_OPTION_6)
 			{
 				if(cent->currentState.weapon == WP_BRYAR_PISTOL)
 				{
@@ -2158,7 +2491,7 @@ Ghoul2 Insert Start
 				}
 			
 			}
-			else if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_3  )
+			else if (cent->currentState.eFlags2 & EF2_WP_OPTION_5  )
 			{
 				if(cent->currentState.weapon == WP_BRYAR_PISTOL)
 				{
@@ -2206,7 +2539,7 @@ Ghoul2 Insert Start
 				}
 			
 			}
-			else if (cent->currentState.eFlags  & EF_WP_OPTION_4  )
+			else if (cent->currentState.eFlags2  & EF2_WP_OPTION_4  )
 			{
 				if(cent->currentState.weapon == WP_BRYAR_PISTOL)
 				{
@@ -2254,7 +2587,7 @@ Ghoul2 Insert Start
 				}
 			
 			}
-			else if (cent->currentState.eFlags  & EF_WP_OPTION_3  )
+			else if (cent->currentState.eFlags2  & EF2_WP_OPTION_3  )
 			{
 				if(cent->currentState.weapon == WP_BRYAR_PISTOL)
 				{
@@ -2298,7 +2631,7 @@ Ghoul2 Insert Start
 				}
 			
 			}
-			else if (cent->currentState.eFlags  & EF_WP_OPTION_2  )
+			else if (cent->currentState.eFlags2  & EF2_WP_OPTION_2  )
 			{			
 				if(cent->currentState.weapon == WP_BRYAR_PISTOL)
 				{
@@ -2359,10 +2692,33 @@ Ghoul2 Insert Start
 Ghoul2 Insert End
 */
 
-	memset (&flash, 0, sizeof(flash));
-	CG_PositionEntityOnTag( &flash, &gun, gun.hModel, "tag_flash");
-
-	VectorCopy(flash.origin, cg.lastFPFlashPoint);
+	/* World weapons use their Ghoul2 bolt below.  Their MD3 gun is empty,
+	 * so resolving tag_flash here wasted a renderer call for every remote
+	 * actor and overwrote the local first-person muzzle with an invalid point. */
+	if (!thirdPerson)
+	{
+		memset (&flash, 0, sizeof(flash));
+		{
+			orientation_t tag;
+			int k;
+			if (trap_R_LerpTag(&tag, gun.hModel, gun.oldframe, gun.frame, 1.0f - gun.backlerp, "tag_flash") > 0)
+			{
+				VectorCopy(gun.origin, flash.origin);
+				for (k = 0; k < 3; k++) VectorMA(flash.origin, tag.origin[k], gun.axis[k], flash.origin);
+				MatrixMultiply(tag.axis, gun.axis, flash.axis);
+				CG_OBP_RecordVisualMuzzle(cent, qfalse, leftweap, flash.origin);
+			}
+			else
+			{
+				/* Same conservative model-origin fallback as legacy rendering;
+				 * never cache a nonexistent tag as a real launch position. */
+				VectorCopy(gun.origin, flash.origin);
+				AxisCopy(gun.axis, flash.axis);
+			}
+		}
+		if (!leftweap || (CG_UsesTrackedDualMuzzleFlash(cent) && CG_DualMuzzleFlashActive(cent, qtrue)))
+			VectorCopy(flash.origin, cg.lastFPFlashPoint);
+	}
 
 	// Do special charge bits
 	//-----------------------
@@ -2416,23 +2772,23 @@ Ghoul2 Insert End
 		if ( cent->currentState.weapon == WP_BRYAR_PISTOL )
 		{
 		val = ( cg.time - cent->currentState.constantLight ) * 0.001f;	
-		if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		if (cent->currentState.eFlags2 & EF2_WP_OPTION_6  )
 		{
 			shader = cgs.media.redFrontFlash;
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_5  )
 		{
 			shader = cgs.media.purpleFrontFlash;
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_4  )
 		{
 			shader = cgs.media.yellowFrontFlash;
 		}
-		else if (cent->currentState.eFlags & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_3  )
 		{
 			shader = cgs.media.blueFrontFlash;
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_2  )
 		{
 			shader = cgs.media.greenFrontFlash;
 		}
@@ -2448,23 +2804,23 @@ Ghoul2 Insert End
 		{
 			// Hardcoded max charge time of 1 second
 		val = ( cg.time - cent->currentState.constantLight ) * 0.001f;
-		if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		if (cent->currentState.eFlags2 & EF2_WP_OPTION_6  )
 		{
 			shader = cgs.media.orangeFrontFlash;
 		}			
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_5  )
 		{
 			shader = cgs.media.whiteFrontFlash;
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_4  )
 		{
 			shader = cgs.media.redFrontFlash;
 		}
-		else if (cent->currentState.eFlags & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_3  )
 		{
 			shader = cgs.media.redFrontFlash;
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_2  )
 		{
 			shader = cgs.media.orangeFrontFlash;
 		}
@@ -2477,23 +2833,23 @@ Ghoul2 Insert End
 		{
 			// Hardcoded max charge time of 1 second
 			val = ( cg.time - cent->currentState.constantLight ) * 0.001f;
-		if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		if (cent->currentState.eFlags2 & EF2_WP_OPTION_6  )
 		{
 			/* shader = cgs.media.orangeFrontFlash; */
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_5  )
 		{
 			shader = cgs.media.purpleFrontFlash;
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_4  )
 		{
 			shader = cgs.media.yellowFrontFlash;
 		}
-		else if (cent->currentState.eFlags & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_3  )
 		{
 			shader = cgs.media.blueFrontFlash;
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_2  )
 		{
 			shader = cgs.media.redFrontFlash;
 		}
@@ -2506,23 +2862,23 @@ Ghoul2 Insert End
 		else if ( cent->currentState.weapon == WP_DEMP2 )
 		{
 			val = ( cg.time - cent->currentState.constantLight ) * 0.001f;
-		if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		if (cent->currentState.eFlags2 & EF2_WP_OPTION_6  )
 		{
 //			shader = cgs.media.blueFrontFlash;
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_5  )
 		{
 //			shader = cgs.media.greenFrontFlash;
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_4  )
 		{
 //			shader = cgs.media.yellowFrontFlash;
 		}
-		else if (cent->currentState.eFlags & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_3  )
 		{
 			shader = cgs.media.lightningFlash;
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_2  )
 		{
 			shader = cgs.media.lightningFlash;
 		}
@@ -2583,12 +2939,7 @@ Ghoul2 Insert End
 	}
 
 	// add the flash
-	if ( ( weaponNum == WP_DEMP2)
-		&& ( nonPredictedCent->currentState.eFlags & EF_FIRING ) ) 
-	{
-		// continuous flash
-	}
-	else if ( CG_UsesTrackedDualMuzzleFlash( cent ) )
+	if ( CG_UsesTrackedDualMuzzleFlash( cent ) )
 	{
 		/*
 		The entity-wide muzzleFlashTime is shared by both view/world models.
@@ -2609,6 +2960,36 @@ Ghoul2 Insert End
 		}
 	}
 
+	/* R144: avoid remote Ghoul2 bolt work and cosmetic FX during mass-fire spikes. */
+	if ( CG_OBP_CullRemoteMuzzleFlash( cent ) )
+	{
+		return;
+	}
+
+	/* Remote impulse effects already last longer than the muzzle window and
+	 * CG_OBP_PlayMuzzleEffect submits each hand only once in a mass battle.
+	 * On the following frames, avoid asking Ghoul2 for the same unused muzzle
+	 * and rebuilding its effect axis.  A separate flash light still needs a
+	 * current position, as do local/view and continuous weapon effects.  Keep
+	 * this after charge rendering and the flash-window checks: those paths
+	 * are deliberately independent of the impulse-effect stamp. */
+	if (thirdPerson && cent->currentState.number != cg.predictedPlayerState.clientNum &&
+		!weapon->flashDlightColor[0] && !weapon->flashDlightColor[1] && !weapon->flashDlightColor[2] &&
+		CG_OBP_MassFirePresentation())
+	{
+		const int side = leftweap ? 1 : 0;
+		int flashTime = cent->muzzleFlashTime;
+		if (CG_UsesTrackedDualMuzzleFlash(cent) &&
+			cent->currentState.number >= 0 && cent->currentState.number < MAX_GENTITIES)
+			flashTime = s_dualMuzzleFlashTime[cent->currentState.number][side];
+
+		/* Match the impulse families in CG_OBP_PlayMuzzleEffect. */
+		if (cent->muzzleEffectTime[side] == flashTime &&
+			(weaponNum == WP_BRYAR_PISTOL || weaponNum == WP_BLASTER ||
+			 weaponNum == WP_BOWCASTER || weaponNum == WP_REPEATER || weaponNum == WP_BRYAR_OLD))
+			return;
+	}
+
 	//[TrueView]
 	if ( ps || cg.renderingThirdPerson || cg_trueguns.integer 
 		|| cent->currentState.number != cg.predictedPlayerState.clientNum ) 
@@ -2617,7 +2998,8 @@ Ghoul2 Insert End
 	//[/TrueView]
 	{	// Make sure we don't do the thirdperson model effects for the local player if we're in first person
 		vec3_t flashorigin, flashdir;
-		refEntity_t	flash;
+		vec3_t muzzleFxAxis[3];
+		fxHandle_t muzzleFx;
 
 		//[DualPistols]
 		int	wpmdlidx = 2;
@@ -2626,11 +3008,9 @@ Ghoul2 Insert End
 			wpmdlidx = 1;
 		//[/DualPistols]
 
-		memset (&flash, 0, sizeof(flash));
-
 		if (!thirdPerson)
 		{
-			CG_PositionEntityOnTag( &flash, &gun, gun.hModel, "tag_flash");
+			/* Reuse the viewmodel tag already resolved above. */
 			VectorCopy(flash.origin, flashorigin);
 			VectorCopy(flash.axis[0], flashdir);
 		}
@@ -2651,210 +3031,45 @@ Ghoul2 Insert End
 			
 			BG_GiveMeVectorFromMatrix(&boltMatrix, ORIGIN, flashorigin);
 			BG_GiveMeVectorFromMatrix(&boltMatrix, POSITIVE_X, flashdir);
+			CG_OBP_RecordVisualMuzzle(cent, qtrue, leftweap, flashorigin);
 		}
 
-		// EF_ALT_FIRING can lag the fire event by a frame.  Dual weapons use the
-		// per-hand event timestamps captured in CG_FireWeapon for local and remote
-		// entities, so the correct hand also receives the correct primary/alt effect.
-		qboolean isAltFlash = (cent->currentState.eFlags & EF_ALT_FIRING) ? qtrue : qfalse;
-		if ( CG_UsesTrackedDualMuzzleFlash( cent ) )
+		/*
+		Primary and alternate fire use exactly the same visual effect.  The old
+		outer `isAltFlash` gate made the regular-fire branch unreachable, which
+		is why normal muzzle flashes disappeared for every weapon.  The flash
+		eligibility/dual-hand logic above already tells us whether this hand fired;
+		there is no need to gate the visual a second time by EF_ALT_FIRING.
+		*/
+		muzzleFx = CG_GetUnifiedMuzzleEffect( weapon, cent->currentState.eFlags2, (cent->currentState.eFlags & EF_ALT_FIRING) ? qtrue : qfalse );
+
+		/*
+		Preserve the model-authored muzzle position but not its inconsistent axis.
+		Both first- and third-person muzzle effects now point along the same aim
+		direction used by the player state / transmitted entity state.
+		*/
+		CG_BuildMuzzleEffectAxis( ps, cent, muzzleFxAxis );
+		/* Prefer the authored barrel direction when it agrees with aim.
+		 * Some imported models use a reversed or perpendicular tag axis. */
+		if (VectorNormalize(flashdir) > 0.0f)
 		{
-			if ( CG_DualAltMuzzleFlashActive( cent, leftweap ) )
+			float facing = DotProduct(flashdir, muzzleFxAxis[0]);
+			if (facing < -0.75f) { VectorScale(flashdir, -1.0f, flashdir); facing = -facing; }
+			if (facing > 0.75f)
 			{
-				isAltFlash = qtrue;
-			}
-			else if ( CG_DualMuzzleFlashActive( cent, leftweap ) )
-			{
-				isAltFlash = qfalse;
+				VectorCopy(flashdir, muzzleFxAxis[0]);
+				MakeNormalVectors(muzzleFxAxis[0], muzzleFxAxis[1], muzzleFxAxis[2]);
 			}
 		}
 
-		if ( isAltFlash && cg.predictedPlayerState.weapon != WP_BOWCASTER &&
-			cg.time - cent->muzzleFlashTime <= MUZZLE_FLASH_TIME + 10 )
-		{	// Handle muzzle flashes
-			if ( isAltFlash )
-			{	// Check the alt firing first.
-
-					if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_4  )
-					{
-					if(weapon->altMuzzle6Effect)
-					{
-					if (!thirdPerson)
-					{
-						trap_FX_PlayEntityEffectID(weapon->altMuzzle6Effect, flashorigin, flash.axis, -1, -1, -1, -1  );
-					}
-					else
-					{
-						trap_FX_PlayEffectID(weapon->altMuzzle6Effect, flashorigin, flashdir, -1, -1);
-					}
-					}
-					}
-					else if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_3  )
-					{
-					if(weapon->altMuzzle5Effect)
-					{
-					if (!thirdPerson)
-					{
-						trap_FX_PlayEntityEffectID(weapon->altMuzzle5Effect, flashorigin, flash.axis, -1, -1, -1, -1  );
-					}
-					else
-					{
-						trap_FX_PlayEffectID(weapon->altMuzzle5Effect, flashorigin, flashdir, -1, -1);
-					}
-					}
-					}
-					else if (cent->currentState.eFlags  & EF_WP_OPTION_4  )
-					{
-					if(weapon->altMuzzle4Effect)
-					{
-					if (!thirdPerson)
-					{
-						trap_FX_PlayEntityEffectID(weapon->altMuzzle4Effect, flashorigin, flash.axis, -1, -1, -1, -1  );
-					}
-					else
-					{
-						trap_FX_PlayEffectID(weapon->altMuzzle4Effect, flashorigin, flashdir, -1, -1);
-					}
-					}
-					}
-					else if (cent->currentState.eFlags  & EF_WP_OPTION_3  )
-					{
-					if(weapon->altMuzzle3Effect)
-					{
-					if (!thirdPerson)
-					{
-						trap_FX_PlayEntityEffectID(weapon->altMuzzle3Effect, flashorigin, flash.axis, -1, -1, -1, -1  );
-					}
-					else
-					{
-						trap_FX_PlayEffectID(weapon->altMuzzle3Effect, flashorigin, flashdir, -1, -1);
-					}
-					}
-					}
-					else if (cent->currentState.eFlags  & EF_WP_OPTION_2  )
-					{
-					if(weapon->altMuzzle2Effect)
-					{
-					if (!thirdPerson)
-					{
-						trap_FX_PlayEntityEffectID(weapon->altMuzzle2Effect, flashorigin, flash.axis, -1, -1, -1, -1  );
-					}
-					else
-					{
-						trap_FX_PlayEffectID(weapon->altMuzzle2Effect, flashorigin, flashdir, -1, -1);
-					}
-					}
-					}
-					else
-					{
-					if(weapon->altMuzzleEffect)
-					{
-					if (!thirdPerson)
-					{
-						trap_FX_PlayEntityEffectID(weapon->altMuzzleEffect, flashorigin, flash.axis, -1, -1, -1, -1  );
-					}
-					else
-					{
-						trap_FX_PlayEffectID(weapon->altMuzzleEffect, flashorigin, flashdir, -1, -1);
-					}
-					}
-					}
-				
-			}
-			else	
-			{	// Regular firing
-
-				if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_4 )
-				{
-				if(weapon->muzzle6Effect && (cg.predictedPlayerState.weapon != WP_FLECHETTE || cg.predictedPlayerState.weapon == WP_FLECHETTE && cg.predictedPlayerState.weaponTime == 100000))
-				{
-					if (!thirdPerson)
-					{
-						trap_FX_PlayEntityEffectID(weapon->muzzle6Effect, flashorigin, flash.axis, -1, -1, -1, -1  );
-					}
-					else
-					{
-						trap_FX_PlayEffectID(weapon->muzzle6Effect, flashorigin, flashdir, -1, -1);
-					}					
-				}
-				}
-				else if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_3)
-				{
-				if(weapon->muzzle5Effect && (cg.predictedPlayerState.weapon != WP_FLECHETTE || cg.predictedPlayerState.weapon == WP_FLECHETTE && cg.predictedPlayerState.weaponTime == 100000))
-				{
-					if (!thirdPerson)
-					{
-						trap_FX_PlayEntityEffectID(weapon->muzzle5Effect, flashorigin, flash.axis, -1, -1, -1, -1  );
-					}
-					else
-					{
-						trap_FX_PlayEffectID(weapon->muzzle5Effect, flashorigin, flashdir, -1, -1);
-					}					
-				}
-				}
-				else if (cent->currentState.eFlags  & EF_WP_OPTION_4 )
-				{
-				if(weapon->muzzle4Effect && (cg.predictedPlayerState.weapon != WP_FLECHETTE || cg.predictedPlayerState.weapon == WP_FLECHETTE && cg.predictedPlayerState.weaponTime == 100000))
-				{
-					if (!thirdPerson)
-					{
-						trap_FX_PlayEntityEffectID(weapon->muzzle4Effect, flashorigin, flash.axis, -1, -1, -1, -1  );
-					}
-					else
-					{
-						trap_FX_PlayEffectID(weapon->muzzle4Effect, flashorigin, flashdir, -1, -1);
-					}					
-				}
-				}
-				else if (cent->currentState.eFlags  & EF_WP_OPTION_3 )
-				{
-				if(weapon->muzzle3Effect && (cg.predictedPlayerState.weapon != WP_FLECHETTE || cg.predictedPlayerState.weapon == WP_FLECHETTE && cg.predictedPlayerState.weaponTime == 100000))
-				{
-					if (!thirdPerson)
-					{
-						trap_FX_PlayEntityEffectID(weapon->muzzle3Effect, flashorigin, flash.axis, -1, -1, -1, -1  );
-					}
-					else
-					{
-						trap_FX_PlayEffectID(weapon->muzzle3Effect, flashorigin, flashdir, -1, -1);
-					}					
-				}
-				}
-				else if (cent->currentState.eFlags  & EF_WP_OPTION_2 )
-				{
-				if(weapon->muzzle2Effect && (cg.predictedPlayerState.weapon != WP_FLECHETTE || cg.predictedPlayerState.weapon == WP_FLECHETTE && cg.predictedPlayerState.weaponTime == 100000))
-				{
-					if (!thirdPerson)
-					{
-						trap_FX_PlayEntityEffectID(weapon->muzzle2Effect, flashorigin, flash.axis, -1, -1, -1, -1  );
-					}
-					else
-					{
-						trap_FX_PlayEffectID(weapon->muzzle2Effect, flashorigin, flashdir, -1, -1);
-					}					
-				}
-				}
-				else
-				{
-				if(weapon->muzzleEffect && (cg.predictedPlayerState.weapon != WP_FLECHETTE || cg.predictedPlayerState.weapon == WP_FLECHETTE && cg.predictedPlayerState.weaponTime == 100000))
-				{
-					if (!thirdPerson)
-					{
-						trap_FX_PlayEntityEffectID(weapon->muzzleEffect, flashorigin, flash.axis, -1, -1, -1, -1  );
-					}
-					else
-					{
-						trap_FX_PlayEffectID(weapon->muzzleEffect, flashorigin, flashdir, -1, -1);
-					}					
-				}
-				}
-			}
-		}
+		CG_OBP_PlayMuzzleEffect( cent, muzzleFx, flashorigin, muzzleFxAxis,
+			thirdPerson, leftweap );
 
 		// add lightning bolt
 		CG_LightningBolt( nonPredictedCent, flashorigin );
 
-		if ( weapon->flashDlightColor[0] || weapon->flashDlightColor[1] || weapon->flashDlightColor[2] ) {
+		if ( ( weapon->flashDlightColor[0] || weapon->flashDlightColor[1] || weapon->flashDlightColor[2] ) &&
+			 CG_OBP_AllowMuzzleDlight( cent, flashorigin ) ) {
 			trap_R_AddLightToScene( flashorigin, 300 + (rand()&31), weapon->flashDlightColor[0],
 				weapon->flashDlightColor[1], weapon->flashDlightColor[2] );
 		}
@@ -2875,8 +3090,15 @@ void CG_AddViewWeapon( playerState_t *ps ) {
 	float		fovOffset;
 	vec3_t		angles;
 	weaponInfo_t	*weapon;
+	int			localClientNum;
 	//[TrueView]
 	float	cgFov;
+	if ( !ps || ps->clientNum < 0 || ps->clientNum >= MAX_CLIENTS )
+	{
+		return;
+	}
+	localClientNum = ps->clientNum;
+
 
 	if(!cg.renderingThirdPerson && (cg_trueguns.integer || cg.predictedPlayerState.weapon == WP_SABER
 	|| cg.predictedPlayerState.weapon == WP_MELEE) && cg_truefov.value 
@@ -2960,7 +3182,18 @@ void CG_AddViewWeapon( playerState_t *ps ) {
 		return;
 	}
 
-	cent = &cg_entities[cg.predictedPlayerState.clientNum];
+	cent = &cg_entities[localClientNum];
+	// Prediction is authoritative for the local view weapon. Snapshot entity
+	// fields can lag during dense 64-client frames, so keep the view entity
+	// synchronized to this playerState rather than another/stale client slot.
+	cent->currentState.number = localClientNum;
+	cent->currentState.clientNum = localClientNum;
+	cent->currentState.eType = ET_PLAYER;
+	cent->playerState = ps;
+	cent->currentState.weapon = ps->weapon;
+	cent->currentState.eFlags = ps->eFlags;
+	cent->currentState.eFlags2 = ps->eFlags2;
+	cent->currentState.torsoAnim = ps->torsoAnim;
 	CG_RegisterWeapon( ps->weapon );
 	weapon = &cg_weapons[ ps->weapon ];
 
@@ -2981,22 +3214,10 @@ void CG_AddViewWeapon( playerState_t *ps ) {
 		hand.frame = hand.oldframe = cg_gun_frame.integer;
 		hand.backlerp = 0;
 	} else {
-		// get clientinfo for animation map
-		if (cent->currentState.eType == ET_NPC)
-		{
-			if (!cent->npcClient)
-			{
-				return;
-			}
-
-			ci = cent->npcClient;
-		}
-		else
-		{
-			ci = &cgs.clientinfo[ cent->currentState.clientNum ];
-		}
-		hand.frame = CG_MapTorsoToWeaponFrame( ci, cent->pe.torso.frame, cent->currentState.torsoAnim );
-		hand.oldframe = CG_MapTorsoToWeaponFrame( ci, cent->pe.torso.oldFrame, cent->currentState.torsoAnim );
+		// The first-person weapon always belongs to the local playerState.
+		ci = &cgs.clientinfo[localClientNum];
+		hand.frame = CG_MapTorsoToWeaponFrame( ci, cent->pe.torso.frame, ps->torsoAnim );
+		hand.oldframe = CG_MapTorsoToWeaponFrame( ci, cent->pe.torso.oldFrame, ps->torsoAnim );
 		hand.backlerp = cent->pe.torso.backlerp;
 
 		// Handle the fringe situation where oldframe is invalid
@@ -3006,7 +3227,7 @@ void CG_AddViewWeapon( playerState_t *ps ) {
 			// there may be no anim->weapon-frame mapping, which makes the 1st person viewmodel look frozen.
 			// Drive view-weapon recoil frames from the actual firing events (kept per-hand in cent).
 			if ( (ps->eFlags & EF_DUAL_WEAPONS) &&
-				 cent->currentState.torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING_HOLD &&
+				 ps->torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING_HOLD &&
 				 (ps->weapon == WP_BRYAR_PISTOL || ps->weapon == WP_BRYAR_OLD || ps->weapon == WP_STUN_BATON) )
 			{
 				int f = CG_DualViewWeaponRecoilFrame( ps, cent, qfalse );
@@ -3033,8 +3254,8 @@ void CG_AddViewWeapon( playerState_t *ps ) {
 
 	// add everything onto the hand
 	//[DualPistols]
-	//CG_AddPlayerWeapon( &hand, ps, &cg_entities[cg.predictedPlayerState.clientNum], ps->persistant[PERS_TEAM], angles, qfalse );
-	CG_AddPlayerWeapon( &hand, ps, &cg_entities[cg.predictedPlayerState.clientNum], ps->persistant[PERS_TEAM], angles, qfalse,qfalse );
+	//CG_AddPlayerWeapon( &hand, ps, cent, ps->persistant[PERS_TEAM], angles, qfalse );
+	CG_AddPlayerWeapon( &hand, ps, cent, ps->persistant[PERS_TEAM], angles, qfalse,qfalse );
 	if((ps->eFlags & EF_DUAL_WEAPONS) && ps->weapon == WP_BRYAR_PISTOL)
 	{
 		memset (&hand, 0, sizeof(hand));
@@ -3053,29 +3274,17 @@ void CG_AddViewWeapon( playerState_t *ps ) {
         		hand.frame = hand.oldframe = cg_gun_frame.integer;
         		hand.backlerp = 0;
         	} else {
-        		// get clientinfo for animation map
-        		if (cent->currentState.eType == ET_NPC)
-        		{
-        			if (!cent->npcClient)
-        			{
-        				return;
-        			}
-        
-        			ci = cent->npcClient;
-        		}
-        		else
-        		{
-        			ci = &cgs.clientinfo[ cent->currentState.clientNum ];
-        		}
-        		hand.frame = CG_MapTorsoToWeaponFrame( ci, cent->pe.torso.frame, cent->currentState.torsoAnim );
-        		hand.oldframe = CG_MapTorsoToWeaponFrame( ci, cent->pe.torso.oldFrame, cent->currentState.torsoAnim );
+        		// The first-person weapon always belongs to the local playerState.
+        		ci = &cgs.clientinfo[localClientNum];
+        		hand.frame = CG_MapTorsoToWeaponFrame( ci, cent->pe.torso.frame, ps->torsoAnim );
+        		hand.oldframe = CG_MapTorsoToWeaponFrame( ci, cent->pe.torso.oldFrame, ps->torsoAnim );
         		hand.backlerp = cent->pe.torso.backlerp;
         
         		// Handle the fringe situation where oldframe is invalid
         		if ( hand.frame == -1 )
         		{
 				if ( (ps->eFlags & EF_DUAL_WEAPONS) &&
-					 cent->currentState.torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING_HOLD &&
+					 ps->torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING_HOLD &&
 					 (ps->weapon == WP_BRYAR_PISTOL || ps->weapon == WP_BRYAR_OLD || ps->weapon == WP_STUN_BATON) )
 				{
 					int f = CG_DualViewWeaponRecoilFrame( ps, cent, qtrue );
@@ -3100,7 +3309,7 @@ void CG_AddViewWeapon( playerState_t *ps ) {
         	hand.hModel = weapon->handsModel;
         	hand.renderfx = RF_DEPTHHACK | RF_FIRST_PERSON;// | RF_MINLIGHT;
         	// add everything onto the hand
-        	CG_AddPlayerWeapon( &hand, ps, &cg_entities[cg.predictedPlayerState.clientNum], ps->persistant[PERS_TEAM], angles, qfalse, qtrue );
+        	CG_AddPlayerWeapon( &hand, ps, cent, ps->persistant[PERS_TEAM], angles, qfalse, qtrue );
 
 	}
 	else if((ps->eFlags & EF_DUAL_WEAPONS) && ps->weapon == WP_BRYAR_OLD)
@@ -3121,29 +3330,17 @@ void CG_AddViewWeapon( playerState_t *ps ) {
         		hand.frame = hand.oldframe = cg_gun_frame.integer;
         		hand.backlerp = 0;
         	} else {
-        		// get clientinfo for animation map
-        		if (cent->currentState.eType == ET_NPC)
-        		{
-        			if (!cent->npcClient)
-        			{
-        				return;
-        			}
-        
-        			ci = cent->npcClient;
-        		}
-        		else
-        		{
-        			ci = &cgs.clientinfo[ cent->currentState.clientNum ];
-        		}
-        		hand.frame = CG_MapTorsoToWeaponFrame( ci, cent->pe.torso.frame, cent->currentState.torsoAnim );
-        		hand.oldframe = CG_MapTorsoToWeaponFrame( ci, cent->pe.torso.oldFrame, cent->currentState.torsoAnim );
+        		// The first-person weapon always belongs to the local playerState.
+        		ci = &cgs.clientinfo[localClientNum];
+        		hand.frame = CG_MapTorsoToWeaponFrame( ci, cent->pe.torso.frame, ps->torsoAnim );
+        		hand.oldframe = CG_MapTorsoToWeaponFrame( ci, cent->pe.torso.oldFrame, ps->torsoAnim );
         		hand.backlerp = cent->pe.torso.backlerp;
         
         		// Handle the fringe situation where oldframe is invalid
         		if ( hand.frame == -1 )
         		{
 				if ( (ps->eFlags & EF_DUAL_WEAPONS) &&
-					 cent->currentState.torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING_HOLD &&
+					 ps->torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING_HOLD &&
 					 (ps->weapon == WP_BRYAR_PISTOL || ps->weapon == WP_BRYAR_OLD || ps->weapon == WP_STUN_BATON) )
 				{
 					int f = CG_DualViewWeaponRecoilFrame( ps, cent, qtrue );
@@ -3168,7 +3365,7 @@ void CG_AddViewWeapon( playerState_t *ps ) {
         	hand.hModel = weapon->handsModel;
         	hand.renderfx = RF_DEPTHHACK | RF_FIRST_PERSON;// | RF_MINLIGHT;
         	// add everything onto the hand
-        	CG_AddPlayerWeapon( &hand, ps, &cg_entities[cg.predictedPlayerState.clientNum], ps->persistant[PERS_TEAM], angles, qfalse, qtrue );
+        	CG_AddPlayerWeapon( &hand, ps, cent, ps->persistant[PERS_TEAM], angles, qfalse, qtrue );
 
   	}
 	else if((ps->eFlags & EF_DUAL_WEAPONS) && ps->weapon == WP_STUN_BATON)
@@ -3189,29 +3386,17 @@ void CG_AddViewWeapon( playerState_t *ps ) {
         		hand.frame = hand.oldframe = cg_gun_frame.integer;
         		hand.backlerp = 0;
         	} else {
-        		// get clientinfo for animation map
-        		if (cent->currentState.eType == ET_NPC)
-        		{
-        			if (!cent->npcClient)
-        			{
-        				return;
-        			}
-        
-        			ci = cent->npcClient;
-        		}
-        		else
-        		{
-        			ci = &cgs.clientinfo[ cent->currentState.clientNum ];
-        		}
-        		hand.frame = CG_MapTorsoToWeaponFrame( ci, cent->pe.torso.frame, cent->currentState.torsoAnim );
-        		hand.oldframe = CG_MapTorsoToWeaponFrame( ci, cent->pe.torso.oldFrame, cent->currentState.torsoAnim );
+        		// The first-person weapon always belongs to the local playerState.
+        		ci = &cgs.clientinfo[localClientNum];
+        		hand.frame = CG_MapTorsoToWeaponFrame( ci, cent->pe.torso.frame, ps->torsoAnim );
+        		hand.oldframe = CG_MapTorsoToWeaponFrame( ci, cent->pe.torso.oldFrame, ps->torsoAnim );
         		hand.backlerp = cent->pe.torso.backlerp;
         
         		// Handle the fringe situation where oldframe is invalid
         		if ( hand.frame == -1 )
         		{
 				if ( (ps->eFlags & EF_DUAL_WEAPONS) &&
-					 cent->currentState.torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING_HOLD &&
+					 ps->torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING_HOLD &&
 					 (ps->weapon == WP_BRYAR_PISTOL || ps->weapon == WP_BRYAR_OLD || ps->weapon == WP_STUN_BATON) )
 				{
 					int f = CG_DualViewWeaponRecoilFrame( ps, cent, qtrue );
@@ -3236,7 +3421,7 @@ void CG_AddViewWeapon( playerState_t *ps ) {
         	hand.hModel = weapon->handsModel;
         	hand.renderfx = RF_DEPTHHACK | RF_FIRST_PERSON;// | RF_MINLIGHT;
         	// add everything onto the hand
-        	CG_AddPlayerWeapon( &hand, ps, &cg_entities[cg.predictedPlayerState.clientNum], ps->persistant[PERS_TEAM], angles, qfalse, qtrue );
+        	CG_AddPlayerWeapon( &hand, ps, cent, ps->persistant[PERS_TEAM], angles, qfalse, qtrue );
 
   	}
 	//[/DualPistols]
@@ -3503,6 +3688,8 @@ void CG_DrawWeaponSelect( void ) {
 	int		yOffset = 0;
 	qboolean drewConc = qfalse;
 
+	CG_SetHudSelectionIcon(0, 0);
+
 	if (cg.predictedPlayerState.emplacedIndex)
 	{ //can't cycle when on a weapon
 		cg.weaponSelectTime = 0;
@@ -3595,12 +3782,13 @@ void CG_DrawWeaponSelect( void ) {
 		i = LAST_USEABLE_WEAPON;
 	}
 
-	smallIconSize = 40;
-	bigIconSize = 80;
+	bigIconSize = cg.predictedPlayerState.m_iVehicleNum ? OBP_HUD_VEHICLE_SELECT_SIZE : OBP_HUD_SELECT_SIZE;
+	smallIconSize = bigIconSize / 2;
 	pad = 12;
 
-	x = 320;
-	y = 410;
+	x = OBP_HUD_SELECT_CENTER;
+	y = (cg.predictedPlayerState.m_iVehicleNum ? OBP_HUD_VEHICLE_SELECT_TOP : OBP_HUD_SELECT_TOP)
+		+ (bigIconSize - smallIconSize) / 2 - 10;
 
 	// Background
 //	memcpy(calcColor, colorTable[CT_WHITE], sizeof(vec4_t));
@@ -3697,97 +3885,97 @@ void CG_DrawWeaponSelect( void ) {
 
 			if ( saberIcon )
 			{
-				CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10+yOffset, bigIconSize, bigIconSize, saberIcon );
+				CG_SetHudSelectionIcon(saberIcon, bigIconSize);
 			}
 		}
 		else if (!CG_WeaponCheck(cg.weaponSelect))
 		{
-				if(cg.snap->ps.eFlags & EF_WP_OPTION_2 && cg.snap->ps.eFlags & EF_WP_OPTION_4)
+				if(cg.snap->ps.eFlags2 & EF2_WP_OPTION_6)
 				{
 				if(cgs.media.weaponIcons6[cg.weaponSelect])
 				{
-				CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10+yOffset, bigIconSize, bigIconSize, cgs.media.weaponIcons6_NA[cg.weaponSelect] );
+				CG_SetHudSelectionIcon(cgs.media.weaponIcons6_NA[cg.weaponSelect], bigIconSize);
 				}
 				}
-				else if(cg.snap->ps.eFlags & EF_WP_OPTION_2 && cg.snap->ps.eFlags & EF_WP_OPTION_3 )
+				else if(cg.snap->ps.eFlags2 & EF2_WP_OPTION_5 )
 				{
 				if(cgs.media.weaponIcons5[cg.weaponSelect])
 				{
-				CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10+yOffset, bigIconSize, bigIconSize, cgs.media.weaponIcons5_NA[cg.weaponSelect] );
+				CG_SetHudSelectionIcon(cgs.media.weaponIcons5_NA[cg.weaponSelect], bigIconSize);
 				}
 				}
-				else if(cg.snap->ps.eFlags & EF_WP_OPTION_4 )
+				else if(cg.snap->ps.eFlags2 & EF2_WP_OPTION_4 )
 				{
 				if(cgs.media.weaponIcons4[cg.weaponSelect])
 				{
-				CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10+yOffset, bigIconSize, bigIconSize, cgs.media.weaponIcons4_NA[cg.weaponSelect] );
+				CG_SetHudSelectionIcon(cgs.media.weaponIcons4_NA[cg.weaponSelect], bigIconSize);
 				}
 				}
-				else if(cg.snap->ps.eFlags & EF_WP_OPTION_3 )
+				else if(cg.snap->ps.eFlags2 & EF2_WP_OPTION_3 )
 				{
 				if(cgs.media.weaponIcons3[cg.weaponSelect])
 				{
-				CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10+yOffset, bigIconSize, bigIconSize, cgs.media.weaponIcons3_NA[cg.weaponSelect] );
+				CG_SetHudSelectionIcon(cgs.media.weaponIcons3_NA[cg.weaponSelect], bigIconSize);
 				}
 				}
-				else if(cg.snap->ps.eFlags & EF_WP_OPTION_2 )
+				else if(cg.snap->ps.eFlags2 & EF2_WP_OPTION_2 )
 				{
 				if(cgs.media.weaponIcons2[cg.weaponSelect])
 				{
-				CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10+yOffset, bigIconSize, bigIconSize, cgs.media.weaponIcons2_NA[cg.weaponSelect] );
+				CG_SetHudSelectionIcon(cgs.media.weaponIcons2_NA[cg.weaponSelect], bigIconSize);
 				}
 				}		
 				else
 				{
 				if(cgs.media.weaponIcons[cg.weaponSelect])
 				{
-				CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10+yOffset, bigIconSize, bigIconSize, cgs.media.weaponIcons_NA[cg.weaponSelect] );
+				CG_SetHudSelectionIcon(cgs.media.weaponIcons_NA[cg.weaponSelect], bigIconSize);
 				}
 				}
 			
 		}
 		else
 		{
-				if(cg.snap->ps.eFlags & EF_WP_OPTION_2 && cg.snap->ps.eFlags & EF_WP_OPTION_4 )
+				if(cg.snap->ps.eFlags2 & EF2_WP_OPTION_6 )
 				{
 				if(cgs.media.weaponIcons6[cg.weaponSelect])
 				{
-				CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10+yOffset, bigIconSize, bigIconSize, cgs.media.weaponIcons6[cg.weaponSelect] );
+				CG_SetHudSelectionIcon(cgs.media.weaponIcons6[cg.weaponSelect], bigIconSize);
 				}
 				}
-				else if(cg.snap->ps.eFlags & EF_WP_OPTION_2 && cg.snap->ps.eFlags & EF_WP_OPTION_3 )
+				else if(cg.snap->ps.eFlags2 & EF2_WP_OPTION_5 )
 				{
 				if(cgs.media.weaponIcons5[cg.weaponSelect])
 				{
-				CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10+yOffset, bigIconSize, bigIconSize, cgs.media.weaponIcons5[cg.weaponSelect] );
+				CG_SetHudSelectionIcon(cgs.media.weaponIcons5[cg.weaponSelect], bigIconSize);
 				}
 				}
-				else if(cg.snap->ps.eFlags & EF_WP_OPTION_4 )
+				else if(cg.snap->ps.eFlags2 & EF2_WP_OPTION_4 )
 				{
 				if(cgs.media.weaponIcons4[cg.weaponSelect])
 				{
-				CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10+yOffset, bigIconSize, bigIconSize, cgs.media.weaponIcons4[cg.weaponSelect] );
+				CG_SetHudSelectionIcon(cgs.media.weaponIcons4[cg.weaponSelect], bigIconSize);
 				}
 				}
-				else if(cg.snap->ps.eFlags & EF_WP_OPTION_3)
+				else if(cg.snap->ps.eFlags2 & EF2_WP_OPTION_3)
 				{
 				if(cgs.media.weaponIcons3[cg.weaponSelect])
 				{
-				CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10+yOffset, bigIconSize, bigIconSize, cgs.media.weaponIcons3[cg.weaponSelect] );
+				CG_SetHudSelectionIcon(cgs.media.weaponIcons3[cg.weaponSelect], bigIconSize);
 				}
 				}
-				else if(cg.snap->ps.eFlags & EF_WP_OPTION_2 )
+				else if(cg.snap->ps.eFlags2 & EF2_WP_OPTION_2 )
 				{
 				if(cgs.media.weaponIcons2[cg.weaponSelect])
 				{
-				CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10+yOffset, bigIconSize, bigIconSize, cgs.media.weaponIcons2[cg.weaponSelect] );
+				CG_SetHudSelectionIcon(cgs.media.weaponIcons2[cg.weaponSelect], bigIconSize);
 				}
 				}			
 				else
 				{
 				if(cgs.media.weaponIcons[cg.weaponSelect])
 				{
-				CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10+yOffset, bigIconSize, bigIconSize, cgs.media.weaponIcons[cg.weaponSelect] );
+				CG_SetHudSelectionIcon(cgs.media.weaponIcons[cg.weaponSelect], bigIconSize);
 				}
 				}
 			
@@ -3885,51 +4073,53 @@ void CG_DrawWeaponSelect( void ) {
 	// draw the selected name
 	
 
-	if(cg.snap->ps.eFlags & EF_WP_OPTION_2 && cg.snap->ps.eFlags & EF_WP_OPTION_4)
+	if(cg.snap->ps.eFlags2 & EF2_WP_OPTION_6)
 	{
 	if(showWeaponsName6[cg.weaponSelect])
 	{
-		UI_DrawProportionalString(320, y+45+yOffset, CG_GetStringEdString("SP_INGAME", showWeaponsName6[cg.weaponSelect]), UI_CENTER | UI_SMALLFONT, colorTable[CT_ICON_BLUE]);
+		CG_DrawHudSelectionLabel(CG_GetStringEdString("SP_INGAME", showWeaponsName6[cg.weaponSelect]), colorTable[CT_ICON_BLUE]);
 	}
 	}
-	else if(cg.snap->ps.eFlags & EF_WP_OPTION_2 && cg.snap->ps.eFlags & EF_WP_OPTION_3)
+	else if(cg.snap->ps.eFlags2 & EF2_WP_OPTION_5)
 	{
 	if(showWeaponsName5[cg.weaponSelect])
 	{
-		UI_DrawProportionalString(320, y+45+yOffset, CG_GetStringEdString("SP_INGAME", showWeaponsName5[cg.weaponSelect]), UI_CENTER | UI_SMALLFONT, colorTable[CT_ICON_BLUE]);
+		CG_DrawHudSelectionLabel(CG_GetStringEdString("SP_INGAME", showWeaponsName5[cg.weaponSelect]), colorTable[CT_ICON_BLUE]);
 	}
 	}	
-	else if(cg.snap->ps.eFlags & EF_WP_OPTION_4)
+	else if(cg.snap->ps.eFlags2 & EF2_WP_OPTION_4)
 	{
 	if(showWeaponsName4[cg.weaponSelect])
 	{
-		UI_DrawProportionalString(320, y+45+yOffset, CG_GetStringEdString("SP_INGAME", showWeaponsName4[cg.weaponSelect]), UI_CENTER | UI_SMALLFONT, colorTable[CT_ICON_BLUE]);
+		CG_DrawHudSelectionLabel(CG_GetStringEdString("SP_INGAME", showWeaponsName4[cg.weaponSelect]), colorTable[CT_ICON_BLUE]);
 	}
 	}
-	else if(cg.snap->ps.eFlags & EF_WP_OPTION_3)
+	else if(cg.snap->ps.eFlags2 & EF2_WP_OPTION_3)
 	{
 	if(showWeaponsName3[cg.weaponSelect])
 	{
-		UI_DrawProportionalString(320, y+45+yOffset, CG_GetStringEdString("SP_INGAME", showWeaponsName3[cg.weaponSelect]), UI_CENTER | UI_SMALLFONT, colorTable[CT_ICON_BLUE]);
+		CG_DrawHudSelectionLabel(CG_GetStringEdString("SP_INGAME", showWeaponsName3[cg.weaponSelect]), colorTable[CT_ICON_BLUE]);
 	}
 	}
-	else if(cg.snap->ps.eFlags & EF_WP_OPTION_2 )
+	else if(cg.snap->ps.eFlags2 & EF2_WP_OPTION_2 )
 	{
 	if(showWeaponsName2[cg.weaponSelect])
 	{
-		UI_DrawProportionalString(320, y+45+yOffset, CG_GetStringEdString("SP_INGAME", showWeaponsName2[cg.weaponSelect]), UI_CENTER | UI_SMALLFONT, colorTable[CT_ICON_BLUE]);
+		CG_DrawHudSelectionLabel(CG_GetStringEdString("SP_INGAME", showWeaponsName2[cg.weaponSelect]), colorTable[CT_ICON_BLUE]);
 	}
 	}
 	else	
 	{
 	if(showWeaponsName[cg.weaponSelect])
 	{
-		UI_DrawProportionalString(320, y+45+yOffset, CG_GetStringEdString("SP_INGAME", showWeaponsName[cg.weaponSelect]), UI_CENTER | UI_SMALLFONT, colorTable[CT_ICON_BLUE]);
+		CG_DrawHudSelectionLabel(CG_GetStringEdString("SP_INGAME", showWeaponsName[cg.weaponSelect]), colorTable[CT_ICON_BLUE]);
 	}
 	}	
 	
 
 	trap_R_SetColor( NULL );
+	CG_DrawHudSelectionLabel(NULL, colorTable[CT_ICON_BLUE]);
+
 }
 
 
@@ -4410,7 +4600,8 @@ void CG_GetClientWeaponMuzzleBoltPoint(int clIndex, vec3_t to, qboolean leftweap
 		return;
 	}
 
-	trap_G2API_GetBoltMatrix(cent->ghoul2, midx, 0, &boltMatrix, cent->turAngles, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale);
+	if (!trap_G2API_GetBoltMatrix(cent->ghoul2, midx, 0, &boltMatrix, cent->turAngles, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale))
+		return;
 	BG_GiveMeVectorFromMatrix(&boltMatrix, ORIGIN, to);
 }
 
@@ -4439,9 +4630,41 @@ void CG_FireWeapon( centity_t *cent, qboolean altFire ) {
 	}
 	weap = &cg_weapons[ ent->weapon ];
 
+    /* R215: create the visible Sonic front from the same predicted/remote
+     * firing event that already produces its muzzle flash. The server
+     * impact-style event supplies a second, deduplicated path. */
+    if (ent->weapon == WP_CONCUSSION && (ent->eFlags2 & EF2_WP_OPTION_MASK) == EF2_WP_OPTION_4 &&
+        (!altFire || !(ent->eFlags2 & EF2_NOALTFIRE)))
+    {
+        vec3_t start, aim, right, aligned;
+        const vec3_t *offset = &WP_MuzzlePoint[WP_CONCUSSION];
+        if (ent->number == cg.predictedPlayerState.clientNum)
+        {
+            VectorCopy(cg.predictedPlayerState.origin, start);
+            start[2] += cg.predictedPlayerState.viewheight;
+            AngleVectors(cg.predictedPlayerState.viewangles, aim, right, NULL);
+        }
+        else
+        {
+            VectorCopy(ent->pos.trBase, start);
+            start[2] += (ent->legsAnim == BOTH_CROUCH1WALK || ent->legsAnim == BOTH_CROUCH1IDLE) ?
+                CROUCH_VIEWHEIGHT : DEFAULT_VIEWHEIGHT;
+            AngleVectors(ent->apos.trBase, aim, right, NULL);
+        }
+        VectorMA(start, (*offset)[0], aim, start);
+        VectorMA(start, (*offset)[1], right, start);
+        start[2] += (*offset)[2];
+        if (CG_OBP_GetVisualMuzzle(ent->number, 0, WP_CONCUSSION, ent->eFlags2, start, aligned))
+            VectorCopy(aligned, start);
+        FX_GeonosianShockwaveOnce(ent->number, start, aim, altFire);
+    }
+
+	CG_OBP_RecordGunfireEvent();
+
 	// mark the entity as muzzle flashing, so when it is added it will
 	// append the flash to the weapon model
 	cent->muzzleFlashTime = cg.time;
+	cent->muzzleEffectTime[0] = cent->muzzleEffectTime[1] = -1;
 
 	/*
 	Track the firing hand for every rendered dual-wield entity, not only the
@@ -4457,7 +4680,8 @@ void CG_FireWeapon( centity_t *cent, qboolean altFire ) {
 		{
 			if ( altFire )
 			{
-				firesBoth = CG_DualAltFiresBoth( cent );
+				firesBoth = ent->eventParm == OBP_FIRE_BOTH ||
+					((ent->eventParm != OBP_FIRE_LEFT && ent->eventParm != OBP_FIRE_RIGHT) && CG_DualAltFiresBoth(cent));
 			}
 
 			if ( firesBoth )
@@ -4474,14 +4698,15 @@ void CG_FireWeapon( centity_t *cent, qboolean altFire ) {
 				automatic sequence can never leave both muzzle effects active together.
 				side 0 is the right-hand model; side 1 is the left-hand model.
 				*/
-				const int side = (s_dualFireSide[entnum] & 1);
+				const int side = ent->eventParm == OBP_FIRE_LEFT ? 1 :
+					ent->eventParm == OBP_FIRE_RIGHT ? 0 : (s_dualFireSide[entnum] & 1);
 				const int otherSide = side ^ 1;
 
 				s_dualMuzzleFlashTime[entnum][otherSide] = 0;
 				s_dualAltMuzzleFlashTime[entnum][otherSide] = 0;
 				s_dualMuzzleFlashTime[entnum][side] = cg.time;
 				s_dualAltMuzzleFlashTime[entnum][side] = altFire ? cg.time : 0;
-				s_dualFireSide[entnum] ^= 1;
+				s_dualFireSide[entnum] = side ^ 1;
 			}
 		}
 	}
@@ -4560,6 +4785,14 @@ void CG_FireWeapon( centity_t *cent, qboolean altFire ) {
 		return;
 	if(altFire && cent->currentState.eFlags2& EF2_NOALTFIRE)
 		return;		
+    if (altFire && ent->weapon == WP_REPEATER &&
+        (ent->eFlags2 & EF2_WP_OPTION_MASK) == EF2_WP_OPTION_6)
+    {
+        if (!weap->registered) CG_RegisterWeapon(WP_REPEATER);
+        if (weap->altFlashSound6[0])
+            trap_S_StartSound(NULL, ent->number, CHAN_WEAPON, weap->altFlashSound6[0]);
+        return;
+    }
 	// play a sound
 	if (altFire)
 	{
@@ -4572,35 +4805,35 @@ void CG_FireWeapon( centity_t *cent, qboolean altFire ) {
 		if ( c > 0 ) {
 			c = rand() % c;
 
-				if(cent->currentState.eFlags & EF_WP_OPTION_2 && cent->currentState.eFlags & EF_WP_OPTION_4)
+				if(cent->currentState.eFlags2 & EF2_WP_OPTION_6)
 				{
 				if(weap->altFlashSound6[c])
 				{
 				trap_S_StartSound( NULL, ent->number, CHAN_WEAPON, weap->altFlashSound6[c] );
 				}
 				}
-				else if(cent->currentState.eFlags & EF_WP_OPTION_2 && cent->currentState.eFlags & EF_WP_OPTION_3 )
+				else if(cent->currentState.eFlags2 & EF2_WP_OPTION_5 )
 				{
 				if(weap->altFlashSound5[c])
 				{
 				trap_S_StartSound( NULL, ent->number, CHAN_WEAPON, weap->altFlashSound5[c] );
 				}
 				}
-				else if(cent->currentState.eFlags & EF_WP_OPTION_4 )
+				else if(cent->currentState.eFlags2 & EF2_WP_OPTION_4 )
 				{
 				if(weap->altFlashSound4[c])
 				{
 				trap_S_StartSound( NULL, ent->number, CHAN_WEAPON, weap->altFlashSound4[c] );
 				}
 				}
-				else if(cent->currentState.eFlags & EF_WP_OPTION_3 )
+				else if(cent->currentState.eFlags2 & EF2_WP_OPTION_3 )
 				{
 				if(weap->altFlashSound3[c])
 				{
 				trap_S_StartSound( NULL, ent->number, CHAN_WEAPON, weap->altFlashSound3[c] );
 				}
 				}
-				else if(cent->currentState.eFlags & EF_WP_OPTION_2 )
+				else if(cent->currentState.eFlags2 & EF2_WP_OPTION_2 )
 				{
 				if(weap->altFlashSound2[c])
 				{
@@ -4632,35 +4865,35 @@ void CG_FireWeapon( centity_t *cent, qboolean altFire ) {
 		if ( c > 0 ) {
 			c = rand() % c;
 
-				if(cent->currentState.eFlags & EF_WP_OPTION_2 && cent->currentState.eFlags & EF_WP_OPTION_4 )
+				if(cent->currentState.eFlags2 & EF2_WP_OPTION_6 )
 				{
 				if(weap->flashSound6[c])
 				{
 				trap_S_StartSound( NULL, ent->number, CHAN_WEAPON, weap->flashSound6[c] );
 				}
 				}
-				else if(cent->currentState.eFlags & EF_WP_OPTION_2 && cent->currentState.eFlags & EF_WP_OPTION_3 )
+				else if(cent->currentState.eFlags2 & EF2_WP_OPTION_5 )
 				{
 				if(weap->flashSound5[c])
 				{
 				trap_S_StartSound( NULL, ent->number, CHAN_WEAPON, weap->flashSound5[c] );
 				}
 				}
-				else if(cent->currentState.eFlags & EF_WP_OPTION_4 )
+				else if(cent->currentState.eFlags2 & EF2_WP_OPTION_4 )
 				{
 				if(weap->flashSound4[c])
 				{
 				trap_S_StartSound( NULL, ent->number, CHAN_WEAPON, weap->flashSound4[c] );
 				}
 				}
-				else if(cent->currentState.eFlags & EF_WP_OPTION_3 )
+				else if(cent->currentState.eFlags2 & EF2_WP_OPTION_3 )
 				{
 				if(weap->flashSound3[c])
 				{
 				trap_S_StartSound( NULL, ent->number, CHAN_WEAPON, weap->flashSound3[c] );
 				}
 				}
-				else if(cent->currentState.eFlags & EF_WP_OPTION_2 )
+				else if(cent->currentState.eFlags2 & EF2_WP_OPTION_2 )
 				{
 				if(weap->flashSound2[c])
 				{
@@ -4679,23 +4912,54 @@ void CG_FireWeapon( centity_t *cent, qboolean altFire ) {
 	}
 }
 
-qboolean CG_VehicleWeaponImpact( centity_t *cent )
-{//see if this is a missile entity that's owned by a vehicle and should do a special, overridden impact effect
-		if ( (cent->currentState.eFlags & EF_JETPACK_ACTIVE) && cent->currentState.otherEntityNum2 )
-		{
-			BG_EnsureVehWeaponAssetsLoaded( cent->currentState.otherEntityNum2 );
-		}
-	if ((cent->currentState.eFlags&EF_JETPACK_ACTIVE)//hack so we know we're a vehicle Weapon shot
-		&& cent->currentState.otherEntityNum2
-		&& g_vehWeaponInfo[cent->currentState.otherEntityNum2].iImpactFX)
-	{//missile is from a special vehWeapon
-		vec3_t normal;
-		ByteToDir( cent->currentState.eventParm, normal );
+/* R100: Use the authoritative impact event origin; validate the weapon index
+ * before accessing the shared registry. Debug output is opt-in (cg_debugEvents)
+ * and throttled so 64-client firefights do not flood the console.
+ * No damage, projectile, weapon-index or gameplay fields are changed. */
+qboolean CG_VehicleWeaponImpact( centity_t *cent, vec3_t impactOrigin )
+{
+    const int weaponIndex = cent->currentState.otherEntityNum2;
+    fxHandle_t impactEffect;
+    vec3_t normal;
+    static int lastImpactFxDebugTime = -100000;
 
-		trap_FX_PlayEffectID( g_vehWeaponInfo[cent->currentState.otherEntityNum2].iImpactFX, cent->lerpOrigin, normal, -1, -1 );
-		return qtrue;
-	}
-	return qfalse;
+    if ( !(cent->currentState.eFlags & EF_JETPACK_ACTIVE) )
+    {
+        return qfalse;
+    }
+
+    if ( weaponIndex <= 0 || weaponIndex >= numVehicleWeapons
+        || weaponIndex >= MAX_VEH_WEAPONS )
+    {
+        if ( cg_debugEvents.integer && cg.time - lastImpactFxDebugTime >= 1500 )
+        {
+            CG_Printf("OBP vehicle impact: INVALID weapon index %d (loaded %d, capacity %d), ent %d\n",
+                weaponIndex, numVehicleWeapons - 1, MAX_VEH_WEAPONS - 1,
+                cent->currentState.number);
+            lastImpactFxDebugTime = cg.time;
+        }
+        return qfalse; // Keep existing stock impact fallback.
+    }
+
+    BG_EnsureVehWeaponAssetsLoaded( weaponIndex );
+	impactEffect = g_vehWeaponInfo[weaponIndex].iImpactFX;
+    if ( cg_debugEvents.integer && cg.time - lastImpactFxDebugTime >= 1500 )
+    {
+        CG_Printf("OBP vehicle impact: weapon %d (%s), FX handle %d, ent %d, pos (%.0f %.0f %.0f)\n",
+            weaponIndex, g_vehWeaponInfo[weaponIndex].name
+                ? g_vehWeaponInfo[weaponIndex].name : "unnamed",
+            impactEffect, cent->currentState.number,
+            impactOrigin[0], impactOrigin[1], impactOrigin[2]);
+        lastImpactFxDebugTime = cg.time;
+    }
+    if ( !impactEffect )
+    {
+        return qfalse; // Avoid suppressing normal impact behavior.
+    }
+
+    ByteToDir( cent->currentState.eventParm, normal );
+    trap_FX_PlayEffectID( impactEffect, impactOrigin, normal, -1, -1 );
+    return qtrue;
 }
 
 /*
@@ -5261,7 +5525,7 @@ void CG_MissileHitWall6(int weapon, int clientNum, vec3_t origin, vec3_t dir, im
 		break;
 
 	case WP_DISRUPTOR:
-		FX_DisruptorAltMiss( origin, dir );
+		FX_DisruptorHitWall( origin, dir );
 		break;
 
 	case WP_BOWCASTER:
@@ -6151,6 +6415,13 @@ void CG_InitG2Weapons(void)
 	memset(g2WeaponInstances, 0, sizeof(g2WeaponInstances));
 	memset(s_weaponOptionFlags, 0, sizeof(s_weaponOptionFlags));
 	memset(s_weaponOptionFlagsValid, 0, sizeof(s_weaponOptionFlagsValid));
+	memset(s_weaponOptionFlagsAuthoritative, 0, sizeof(s_weaponOptionFlagsAuthoritative));
+	memset(s_dualWeaponFlags, 0, sizeof(s_dualWeaponFlags));
+	memset(s_dualWeaponFlagsValid, 0, sizeof(s_dualWeaponFlagsValid));
+	memset(s_dualMuzzleFlashTime, 0, sizeof(s_dualMuzzleFlashTime));
+	memset(s_dualAltMuzzleFlashTime, 0, sizeof(s_dualAltMuzzleFlashTime));
+	memset(s_dualFireSide, 0, sizeof(s_dualFireSide));
+	memset(s_obpMuzzleSamples, 0, sizeof(s_obpMuzzleSamples));
 	memset(g2WeaponInstances2, 0, sizeof(g2WeaponInstances2));//[DualPistols]
 	memset(g2WeaponInstances3, 0, sizeof(g2WeaponInstances3));//[Option1]
 	memset(g2WeaponInstances4, 0, sizeof(g2WeaponInstances4));//[Option1DualPistols]
@@ -7168,22 +7439,22 @@ static void *CG_G2WeaponInstanceForFlags(int weapon, int optionFlags, qboolean s
 	{
 		fallback = g2WeaponInstances2[weapon] ? g2WeaponInstances2[weapon] : g2WeaponInstances[weapon];
 
-		if ((optionFlags & EF_WP_OPTION_2) && (optionFlags & EF_WP_OPTION_4)) selected = g2WeaponInstances12[weapon];
-		else if ((optionFlags & EF_WP_OPTION_2) && (optionFlags & EF_WP_OPTION_3)) selected = g2WeaponInstances10[weapon];
-		else if (optionFlags & EF_WP_OPTION_4) selected = g2WeaponInstances8[weapon];
-		else if (optionFlags & EF_WP_OPTION_3) selected = g2WeaponInstances6[weapon];
-		else if (optionFlags & EF_WP_OPTION_2) selected = g2WeaponInstances4[weapon];
+		if (optionFlags & EF2_WP_OPTION_6) selected = g2WeaponInstances12[weapon];
+		else if (optionFlags & EF2_WP_OPTION_5) selected = g2WeaponInstances10[weapon];
+		else if (optionFlags & EF2_WP_OPTION_4) selected = g2WeaponInstances8[weapon];
+		else if (optionFlags & EF2_WP_OPTION_3) selected = g2WeaponInstances6[weapon];
+		else if (optionFlags & EF2_WP_OPTION_2) selected = g2WeaponInstances4[weapon];
 		else selected = g2WeaponInstances2[weapon];
 	}
 	else
 	{
 		fallback = g2WeaponInstances[weapon];
 
-		if ((optionFlags & EF_WP_OPTION_2) && (optionFlags & EF_WP_OPTION_4)) selected = g2WeaponInstances11[weapon];
-		else if ((optionFlags & EF_WP_OPTION_2) && (optionFlags & EF_WP_OPTION_3)) selected = g2WeaponInstances9[weapon];
-		else if (optionFlags & EF_WP_OPTION_4) selected = g2WeaponInstances7[weapon];
-		else if (optionFlags & EF_WP_OPTION_3) selected = g2WeaponInstances5[weapon];
-		else if (optionFlags & EF_WP_OPTION_2) selected = g2WeaponInstances3[weapon];
+		if (optionFlags & EF2_WP_OPTION_6) selected = g2WeaponInstances11[weapon];
+		else if (optionFlags & EF2_WP_OPTION_5) selected = g2WeaponInstances9[weapon];
+		else if (optionFlags & EF2_WP_OPTION_4) selected = g2WeaponInstances7[weapon];
+		else if (optionFlags & EF2_WP_OPTION_3) selected = g2WeaponInstances5[weapon];
+		else if (optionFlags & EF2_WP_OPTION_2) selected = g2WeaponInstances3[weapon];
 		else selected = g2WeaponInstances[weapon];
 	}
 
@@ -7195,7 +7466,6 @@ void *CG_G2WeaponInstance(centity_t *cent, int weapon)
 	clientInfo_t *ci = NULL;
 	int optionFlags;
 
-	CG_RememberWeaponOptionFlags(cent, weapon);
 	optionFlags = CG_RememberedWeaponOptionFlags(cent, weapon);
 
 	if (weapon != WP_SABER)
@@ -7212,7 +7482,7 @@ void *CG_G2WeaponInstance(centity_t *cent, int weapon)
 	{
 		ci = cent->npcClient;
 	}
-	else
+	else if ( cent->currentState.number >= 0 && cent->currentState.number < MAX_CLIENTS )
 	{
 		ci = &cgs.clientinfo[cent->currentState.number];
 	}
@@ -7231,7 +7501,6 @@ void *CG_G2WeaponInstance2(centity_t *cent, int weapon)
 	clientInfo_t *ci = NULL;
 	int optionFlags;
 
-	CG_RememberWeaponOptionFlags(cent, weapon);
 	optionFlags = CG_RememberedWeaponOptionFlags(cent, weapon);
 
 	if (weapon != WP_SABER)
@@ -7248,7 +7517,7 @@ void *CG_G2WeaponInstance2(centity_t *cent, int weapon)
 	{
 		ci = cent->npcClient;
 	}
-	else
+	else if ( cent->currentState.number >= 0 && cent->currentState.number < MAX_CLIENTS )
 	{
 		ci = &cgs.clientinfo[cent->currentState.number];
 	}
@@ -7282,23 +7551,23 @@ static void *CG_G2HolsterWeaponInstanceForFlags(int weapon, int optionFlags, qbo
 
 	if (secondWeapon)
 	{
-		if ((optionFlags & EF_WP_OPTION_2) && (optionFlags & EF_WP_OPTION_4))
+		if (optionFlags & EF2_WP_OPTION_6)
 		{
 			selected = g2HolsterWeaponInstances12[weapon];
 		}
-		else if ((optionFlags & EF_WP_OPTION_2) && (optionFlags & EF_WP_OPTION_3))
+		else if (optionFlags & EF2_WP_OPTION_5)
 		{
 			selected = g2HolsterWeaponInstances10[weapon];
 		}
-		else if (optionFlags & EF_WP_OPTION_4)
+		else if (optionFlags & EF2_WP_OPTION_4)
 		{
 			selected = g2HolsterWeaponInstances8[weapon];
 		}
-		else if (optionFlags & EF_WP_OPTION_3)
+		else if (optionFlags & EF2_WP_OPTION_3)
 		{
 			selected = g2HolsterWeaponInstances6[weapon];
 		}
-		else if (optionFlags & EF_WP_OPTION_2)
+		else if (optionFlags & EF2_WP_OPTION_2)
 		{
 			selected = g2HolsterWeaponInstances4[weapon];
 		}
@@ -7309,23 +7578,23 @@ static void *CG_G2HolsterWeaponInstanceForFlags(int weapon, int optionFlags, qbo
 	}
 	else
 	{
-		if ((optionFlags & EF_WP_OPTION_2) && (optionFlags & EF_WP_OPTION_4))
+		if (optionFlags & EF2_WP_OPTION_6)
 		{
 			selected = g2HolsterWeaponInstances11[weapon];
 		}
-		else if ((optionFlags & EF_WP_OPTION_2) && (optionFlags & EF_WP_OPTION_3))
+		else if (optionFlags & EF2_WP_OPTION_5)
 		{
 			selected = g2HolsterWeaponInstances9[weapon];
 		}
-		else if (optionFlags & EF_WP_OPTION_4)
+		else if (optionFlags & EF2_WP_OPTION_4)
 		{
 			selected = g2HolsterWeaponInstances7[weapon];
 		}
-		else if (optionFlags & EF_WP_OPTION_3)
+		else if (optionFlags & EF2_WP_OPTION_3)
 		{
 			selected = g2HolsterWeaponInstances5[weapon];
 		}
-		else if (optionFlags & EF_WP_OPTION_2)
+		else if (optionFlags & EF2_WP_OPTION_2)
 		{
 			selected = g2HolsterWeaponInstances3[weapon];
 		}
@@ -7363,7 +7632,7 @@ void *CG_G2HolsterWeaponInstance(centity_t *cent, int weapon, qboolean secondSab
 	{
 		ci = cent->npcClient;
 	}
-	else
+	else if ( cent->currentState.number >= 0 && cent->currentState.number < MAX_CLIENTS )
 	{
 		ci = &cgs.clientinfo[cent->currentState.number];
 	}
@@ -7398,7 +7667,7 @@ void *CG_G2HolsterWeaponInstance(centity_t *cent, int weapon, qboolean secondSab
 
 
 // what ghoul2 model do we want to copy ?
-void CG_CopyG2WeaponInstance(centity_t *cent, int weaponNum, void *toGhoul2)
+static void CG_CopyG2WeaponInstanceForDualState(centity_t *cent, int weaponNum, void *toGhoul2, qboolean dualWeapon)
 {
 	//rww - the -1 is because there is no "weapon" for WP_NONE
 	assert(weaponNum < MAX_WEAPONS);
@@ -7412,7 +7681,7 @@ void CG_CopyG2WeaponInstance(centity_t *cent, int weaponNum, void *toGhoul2)
 			{
 				ci = cent->npcClient;
 			}
-			else
+			else if ( cent->currentState.number >= 0 && cent->currentState.number < MAX_CLIENTS )
 			{
 				ci = &cgs.clientinfo[cent->currentState.number];
 			}
@@ -7475,17 +7744,17 @@ void CG_CopyG2WeaponInstance(centity_t *cent, int weaponNum, void *toGhoul2)
 
 				trap_G2API_CopySpecificGhoul2Model(CG_G2WeaponInstance(cent, weaponNum/*-1*/), 0, toGhoul2, 1); 
 				//[DualPistols]
-				if ( (cent->currentState.eFlags & EF_DUAL_WEAPONS) &&
+				if ( dualWeapon &&
 					(weaponNum == WP_BRYAR_PISTOL) )
 				{
 					trap_G2API_CopySpecificGhoul2Model(CG_G2WeaponInstance2(cent, weaponNum/*-1*/), 0, toGhoul2, 2);
 				}
-				else if ( (cent->currentState.eFlags & EF_DUAL_WEAPONS) &&
+				else if ( dualWeapon &&
 					(weaponNum == WP_BRYAR_OLD) )
 				{
 					trap_G2API_CopySpecificGhoul2Model(CG_G2WeaponInstance2(cent, weaponNum/*-1*/), 0, toGhoul2, 2);
 				}
-				else if ( (cent->currentState.eFlags & EF_DUAL_WEAPONS) &&
+				else if ( dualWeapon &&
 					(weaponNum == WP_STUN_BATON) )
 				{
 					trap_G2API_CopySpecificGhoul2Model(CG_G2WeaponInstance2(cent, weaponNum/*-1*/), 0, toGhoul2, 2);
@@ -7497,21 +7766,37 @@ void CG_CopyG2WeaponInstance(centity_t *cent, int weaponNum, void *toGhoul2)
 	}
 
 	//[CoOp]
-	//only WP_NONE doesn't have a CG_G2WeaponInstance, in this case, jsut remove the weapon model then
+	// WP_NONE has no weapon instance. Remove both held models so a scripted
+	// weapon removal cannot leave the second saber/pistol attached to the actor.
 	else
 	{
 		if (trap_G2API_HasGhoul2ModelOnIndex(&(toGhoul2), 1))
 		{
 			trap_G2API_RemoveGhoul2Model(&(toGhoul2), 1);
 		}
+		if (trap_G2API_HasGhoul2ModelOnIndex(&(toGhoul2), 2))
+		{
+			trap_G2API_RemoveGhoul2Model(&(toGhoul2), 2);
+		}
 	}
 	//[/CoOp]
 	
 }
 
-void CG_CheckPlayerG2Weapons(playerState_t *ps, centity_t *cent) 
+void CG_CopyG2WeaponInstance(centity_t *cent, int weaponNum, void *toGhoul2)
 {
-	if (!ps)
+	CG_CopyG2WeaponInstanceForDualState(cent, weaponNum, toGhoul2,
+		CG_ShouldDisplayDualWeapon(cent, NULL, weaponNum));
+}
+
+void CG_CheckPlayerG2Weapons(playerState_t *ps, centity_t *cent)
+{
+	qboolean dualWeapon;
+	void *desiredWeapon;
+	void *desiredWeapon2;
+
+	if (!ps || !cent || ps->clientNum < 0 || ps->clientNum >= MAX_CLIENTS ||
+		ps->weapon < WP_NONE || ps->weapon >= MAX_WEAPONS)
 	{
 		assert(0);
 		return;
@@ -7528,105 +7813,83 @@ void CG_CheckPlayerG2Weapons(playerState_t *ps, centity_t *cent)
 		return;
 	}
 
-	//[SaberLockSys]
-	//racc - this was preventing a non-saber weapon from rendering when the player's saber is dropped.
-	/* basejka code
-	// should we change the gun model on this player?
-	if (cent->currentState.saberInFlight)
+	if (ps->eFlags & EF_DEAD)
 	{
-		cent->ghoul2weapon = CG_G2WeaponInstance(cent, WP_SABER);
-	}
-	*/
-	//[/SaberLockSys]
-
-	if (cent->currentState.eFlags & EF_DEAD)
-	{ //no updating weapons when dead
 		cent->ghoul2weapon = NULL;
+		cent->ghoul2weapon2 = NULL;
 		return;
 	}
 
 	if (cent->torsoBolt)
-	{ //got our limb cut off, no updating weapons until it's restored
+	{
 		cent->ghoul2weapon = NULL;
+		cent->ghoul2weapon2 = NULL;
 		return;
 	}
 
 	if (cgs.clientinfo[ps->clientNum].team == TEAM_SPECTATOR ||
 		ps->persistant[PERS_TEAM] == TEAM_SPECTATOR)
 	{
-		cent->ghoul2weapon = cg_entities[ps->clientNum].ghoul2weapon = NULL;
-		cent->weapon = cg_entities[ps->clientNum].weapon = 0;
+		cent->ghoul2weapon = NULL;
+		cent->ghoul2weapon2 = NULL;
+		cg_entities[ps->clientNum].ghoul2weapon = NULL;
+		cg_entities[ps->clientNum].ghoul2weapon2 = NULL;
+		cent->weapon = cg_entities[ps->clientNum].weapon = WP_NONE;
 		return;
 	}
 
-
-
-
-	if (cent->ghoul2 && ((cent->ghoul2weapon != CG_G2WeaponInstance(cent, ps->weapon)) || 
-			((( cent->ghoul2weapon2 != CG_G2WeaponInstance2(cent, ps->weapon)) &&
-			//WeaponMod FIXME?
-			(cent->currentState.eFlags & EF_DUAL_WEAPONS )&& (ps->weapon != WP_SABER))) ||
-		(cent->ghoul2weapon2 != NULL && ((!(cent->currentState.eFlags & EF_DUAL_WEAPONS)) || (ps->weapon == WP_SABER)))) &&
-		ps->clientNum == cent->currentState.number) //don't want spectator mode forcing one client's weapon instance over another's
-	//[/DualPistols]
+	if (!cent->ghoul2 || ps->clientNum != cent->currentState.number)
 	{
-	
-		CG_CopyG2WeaponInstance(cent, ps->weapon, cent->ghoul2);
-		cent->ghoul2weapon = CG_G2WeaponInstance(cent, ps->weapon);
-		if ((cent->currentState.eFlags & EF_DUAL_WEAPONS) &&
-			(ps->weapon == WP_BRYAR_PISTOL))
-		{
-			cent->ghoul2weapon2 = CG_G2WeaponInstance2(cent, ps->weapon);
-		}
-		else if ((cent->currentState.eFlags & EF_DUAL_WEAPONS) &&
-			(ps->weapon == WP_BRYAR_OLD))
-		{
-			cent->ghoul2weapon2 = CG_G2WeaponInstance2(cent, ps->weapon);
-		}
-		else if ((cent->currentState.eFlags & EF_DUAL_WEAPONS) &&
-			(ps->weapon == WP_STUN_BATON))
-		{
-			cent->ghoul2weapon2 = CG_G2WeaponInstance2(cent, ps->weapon);
-		}
-		else
-		{
-			cent->ghoul2weapon2 = NULL;
-		}					
-		
-		if (cent->weapon == WP_SABER && cent->weapon != ps->weapon && !ps->saberHolstered)
-		{ //switching away from the saber
-			//trap_S_StartSound(cent->lerpOrigin, cent->currentState.number, CHAN_AUTO, trap_S_RegisterSound( "sound/weapons/saber/saberoffquick.wav" ));
-			if (cgs.clientinfo[ps->clientNum].saber[0].soundOff && !ps->saberHolstered)
-			{
-				trap_S_StartSound(cent->lerpOrigin, cent->currentState.number, CHAN_AUTO, cgs.clientinfo[ps->clientNum].saber[0].soundOff);
-			}
-
-			if (cgs.clientinfo[ps->clientNum].saber[1].soundOff &&
-				cgs.clientinfo[ps->clientNum].saber[1].model[0] &&
-				!ps->saberHolstered)
-			{
-				trap_S_StartSound(cent->lerpOrigin, cent->currentState.number, CHAN_AUTO, cgs.clientinfo[ps->clientNum].saber[1].soundOff);
-			}
-		}
-		else if (ps->weapon == WP_SABER && cent->weapon != ps->weapon && !cent->saberWasInFlight)
-		{ //switching to the saber
-			//trap_S_StartSound(cent->lerpOrigin, cent->currentState.number, CHAN_AUTO, trap_S_RegisterSound( "sound/weapons/saber/saberon.wav" ));
-			if (cgs.clientinfo[ps->clientNum].saber[0].soundOn)
-			{
-				trap_S_StartSound(cent->lerpOrigin, cent->currentState.number, CHAN_AUTO, cgs.clientinfo[ps->clientNum].saber[0].soundOn);
-			}
-
-			if (cgs.clientinfo[ps->clientNum].saber[1].soundOn)
-			{
-				trap_S_StartSound(cent->lerpOrigin, cent->currentState.number, CHAN_AUTO, cgs.clientinfo[ps->clientNum].saber[1].soundOn);
-			}
-
-			BG_SI_SetDesiredLength(&cgs.clientinfo[ps->clientNum].saber[0], 0, -1);
-			BG_SI_SetDesiredLength(&cgs.clientinfo[ps->clientNum].saber[1], 0, -1);
-		}
-		cent->weapon = ps->weapon;
+		return;
 	}
 
+	dualWeapon = CG_ShouldDisplayDualWeapon(cent, ps, ps->weapon);
+	desiredWeapon = CG_G2WeaponInstance(cent, ps->weapon);
+	desiredWeapon2 = dualWeapon ? CG_G2WeaponInstance2(cent, ps->weapon) : NULL;
+
+	if (cent->ghoul2weapon == desiredWeapon && cent->ghoul2weapon2 == desiredWeapon2)
+	{
+		return;
+	}
+
+	CG_CopyG2WeaponInstanceForDualState(cent, ps->weapon, cent->ghoul2, dualWeapon);
+	cent->ghoul2weapon = desiredWeapon;
+	cent->ghoul2weapon2 = desiredWeapon2;
+
+	if (cent->weapon == WP_SABER && cent->weapon != ps->weapon && !ps->saberHolstered)
+	{
+		if (cgs.clientinfo[ps->clientNum].saber[0].soundOff)
+		{
+			trap_S_StartSound(cent->lerpOrigin, cent->currentState.number, CHAN_AUTO,
+				cgs.clientinfo[ps->clientNum].saber[0].soundOff);
+		}
+
+		if (cgs.clientinfo[ps->clientNum].saber[1].soundOff &&
+			cgs.clientinfo[ps->clientNum].saber[1].model[0])
+		{
+			trap_S_StartSound(cent->lerpOrigin, cent->currentState.number, CHAN_AUTO,
+				cgs.clientinfo[ps->clientNum].saber[1].soundOff);
+		}
+	}
+	else if (ps->weapon == WP_SABER && cent->weapon != ps->weapon && !cent->saberWasInFlight)
+	{
+		if (cgs.clientinfo[ps->clientNum].saber[0].soundOn)
+		{
+			trap_S_StartSound(cent->lerpOrigin, cent->currentState.number, CHAN_AUTO,
+				cgs.clientinfo[ps->clientNum].saber[0].soundOn);
+		}
+
+		if (cgs.clientinfo[ps->clientNum].saber[1].soundOn)
+		{
+			trap_S_StartSound(cent->lerpOrigin, cent->currentState.number, CHAN_AUTO,
+				cgs.clientinfo[ps->clientNum].saber[1].soundOn);
+		}
+
+		BG_SI_SetDesiredLength(&cgs.clientinfo[ps->clientNum].saber[0], 0, -1);
+		BG_SI_SetDesiredLength(&cgs.clientinfo[ps->clientNum].saber[1], 0, -1);
+	}
+
+	cent->weapon = ps->weapon;
 }
 
 

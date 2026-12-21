@@ -1,14 +1,24 @@
-﻿// Copyright (C) 1999-2000 Id Software, Inc.
+// Copyright (C) 1999-2000 Id Software, Inc.
 //
 // cg_draw.c -- draw all of the graphical elements during
 // active (after loading) gameplay
 
 #include "cg_local.h"
+#include "../game/obp_localization.h"
 
 #include "../game/bg_saga.h"
 
 #include "../ui/ui_shared.h"
 #include "../ui/ui_public.h"
+#include "../qcommon/obp_hud_layout.h"
+#include "../shared/obp_effect_visibility.h"
+
+static float CG_OBPDrawBoundedText(float x, float y, float width, float maxHeight,
+    const char *text, float scale, int font, const float *color, qboolean centered);
+static qboolean cg_obpHudMenuOpen;
+static qboolean CG_OBPCenterMessageActive(void);
+static qboolean CG_OBPMidTrayHidden(void);
+extern int cgSiegeRoundState;
 
 extern float CG_RadiusForCent( centity_t *cent );
 qboolean CG_WorldCoordToScreenCoordFloat(vec3_t worldCoord, float *x, float *y);
@@ -359,7 +369,6 @@ char *showItemsName8[] =
 	"GRAPPLE9",//HI_GRAPPLE
 	NULL
 };
-/*
 char *showItemsName9[] = 
 {
 	"NONE10",//HI_NONE
@@ -380,7 +389,74 @@ char *showItemsName9[] =
 	"OVERLOAD10",//HI_OVERLOAD
 	"GRAPPLE10",//HI_GRAPPLE
 	NULL
-};*/
+};
+
+// New squad-team faction variants. Only HI_SQUADTEAM differs from option 9.
+char *showItemsName10[] = 
+{
+	"NONE10",//HI_NONE
+	"SEEKER10",//HI_SEEKER
+	"SHIELD10",//HI_SHIELD
+	"MEDPAC10",//HI_MEDPAC
+	"SHIELDBOOSTER10",//HI_SHIELDBOOSTER
+	"BINOCULARS10",//HI_BINOCULARS
+	"SENTRY_GUN10",//HI_SENTRY_GUN
+	"JETPACK10",//HI_JETPACK
+	"SQUADTEAM11",//HI_SQUADTEAM - Bounty Hunters
+	"VEHICLEMOUNT10",//HI_VEHICLEMOUNT
+	"EWEB10",//HI_EWEB
+	"CLOAK10",//HI_CLOAK
+	"FLAMETHROWER10",//HI_FLAMETHROWER
+	"ELECTROSHOCKER10",//HI_ELECTROSHOCKER
+	"SPHERESHIELD10",//HI_SPHERESHIELD
+	"OVERLOAD10",//HI_OVERLOAD
+	"GRAPPLE10",//HI_GRAPPLE
+	NULL
+};
+
+char *showItemsName11[] = 
+{
+	"NONE10",//HI_NONE
+	"SEEKER10",//HI_SEEKER
+	"SHIELD10",//HI_SHIELD
+	"MEDPAC10",//HI_MEDPAC
+	"SHIELDBOOSTER10",//HI_SHIELDBOOSTER
+	"BINOCULARS10",//HI_BINOCULARS
+	"SENTRY_GUN10",//HI_SENTRY_GUN
+	"JETPACK10",//HI_JETPACK
+	"SQUADTEAM12",//HI_SQUADTEAM - First Order
+	"VEHICLEMOUNT10",//HI_VEHICLEMOUNT
+	"EWEB10",//HI_EWEB
+	"CLOAK10",//HI_CLOAK
+	"FLAMETHROWER10",//HI_FLAMETHROWER
+	"ELECTROSHOCKER10",//HI_ELECTROSHOCKER
+	"SPHERESHIELD10",//HI_SPHERESHIELD
+	"OVERLOAD10",//HI_OVERLOAD
+	"GRAPPLE10",//HI_GRAPPLE
+	NULL
+};
+
+char *showItemsName12[] = 
+{
+	"NONE10",//HI_NONE
+	"SEEKER10",//HI_SEEKER
+	"SHIELD10",//HI_SHIELD
+	"MEDPAC10",//HI_MEDPAC
+	"SHIELDBOOSTER10",//HI_SHIELDBOOSTER
+	"BINOCULARS10",//HI_BINOCULARS
+	"SENTRY_GUN10",//HI_SENTRY_GUN
+	"JETPACK10",//HI_JETPACK
+	"SQUADTEAM13",//HI_SQUADTEAM - Resistance
+	"VEHICLEMOUNT10",//HI_VEHICLEMOUNT
+	"EWEB10",//HI_EWEB
+	"CLOAK10",//HI_CLOAK
+	"FLAMETHROWER10",//HI_FLAMETHROWER
+	"ELECTROSHOCKER10",//HI_ELECTROSHOCKER
+	"SPHERESHIELD10",//HI_SPHERESHIELD
+	"OVERLOAD10",//HI_OVERLOAD
+	"GRAPPLE10",//HI_GRAPPLE
+	NULL
+};
 //Called from UI shared code. For now we'll just redirect to the normal anim load function.
 
 int UI_ParseAnimationFile(const char *filename, animation_t *animset, qboolean isHumanoid) 
@@ -420,6 +496,13 @@ int CG_Text_Height(const char *text, float scale, int iMenuFont)
 	return trap_R_Font_HeightPixels(iFontIndex, scale);
 }
 
+/* Use the exact shared R6 data tier, rather than normalizing the font to
+ * a different physical pixel height. Compact descriptive rows use 0.75. */
+float CG_HudTextScale(void)
+{
+    return OBP_HUD_DATA_SCALE;
+}
+
 #include "../qcommon/qfiles.h"	// for STYLE_BLINK etc
 void CG_Text_Paint(float x, float y, float scale, vec4_t color, const char *text, float adjust, int limit, int style, int iMenuFont) 
 {
@@ -436,7 +519,9 @@ void CG_Text_Paint(float x, float y, float scale, vec4_t color, const char *text
 		return;
 	}
 
-	switch (style)
+	/* HUD header text can opt into the renderer's capital-top origin without
+	 * changing the legacy origin used by menus, chat and other text. */
+	switch (style & ~STYLE_TOP_ALIGN)
 	{
 	case  ITEM_TEXTSTYLE_NORMAL:			iStyleOR = 0;break;					// JK2 normal text
 	case  ITEM_TEXTSTYLE_BLINK:				iStyleOR = STYLE_BLINK;break;		// JK2 fast blinking
@@ -446,6 +531,9 @@ void CG_Text_Paint(float x, float y, float scale, vec4_t color, const char *text
 	case  ITEM_TEXTSTYLE_OUTLINESHADOWED:	iStyleOR = (int)STYLE_DROPSHADOW;break;	// JK2 drop shadow ( need a color for this )
 	case  ITEM_TEXTSTYLE_SHADOWEDMORE:		iStyleOR = (int)STYLE_DROPSHADOW;break;	// JK2 drop shadow ( need a color for this )
 	}
+
+	if (style & STYLE_TOP_ALIGN)
+		iStyleOR |= STYLE_TOP_ALIGN;
 
 	memcpy( currentColor, color, sizeof( currentColor ) );
 	segmentStart = text;
@@ -553,11 +641,11 @@ qboolean CG_WorldCoordToScreenCoord( vec3_t worldCoord, int *x, int *y )
 ================
 Active effect option-state helpers
 
-EF_FP_OPTION_2 describes the currently selected force subtype. Some force
-powers keep running after the player scrolls to another power, so cache that
-force option at activation time for the active icon only.
+EF2_FP_OPTION_2 describes the currently selected force subtype. Some force
+powers keep running after the player scrolls to another power, so resolve each
+active icon from that power's state and the viewed player's variant profile.
 
-Binoculars do not use EF_HI_OPTION_2/3. Those bits belong to the selected
+Binoculars do not use EF2_HI_OPTION_2/3. Those bits belong to the selected
 holdable icon subtype system. Binocular active mode is encoded by zoom state:
   zoomMode 2                 = normal binoculars
   zoomMode 3 + !zoomLocked   = thermal binoculars
@@ -569,14 +657,14 @@ static qboolean cg_activeForceIconWasActive[NUM_FORCE_POWERS];
 
 static int CG_CurrentForceIconFlags( void )
 {
-	return (cg.snap->ps.eFlags & EF_FP_OPTION_2);
+	return (cg.snap->ps.eFlags2 & EF2_FP_OPTION_2);
 }
 
 //[ActiveForceDirectButtonIconFix4]
 // Active force icons must not depend on the force-selection HUD state.  Direct
 // keybinds such as +force_absorb/+force_protect can start a duration power
 // without first cycling the HUD selection, so fd.forcePowerSelected and
-// EF_FP_OPTION_2 may still describe the previously selected power on the first
+// EF2_FP_OPTION_2 may still describe the previously selected power on the first
 // active snapshot.  Prefer the actual active-state markers where they exist
 // (userInt3 flags set by game code), then fall back to the local forcepowers
 // config string used to choose the alternate power variant.
@@ -585,19 +673,23 @@ static qboolean CG_UserInt3FlagActiveForIcon( int flag )
 	const playerState_t *ps;
 	const centity_t *cent;
 
-	if ( !cg.snap || flag < 0 )
+	if ( !cg.snap || flag < 0 || flag >= 32 )
 	{
 		return qfalse;
 	}
 
 	ps = &cg.snap->ps;
-	if ( ps->userInt3 & (1 << flag) )
+	if ( (unsigned int)ps->userInt3 & (1u << flag) )
 	{
 		return qtrue;
 	}
 
+	if ( ps->clientNum < 0 || ps->clientNum >= MAX_GENTITIES )
+	{
+		return qfalse;
+	}
 	cent = &cg_entities[ps->clientNum];
-	if ( cent->currentState.userInt3 & (1 << flag) )
+	if ( (unsigned int)cent->currentState.userInt3 & (1u << flag) )
 	{
 		return qtrue;
 	}
@@ -616,21 +708,21 @@ static int CG_ActiveForceIconFlagsFromState( int forcePower )
 	switch ( forcePower )
 	{
 	case FP_ABSORB:
-		return CG_UserInt3FlagActiveForIcon( FLAG_ABSORB2 ) ? EF_FP_OPTION_2 : 0;
+		return CG_UserInt3FlagActiveForIcon( FLAG_ABSORB2 ) ? EF2_FP_OPTION_2 : 0;
 	case FP_PROTECT:
-		return CG_UserInt3FlagActiveForIcon( FLAG_PROTECT2 ) ? EF_FP_OPTION_2 : 0;
+		return CG_UserInt3FlagActiveForIcon( FLAG_PROTECT2 ) ? EF2_FP_OPTION_2 : 0;
 	case FP_RAGE:
-		return CG_UserInt3FlagActiveForIcon( FLAG_RAGE2 ) ? EF_FP_OPTION_2 : 0;
+		return CG_UserInt3FlagActiveForIcon( FLAG_RAGE2 ) ? EF2_FP_OPTION_2 : 0;
 	case FP_DRAIN:
-		return CG_UserInt3FlagActiveForIcon( FLAG_DRAIN2 ) ? EF_FP_OPTION_2 : 0;
+		return CG_UserInt3FlagActiveForIcon( FLAG_DRAIN2 ) ? EF2_FP_OPTION_2 : 0;
 	case FP_LIGHTNING:
-		return CG_UserInt3FlagActiveForIcon( FLAG_LIGHTNING2 ) ? EF_FP_OPTION_2 : 0;
+		return CG_UserInt3FlagActiveForIcon( FLAG_LIGHTNING2 ) ? EF2_FP_OPTION_2 : 0;
 	case FP_TEAM_FORCE:
-		return CG_UserInt3FlagActiveForIcon( FLAG_DESTRUCTION2 ) ? EF_FP_OPTION_2 : 0;
+		return CG_UserInt3FlagActiveForIcon( FLAG_DESTRUCTION2 ) ? EF2_FP_OPTION_2 : 0;
 	case FP_PUSH:
-		return CG_UserInt3FlagActiveForIcon( FLAG_PUSH2 ) ? EF_FP_OPTION_2 : 0;
+		return CG_UserInt3FlagActiveForIcon( FLAG_PUSH2 ) ? EF2_FP_OPTION_2 : 0;
 	case FP_PULL:
-		return CG_UserInt3FlagActiveForIcon( FLAG_PULL2 ) ? EF_FP_OPTION_2 : 0;
+		return CG_UserInt3FlagActiveForIcon( FLAG_PULL2 ) ? EF2_FP_OPTION_2 : 0;
 	default:
 		break;
 	}
@@ -683,11 +775,12 @@ static int CG_SkillLevelFromForceInfoForIcon( const char *forceInfo, int skill )
 
 static int CG_LocalSkillLevelForForceIcon( int skill )
 {
-	char forcePowers[MAX_QPATH];
+	char forcePowers[MAX_FORCE_PROFILE_STRING];
 	clientInfo_t *ci;
 	int level;
 
-	if ( !cg.snap || skill < 0 || skill >= NUM_SKILLS )
+	if ( !cg.snap || skill < 0 || skill >= NUM_SKILLS ||
+		cg.snap->ps.clientNum < 0 || cg.snap->ps.clientNum >= MAX_CLIENTS )
 	{
 		return FORCE_LEVEL_0;
 	}
@@ -696,11 +789,17 @@ static int CG_LocalSkillLevelForForceIcon( int skill )
 	// clientinfo configstring can lag behind until other UI activity refreshes it.
 	// This is the important part for direct force buttons pressed immediately
 	// after entering a map.
-	trap_Cvar_VariableStringBuffer( "forcepowers", forcePowers, sizeof( forcePowers ) );
-	level = CG_SkillLevelFromForceInfoForIcon( forcePowers, skill );
-	if ( level > FORCE_LEVEL_0 )
+	/* A followed/demo player's direct-bind variant belongs to that player,
+	 * never to the spectator's local Force configuration. */
+	if ( cg.snap->ps.clientNum == cg.clientNum &&
+		!(cg.snap->ps.pm_flags & PMF_FOLLOW) && !cg.demoPlayback )
 	{
-		return level;
+		trap_Cvar_VariableStringBuffer( "forcepowers", forcePowers, sizeof( forcePowers ) );
+		level = CG_SkillLevelFromForceInfoForIcon( forcePowers, skill );
+		if ( level > FORCE_LEVEL_0 )
+		{
+			return level;
+		}
 	}
 
 	ci = &cgs.clientinfo[cg.snap->ps.clientNum];
@@ -779,7 +878,7 @@ static int CG_ForcePowerIconFlagsForPower( int forcePower )
 
 	if ( CG_LocalSkillLevelForForceIcon( altSkill ) == FORCE_LEVEL_2 )
 	{
-		return EF_FP_OPTION_2;
+		return EF2_FP_OPTION_2;
 	}
 
 	return 0;
@@ -874,13 +973,19 @@ static void CG_DrawBinocularLensModeTint( void )
 		trap_R_SetColor( color );
 		CG_DrawPic( 34, 48, 570, 362, cgs.media.whiteShader );
 
-		/* Soft glow to make the x-ray mode immediately readable. */
+		/*
+		 * Keep the level-3 contrast boost, but apply it uniformly across the
+		 * complete binocular pane.  The old cropCircleGlow pass made the center
+		 * brighter than the surrounding frame and exposed a large circular edge.
+		 * Using the same color/alpha as a full-pane white pass preserves the
+		 * x-ray contrast without adding a circular frame.
+		 */
 		color[0] = 0.78f;
 		color[1] = 0.24f;
 		color[2] = 1.0f;
 		color[3] = 0.20f;
 		trap_R_SetColor( color );
-		CG_DrawPic( 92, 72, 456, 316, cgs.media.disruptorLight );
+		CG_DrawPic( 34, 48, 570, 362, cgs.media.whiteShader );
 	}
 	else if ( CG_BinocularThermalActive() )
 	{
@@ -892,13 +997,17 @@ static void CG_DrawBinocularLensModeTint( void )
 		trap_R_SetColor( color );
 		CG_DrawPic( 34, 48, 570, 362, cgs.media.whiteShader );
 
-		/* Soft heat glow, no scan/vertical lines. */
+		/*
+		 * Keep the level-2 heat/contrast boost over the whole binocular pane.
+		 * This replaces the old circular cropCircleGlow with the same tint and
+		 * opacity applied uniformly, so the former frame area matches the circle.
+		 */
 		color[0] = 1.0f;
 		color[1] = 0.45f;
 		color[2] = 0.06f;
 		color[3] = 0.18f;
 		trap_R_SetColor( color );
-		CG_DrawPic( 92, 72, 456, 316, cgs.media.disruptorLight );
+		CG_DrawPic( 34, 48, 570, 362, cgs.media.whiteShader );
 	}
 
 	trap_R_SetColor( NULL );
@@ -908,10 +1017,11 @@ static void CG_DrawBinocularModeHUD( void )
 {
 	vec4_t color;
 	const char *modeName;
+    if (cg.scoreBoardShowing) return;
 
 	if ( CG_BinocularXRayActive() )
 	{
-		modeName = "X-RAY OPTICS";
+		modeName = OBP_LocalText("OBP_RUNTIME_X_RAY_OPTICS_C3BD57E621", "X-RAY OPTICS");
 		color[0] = 0.90f;
 		color[1] = 0.35f;
 		color[2] = 1.0f;
@@ -919,7 +1029,7 @@ static void CG_DrawBinocularModeHUD( void )
 	}
 	else if ( CG_BinocularThermalActive() )
 	{
-		modeName = "THERMAL OPTICS";
+		modeName = OBP_LocalText("OBP_RUNTIME_THERMAL_OPTICS_C5164F46BE", "THERMAL OPTICS");
 		color[0] = 1.0f;
 		color[1] = 0.58f;
 		color[2] = 0.12f;
@@ -927,20 +1037,68 @@ static void CG_DrawBinocularModeHUD( void )
 	}
 	else
 	{
-		modeName = "NORMAL OPTICS";
+		modeName = OBP_LocalText("OBP_RUNTIME_NORMAL_OPTICS_5BBEDE502B", "NORMAL OPTICS");
 		color[0] = 0.25f;
 		color[1] = 1.0f;
 		color[2] = 0.45f;
 		color[3] = 0.90f;
 	}
 
-	/* Draw the label inside the binocular pane. */
-	trap_R_SetColor( colorTable[CT_BLACK] );
-	CG_DrawPic( 232, 72, 176, 22, cgs.media.whiteShader );
-
-	CG_Text_Paint( 244, 89, 0.55f, color, modeName, 0, 0, ITEM_TEXTSTYLE_SHADOWEDMORE, FONT_SMALL );
+	/* Keep the mode caption below the map and above the resource panel. */
+	CG_OBPDrawBoundedText(SCREEN_WIDTH - OBP_HUD_RIGHT_MARGIN - OBP_HUD_RIGHT_PANEL_WIDTH,
+        OBP_HUD_BINOCULAR_TOP, OBP_HUD_RIGHT_PANEL_WIDTH, OBP_HUD_CAPTION_HEIGHT,
+		modeName, OBP_HUD_CAPTION_SCALE, FONT_MEDIUM, color, qtrue);
 	trap_R_SetColor( NULL );
 }
+
+static qboolean CG_OBPForceViewEffectsVisible( void )
+{
+	return cg.snap && cg.snap->ps.clientNum >= 0 &&
+		cg.snap->ps.clientNum < MAX_CLIENTS && !cg.renderingThirdPerson &&
+		cgs.clientinfo[cg.snap->ps.clientNum].team != TEAM_SPECTATOR &&
+		!CG_CampaignRemoteView();
+}
+
+
+static qboolean CG_DeadlySightActive( void )
+{
+	const playerState_t *ps;
+	const centity_t *cent;
+
+	if ( !cg.snap )
+	{
+		return qfalse;
+	}
+
+	ps = &cg.snap->ps;
+
+	/* Deadly Sight is carried by FP_ABSORB in game code. Do not draw this
+	 * for normal Absorb: require the alternate-skill marker that game sets
+	 * when ForceDeathsight starts. */
+	if ( !(ps->fd.forcePowersActive & (1 << FP_ABSORB)) )
+	{
+		return qfalse;
+	}
+
+	if ( ps->userInt3 & (1 << FLAG_ABSORB2) )
+	{
+		return qtrue;
+	}
+
+	if ( ps->clientNum < 0 || ps->clientNum >= MAX_GENTITIES )
+	{
+		return qfalse;
+	}
+	cent = &cg_entities[ps->clientNum];
+	if ( cent->currentState.userInt3 & (1 << FLAG_ABSORB2) )
+	{
+		return qtrue;
+	}
+
+	return qfalse;
+}
+
+
 
 static void CG_DrawForceSeeVanillaAura( void )
 {
@@ -976,40 +1134,6 @@ static void CG_DrawForceSeeVanillaAura( void )
 	CG_DrawPic( 0, 0, 640, 480, jsenseShader );
 
 	trap_R_SetColor( NULL );
-}
-
-static qboolean CG_DeadlySightActive( void )
-{
-	const playerState_t *ps;
-	const centity_t *cent;
-
-	if ( !cg.snap )
-	{
-		return qfalse;
-	}
-
-	ps = &cg.snap->ps;
-
-	/* Deadly Sight is carried by FP_ABSORB in game code. Do not draw this
-	 * for normal Absorb: require the alternate-skill marker that game sets
-	 * when ForceDeathsight starts. */
-	if ( !(ps->fd.forcePowersActive & (1 << FP_ABSORB)) )
-	{
-		return qfalse;
-	}
-
-	if ( ps->userInt3 & (1 << FLAG_ABSORB2) )
-	{
-		return qtrue;
-	}
-
-	cent = &cg_entities[ps->clientNum];
-	if ( cent->currentState.userInt3 & (1 << FLAG_ABSORB2) )
-	{
-		return qtrue;
-	}
-
-	return qfalse;
 }
 
 static void CG_DrawDeadlySightAura( void )
@@ -1052,6 +1176,145 @@ static void CG_DrawDeadlySightAura( void )
 	trap_R_SetColor( NULL );
 }
 
+/* Select with the same option priority as FireWeapon. These are weapon
+ * options in the predicted player state, not the current projectile flags. */
+static int CG_OBPSniperScopeVariant(int flags)
+{
+	if (flags & EF2_WP_OPTION_6) return 5;
+	if (flags & EF2_WP_OPTION_5) return 4;
+	if (flags & EF2_WP_OPTION_4) return 3;
+	if (flags & EF2_WP_OPTION_3) return 2;
+	if (flags & EF2_WP_OPTION_2) return 1;
+	return 0;
+}
+
+static void CG_OBPScopeRect(float x, float y, float w, float h,
+	float aspect, const float *color)
+{
+	CG_FillRect(320.0f + (x - 320.0f) * aspect, y, w * aspect, h, color);
+}
+
+/* A missing optional image must not make all six weapons look identical.
+ * These simple, distinct sights also keep the aim point usable during a
+ * source-only installation. The asset pack supplies the detailed artwork. */
+static void CG_OBPDrawScopeFallback(int variant, float aspect, const float *color)
+{
+	int i;
+	float arm = variant == 4 ? 150.0f : variant == 1 ? 105.0f : 62.0f;
+	CG_OBPScopeRect(320.0f - arm, 239.5f, arm - 8.0f, 1.0f, aspect, color);
+	CG_OBPScopeRect(328.0f, 239.5f, arm - 8.0f, 1.0f, aspect, color);
+	CG_OBPScopeRect(319.5f, 240.0f - arm, 1.0f, arm - 8.0f, aspect, color);
+	CG_OBPScopeRect(319.5f, 248.0f, 1.0f, arm - 8.0f, aspect, color);
+	if (variant == 0)
+	{
+		for (i = -1; i <= 1; i += 2)
+		{
+			float x = i < 0 ? 240.0f : 384.0f;
+			CG_OBPScopeRect(x, 160.0f, 16.0f, 1.5f, aspect, color);
+			CG_OBPScopeRect(x, 318.5f, 16.0f, 1.5f, aspect, color);
+			CG_OBPScopeRect(i < 0 ? 240.0f : 398.5f, 160.0f, 1.5f, 16.0f, aspect, color);
+			CG_OBPScopeRect(i < 0 ? 240.0f : 398.5f, 304.0f, 1.5f, 16.0f, aspect, color);
+		}
+	}
+	else if (variant == 1 || variant == 4)
+	{
+		for (i = -5; i <= 5; i++)
+		{
+			if (!i) continue;
+			CG_OBPScopeRect(319.0f + i * 18.0f, variant == 1 ? 238.0f : 236.0f,
+				2.0f, variant == 1 ? 4.0f : 8.0f, aspect, color);
+			CG_OBPScopeRect(variant == 1 ? 318.0f : 316.0f, 239.0f + i * 18.0f,
+				variant == 1 ? 4.0f : 8.0f, 2.0f, aspect, color);
+		}
+	}
+	else if (variant == 2)
+	{
+		for (i = 1; i <= 5; i++)
+			CG_OBPScopeRect(320.0f - i * 4.0f, 250.0f + i * 14.0f,
+				i * 8.0f, 1.0f, aspect, color);
+		CG_OBPScopeRect(300.0f, 220.0f, 40.0f, 1.0f, aspect, color);
+		CG_OBPScopeRect(300.0f, 260.0f, 40.0f, 1.0f, aspect, color);
+	}
+	else if (variant == 3)
+	{
+		for (i = 0; i < 3; i++)
+		{
+			float offset = 42.0f + i * 22.0f;
+			CG_OBPScopeRect(320.0f - offset, 230.0f, 1.5f, 20.0f, aspect, color);
+			CG_OBPScopeRect(318.5f + offset, 230.0f, 1.5f, 20.0f, aspect, color);
+		}
+		CG_OBPScopeRect(319.0f, 239.0f, 2.0f, 2.0f, aspect, color);
+	}
+	else
+	{
+		for (i = 0; i < 3; i++)
+		{
+			CG_OBPScopeRect(267.0f, 315.0f + i * 12.0f, 26.0f, 1.0f, aspect, color);
+			CG_OBPScopeRect(347.0f, 315.0f + i * 12.0f, 26.0f, 1.0f, aspect, color);
+		}
+		CG_OBPScopeRect(310.0f, 229.5f, 20.0f, 1.0f, aspect, color);
+		CG_OBPScopeRect(310.0f, 249.5f, 20.0f, 1.0f, aspect, color);
+		CG_OBPScopeRect(309.5f, 230.0f, 1.0f, 20.0f, aspect, color);
+		CG_OBPScopeRect(329.5f, 230.0f, 1.0f, 20.0f, aspect, color);
+	}
+}
+
+static void CG_OBPDrawScopeImagePatch(qhandle_t shader, float x, float y,
+	float w, float h, float aspect)
+{
+	trap_R_DrawStretchPic(320.0f + (x - 320.0f) * aspect, y, w * aspect, h,
+		x / 640.0f, y / 480.0f, (x + w) / 640.0f, (y + h) / 480.0f, shader);
+}
+
+static void CG_OBPDrawSniperScope(void)
+{
+	static const char *names[6] = { "DXR-6", "DLT-20A", "DC-15X", "E-5S", "CYCLER", "PSG" };
+	static const vec4_t colors[6] = {
+		{1.00f, 0.46f, 0.36f, 1.0f}, {0.51f, 0.91f, 0.56f, 1.0f},
+		{0.45f, 0.84f, 1.00f, 1.0f}, {1.00f, 0.79f, 0.34f, 1.0f},
+		{0.91f, 0.71f, 0.46f, 1.0f}, {0.67f, 0.76f, 1.00f, 1.0f}
+	};
+	const playerState_t *ps = &cg.predictedPlayerState;
+	int variant = CG_OBPSniperScopeVariant(ps->eFlags2);
+	qhandle_t shader = cgs.media.obpSniperScope[variant];
+	float aspect = cgs.screenXScale > 0.0f ? cgs.screenYScale / cgs.screenXScale : 1.0f;
+	float charge;
+
+	/* Original OBP full-screen outer visor, with each rifle's own reticle. */
+	trap_R_SetColor(NULL);
+	CG_DrawPic(0, 0, 640, 480, cgs.media.disruptorMask);
+
+	/* 2-D traps use 640x480 virtual coordinates. Correct horizontal scale so
+	 * the reticle stays circular and centered on widescreen displays. */
+	if (shader)
+	{
+		trap_R_SetColor(colorTable[CT_WHITE]);
+		/* R212: display the complete selected reticle, with transparent
+		 * edges, not three clipped strips that hide a rifle's distinctive UI. */
+		CG_OBPDrawScopeImagePatch(shader, 0.0f, 0.0f, 640.0f, 480.0f, aspect);
+		trap_R_SetColor(NULL);
+	}
+	else
+	{
+		CG_OBPDrawScopeFallback(variant, aspect, colors[variant]);
+	}
+
+	if (!shader) CG_OBPDrawBoundedText(220.0f, 44.0f, 200.0f, OBP_HUD_TEXT_HEIGHT,
+		names[variant], CG_HudTextScale(), FONT_SMALL, colors[variant], qtrue);
+
+	/* The display follows the actual trigger state. A direct-fire scoped
+	 * weapon never shows a fictitious charge bar. */
+	if (ps->weaponstate == WEAPON_CHARGING_ALT)
+	{
+		charge = (cg.time - ps->weaponChargeTime) / 1500.0f;
+		if (charge < 0.0f) charge = 0.0f;
+		if (charge > 1.0f) charge = 1.0f;
+		CG_FillRect(254.0f, 444.0f, 132.0f, 4.0f, colorTable[CT_BLACK]);
+		CG_FillRect(255.0f, 445.0f, 130.0f * charge, 2.0f, colors[variant]);
+	}
+	trap_R_SetColor(NULL);
+}
+
 /*
 ================
 CG_DrawZoomMask
@@ -1068,6 +1331,13 @@ static void CG_DrawZoomMask( void )
 	float cx, cy;
 //	int val[5];
 	float max, fi;
+
+	/* Shared original visor surrounds each dedicated rifle reticle. */
+	if (cg.predictedPlayerState.zoomMode == 1 && cg.predictedPlayerState.weapon == WP_DISRUPTOR)
+	{
+		CG_OBPDrawSniperScope();
+		return;
+	}
 
 	// Check for Binocular specific zooming since we'll want to render different bits in each case
 	if ( cg.predictedPlayerState.zoomMode == 2 || cg.predictedPlayerState.zoomMode == 3 )
@@ -1096,9 +1366,8 @@ static void CG_DrawZoomMask( void )
 		CG_DrawPic( 34, 48, 570, 362, cgs.media.binocularStatic );
 		CG_DrawBinocularLensModeTint();
 	
-		// Black out the area behind the numbers
-		trap_R_SetColor( colorTable[CT_BLACK]);
-		CG_DrawPic( 212, 367, 200, 40, cgs.media.whiteShader );
+        /* Compass values float inside the existing lens strip; no extra
+         * dark HUD panel is added behind them. */
 
 		// Numbers should be kind of greenish
 		color1[0] = 0.2f;
@@ -1126,8 +1395,13 @@ static void CG_DrawZoomMask( void )
 			if (( off > 3.0f && i == -10 ) || i > -10 )
 			{
 				// draw the value, but add 200 just to bump the range up...arbitrary, so change it if you like
-				CG_DrawNumField( 155 + i * 10 + off * 10, 374, 3, val + 200, 24, 14, NUM_FONT_CHUNKY, qtrue );
-				CG_DrawPic( 245 + (i-1) * 10 + off * 10, 376, 6, 6, cgs.media.whiteShader );
+                float numberX = 155 + i * 10 + off * 10;
+                float tickX = 245 + (i - 1) * 10 + off * 10;
+                if (!cg.scoreBoardShowing && numberX >= 212.0f && numberX + 50.0f <= 412.0f)
+                    CG_OBPDrawBoundedText(numberX, 374.0f, 50.0f, OBP_HUD_TEXT_HEIGHT,
+                        va("%i", val + 200), CG_HudTextScale(), FONT_SMALL, color1, qtrue);
+                if (!cg.scoreBoardShowing && tickX >= 212.0f && tickX + 6.0f <= 412.0f)
+                    CG_DrawPic(tickX, 376, 6, 6, cgs.media.whiteShader);
 			}
 		}
 
@@ -2622,8 +2896,8 @@ OBP Battlefront II-style HUD helpers - v5 Overheat
 
 Stable code-drawn HUD layout:
  - lower-left: HEALTH + ARMOR
- - top-right:  BATT + FUEL
- - lower-right: DODGE + FORCE + HEAT
+ - top-right:  ITEM + BATT + FUEL
+ - lower-right: HEAT + DODGE + FORCE
 
 Design goals:
  - clean DICE/Battlefront-inspired bracket panels
@@ -2632,13 +2906,417 @@ Design goals:
  - keep center screen clear
 
 Implementation note:
- There is no dedicated "overheat" playerstate field in this codebase.
- The HEAT bar is derived from weaponTime, which gives a practical
- saber/weapon attack load / recovery meter:
-   - saber: shows swing/special attack recovery load
-   - gun:   shows fire/recovery load
+ The HEAT bar uses the existing STAT_HEAT player-state value.
+ This presentation layer does not change weapon or resource mechanics.
 ================
 */
+
+/* Radar artwork includes a transparent25-unit inset. The visible edge, not
+ * the texture quad, is anchored to the shared score reservation. */
+#define RADAR_RADIUS 100
+#define RADAR_ART_INSET (RADAR_RADIUS / 4.0f)
+#define RADAR_X (SCREEN_WIDTH - OBP_HUD_RIGHT_MARGIN - RADAR_RADIUS * 2 + RADAR_ART_INSET)
+#define RADAR_VISIBLE_TOP OBP_HUD_MAP_TOP
+#define RADAR_VISIBLE_BOTTOM (RADAR_VISIBLE_TOP + OBP_HUD_MAP_SIZE)
+#define RADAR_Y (RADAR_VISIBLE_TOP - RADAR_ART_INSET)
+
+/* Keep complete color codes and language characters when clipping HUD text.
+ * Give the renderer a zero-padded lookahead so a truncated multibyte tail
+ * cannot make its language reader inspect bytes past the caller's string. */
+static int CG_OBPTextTokenLength(const char *text)
+{
+    char lookahead[8] = {0};
+    int available = 0, length;
+    while (available < sizeof(lookahead) - 1 && text[available]) {
+        lookahead[available] = text[available]; ++available;
+    }
+    if (!available) return 0;
+    length = Q_ColorStringLength(lookahead);
+    if (!length)
+        trap_AnyLanguage_ReadCharFromString(lookahead, &length, NULL);
+    return length > 0 && length <= available ? length : 0;
+}
+
+static qboolean CG_OBPCopyText(char *out, int outSize, const char *text)
+{
+    int used = 0;
+    if (outSize <= 0) return qfalse;
+    while (*text) {
+        int token = CG_OBPTextTokenLength(text);
+        if (!token || used + token >= outSize) break;
+        if (token == 1 && (*text == '\n' || *text == '\r' || *text == '\t')) out[used] = ' ';
+        else memcpy(out + used, text, token);
+        used += token; text += token;
+    }
+    out[used] = 0;
+    return *text == 0;
+}
+
+/* CG_Text_Paint rounds each colored segment's advance separately. Match its
+ * exact advances so a colored name ends on the same right edge as plain scores. */
+int CG_OBPTextPaintWidth(const char *text, float scale, int font)
+{
+    char segment[CG_TEXT_COLOR_BUFFER_SIZE];
+    int used = 0, width = 0;
+    while (1) {
+        int color = *text ? Q_ColorStringLength(text) : 0;
+        if (!*text || color) {
+            segment[used] = 0;
+            width += CG_Text_Width(segment, scale, font);
+            used = 0;
+            if (!*text) break;
+            text += color;
+        } else {
+            if (used < sizeof(segment) - 1) segment[used++] = *text;
+            ++text;
+        }
+    }
+    return width;
+}
+
+void CG_OBPFitText(char *out, int outSize, const char *text,
+    float scale, int font, float width)
+{
+    int length = 0;
+    qboolean complete = CG_OBPCopyText(out, outSize, text);
+    if (complete && CG_OBPTextPaintWidth(out, scale, font) <= width) return;
+    if (outSize < 4) { if (outSize > 0) out[0] = 0; return; }
+    if (CG_OBPTextPaintWidth("...", scale, font) > width) { out[0] = 0; return; }
+    out[0] = 0;
+    while (*text)
+    {
+        int token = CG_OBPTextTokenLength(text);
+        if (!token || length + token + 4 >= outSize) break;
+        if (token == 1 && (*text == '\n' || *text == '\r' || *text == '\t')) out[length] = ' ';
+        else memcpy(out + length, text, token);
+        memcpy(out + length + token, "...", 4);
+        if (CG_OBPTextPaintWidth(out, scale, font) > width) break;
+        length += token;
+        text += token;
+    }
+    memcpy(out + length, "...", 4);
+}
+
+static void CG_OBPDrawRightText(float right, float y, float width,
+    const char *text, float scale, int font)
+{
+    char fitted[512];
+    if (cg_obpHudMenuOpen) return;
+    font = FONT_MEDIUM;
+    CG_OBPFitText(fitted, sizeof(fitted), text, scale, font, width - OBP_HUD_TEXT_SHADOW);
+    CG_Text_Paint(right - OBP_HUD_TEXT_SHADOW - CG_OBPTextPaintWidth(fitted, scale, font), y, scale, colorWhite,
+        fitted, 0, 0, ITEM_TEXTSTYLE_SHADOWEDMORE | STYLE_TOP_ALIGN, font);
+}
+
+/* Use the visible capital top for scores and FPS. Renderer-side font
+ * bearings and high-resolution variants determine the offset, not a guess. */
+static void CG_OBPDrawTopAlignedRightText(float right, float y, float width,
+    const char *text, float scale, int font)
+{
+    char fitted[512];
+    if (cg_obpHudMenuOpen) return;
+    font = FONT_MEDIUM;
+    CG_OBPFitText(fitted, sizeof(fitted), text, scale, font, width - OBP_HUD_TEXT_SHADOW);
+    CG_Text_Paint(right - OBP_HUD_TEXT_SHADOW - CG_OBPTextPaintWidth(fitted, scale, font), y, scale, colorWhite,
+        fitted, 0, 0, ITEM_TEXTSTYLE_SHADOWEDMORE | STYLE_TOP_ALIGN, font);
+}
+
+/* Conditional text has a real rectangle, including its shadow. Use the same
+ * measured colored advances and capital-top alignment as the fixed header. */
+static float CG_OBPDrawBoundedText(float x, float y, float width, float maxHeight,
+    const char *text, float scale, int font, const float *color, qboolean centered)
+{
+    char fitted[512];
+    vec4_t paintColor;
+    float height;
+    if (cg_obpHudMenuOpen || !text || !*text || width <= 2.0f) return 0.0f;
+    font = FONT_MEDIUM;
+    height = CG_Text_Height(text, scale, font) + OBP_HUD_TEXT_SHADOW;
+    /* Only genuinely constrained slots may use the common caption tier.
+     * Never choose a different arbitrary scale for individual strings. */
+    if (height > maxHeight && scale > OBP_HUD_CAPTION_SCALE) {
+        scale = OBP_HUD_CAPTION_SCALE;
+        height = CG_Text_Height(text, scale, font) + OBP_HUD_TEXT_SHADOW;
+    }
+    /* A replacement font may be taller than the shipped face. Preserve the
+     * text in tightly bounded HUD slots rather than silently dropping it. */
+    if (height > maxHeight && maxHeight > OBP_HUD_TEXT_SHADOW + 1.0f) {
+        scale *= (maxHeight - OBP_HUD_TEXT_SHADOW - 0.5f) /
+            (height - OBP_HUD_TEXT_SHADOW);
+        height = CG_Text_Height(text, scale, font) + OBP_HUD_TEXT_SHADOW;
+    }
+    if (height > maxHeight) return 0.0f;
+    CG_OBPFitText(fitted, sizeof(fitted), text, scale, font, width - OBP_HUD_TEXT_SHADOW);
+    if (centered) x += (width - OBP_HUD_TEXT_SHADOW - CG_OBPTextPaintWidth(fitted, scale, font)) * 0.5f;
+    Vector4Copy(color, paintColor);
+    CG_Text_Paint(x, y, scale, paintColor, fitted, 0, 0,
+        ITEM_TEXTSTYLE_SHADOWEDMORE | STYLE_TOP_ALIGN, font);
+    return height;
+}
+
+/* Votes and match notices take rows before the optional teammate list. A
+ * burst of notices can shorten that list, never push it into the chat strip. */
+static float CG_OBPNoticeCursor = OBP_HUD_NOTICE_TOP;
+static void CG_OBPDrawNotice(const char *text)
+{
+    if (cg.scoreBoardShowing || CG_OBPNoticeCursor + OBP_HUD_CAPTION_HEIGHT > OBP_HUD_NOTICE_BOTTOM) return;
+    CG_OBPDrawBoundedText(OBP_HUD_NOTICE_LEFT, CG_OBPNoticeCursor,
+        OBP_HUD_NOTICE_RIGHT - OBP_HUD_NOTICE_LEFT, OBP_HUD_CAPTION_HEIGHT,
+        text, OBP_HUD_CAPTION_SCALE, FONT_SMALL, colorWhite, qfalse);
+    CG_OBPNoticeCursor += OBP_HUD_NOTICE_PITCH;
+}
+
+#define OBP_SELECTION_MAX_LINES 32
+#define OBP_SELECTION_LINE_BYTES 512
+static qhandle_t cg_obpSelectionIcon;
+static float cg_obpSelectionIconSize;
+static qboolean cg_obpSelectionVisible;
+static float cg_obpSelectionLabelTop;
+static float cg_obpSelectionTop;
+
+static void CG_OBPResetHudSelection(void)
+{
+    cg_obpSelectionIcon = 0;
+    cg_obpSelectionVisible = qfalse;
+    cg_obpSelectionLabelTop = OBP_HUD_PANEL_BOTTOM + OBP_HUD_MARGIN;
+    cg_obpSelectionTop = OBP_HUD_PANEL_BOTTOM;
+}
+
+/* The selected artwork is placed only after measuring its complete name. */
+void CG_SetHudSelectionIcon(qhandle_t shader, float size)
+{
+    cg_obpSelectionIcon = shader;
+    cg_obpSelectionIconSize = size;
+}
+
+/* Keep whole words where possible, complete language/color tokens otherwise.
+ * Names wrap between the status grids; no ellipsis or font shrinking. */
+static int CG_OBPWrapSelectionText(const char *text, float scale,
+    char lines[OBP_SELECTION_MAX_LINES][OBP_SELECTION_LINE_BYTES])
+{
+    char color[16] = "";
+    int count = 0;
+    const float width = OBP_HUD_SELECT_LABEL_RIGHT - OBP_HUD_SELECT_LABEL_LEFT - OBP_HUD_TEXT_SHADOW;
+    if (!text) return 0;
+    while (*text && count < OBP_SELECTION_MAX_LINES) {
+        char *line = lines[count], breakColor[16];
+        const char *breakPoint = NULL;
+        int used, breakUsed = 0, visible = 0;
+        while (*text == ' ' || *text == '\r') ++text;
+        if (!*text) break;
+        Q_strncpyz(line, color, OBP_SELECTION_LINE_BYTES);
+        used = strlen(line);
+        while (*text) {
+            int token, colorLength;
+            if (*text == '\n') { ++text; break; }
+            colorLength = Q_ColorStringLength(text);
+            token = CG_OBPTextTokenLength(text);
+            if (!token) { text += strlen(text); break; }
+            if (used + token >= OBP_SELECTION_LINE_BYTES) {
+                if (visible) break;
+                Q_strncpyz(line, color, OBP_SELECTION_LINE_BYTES);
+                used = strlen(line);
+            }
+            if (colorLength) {
+                memcpy(line + used, text, token);
+                used += token; line[used] = 0;
+                memcpy(color, text, token); color[token] = 0;
+                text += token;
+                continue;
+            }
+            if (*text == ' ' && visible) {
+                breakPoint = text + 1; breakUsed = used;
+                Q_strncpyz(breakColor, color, sizeof(breakColor));
+            }
+            memcpy(line + used, text, token); line[used + token] = 0;
+            if (visible && CG_OBPTextPaintWidth(line, scale, FONT_SMALL) > width) {
+                if (breakPoint) {
+                    text = breakPoint; used = breakUsed;
+                    Q_strncpyz(color, breakColor, sizeof(color));
+                }
+                line[used] = 0;
+                break;
+            }
+            used += token; text += token; ++visible;
+        }
+        while (used > 0 && line[used - 1] == ' ') --used;
+        line[used] = 0;
+        ++count;
+    }
+    return count;
+}
+
+void CG_DrawHudSelectionLabel(const char *text, const float *color)
+{
+    char lines[OBP_SELECTION_MAX_LINES][OBP_SELECTION_LINE_BYTES];
+    vec4_t paintColor;
+    const float scale = CG_HudTextScale();
+    const float bottom = cg.predictedPlayerState.m_iVehicleNum ?
+        OBP_HUD_VEHICLE_SELECT_LABEL_BOTTOM : OBP_HUD_SELECT_LABEL_BOTTOM;
+    const float width = OBP_HUD_SELECT_LABEL_RIGHT - OBP_HUD_SELECT_LABEL_LEFT;
+    int count, first = 0, i;
+    float height, top;
+    if (cg_obpHudMenuOpen) return;
+    count = CG_OBPWrapSelectionText(text, scale, lines);
+    Vector4Copy(color, paintColor);
+
+    /* Unusually long custom translations page whole lines; ordinary names
+     * and multi-line translations are displayed completely together. */
+    if (count > OBP_HUD_SELECT_MAX_LABEL_ROWS) {
+        int pages = (count + OBP_HUD_SELECT_MAX_LABEL_ROWS - 1) / OBP_HUD_SELECT_MAX_LABEL_ROWS;
+        int start = cg.weaponSelectTime, elapsed;
+        if (cg.invenSelectTime > start) start = cg.invenSelectTime;
+        if (cg.forceSelectTime > start) start = cg.forceSelectTime;
+        elapsed = cg.time - start;
+        if (elapsed < 0) elapsed = 0;
+        if (elapsed >= WEAPON_SELECT_TIME) elapsed = WEAPON_SELECT_TIME - 1;
+        /* Every page appears within the existing selector lifetime. */
+        first = ((elapsed * pages) / WEAPON_SELECT_TIME) * OBP_HUD_SELECT_MAX_LABEL_ROWS;
+        count -= first;
+        if (count > OBP_HUD_SELECT_MAX_LABEL_ROWS) count = OBP_HUD_SELECT_MAX_LABEL_ROWS;
+    }
+    height = count ? (count - 1) * OBP_HUD_LINE_PITCH + OBP_HUD_TEXT_HEIGHT : 0.0f;
+    top = bottom - height;
+    if (!count && !cg_obpSelectionIcon) return;
+    cg_obpSelectionVisible = qtrue;
+    cg_obpSelectionLabelTop = top;
+    cg_obpSelectionTop = top;
+    if (cg_obpSelectionIcon) {
+        float bounds[4] = {0, 0, 1, 1};
+        float x, y, w, h;
+        trap_R_GetShaderImageBounds(cg_obpSelectionIcon, bounds);
+        if (!(bounds[0] >= 0 && bounds[1] >= 0 && bounds[2] <= 1 && bounds[3] <= 1 &&
+            bounds[2] > bounds[0] && bounds[3] > bounds[1])) {
+            bounds[0] = bounds[1] = 0; bounds[2] = bounds[3] = 1;
+        }
+        w = cg_obpSelectionIconSize * (bounds[2] - bounds[0]);
+        h = cg_obpSelectionIconSize * (bounds[3] - bounds[1]);
+        x = OBP_HUD_SELECT_CENTER - w * 0.5f;
+        y = top - (count ? OBP_HUD_MARGIN : 0.0f) - h;
+        cg_obpSelectionTop = y;
+        /* Crop only the empty border, retaining the original artwork scale.
+         * The visible lower edge, not the padded image quad, anchors the gap. */
+        trap_R_SetColor(NULL);
+        trap_R_DrawStretchPic(x, y, w, h, bounds[0], bounds[1], bounds[2], bounds[3], cg_obpSelectionIcon);
+        cg_obpSelectionIcon = 0;
+    }
+    for (i = 0; i < count; ++i) {
+        float x = OBP_HUD_SELECT_LABEL_LEFT +
+            (width - OBP_HUD_TEXT_SHADOW - CG_OBPTextPaintWidth(lines[first + i], scale, FONT_SMALL)) * 0.5f;
+        CG_Text_Paint(x, top + i * OBP_HUD_LINE_PITCH, scale, paintColor,
+            lines[first + i], 0, 0, ITEM_TEXTSTYLE_SHADOWEDMORE | STYLE_TOP_ALIGN, FONT_SMALL);
+    }
+    trap_R_SetColor(NULL);
+}
+
+
+/* Engine telemetry uses the shared diagnostic reservation. Its runtime
+ * switches do not affect the FPS header or the teammate/notification area. */
+static qboolean CG_OBPEngineDiagnostics(void)
+{
+    static const char *names[] = {"obp_renderstats", "debuggraph", "timegraph", "debugMove"};
+    char value[32];
+    int i;
+    for (i = 0; i < sizeof(names) / sizeof(names[0]); ++i) {
+        trap_Cvar_VariableStringBuffer(names[i], value, sizeof(value));
+        if (atoi(value)) return qtrue;
+    }
+    return qfalse;
+}
+
+/* Read by engine overlays, not a saved preference or a networked setting. */
+static void CG_OBPPublishHudVisibility(int hidden)
+{
+    static int lastHidden = -1;
+    if (lastHidden != (int)hidden) {
+        trap_Cvar_Set("obp_hudHidden", hidden == 2 ? "2" : hidden ? "1" : "0");
+        lastHidden = hidden;
+    }
+}
+
+/* The connection warning owns the temporary message tray while disconnected.
+ * Sample the command buffer once per HUD frame, not once per widget. */
+static int cg_obpHudConnectionState;
+static void CG_OBPUpdateConnectionState(void)
+{
+    usercmd_t cmd;
+    int commandClock = cg.time;
+    cg_obpHudConnectionState = 0;
+    if (cg.mMapChange) {
+        cg_obpHudConnectionState = 2;
+        return;
+    }
+    if (cg.snap && BG_IsCooperativeGametype(cgs.gametype) &&
+        cg.snap->ps.pm_type == PM_SPECTATOR &&
+        cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR) {
+        /* Free campaign spectators keep sending input while mission/render
+         * time is stopped. Compare within that input clock so a genuine loss
+         * of acknowledgements still produces the connection warning. */
+        memset(&cmd, 0, sizeof(cmd));
+        trap_GetUserCmd(trap_GetCurrentCmdNumber(), &cmd);
+        commandClock = cmd.serverTime;
+    }
+    memset(&cmd, 0, sizeof(cmd));
+    trap_GetUserCmd(trap_GetCurrentCmdNumber() - CMD_BACKUP + 1, &cmd);
+    if (cg.snap && cmd.serverTime > cg.snap->ps.commandTime && cmd.serverTime <= commandClock)
+        cg_obpHudConnectionState = 1;
+}
+
+static qboolean CG_OBPMidTrayHidden(void)
+{
+    return cg.scoreBoardShowing || cg_obpHudConnectionState || cgSiegeRoundState || CG_OBPCenterMessageActive();
+}
+
+/* Presentation bounds only: targeting and the projected reticle remain
+ * untouched while transient text chooses a clear part of its own reservation. */
+static qboolean cg_obpReticleBoundsValid;
+static float cg_obpReticleLeft, cg_obpReticleRight;
+static float cg_obpReticleTop, cg_obpReticleBottom;
+
+static void CG_OBPReserveReticle(float x, float y, float width, float height)
+{
+    float right = x + width, bottom = y + height, swap;
+    if (!(x >= -1000000.0f && x <= 1000000.0f &&
+          y >= -1000000.0f && y <= 1000000.0f &&
+          right >= -1000000.0f && right <= 1000000.0f &&
+          bottom >= -1000000.0f && bottom <= 1000000.0f)) return;
+    if (right < x) { swap = x; x = right; right = swap; }
+    if (bottom < y) { swap = y; y = bottom; bottom = swap; }
+    if (!cg_obpReticleBoundsValid) {
+        cg_obpReticleLeft = x; cg_obpReticleRight = right;
+        cg_obpReticleTop = y; cg_obpReticleBottom = bottom;
+        cg_obpReticleBoundsValid = qtrue;
+    } else {
+        if (x < cg_obpReticleLeft) cg_obpReticleLeft = x;
+        if (right > cg_obpReticleRight) cg_obpReticleRight = right;
+        if (y < cg_obpReticleTop) cg_obpReticleTop = y;
+        if (bottom > cg_obpReticleBottom) cg_obpReticleBottom = bottom;
+    }
+}
+
+static qboolean CG_OBPMessageBounds(float *top, float *bottom)
+{
+    float above, below;
+    *top = OBP_HUD_MESSAGE_TOP;
+    *bottom = OBP_HUD_MESSAGE_BOTTOM;
+    if (cg_obpSelectionVisible && cg_obpSelectionTop - OBP_HUD_MARGIN < *bottom)
+        *bottom = cg_obpSelectionTop - OBP_HUD_MARGIN;
+    if (*bottom - *top < OBP_HUD_TEXT_HEIGHT) return qfalse;
+    if (!cg_obpReticleBoundsValid ||
+        cg_obpReticleRight + OBP_HUD_MARGIN <= OBP_HUD_MESSAGE_LEFT ||
+        cg_obpReticleLeft - OBP_HUD_MARGIN >= OBP_HUD_MESSAGE_RIGHT ||
+        cg_obpReticleBottom + OBP_HUD_MARGIN <= *top ||
+        cg_obpReticleTop - OBP_HUD_MARGIN >= *bottom) return qtrue;
+    above = cg_obpReticleTop - OBP_HUD_MARGIN;
+    below = cg_obpReticleBottom + OBP_HUD_MARGIN;
+    if (above < *top) above = *top;
+    if (above > *bottom) above = *bottom;
+    if (below < *top) below = *top;
+    if (below > *bottom) below = *bottom;
+    if (*bottom - below >= above - *top) *top = below;
+    else *bottom = above;
+    return *bottom - *top >= OBP_HUD_TEXT_HEIGHT;
+}
 
 static float CG_OBPClamp01(float v)
 {
@@ -2666,11 +3344,6 @@ static float CG_OBPClampMax(float v, float max)
 	return v;
 }
 
-static void CG_OBPDrawString(float x, float y, const char *text, const float *color, int cw, int ch)
-{
-	CG_DrawStringExt((int)x, (int)y, text, color, qfalse, qtrue, cw, ch, 0);
-}
-
 static void CG_OBPDrawBracketPanel(float x, float y, float w, float h)
 {
 	vec4_t glass;
@@ -2684,7 +3357,9 @@ static void CG_OBPDrawBracketPanel(float x, float y, float w, float h)
 	 * use the same subdued glass tone so nothing reads as a brighter separate
 	 * outline.
 	 */
-	CG_FillRect(x + 3.0f, y + 3.0f, w, h, shadow);
+	/* Keep the panel shading inside its layout bounds, including at the
+	 * five-unit screen margins. */
+	CG_FillRect(x + 3.0f, y + 3.0f, w - 3.0f, h - 3.0f, shadow);
 	CG_FillRect(x, y, w, h, glass);
 	CG_DrawRect(x, y, w, h, 1.0f, glass);
 	CG_DrawRect(x + 1.0f, y + 1.0f, w - 2.0f, h - 2.0f, 1.0f, glass);
@@ -2693,10 +3368,8 @@ static void CG_OBPDrawBracketPanel(float x, float y, float w, float h)
 static void CG_OBPDrawVerticalMeter(float x, float y, float w, float h, float frac, const float *fillColor, const char *label, int value)
 {
 	float filledH;
-	float labelX;
-	float valueX;
-	int labelPixelW;
-	int valuePixelW;
+	const float cellWidth = 37.0f;
+	const float cellLeft = x + (w - cellWidth) * 0.5f;
 	vec4_t textColor;
 	vec4_t inactiveColor;
 	vec4_t wellColor;
@@ -2712,9 +3385,11 @@ static void CG_OBPDrawVerticalMeter(float x, float y, float w, float h, float fr
 	wellColor[0] = 0.008f; wellColor[1] = 0.010f; wellColor[2] = 0.012f; wellColor[3] = 0.17f;
 	edgeColor[0] = 0.008f; edgeColor[1] = 0.010f; edgeColor[2] = 0.012f; edgeColor[3] = 0.17f;
 
-	labelPixelW = (int)strlen(label) * 5;
-	labelX = x + ((w - labelPixelW) * 0.5f);
-	CG_OBPDrawString(labelX, y - 12.0f, label, textColor, 5, 7);
+	/* Each meter owns one 37-unit text cell; the 39-unit center pitch leaves
+	 * a gutter between adjacent labels/values. Captions share the description
+	 * tier; numbers use the full data tier. Neither enters the bar well. */
+	CG_OBPDrawBoundedText(cellLeft, y - 20.0f, cellWidth, 16.0f,
+		label, OBP_HUD_CAPTION_SCALE, FONT_MEDIUM, textColor, qtrue);
 
 	CG_FillRect(x - 3.0f, y - 3.0f, w + 6.0f, h + 6.0f, wellColor);
 	CG_DrawRect(x - 3.0f, y - 3.0f, w + 6.0f, h + 6.0f, 1.0f, edgeColor);
@@ -2726,9 +3401,8 @@ static void CG_OBPDrawVerticalMeter(float x, float y, float w, float h, float fr
 	}
 
 	Com_sprintf(valueText, sizeof(valueText), "%i", value);
-	valuePixelW = (int)strlen(valueText) * 6;
-	valueX = x + ((w - valuePixelW) * 0.5f);
-	CG_OBPDrawString(valueX, y + h + 7.0f, valueText, textColor, 6, 8);
+	CG_OBPDrawBoundedText(cellLeft, y + h + 7.0f, cellWidth, 18.0f,
+		valueText, OBP_HUD_DATA_SCALE, FONT_MEDIUM, textColor, qtrue);
 }
 
 static float CG_OBPGetFraction(int value, int maxValue)
@@ -3049,12 +3723,79 @@ static void CG_OBPDrawStaffSaberIcon(float x, float y, float totalW, const float
 	CG_OBPDrawSaberBlade(hiltX + hiltW + 1.0f, y + 1.0f, bladeW, bladeColor);
 }
 
+/* Small monochrome mode glyphs in the existing saber-style space.
+ * No external shaders or new HUD slots are required. */
+static void CG_OBPDrawGunModeGlyph(float x, float y, qboolean wrist)
+{
+	const vec4_t metal = {0.75f, 0.79f, 0.82f, 0.94f};
+	const vec4_t dark = {0.36f, 0.39f, 0.43f, 0.94f};
+	if (wrist)
+	{
+		CG_FillRect(x, y + 2, 15, 5, dark);
+		CG_FillRect(x + 2, y + 1, 15, 2, metal);
+		CG_FillRect(x + 15, y + 3, 5, 3, metal);
+		CG_FillRect(x + 2, y + 6, 12, 2, metal);
+	}
+	else
+	{
+		CG_FillRect(x, y + 1, 16, 3, metal);
+		CG_FillRect(x + 16, y + 2, 4, 1, metal);
+		CG_FillRect(x + 1, y + 4, 6, 4, dark);
+		CG_FillRect(x + 7, y + 4, 5, 1, dark);
+	}
+}
+
+static void CG_OBPDrawScopeModeGlyph(float x, float y, qboolean bowcaster, qboolean scoped)
+{
+	const vec4_t metal = {0.75f, 0.79f, 0.82f, 0.94f};
+	const vec4_t dim = {0.38f, 0.41f, 0.45f, 0.90f};
+	const vec4_t lit = {0.35f, 0.86f, 1.00f, 0.96f};
+	const float *scopeColor = scoped ? lit : dim;
+	CG_FillRect(x, y + 4, 29, 2, metal);
+	CG_FillRect(x + 1, y + 6, 5, 2, metal);
+	if (bowcaster)
+	{
+		CG_FillRect(x + 24, y + 1, 2, 7, metal);
+		CG_FillRect(x + 21, y + 1, 8, 1, metal);
+		CG_FillRect(x + 21, y + 7, 8, 1, metal);
+	}
+	else
+		CG_FillRect(x + 8, y + 2, 12, 2, metal);
+	CG_DrawRect(x + 35, y, 8, 8, 1.0f, scopeColor);
+	if (scoped)
+	{
+		CG_FillRect(x + 38, y + 1, 2, 6, scopeColor);
+		CG_FillRect(x + 36, y + 3, 6, 2, scopeColor);
+	}
+}
+
 static void CG_OBPDrawSaberStyleIndicator(float x, float y, float panelW, const playerState_t *ps)
 {
 	vec4_t bladeColor;
 	int saberStyle;
 	float iconX;
 
+	if (!ps)
+		return;
+	if (ps->weapon == WP_BRYAR_PISTOL || ps->weapon == WP_BRYAR_OLD || ps->weapon == WP_STUN_BATON)
+	{
+		qboolean wrist = (ps->weapon == WP_STUN_BATON) ? qtrue : qfalse;
+		qboolean dual = (ps->eFlags & EF_DUAL_WEAPONS) ? qtrue : qfalse;
+		iconX = x + (panelW - (dual ? 44.0f : 20.0f)) * 0.5f;
+		CG_OBPDrawGunModeGlyph(iconX, y, wrist);
+		if (dual)
+			CG_OBPDrawGunModeGlyph(iconX + 24.0f, y, wrist);
+		return;
+	}
+	if ((ps->weapon == WP_DISRUPTOR && !(ps->eFlags2 & EF2_NOALTFIRE)) ||
+		(ps->weapon == WP_BOWCASTER && (ps->eFlags2 & EF2_BOWCASTERSCOPE)))
+	{
+		qboolean bowcaster = ps->weapon == WP_BOWCASTER ? qtrue : qfalse;
+		// Binocular zoom modes 2-4 are not weapon scopes.
+		qboolean scoped = (ps->zoomMode == (bowcaster ? 5 : 1)) ? qtrue : qfalse;
+		CG_OBPDrawScopeModeGlyph(x + (panelW - 43.0f) * 0.5f, y, bowcaster, scoped);
+		return;
+	}
 	if (!CG_OBPGetSaberStyleColor(ps, bladeColor, &saberStyle))
 	{
 		return;
@@ -3137,26 +3878,85 @@ static void CG_OBPDrawLeftVitals(void)
 	health = (int)CG_OBPClampMax((float)health, (float)maxHealth);
 	armor = (int)CG_OBPClampMax((float)armor, (float)maxArmor);
 
-	healthColor[0] = 0.70f; healthColor[1] = 0.18f; healthColor[2] = 0.13f; healthColor[3] = 0.64f;
-	armorColor[0] = 0.16f; armorColor[1] = 0.38f; armorColor[2] = 0.62f; armorColor[3] = 0.64f;
+	/* Requested OBP HUD palette: health red, shields/armor blue. */
+	healthColor[0] = 0.90f; healthColor[1] = 0.08f; healthColor[2] = 0.08f; healthColor[3] = 0.64f;
+	armorColor[0] = 0.08f; armorColor[1] = 0.32f; armorColor[2] = 0.90f; armorColor[3] = 0.64f;
 
-	x = 12.0f;
-	y = SCREEN_HEIGHT - 114.0f;
+	x = OBP_HUD_LEFT_MARGIN;
+	y = OBP_HUD_LOWER_TOP;
 	panelW = 89.0f;
 
 	/* Use the same bar-to-frame margin as the right-side panels. */
-	CG_OBPDrawBracketPanel(x, y, panelW, 112.0f);
+	CG_OBPDrawBracketPanel(x, y, panelW, OBP_HUD_PANEL_HEIGHT);
 	CG_OBPDrawVerticalMeter(x + 18.5f, y + 28.0f, 13.0f, 56.0f, CG_OBPGetFraction(health, maxHealth), healthColor, "HEALTH", health);
 	CG_OBPDrawVerticalMeter(x + 57.5f, y + 28.0f, 13.0f, 56.0f, CG_OBPGetFraction(armor, maxArmor), armorColor, "ARMOR", armor);
+}
+
+static qboolean CG_OBPGetEWebHealth(int *health, int *maxHealth)
+{
+	int emplacedIndex;
+	centity_t *eweb;
+	int currentHealth;
+	int currentMaxHealth;
+
+	if (health)
+	{
+		*health = 0;
+	}
+	if (maxHealth)
+	{
+		*maxHealth = 0;
+	}
+
+	/*
+	 * Preserve the original E-Web distinction: deployable E-Web entities use
+	 * WP_NONE, while map emplaced guns do not. Validate the network entity
+	 * index/current snapshot before looking at its health so the HUD cannot
+	 * read a stale entity slot during map transitions.
+	 */
+	emplacedIndex = cg.predictedPlayerState.emplacedIndex;
+	if (emplacedIndex <= 0 || emplacedIndex >= MAX_GENTITIES)
+	{
+		return qfalse;
+	}
+
+	eweb = &cg_entities[emplacedIndex];
+	if (!eweb->currentValid || eweb->currentState.weapon != WP_NONE)
+	{
+		return qfalse;
+	}
+
+	currentMaxHealth = eweb->currentState.maxhealth;
+	if (currentMaxHealth <= 0)
+	{
+		return qfalse;
+	}
+
+	currentHealth = eweb->currentState.health;
+	currentHealth = CG_OBPClampIntToMax(currentHealth, currentMaxHealth);
+
+	if (health)
+	{
+		*health = currentHealth;
+	}
+	if (maxHealth)
+	{
+		*maxHealth = currentMaxHealth;
+	}
+
+	return qtrue;
 }
 
 static void CG_OBPDrawFuelBattery(void)
 {
 	playerState_t *ps;
+	int itemHealth;
+	int maxItemHealth;
 	int fuel;
 	int maxFuel;
 	int battery;
 	int maxBattery;
+	vec4_t itemColor;
 	vec4_t fuelColor;
 	vec4_t batteryColor;
 	float x;
@@ -3176,21 +3976,28 @@ static void CG_OBPDrawFuelBattery(void)
 	fuel = CG_OBPClampIntToMax(fuel, maxFuel);
 	battery = CG_OBPClampIntToMax(battery, maxBattery);
 
-	batteryColor[0] = 0.12f; batteryColor[1] = 0.26f; batteryColor[2] = 0.66f; batteryColor[3] = 0.64f;
-	fuelColor[0] = 0.66f; fuelColor[1] = 0.12f; fuelColor[2] = 0.10f; fuelColor[3] = 0.64f;
+	/* ITEM is reserved for the deployed E-Web's health. */
+	itemHealth = 0;
+	maxItemHealth = 0;
+	CG_OBPGetEWebHealth(&itemHealth, &maxItemHealth);
+
+	/* Requested OBP HUD palette: ITEM white, battery cyan, fuel orange. */
+	itemColor[0] = 0.92f; itemColor[1] = 0.92f; itemColor[2] = 0.92f; itemColor[3] = 0.72f;
+	batteryColor[0] = 0.05f; batteryColor[1] = 0.76f; batteryColor[2] = 0.88f; batteryColor[3] = 0.64f;
+	fuelColor[0] = 0.92f; fuelColor[1] = 0.42f; fuelColor[2] = 0.06f; fuelColor[3] = 0.64f;
 
 	/*
-	 * Keep the top-right panel right-aligned with the lower-right panel and
-	 * keep BATT/FUEL aligned above DODGE/FORCE, using the same side margins
-	 * as every other box.
+	 * Three-column module aligned exactly with the lower-right resources:
+	 * ITEM above HEAT, BATT above DODGE, FUEL above FORCE.
 	 */
-	panelW = 89.0f;
-	x = SCREEN_WIDTH - 99.0f;
-	y = 236.0f;
+	panelW = 128.0f;
+	x = SCREEN_WIDTH - OBP_HUD_RIGHT_MARGIN - OBP_HUD_RIGHT_PANEL_WIDTH;
+	y = OBP_HUD_PORTRAIT_TOP;
 
-	CG_OBPDrawBracketPanel(x, y, panelW, 112.0f);
-	CG_OBPDrawVerticalMeter(x + 18.5f, y + 28.0f, 13.0f, 56.0f, CG_OBPGetFraction(battery, maxBattery), batteryColor, "BATT", battery);
-	CG_OBPDrawVerticalMeter(x + 57.5f, y + 28.0f, 13.0f, 56.0f, CG_OBPGetFraction(fuel, maxFuel), fuelColor, "FUEL", fuel);
+	CG_OBPDrawBracketPanel(x, y, panelW, OBP_HUD_PANEL_HEIGHT);
+	CG_OBPDrawVerticalMeter(x + 18.5f, y + 28.0f, 13.0f, 56.0f, CG_OBPGetFraction(itemHealth, maxItemHealth), itemColor, "ITEM", itemHealth);
+	CG_OBPDrawVerticalMeter(x + 57.5f, y + 28.0f, 13.0f, 56.0f, CG_OBPGetFraction(battery, maxBattery), batteryColor, "BATT", battery);
+	CG_OBPDrawVerticalMeter(x + 96.5f, y + 28.0f, 13.0f, 56.0f, CG_OBPGetFraction(fuel, maxFuel), fuelColor, "FUEL", fuel);
 }
 
 static void CG_OBPDrawLowerRightResources(void)
@@ -3232,38 +4039,21 @@ static void CG_OBPDrawLowerRightResources(void)
 
 	dodgeColor[0] = 0.10f; dodgeColor[1] = 0.48f; dodgeColor[2] = 0.31f; dodgeColor[3] = 0.64f;
 	forceColor[0] = 0.46f; forceColor[1] = 0.26f; forceColor[2] = 0.72f; forceColor[3] = 0.64f;
-	heatColor[0] = 0.74f; heatColor[1] = 0.46f; heatColor[2] = 0.16f; heatColor[3] = 0.64f;
+	heatColor[0] = 0.95f; heatColor[1] = 0.78f; heatColor[2] = 0.06f; heatColor[3] = 0.64f;
 
-	x = SCREEN_WIDTH - 138.0f;
-	y = SCREEN_HEIGHT - 114.0f;
+	x = SCREEN_WIDTH - OBP_HUD_RIGHT_MARGIN - OBP_HUD_RIGHT_PANEL_WIDTH;
+	y = OBP_HUD_LOWER_TOP;
 
 	/* Keep the right-side panels right-aligned and use uniform side margins. */
-	CG_OBPDrawBracketPanel(x, y, 128.0f, 112.0f);
+	CG_OBPDrawBracketPanel(x, y, OBP_HUD_RIGHT_PANEL_WIDTH, OBP_HUD_PANEL_HEIGHT);
 	CG_OBPDrawVerticalMeter(x + 18.5f, y + 28.0f, 13.0f, 56.0f, CG_OBPGetFraction(heat, maxHeat), heatColor, "HEAT", heat);
 	CG_OBPDrawVerticalMeter(x + 57.5f, y + 28.0f, 13.0f, 56.0f, CG_OBPGetFraction(dodge, maxDodge), dodgeColor, "DODGE", dodge);
 	CG_OBPDrawVerticalMeter(x + 96.5f, y + 28.0f, 13.0f, 56.0f, CG_OBPGetFraction(force, maxForce), forceColor, "FORCE", force);
 	/* Lower the saber style icon slightly so it does not touch the numbers. */
-	CG_OBPDrawSaberStyleIndicator(x, y + 103.0f, 128.0f, ps);
+	CG_OBPDrawSaberStyleIndicator(x, y + OBP_HUD_PANEL_HEIGHT - 9.5f, OBP_HUD_RIGHT_PANEL_WIDTH, ps);
 }
 
-static void CG_OBPDrawScoreLine(void)
-{
-	const char *scoreStr;
-	vec4_t scoreColor;
-
-	scoreColor[0] = 0.82f; scoreColor[1] = 0.84f; scoreColor[2] = 0.86f; scoreColor[3] = 0.78f;
-
-	if (cgs.gametype == GT_DUEL)
-	{
-		scoreStr = va("%s: %i/%i", CG_GetStringEdString("MP_INGAME", "SCORE"), cg.snap->ps.persistant[PERS_SCORE], cgs.fraglimit);
-	}
-	else
-	{
-		scoreStr = va("%s: %i", CG_GetStringEdString("MP_INGAME", "SCORE"), cg.snap->ps.persistant[PERS_SCORE]);
-	}
-
-	CG_OBPDrawString(SCREEN_WIDTH - 260.0f, SCREEN_HEIGHT - 20.0f, scoreStr, scoreColor, 8, 10);
-}
+static void CG_DrawSkinPortrait(void);
 
 static void CG_OBPDrawBattlefrontHUD(const centity_t *cent)
 {
@@ -3279,17 +4069,17 @@ static void CG_OBPDrawBattlefrontHUD(const centity_t *cent)
 		return;
 	}
 
+	CG_DrawSkinPortrait();
 	CG_OBPDrawLeftVitals();
 	CG_OBPDrawFuelBattery();
 	CG_OBPDrawLowerRightResources();
-	CG_OBPDrawScoreLine();
 }
 
 void CG_DrawHUD(centity_t	*cent)
 {
 	/*
 	 * OBP Battlefront II-style HUD v5:
-	 * HEALTH/ARMOR | BATT/FUEL | DODGE/FORCE/HEAT
+	 * HEALTH/ARMOR | ITEM/BATT/FUEL | HEAT/DODGE/FORCE
 	 */
 	if (cg_hudFiles.integer)
 	{
@@ -3341,6 +4131,8 @@ void CG_DrawForceSelect( void )
 	int		sideMax,holdCount,iconCnt;
 	int		yOffset = 0;
 
+
+	CG_SetHudSelectionIcon(0, 0);
 
 	x2 = 0;
 	y2 = 0;
@@ -3409,12 +4201,14 @@ void CG_DrawForceSelect( void )
 		sideRightIconCnt = holdCount - sideLeftIconCnt;
 	}
 
-	smallIconSize = 30;
-	bigIconSize = 60;
+	bigIconSize = cg.predictedPlayerState.m_iVehicleNum ? OBP_HUD_VEHICLE_SELECT_SIZE : 60;
+	smallIconSize = bigIconSize / 2;
 	pad = 12;
 
-	x = 320;
-	y = 425;
+	x = OBP_HUD_SELECT_CENTER;
+	y = (cg.predictedPlayerState.m_iVehicleNum ? OBP_HUD_VEHICLE_SELECT_TOP :
+		OBP_HUD_SELECT_TOP + (OBP_HUD_SELECT_SIZE - bigIconSize) / 2)
+		+ (bigIconSize - smallIconSize) / 2;
 
 	// Background
 	length = (sideLeftIconCnt * smallIconSize) + (sideLeftIconCnt*pad) +
@@ -3454,18 +4248,18 @@ void CG_DrawForceSelect( void )
 	{
 		// Current Center Icon
 
-			if(cg.snap->ps.eFlags & EF_FP_OPTION_2)
+			if(cg.snap->ps.eFlags2 & EF2_FP_OPTION_2)
 			{
 			if(cgs.media.forcePowerIcons2[cg.forceSelect])
 			{
-			CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2)) + yOffset, bigIconSize, bigIconSize, cgs.media.forcePowerIcons2[cg.forceSelect] ); //only cache the icon for display	
+			CG_SetHudSelectionIcon(cgs.media.forcePowerIcons2[cg.forceSelect], bigIconSize); //only cache the icon for display	
 			}
 			}
 			else	
 			{
 			if(cgs.media.forcePowerIcons[cg.forceSelect])
 			{
-			CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2)) + yOffset, bigIconSize, bigIconSize, cgs.media.forcePowerIcons[cg.forceSelect] ); //only cache the icon for display	
+			CG_SetHudSelectionIcon(cgs.media.forcePowerIcons[cg.forceSelect], bigIconSize); //only cache the icon for display	
 			}
 			}
 		
@@ -3500,21 +4294,23 @@ void CG_DrawForceSelect( void )
 		}
 	}
 		
-	if(cg.snap->ps.eFlags & EF_FP_OPTION_2)
+	if(cg.snap->ps.eFlags2 & EF2_FP_OPTION_2)
 	{
 	if(showPowersName2[cg.forceSelect])
 	{
-		UI_DrawProportionalString(320, y + 30 + yOffset, CG_GetStringEdString("SP_INGAME", showPowersName2[cg.forceSelect]), UI_CENTER | UI_SMALLFONT, colorTable[CT_ICON_BLUE]);
+		CG_DrawHudSelectionLabel(CG_GetStringEdString("SP_INGAME", showPowersName2[cg.forceSelect]), colorTable[CT_ICON_BLUE]);
 	}
 	}
 	else	
 	{
 	if(showPowersName[cg.forceSelect])
 	{
-		UI_DrawProportionalString(320, y + 30 + yOffset, CG_GetStringEdString("SP_INGAME", showPowersName[cg.forceSelect]), UI_CENTER | UI_SMALLFONT, colorTable[CT_ICON_BLUE]);
+		CG_DrawHudSelectionLabel(CG_GetStringEdString("SP_INGAME", showPowersName[cg.forceSelect]), colorTable[CT_ICON_BLUE]);
 	}
 	}	
 	
+
+	CG_DrawHudSelectionLabel(NULL, colorTable[CT_ICON_BLUE]);
 
 }
 
@@ -3533,6 +4329,8 @@ void CG_DrawInvenSelect( void )
 	int				holdX,x,y,y2,pad;
 	int				height;
 	float			addX;
+	CG_SetHudSelectionIcon(0, 0);
+
 	// don't display if dead
 	if ( cg.snap->ps.stats[STAT_HEALTH] <= 0 ) 
 	{
@@ -3580,7 +4378,7 @@ void CG_DrawInvenSelect( void )
 	if (!count)
 	{
 		y2 = 0; //err?
-		UI_DrawProportionalString(320, y2 + 22, "EMPTY INVENTORY", UI_CENTER | UI_SMALLFONT, colorTable[CT_ICON_BLUE]);
+		CG_DrawHudSelectionLabel(OBP_LocalText("OBP_RUNTIME_EMPTY_INVENTORY_E3C0BAA0F3", "EMPTY INVENTORY"), colorTable[CT_ICON_BLUE]);
 		return;
 	}
 
@@ -3610,12 +4408,13 @@ void CG_DrawInvenSelect( void )
 		i = HI_NUM_HOLDABLE-1;
 	}
 
-	smallIconSize = 40;
-	bigIconSize = 80;
+	bigIconSize = cg.predictedPlayerState.m_iVehicleNum ? OBP_HUD_VEHICLE_SELECT_SIZE : OBP_HUD_SELECT_SIZE;
+	smallIconSize = bigIconSize / 2;
 	pad = 16;
 
-	x = 320;
-	y = 410;
+	x = OBP_HUD_SELECT_CENTER;
+	y = (cg.predictedPlayerState.m_iVehicleNum ? OBP_HUD_VEHICLE_SELECT_TOP : OBP_HUD_SELECT_TOP)
+		+ (bigIconSize - smallIconSize) / 2 - 10;
 
 	// Left side ICONS
 	// Work backwards from current icon
@@ -3661,72 +4460,65 @@ void CG_DrawInvenSelect( void )
 
 
 		trap_R_SetColor(NULL);
-//		if(cg.snap->ps.eFlags & EF_HI_OPTION_2 && cg.snap->ps.eFlags & EF_HI_OPTION_3 && cg.snap->ps.eFlags & EF_FP_OPTION_2)
-//		{
-//		if(cgs.media.invenIcons9[cg.itemSelect] )
-//		{
-//		CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10, bigIconSize, bigIconSize, cgs.media.invenIcons9[cg.itemSelect] );
-//		}
-//		}
-		if(cg.snap->ps.eFlags & EF_HI_OPTION_2 && cg.snap->ps.eFlags & EF_HI_OPTION_3 && cg.snap->ps.eFlags & EF_FP_OPTION_2)
+		if (cg.itemSelect == HI_SQUADTEAM)
 		{
-		if(cgs.media.invenIcons8[cg.itemSelect] )
+			qhandle_t squadIcon = cgs.media.invenIcons[cg.itemSelect];
+
+			if      (cg.snap->ps.eFlags2 & EF2_SQUADTEAMA) squadIcon = cgs.media.invenIcons8[cg.itemSelect];  // Old Republic (old B)
+			else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAMB) squadIcon = cgs.media.invenIcons7[cg.itemSelect];  // Sith Empire (old A)
+			else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAMC) squadIcon = cgs.media.invenIcons6[cg.itemSelect];  // Mandalorians (old C)
+			else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAMD) squadIcon = cgs.media.invenIcons5[cg.itemSelect];  // Republic (old E)
+			else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAME) squadIcon = cgs.media.invenIcons4[cg.itemSelect];  // Confederacy (old D)
+			else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAMF) squadIcon = cgs.media.invenIcons10[cg.itemSelect]; // Bounty Hunters (old F)
+			else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAMG) squadIcon = cgs.media.invenIcons2[cg.itemSelect];  // Rebellion (old H)
+			else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAMH) squadIcon = cgs.media.invenIcons[cg.itemSelect];   // Empire (old G)
+			else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAMI) squadIcon = cgs.media.invenIcons3[cg.itemSelect];  // Pirates (old J)
+			else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAMJ) squadIcon = cgs.media.invenIcons12[cg.itemSelect]; // Resistance (old K)
+			else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAMK) squadIcon = cgs.media.invenIcons11[cg.itemSelect]; // First Order (old I)
+			else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAML) squadIcon = cgs.media.invenIcons9[cg.itemSelect];  // Civilians (old L)
+
+			if (squadIcon)
+			{
+				CG_SetHudSelectionIcon(squadIcon, bigIconSize);
+			}
+		}
+		else if(cg.snap->ps.eFlags2 & EF2_HI_OPTION_9)
 		{
-		CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10, bigIconSize, bigIconSize, cgs.media.invenIcons8[cg.itemSelect] );
+			if(cgs.media.invenIcons9[cg.itemSelect]) CG_SetHudSelectionIcon(cgs.media.invenIcons9[cg.itemSelect], bigIconSize);
 		}
-		}
-		else if(cg.snap->ps.eFlags & EF_HI_OPTION_3 && cg.snap->ps.eFlags & EF_FP_OPTION_2)
+		else if(cg.snap->ps.eFlags2 & EF2_HI_OPTION_8)
 		{
-		if(cgs.media.invenIcons7[cg.itemSelect] )
+			if(cgs.media.invenIcons8[cg.itemSelect]) CG_SetHudSelectionIcon(cgs.media.invenIcons8[cg.itemSelect], bigIconSize);
+		}
+		else if(cg.snap->ps.eFlags2 & EF2_HI_OPTION_7)
 		{
-		CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10, bigIconSize, bigIconSize, cgs.media.invenIcons7[cg.itemSelect] );
+			if(cgs.media.invenIcons7[cg.itemSelect]) CG_SetHudSelectionIcon(cgs.media.invenIcons7[cg.itemSelect], bigIconSize);
 		}
-		}
-		else if(cg.snap->ps.eFlags & EF_HI_OPTION_2 && cg.snap->ps.eFlags & EF_FP_OPTION_2)
+		else if(cg.snap->ps.eFlags2 & EF2_HI_OPTION_6)
 		{
-		if(cgs.media.invenIcons6[cg.itemSelect] )
+			if(cgs.media.invenIcons6[cg.itemSelect]) CG_SetHudSelectionIcon(cgs.media.invenIcons6[cg.itemSelect], bigIconSize);
+		}
+		else if(cg.snap->ps.eFlags2 & EF2_HI_OPTION_5)
 		{
-		CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10, bigIconSize, bigIconSize, cgs.media.invenIcons6[cg.itemSelect] );
+			if(cgs.media.invenIcons5[cg.itemSelect]) CG_SetHudSelectionIcon(cgs.media.invenIcons5[cg.itemSelect], bigIconSize);
 		}
-		}
-		else if(cg.snap->ps.eFlags & EF_HI_OPTION_2 && cg.snap->ps.eFlags & EF_HI_OPTION_3)
+		else if(cg.snap->ps.eFlags2 & EF2_HI_OPTION_4)
 		{
-		if(cgs.media.invenIcons5[cg.itemSelect] )
+			if(cgs.media.invenIcons4[cg.itemSelect]) CG_SetHudSelectionIcon(cgs.media.invenIcons4[cg.itemSelect], bigIconSize);
+		}
+		else if(cg.snap->ps.eFlags2 & EF2_HI_OPTION_3)
 		{
-		CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10, bigIconSize, bigIconSize, cgs.media.invenIcons5[cg.itemSelect] );
+			if(cgs.media.invenIcons3[cg.itemSelect]) CG_SetHudSelectionIcon(cgs.media.invenIcons3[cg.itemSelect], bigIconSize);
 		}
-		}
-		else if(cg.snap->ps.eFlags & EF_FP_OPTION_2)
+		else if(cg.snap->ps.eFlags2 & EF2_HI_OPTION_2)
 		{
-		if(cgs.media.invenIcons4[cg.itemSelect] )
+			if(cgs.media.invenIcons2[cg.itemSelect]) CG_SetHudSelectionIcon(cgs.media.invenIcons2[cg.itemSelect], bigIconSize);
+		}
+		else if(cgs.media.invenIcons[cg.itemSelect])
 		{
-		CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10, bigIconSize, bigIconSize, cgs.media.invenIcons4[cg.itemSelect] );
+			CG_SetHudSelectionIcon(cgs.media.invenIcons[cg.itemSelect], bigIconSize);
 		}
-		}
-		else if(cg.snap->ps.eFlags & EF_HI_OPTION_3)
-		{
-		if(cgs.media.invenIcons3[cg.itemSelect] )
-		{
-		CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10, bigIconSize, bigIconSize, cgs.media.invenIcons3[cg.itemSelect] );
-		}
-		}
-		else if(cg.snap->ps.eFlags & EF_HI_OPTION_2)
-		{
-		if(cgs.media.invenIcons2[cg.itemSelect] )
-		{
-		CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10, bigIconSize, bigIconSize, cgs.media.invenIcons2[cg.itemSelect] );
-		}
-		}
-		else
-		{
-		if(cgs.media.invenIcons[cg.itemSelect] )
-		{
-		CG_DrawPic( x-(bigIconSize/2), (y-((bigIconSize-smallIconSize)/2))+10, bigIconSize, bigIconSize, cgs.media.invenIcons[cg.itemSelect] );
-		}
-		}
-		
-		
-		
+
 		addX = (float) bigIconSize * .75;
 		trap_R_SetColor(colorTable[CT_ICON_BLUE]);
 		/*CG_DrawNumField ((x-(bigIconSize/2)) + addX, y, 2, cg.snap->ps.inventory[cg.inventorySelect], 6, 12, 
@@ -3735,76 +4527,68 @@ void CG_DrawInvenSelect( void )
 			
 			//[Flamethrower]
 	
-//	if(cg.snap->ps.eFlags & EF_HI_OPTION_2 && cg.snap->ps.eFlags & EF_HI_OPTION_3 && cg.snap->ps.eFlags & EF_FP_OPTION_2)
-//	{
-//	if(cgs.media.invenIcons9[cg.itemSelect] && showItemsName9[cg.itemSelect])
-//	{
-//	UI_DrawProportionalString(320, y+45, CG_GetStringEdString("SP_INGAME", showItemsName9[cg.itemSelect]), UI_CENTER | UI_SMALLFONT, colorTable[CT_ICON_BLUE]);
-//	}
-//	}	
-	if(cg.snap->ps.eFlags & EF_HI_OPTION_2 && cg.snap->ps.eFlags & EF_HI_OPTION_3 && cg.snap->ps.eFlags & EF_FP_OPTION_2)
+	if (cg.itemSelect == HI_SQUADTEAM)
 	{
-	if(cgs.media.invenIcons8[cg.itemSelect] && showItemsName8[cg.itemSelect])
-	{
-	UI_DrawProportionalString(320, y+45, CG_GetStringEdString("SP_INGAME", showItemsName8[cg.itemSelect]), UI_CENTER | UI_SMALLFONT, colorTable[CT_ICON_BLUE]);
-	}
-	}
-	else if(cg.snap->ps.eFlags & EF_HI_OPTION_3 && cg.snap->ps.eFlags & EF_FP_OPTION_2)
-	{
-	if(cgs.media.invenIcons7[cg.itemSelect] && showItemsName7[cg.itemSelect])
-	{
-	UI_DrawProportionalString(320, y+45, CG_GetStringEdString("SP_INGAME", showItemsName7[cg.itemSelect]), UI_CENTER | UI_SMALLFONT, colorTable[CT_ICON_BLUE]);
-	}
-	}
-	else if(cg.snap->ps.eFlags & EF_HI_OPTION_2 && cg.snap->ps.eFlags & EF_FP_OPTION_2)
-	{
-	if(cgs.media.invenIcons6[cg.itemSelect] && showItemsName6[cg.itemSelect])
-	{
-	UI_DrawProportionalString(320, y+45, CG_GetStringEdString("SP_INGAME", showItemsName6[cg.itemSelect]), UI_CENTER | UI_SMALLFONT, colorTable[CT_ICON_BLUE]);
-	}
-	}
-	else if(cg.snap->ps.eFlags & EF_HI_OPTION_2 && cg.snap->ps.eFlags & EF_HI_OPTION_3)
-	{
-	if(cgs.media.invenIcons5[cg.itemSelect] && showItemsName5[cg.itemSelect])
-	{
-	UI_DrawProportionalString(320, y+45, CG_GetStringEdString("SP_INGAME", showItemsName5[cg.itemSelect]), UI_CENTER | UI_SMALLFONT, colorTable[CT_ICON_BLUE]);
-	}
-	}
-	else if(cg.snap->ps.eFlags & EF_FP_OPTION_2)
-	{
-	if(cgs.media.invenIcons4[cg.itemSelect] && showItemsName4[cg.itemSelect])
-	{
-	UI_DrawProportionalString(320, y+45, CG_GetStringEdString("SP_INGAME", showItemsName4[cg.itemSelect]), UI_CENTER | UI_SMALLFONT, colorTable[CT_ICON_BLUE]);
-	}
-	}
-	else if(cg.snap->ps.eFlags & EF_HI_OPTION_3)
-	{
-	if(cgs.media.invenIcons3[cg.itemSelect] && showItemsName3[cg.itemSelect])
-	{
-	UI_DrawProportionalString(320, y+45, CG_GetStringEdString("SP_INGAME", showItemsName3[cg.itemSelect]), UI_CENTER | UI_SMALLFONT, colorTable[CT_ICON_BLUE]);
-	}
-	}
-	else if(cg.snap->ps.eFlags & EF_HI_OPTION_2)
-	{
-	if(cgs.media.invenIcons2[cg.itemSelect] && showItemsName2[cg.itemSelect])
-	{
-	UI_DrawProportionalString(320, y+45, CG_GetStringEdString("SP_INGAME", showItemsName2[cg.itemSelect]), UI_CENTER | UI_SMALLFONT, colorTable[CT_ICON_BLUE]);
-	}
-	}
-	else	
-	{
-	if(cgs.media.invenIcons[cg.itemSelect] && showItemsName[cg.itemSelect])
-	{
-	UI_DrawProportionalString(320, y+45, CG_GetStringEdString("SP_INGAME", showItemsName[cg.itemSelect]), UI_CENTER | UI_SMALLFONT, colorTable[CT_ICON_BLUE]);
-	}
-	}	
-	
-			
+		char **squadNames = showItemsName;
 
+		if      (cg.snap->ps.eFlags2 & EF2_SQUADTEAMA) squadNames = showItemsName8; // Old Republic
+		else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAMB) squadNames = showItemsName7; // Sith Empire
+		else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAMC) squadNames = showItemsName6; // Mandalorians
+		else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAMD) squadNames = showItemsName5; // Republic
+		else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAME) squadNames = showItemsName4; // Separatists
+		else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAMF) squadNames = showItemsName10; // Bounty Hunters
+		else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAMG) squadNames = showItemsName2; // Rebellion
+		else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAMH) squadNames = showItemsName; // Empire
+		else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAMI) squadNames = showItemsName3; // Pirates
+		else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAMJ) squadNames = showItemsName12; // Resistance
+		else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAMK) squadNames = showItemsName11; // First Order
+		else if (cg.snap->ps.eFlags2 & EF2_SQUADTEAML) squadNames = showItemsName9; // Civilians
 
-	
+		if (squadNames[cg.itemSelect])
+		{
+			CG_DrawHudSelectionLabel(CG_GetStringEdString("SP_INGAME", squadNames[cg.itemSelect]), colorTable[CT_ICON_BLUE]);
+		}
+	}
+	else if(cg.snap->ps.eFlags2 & EF2_HI_OPTION_9)
+	{
+		if(cgs.media.invenIcons9[cg.itemSelect] && showItemsName9[cg.itemSelect]) CG_DrawHudSelectionLabel(CG_GetStringEdString("SP_INGAME", showItemsName9[cg.itemSelect]), colorTable[CT_ICON_BLUE]);
+	}
+	else if(cg.snap->ps.eFlags2 & EF2_HI_OPTION_8)
+	{
+		if(cgs.media.invenIcons8[cg.itemSelect] && showItemsName8[cg.itemSelect]) CG_DrawHudSelectionLabel(CG_GetStringEdString("SP_INGAME", showItemsName8[cg.itemSelect]), colorTable[CT_ICON_BLUE]);
+	}
+	else if(cg.snap->ps.eFlags2 & EF2_HI_OPTION_7)
+	{
+		if(cgs.media.invenIcons7[cg.itemSelect] && showItemsName7[cg.itemSelect]) CG_DrawHudSelectionLabel(CG_GetStringEdString("SP_INGAME", showItemsName7[cg.itemSelect]), colorTable[CT_ICON_BLUE]);
+	}
+	else if(cg.snap->ps.eFlags2 & EF2_HI_OPTION_6)
+	{
+		if(cgs.media.invenIcons6[cg.itemSelect] && showItemsName6[cg.itemSelect]) CG_DrawHudSelectionLabel(CG_GetStringEdString("SP_INGAME", showItemsName6[cg.itemSelect]), colorTable[CT_ICON_BLUE]);
+	}
+	else if(cg.snap->ps.eFlags2 & EF2_HI_OPTION_5)
+	{
+		if(cgs.media.invenIcons5[cg.itemSelect] && showItemsName5[cg.itemSelect]) CG_DrawHudSelectionLabel(CG_GetStringEdString("SP_INGAME", showItemsName5[cg.itemSelect]), colorTable[CT_ICON_BLUE]);
+	}
+	else if(cg.snap->ps.eFlags2 & EF2_HI_OPTION_4)
+	{
+		if(cgs.media.invenIcons4[cg.itemSelect] && showItemsName4[cg.itemSelect]) CG_DrawHudSelectionLabel(CG_GetStringEdString("SP_INGAME", showItemsName4[cg.itemSelect]), colorTable[CT_ICON_BLUE]);
+	}
+	else if(cg.snap->ps.eFlags2 & EF2_HI_OPTION_3)
+	{
+		if(cgs.media.invenIcons3[cg.itemSelect] && showItemsName3[cg.itemSelect]) CG_DrawHudSelectionLabel(CG_GetStringEdString("SP_INGAME", showItemsName3[cg.itemSelect]), colorTable[CT_ICON_BLUE]);
+	}
+	else if(cg.snap->ps.eFlags2 & EF2_HI_OPTION_2)
+	{
+		if(cgs.media.invenIcons2[cg.itemSelect] && showItemsName2[cg.itemSelect]) CG_DrawHudSelectionLabel(CG_GetStringEdString("SP_INGAME", showItemsName2[cg.itemSelect]), colorTable[CT_ICON_BLUE]);
+	}
+	else if(cgs.media.invenIcons[cg.itemSelect] && showItemsName[cg.itemSelect])
+	{
+		CG_DrawHudSelectionLabel(CG_GetStringEdString("SP_INGAME", showItemsName[cg.itemSelect]), colorTable[CT_ICON_BLUE]);
+	}
+
+	/* Preserve the vanilla/OBP inventory traversal reset before drawing the right side. */
 	i = cg.itemSelect + 1;
-	if (i> HI_NUM_HOLDABLE-1)
+	if (i > HI_NUM_HOLDABLE-1)
 	{
 		i = 0;
 	}
@@ -3845,6 +4629,8 @@ void CG_DrawInvenSelect( void )
 			holdX += (smallIconSize+pad);
 		}
 	}
+	CG_DrawHudSelectionLabel(NULL, colorTable[CT_ICON_BLUE]);
+
 }
 
 int cg_targVeh = ENTITYNUM_NONE;
@@ -3924,6 +4710,75 @@ qboolean CG_CheckTargetVehicle( centity_t **pTargetVeh, float *alpha )
 	return qfalse;
 }
 
+/* Fit each menu's actual art bounds into its reserved HUD slot. Keep signed
+ * dimensions: the legacy vehicle art flips frames and fills with negative w/h.
+ * Cache once per menu/frame, not once per gauge tick; menu assets stay intact. */
+typedef struct {
+    const menuDef_t *menu;
+    int time;
+    qboolean valid;
+    float scale, x, y;
+} obpVehicleHudTransform_t;
+
+static obpVehicleHudTransform_t cg_obpVehicleHudTransforms[3];
+
+static const obpVehicleHudTransform_t *CG_OBPVehicleHudTransform(const menuDef_t *menu)
+{
+    obpVehicleHudTransform_t *fit;
+    float minX = 1000000.0f, minY = 1000000.0f;
+    float maxX = -1000000.0f, maxY = -1000000.0f;
+    float targetX = OBP_HUD_VEHICLE_LEFT, targetY = OBP_HUD_VEHICLE_TOP;
+    float targetW = OBP_HUD_VEHICLE_WIDTH, targetH = OBP_HUD_VEHICLE_HEIGHT;
+    int slot = 0, i;
+    if (!menu) return NULL;
+    if (!Q_stricmp(menu->window.name, "vehicledamagehud")) slot = 1;
+    else if (!Q_stricmp(menu->window.name, "enemyvehicledamagehud")) slot = 2;
+    fit = &cg_obpVehicleHudTransforms[slot];
+    if (fit->menu == menu && fit->time == cg.time) return fit;
+    fit->menu = menu; fit->time = cg.time; fit->valid = qfalse;
+    if (slot) {
+        targetW = targetH = slot == 1 ? 89.0f : 100.0f;
+        targetX = slot == 1 ? OBP_HUD_MARGIN : SCREEN_WIDTH - OBP_HUD_MARGIN - targetW;
+        targetY = SCREEN_HEIGHT - OBP_HUD_MARGIN - targetH;
+    }
+    for (i = 0; i < menu->itemCount; ++i) {
+        const rectDef_t *r;
+        float x2, y2;
+        if (!menu->items[i]) continue;
+        r = &menu->items[i]->window.rect;
+        x2 = r->x + r->w; y2 = r->y + r->h;
+        if (!(r->x > -1000000.0f && r->x < 1000000.0f &&
+              r->y > -1000000.0f && r->y < 1000000.0f &&
+              x2 > -1000000.0f && x2 < 1000000.0f &&
+              y2 > -1000000.0f && y2 < 1000000.0f) || !r->w || !r->h) continue;
+        if (r->x < minX) minX = r->x;
+        if (x2 < minX) minX = x2;
+        if (r->x > maxX) maxX = r->x;
+        if (x2 > maxX) maxX = x2;
+        if (r->y < minY) minY = r->y;
+        if (y2 < minY) minY = y2;
+        if (r->y > maxY) maxY = r->y;
+        if (y2 > maxY) maxY = y2;
+    }
+    if (!(maxX > minX && maxY > minY)) return fit;
+    fit->scale = targetW / (maxX - minX);
+    if (fit->scale > targetH / (maxY - minY))
+        fit->scale = targetH / (maxY - minY);
+    fit->x = targetX + (targetW - (maxX - minX) * fit->scale) * 0.5f - minX * fit->scale;
+    fit->y = targetY + (targetH - (maxY - minY) * fit->scale) * 0.5f - minY * fit->scale;
+    fit->valid = qtrue;
+    return fit;
+}
+
+static void CG_OBPDrawVehicleHudPic(const menuDef_t *menu,
+    float x, float y, float w, float h, qhandle_t shader)
+{
+    const obpVehicleHudTransform_t *fit = CG_OBPVehicleHudTransform(menu);
+    if (!fit || !fit->valid) return;
+    CG_DrawPic(fit->x + x * fit->scale, fit->y + y * fit->scale,
+        w * fit->scale, h * fit->scale, shader);
+}
+
 #define MAX_VHUD_SHIELD_TICS 12
 #define MAX_VHUD_SPEED_TICS 5
 #define MAX_VHUD_ARMOR_TICS 5
@@ -3943,7 +4798,7 @@ float CG_DrawVehicleShields( const menuDef_t	*menuHUD, const centity_t *veh )
 	if (item)
 	{
 		trap_R_SetColor( item->window.foreColor );
-		CG_DrawPic( 
+		CG_OBPDrawVehicleHudPic(menuHUD, 
 			item->window.rect.x, 
 			item->window.rect.y, 
 			item->window.rect.w, 
@@ -3952,8 +4807,21 @@ float CG_DrawVehicleShields( const menuDef_t	*menuHUD, const centity_t *veh )
 	}
 
 	maxShields = veh->m_pVehicle->m_pVehicleInfo->shields;
+	// Special characters publish their per-instance upgrade cap in an existing stat.
+	if (cg.predictedVehicleState.stats[STAT_MAX_ARMOR] > 0)
+	{
+		maxShields = cg.predictedVehicleState.stats[STAT_MAX_ARMOR];
+	}
 	currValue = cg.predictedVehicleState.stats[STAT_ARMOR];
+	if (maxShields <= 0)
+	{
+		return 0.0f;
+	}
 	percShields = (float)currValue/(float)maxShields;
+	if (percShields > 1.0f)
+	{
+		percShields = 1.0f;
+	}
 	// Print all the tics of the shield graphic
 	// Look at the amount of health left and show only as much of the graphic as there is health.
 	// Use alpha to fade out partial section of health
@@ -3983,7 +4851,7 @@ float CG_DrawVehicleShields( const menuDef_t	*menuHUD, const centity_t *veh )
 
 		trap_R_SetColor( calcColor);
 
-		CG_DrawPic( 
+		CG_OBPDrawVehicleHudPic(menuHUD, 
 			item->window.rect.x, 
 			item->window.rect.y, 
 			item->window.rect.w, 
@@ -4011,7 +4879,7 @@ void CG_DrawVehicleAmmo( const menuDef_t *menuHUD, const centity_t *veh )
 	if (item)
 	{
 		trap_R_SetColor( item->window.foreColor );
-		CG_DrawPic( 
+		CG_OBPDrawVehicleHudPic(menuHUD, 
 			item->window.rect.x, 
 			item->window.rect.y, 
 			item->window.rect.w, 
@@ -4057,7 +4925,7 @@ void CG_DrawVehicleAmmo( const menuDef_t *menuHUD, const centity_t *veh )
 
 		trap_R_SetColor( calcColor);
 
-		CG_DrawPic( 
+		CG_OBPDrawVehicleHudPic(menuHUD, 
 			item->window.rect.x, 
 			item->window.rect.y, 
 			item->window.rect.w, 
@@ -4082,7 +4950,7 @@ void CG_DrawVehicleAmmoUpper( const menuDef_t *menuHUD, const centity_t *veh )
 	if (item)
 	{
 		trap_R_SetColor( item->window.foreColor );
-		CG_DrawPic( 
+		CG_OBPDrawVehicleHudPic(menuHUD, 
 			item->window.rect.x, 
 			item->window.rect.y, 
 			item->window.rect.w, 
@@ -4128,7 +4996,7 @@ void CG_DrawVehicleAmmoUpper( const menuDef_t *menuHUD, const centity_t *veh )
 
 		trap_R_SetColor( calcColor);
 
-		CG_DrawPic( 
+		CG_OBPDrawVehicleHudPic(menuHUD, 
 			item->window.rect.x, 
 			item->window.rect.y, 
 			item->window.rect.w, 
@@ -4154,7 +5022,7 @@ void CG_DrawVehicleAmmoLower( const menuDef_t *menuHUD, const centity_t *veh )
 	if (item)
 	{
 		trap_R_SetColor( item->window.foreColor );
-		CG_DrawPic( 
+		CG_OBPDrawVehicleHudPic(menuHUD, 
 			item->window.rect.x, 
 			item->window.rect.y, 
 			item->window.rect.w, 
@@ -4200,7 +5068,7 @@ void CG_DrawVehicleAmmoLower( const menuDef_t *menuHUD, const centity_t *veh )
 
 		trap_R_SetColor( calcColor);
 
-		CG_DrawPic( 
+		CG_OBPDrawVehicleHudPic(menuHUD, 
 			item->window.rect.x, 
 			item->window.rect.y, 
 			item->window.rect.w, 
@@ -4243,7 +5111,7 @@ void CG_DrawVehicleTurboRecharge( const menuDef_t	*menuHUD, const centity_t *veh
 
 		height *= percent;
 
-		CG_DrawPic( 
+		CG_OBPDrawVehicleHudPic(menuHUD, 
 			item->window.rect.x, 
 			item->window.rect.y, 
 			item->window.rect.w, 
@@ -4297,7 +5165,7 @@ void CG_DrawVehicleWeaponsLinked( const menuDef_t	*menuHUD, const centity_t *veh
 		{
 			trap_R_SetColor( colorTable[CT_CYAN] );
 
-				CG_DrawPic( 
+				CG_OBPDrawVehicleHudPic(menuHUD, 
 				item->window.rect.x, 
 				item->window.rect.y, 
 				item->window.rect.w, 
@@ -4320,7 +5188,7 @@ void CG_DrawVehicleSpeed( const menuDef_t	*menuHUD, const centity_t *veh )
 	if (item)
 	{
 		trap_R_SetColor( item->window.foreColor );
-		CG_DrawPic( 
+		CG_OBPDrawVehicleHudPic(menuHUD, 
 			item->window.rect.x, 
 			item->window.rect.y, 
 			item->window.rect.w, 
@@ -4389,7 +5257,7 @@ void CG_DrawVehicleSpeed( const menuDef_t	*menuHUD, const centity_t *veh )
 
 		trap_R_SetColor( calcColor);
 
-		CG_DrawPic( 
+		CG_OBPDrawVehicleHudPic(menuHUD, 
 			item->window.rect.x, 
 			item->window.rect.y, 
 			item->window.rect.w, 
@@ -4416,7 +5284,7 @@ void CG_DrawVehicleArmor( const menuDef_t *menuHUD, const centity_t *veh )
 	if (item)
 	{
 		trap_R_SetColor( item->window.foreColor );
-		CG_DrawPic( 
+		CG_OBPDrawVehicleHudPic(menuHUD, 
 			item->window.rect.x, 
 			item->window.rect.y, 
 			item->window.rect.w, 
@@ -4455,7 +5323,7 @@ void CG_DrawVehicleArmor( const menuDef_t *menuHUD, const centity_t *veh )
 
 		trap_R_SetColor( calcColor);
 
-		CG_DrawPic( 
+		CG_OBPDrawVehicleHudPic(menuHUD, 
 			item->window.rect.x, 
 			item->window.rect.y, 
 			item->window.rect.w, 
@@ -4464,6 +5332,14 @@ void CG_DrawVehicleArmor( const menuDef_t *menuHUD, const centity_t *veh )
 
 		currValue -= inc;
 	}
+}
+
+/* The damage panel is shared with our own vehicle instruments. Only the
+ * tracked target panel uses the independent target-health/armor settings. */
+static qboolean CG_OBPIsTargetVehicleHud(const menuDef_t *menuHUD)
+{
+    return menuHUD && menuHUD->window.name &&
+        !Q_stricmp(menuHUD->window.name, "enemyvehicledamagehud");
 }
 
 enum
@@ -4492,6 +5368,7 @@ veh_damage_t vehDamageData[4] =
 // Draw health graphic for given part of vehicle
 void CG_DrawVehicleDamage(const centity_t *veh,int brokenLimbs,const menuDef_t	*menuHUD,float alpha,int index)
 {
+	if (CG_OBPIsTargetVehicleHud(menuHUD) && !cg_drawTargetHealth.integer) return;
 	itemDef_t		*item;
 	int				colorI;
 	vec4_t			color;
@@ -4539,7 +5416,7 @@ void CG_DrawVehicleDamage(const centity_t *veh,int brokenLimbs,const menuDef_t	*
 
 		if (graphicHandle)
 		{
-			CG_DrawPic( 
+			CG_OBPDrawVehicleHudPic(menuHUD, 
 				item->window.rect.x, 
 				item->window.rect.y, 
 				item->window.rect.w, 
@@ -4556,6 +5433,7 @@ void CG_DrawVehicleDamageHUD(const centity_t *veh,int brokenLimbs,float percShie
 	menuDef_t		*menuHUD;
 	itemDef_t		*item;
 	vec4_t			color;
+	qboolean drawHealth, drawArmor;
 
 	menuHUD = Menus_FindByName(menuName);
 
@@ -4564,12 +5442,16 @@ void CG_DrawVehicleDamageHUD(const centity_t *veh,int brokenLimbs,float percShie
 		return;
 	}
 
+    drawHealth = !CG_OBPIsTargetVehicleHud(menuHUD) || cg_drawTargetHealth.integer;
+    drawArmor = !CG_OBPIsTargetVehicleHud(menuHUD) || cg_drawTargetArmor.integer;
+    if (!drawHealth && !drawArmor) return;
+
 	item = Menu_FindItemByName(menuHUD, "background");
 	if (item)
 	{
 		if (veh->m_pVehicle->m_pVehicleInfo->dmgIndicBackgroundHandle)
 		{
-			if ( veh->damageTime > cg.time )
+			if ( drawArmor && veh->damageTime > cg.time )
 			{//ship shields currently taking damage
 				//NOTE: cent->damageAngle can be accessed to get the direction from the ship origin to the impact point (in 3-D space)
 				float perc = 1.0f - ((veh->damageTime - cg.time) / 2000.0f/*MIN_SHIELD_TIME*/);
@@ -4592,7 +5474,7 @@ void CG_DrawVehicleDamageHUD(const centity_t *veh,int brokenLimbs,float percShie
 				trap_R_SetColor( item->window.foreColor );
 			}
 
-			CG_DrawPic( 
+			CG_OBPDrawVehicleHudPic(menuHUD, 
 				item->window.rect.x, 
 				item->window.rect.y, 
 				item->window.rect.w, 
@@ -4607,7 +5489,7 @@ void CG_DrawVehicleDamageHUD(const centity_t *veh,int brokenLimbs,float percShie
 		if (veh->m_pVehicle->m_pVehicleInfo->dmgIndicFrameHandle)
 		{
 			trap_R_SetColor( item->window.foreColor );
-			CG_DrawPic( 
+			CG_OBPDrawVehicleHudPic(menuHUD, 
 				item->window.rect.x, 
 				item->window.rect.y, 
 				item->window.rect.w, 
@@ -4617,14 +5499,14 @@ void CG_DrawVehicleDamageHUD(const centity_t *veh,int brokenLimbs,float percShie
 	}
 
 	item = Menu_FindItemByName(menuHUD, "shields");
-	if (item)
+	if (item && drawArmor)
 	{
 		if (veh->m_pVehicle->m_pVehicleInfo->dmgIndicShieldHandle)
 		{
 			VectorCopy4 ( colorTable[CT_HUD_GREEN], color );
 			color[3] = percShields;
 			trap_R_SetColor( color );
-			CG_DrawPic( 
+			CG_OBPDrawVehicleHudPic(menuHUD, 
 				item->window.rect.x, 
 				item->window.rect.y, 
 				item->window.rect.w, 
@@ -4635,10 +5517,13 @@ void CG_DrawVehicleDamageHUD(const centity_t *veh,int brokenLimbs,float percShie
 
 	//TODO: if we check nextState.brokenLimbs & prevState.brokenLimbs, we can tell when a damage flag has been added and flash that part of the ship
 	//FIXME: when ship explodes, either stop drawing ship or draw all parts black
-	CG_DrawVehicleDamage(veh,brokenLimbs,menuHUD,alpha,VEH_DAMAGE_FRONT);
-	CG_DrawVehicleDamage(veh,brokenLimbs,menuHUD,alpha,VEH_DAMAGE_BACK);
-	CG_DrawVehicleDamage(veh,brokenLimbs,menuHUD,alpha,VEH_DAMAGE_LEFT);
-	CG_DrawVehicleDamage(veh,brokenLimbs,menuHUD,alpha,VEH_DAMAGE_RIGHT);
+	if (drawHealth)
+	{
+		CG_DrawVehicleDamage(veh,brokenLimbs,menuHUD,alpha,VEH_DAMAGE_FRONT);
+		CG_DrawVehicleDamage(veh,brokenLimbs,menuHUD,alpha,VEH_DAMAGE_BACK);
+		CG_DrawVehicleDamage(veh,brokenLimbs,menuHUD,alpha,VEH_DAMAGE_LEFT);
+		CG_DrawVehicleDamage(veh,brokenLimbs,menuHUD,alpha,VEH_DAMAGE_RIGHT);
+	}
 }
 
 qboolean CG_DrawVehicleHud( const centity_t *cent )
@@ -4677,7 +5562,7 @@ qboolean CG_DrawVehicleHud( const centity_t *cent )
 	if (item)
 	{
 		trap_R_SetColor( item->window.foreColor );
-		CG_DrawPic( 
+		CG_OBPDrawVehicleHudPic(menuHUD, 
 			item->window.rect.x, 
 			item->window.rect.y, 
 			item->window.rect.w, 
@@ -4690,7 +5575,7 @@ qboolean CG_DrawVehicleHud( const centity_t *cent )
 	if (item)
 	{
 		trap_R_SetColor( item->window.foreColor );
-		CG_DrawPic( 
+		CG_OBPDrawVehicleHudPic(menuHUD, 
 			item->window.rect.x, 
 			item->window.rect.y, 
 			item->window.rect.w, 
@@ -4737,7 +5622,8 @@ qboolean CG_DrawVehicleHud( const centity_t *cent )
 		CG_DrawVehicleDamageHUD(veh,cg.predictedVehicleState.brokenLimbs,shieldPerc,"vehicledamagehud",1.0f);
 
 		// Has he targeted an enemy?
-		if (CG_CheckTargetVehicle( &veh, &alpha ))
+		if (CG_CheckTargetVehicle( &veh, &alpha ) &&
+            (cg_drawTargetHealth.integer || cg_drawTargetArmor.integer))
 		{
 			CG_DrawVehicleDamageHUD(veh,veh->currentState.brokenLimbs,((float)veh->currentState.activeForcePass/10.0f),"enemyvehicledamagehud",alpha);
 		}
@@ -4812,15 +5698,16 @@ static void CG_DrawPickupItem( void ) {
 	int		value;
 	float	*fadeColor;
 
+	if (CG_OBPMidTrayHidden()) return;
 	value = cg.itemPickup;
-	if ( value && cg_items[ value ].icon != -1 ) 
+	if ( value > 0 && value < bg_numItems && value < MAX_ITEMS && cg_items[value].icon != -1 ) 
 	{
 		fadeColor = CG_FadeColor( cg.itemPickupTime, 3000 );
 		if ( fadeColor ) 
 		{
 			CG_RegisterItemVisuals( value );
 			trap_R_SetColor( fadeColor );
-			CG_DrawPic( 573, 320, ICON_SIZE, ICON_SIZE, cg_items[ value ].icon );
+			CG_DrawPic(OBP_HUD_PICKUP_X, OBP_HUD_PICKUP_Y, OBP_HUD_PICKUP_SIZE, OBP_HUD_PICKUP_SIZE, cg_items[value].icon);
 			trap_R_SetColor( NULL );
 		}
 	}
@@ -4869,46 +5756,120 @@ void CG_DrawTeamBackground( int x, int y, int w, int h, float alpha, int team )
 CG_DrawMiniScoreboard
 ================
 */
-static float CG_DrawMiniScoreboard ( float y ) 
+/* Shared R6 data tier and reserved row pitch, including the drop shadow
+ * before the radar's fixed five-unit gap. */
+static float CG_OBPScoreRowHeight(void)
 {
-	char temp[MAX_QPATH];
-	int xOffset = 0;
+    return OBP_HUD_LINE_PITCH;
+}
 
-	if ( !cg_drawScores.integer )
+
+static float CG_OBPScoreTextScale(const char *text)
+{
+    (void)text;
+    return CG_HudTextScale();
+}
+
+
+
+/* One consistent score style, matching the original team-score text. */
+static float CG_OBPDrawTopScoreRow(float y, const char *text, qboolean completeTotals)
+{
+    char compact[128];
+    const char *displayText = text;
+    const float scale = CG_HudTextScale();
+    if (completeTotals && CG_OBPTextPaintWidth(text, scale, FONT_SMALL) > OBP_HUD_SCORE_WIDTH) {
+        Com_sprintf(compact, sizeof(compact), "^1[%s]^7 / ^4[%s]^7",
+            cgs.scores1 == SCORE_NOT_PRESENT ? "-" : va("%i", cgs.scores1),
+            cgs.scores2 == SCORE_NOT_PRESENT ? "-" : va("%i", cgs.scores2));
+        displayText = compact;
+    }
+    CG_OBPDrawTopAlignedRightText(SCREEN_WIDTH - OBP_HUD_RIGHT_MARGIN, y,
+        OBP_HUD_SCORE_WIDTH, displayText, scale, FONT_SMALL);
+    return y + OBP_HUD_TEXT_HEIGHT;
+}
+
+
+static float CG_DrawMiniScoreboard(void)
+{
+	char primary[512] = "";
+	char secondary[512] = "";
+	char leader[256];
+	int opponent = -1;
+	char rows[OBP_HUD_SCORE_MAX_ROWS][512];
+	float rowHeight, bottom, y;
+	qboolean firstRowIsTeamScore = qfalse;
+	int count = 0, i;
+
+	if (!cg.snap) return OBP_HUD_SCORE_TOP;
+
+	if (cg_drawScores.integer && cgs.gametype != GT_SINGLEPLAYER &&
+		BG_IsTeamGametype(cgs.gametype) && cgs.gametype != GT_SIEGE)
 	{
-		return y;
+		Com_sprintf(primary, sizeof(primary), "%s: %s  %s: %s",
+			CG_GetStringEdString("MP_INGAME", "RED"),
+			cgs.scores1 == SCORE_NOT_PRESENT ? "-" : va("%i", cgs.scores1),
+			CG_GetStringEdString("MP_INGAME", "BLUE"),
+			cgs.scores2 == SCORE_NOT_PRESENT ? "-" : va("%i", cgs.scores2));
+		Q_strncpyz(rows[count++], primary, sizeof(rows[0]));
+		firstRowIsTeamScore = qtrue;
 	}
 
-	if (cgs.gametype == GT_SIEGE)
-	{ //don't bother with this in siege
-		return y;
+	/* Preserve the old personal-score HUD visibility. */
+	if (cg_drawStatus.integer && cg.predictedPlayerState.pm_type != PM_SPECTATOR &&
+		cg.snap->ps.stats[STAT_HEALTH] > 0)
+	{
+		Com_sprintf(secondary, sizeof(secondary), "%s: %i",
+			CG_GetStringEdString("MP_INGAME", "SCORE"), cg.snap->ps.persistant[PERS_SCORE]);
+		if (cgs.gametype == GT_DUEL)
+			Q_strcat(secondary, sizeof(secondary), va("/%i", cgs.fraglimit));
 	}
 
-	if ( cgs.gametype >= GT_TEAM )
+	if (cg_drawEnemyInfo.integer && cg.predictedPlayerState.stats[STAT_HEALTH] > 0 &&
+		cgs.gametype != GT_SINGLEPLAYER && cgs.gametype != GT_POWERDUEL)
 	{
-		Q_strncpyz( temp, va("%s: ", CG_GetStringEdString("MP_INGAME", "RED")), sizeof(temp) );		Q_strcat ( temp, MAX_QPATH, cgs.scores1==SCORE_NOT_PRESENT?"-":(va("%i",cgs.scores1)) );
-		Q_strcat ( temp, MAX_QPATH, va(" %s: ", CG_GetStringEdString("MP_INGAME", "BLUE")) );
-		Q_strcat ( temp, MAX_QPATH, cgs.scores2==SCORE_NOT_PRESENT?"-":(va("%i",cgs.scores2)) );
-
-		CG_Text_Paint( 630 - CG_Text_Width ( temp, 0.7f, FONT_MEDIUM ) + xOffset, y, 0.7f, colorWhite, temp, 0, 0, ITEM_TEXTSTYLE_SHADOWEDMORE, FONT_MEDIUM );
-		y += 15;
+		if (cgs.gametype != GT_JEDIMASTER && !cg.snap->ps.duelInProgress &&
+			!(cgs.gametype == GT_DUEL && cgs.clientinfo[cg.snap->ps.clientNum].team != TEAM_SPECTATOR) &&
+			cgs.duelWinner >= 0 && cgs.duelWinner < MAX_CLIENTS)
+		{
+            /* Keep the score before a possibly long name; all result rows
+             * belong to the same top-right header above the radar. */
+            Com_sprintf(leader, sizeof(leader), "%s: %s  %s^7",
+                CG_GetStringEdString("MP_INGAME", "LEADER"),
+                cgs.scores1 == SCORE_NOT_PRESENT ? "-" : va("%i", cgs.scores1),
+                cgs.clientinfo[cgs.duelWinner].name);
+			Q_strncpyz(rows[count++], leader, sizeof(rows[0]));
+		}
+		/* Opponent scores share the top-right score block. */
+		if (cgs.gametype == GT_DUEL && cgs.clientinfo[cg.snap->ps.clientNum].team != TEAM_SPECTATOR)
+		{
+			if (cg.snap->ps.duelInProgress) opponent = cg.snap->ps.duelIndex;
+			else if (cg.snap->ps.clientNum == cgs.duelist1) opponent = cgs.duelist2;
+			else if (cg.snap->ps.clientNum == cgs.duelist2 || cg.snap->ps.clientNum == cgs.duelist3)
+				opponent = cgs.duelist1;
+			if (opponent >= 0 && opponent < MAX_CLIENTS)
+			{
+				Com_sprintf(primary, sizeof(primary), "%s^7: %i/%i",
+					cgs.clientinfo[opponent].name, cgs.clientinfo[opponent].score, cgs.fraglimit);
+				Q_strncpyz(rows[count++], primary, sizeof(rows[0]));
+			}
+		}
 	}
-	else
-	{
-		/*
-		Q_strncpyz( temp, "1st: " , sizeof(temp) );		Q_strcat ( temp, MAX_QPATH, cgs.scores1==SCORE_NOT_PRESENT?"-":(va("%i",cgs.scores1)) );
-		
-		Q_strcat ( temp, MAX_QPATH, " 2nd: " );
-		Q_strcat ( temp, MAX_QPATH, cgs.scores2==SCORE_NOT_PRESENT?"-":(va("%i",cgs.scores2)) );
-		
-		CG_Text_Paint( 630 - CG_Text_Width ( temp, 0.7f, FONT_SMALL ), y, 0.7f, colorWhite, temp, 0, 0, ITEM_TEXTSTYLE_SHADOWEDMORE, FONT_MEDIUM );
-		y += 15;
-		*/
-		//rww - no longer doing this. Since the attacker now shows who is first, we print the score there.
-	}		
-	
 
-	return y;
+	if (secondary[0])
+	{
+		Q_strncpyz(rows[count++], secondary, sizeof(rows[0]));
+	}
+	if (!count) return OBP_HUD_SCORE_TOP;
+	rowHeight = CG_OBPScoreRowHeight();
+	/* The full header reserves three data rows; the radar begins below it. Keep both anchors independent of the current row count. */
+	y = bottom = OBP_HUD_SCORE_TOP;
+	for (i = 0; i < count; ++i) {
+		float rowBottom = CG_OBPDrawTopScoreRow(y + i * rowHeight, rows[i],
+			i == 0 && firstRowIsTeamScore);
+		if (rowBottom > bottom) bottom = rowBottom;
+	}
+	return bottom;
 }
 
 /*
@@ -4916,197 +5877,73 @@ static float CG_DrawMiniScoreboard ( float y )
 CG_DrawEnemyInfo
 ================
 */
-static float CG_DrawEnemyInfo ( float y ) 
+static float CG_DrawEnemyInfo(float y, float right)
 {
-	float		size;
-	int			clientNum;
-	const char	*title;
-	clientInfo_t	*ci;
-	int xOffset = 0;
-
-	if (!cg.snap)
-	{
-		return y;
-	}
-
-	if ( !cg_drawEnemyInfo.integer ) 
-	{
-		return y;
-	}
-
-	if ( cg.predictedPlayerState.stats[STAT_HEALTH] <= 0 ) 
-	{
-		return y;
-	}
-	
-	if (cgs.gametype == GT_POWERDUEL)
-	{ //just get out of here then
-		return y;
-	}
-
-	if ( cgs.gametype == GT_JEDIMASTER )
-	{
-		//title = "Jedi Master";
-		title = CG_GetStringEdString("MP_INGAME", "MASTERY7");
-		clientNum = cgs.jediMaster;
-
-		if ( clientNum < 0 )
-		{
-			//return y;
-//			title = "Get Saber!";
-			title = CG_GetStringEdString("MP_INGAME", "GET_SABER");
-
-
-			size = ICON_SIZE * 1.25;
-			y += 5;
-
-			CG_DrawPic( 640 - size - 12 + xOffset, y, size, size, cgs.media.weaponIcons[WP_SABER] );
-
-			y += size;
-
-			/*
-			CG_Text_Paint( 630 - CG_Text_Width ( ci->name, 0.7f, FONT_MEDIUM ), y, 0.7f, colorWhite, ci->name, 0, 0, 0, FONT_MEDIUM );
-			y += 15;
-			*/
-
-			CG_Text_Paint( 630 - CG_Text_Width ( title, 0.7f, FONT_MEDIUM ) + xOffset, y, 0.7f, colorWhite, title, 0, 0, 0, FONT_MEDIUM );
-
-			return y + BIGCHAR_HEIGHT + 2;
-		}
-	}
-	else if ( cg.snap->ps.duelInProgress )
-	{
-//		title = "Dueling";
-		title = CG_GetStringEdString("MP_INGAME", "DUELING");
-		clientNum = cg.snap->ps.duelIndex;
-	}
-	else if ( cgs.gametype == GT_DUEL && cgs.clientinfo[cg.snap->ps.clientNum].team != TEAM_SPECTATOR)
-	{
-		title = CG_GetStringEdString("MP_INGAME", "DUELING");
-		if (cg.snap->ps.clientNum == cgs.duelist1)
-		{
-			clientNum = cgs.duelist2; //if power duel, should actually draw both duelists 2 and 3 I guess
-		}
-		else if (cg.snap->ps.clientNum == cgs.duelist2)
-		{
-			clientNum = cgs.duelist1;
-		}
-		else if (cg.snap->ps.clientNum == cgs.duelist3)
-		{
-			clientNum = cgs.duelist1;
-		}
-		else
-		{
-			return y;
-		}
-	}
-	else
-	{
-		/*
-		title = "Attacker";
-		clientNum = cg.predictedPlayerState.persistant[PERS_ATTACKER];
-
-		if ( clientNum < 0 || clientNum >= MAX_CLIENTS || clientNum == cg.snap->ps.clientNum ) 
-		{
-			return y;
-		}
-
-		if ( cg.time - cg.attackerTime > ATTACKER_HEAD_TIME ) 
-		{
-			cg.attackerTime = 0;
-			return y;
-		}
-		*/
-		//As of current, we don't want to draw the attacker. Instead, draw whoever is in first place.
-		if (cgs.duelWinner < 0 || cgs.duelWinner >= MAX_CLIENTS)
-		{
-			return y;
-		}
-
-
-		title = va("%s: %i",CG_GetStringEdString("MP_INGAME", "LEADER"), cgs.scores1);
-
-		/*
-		if (cgs.scores1 == 1)
-		{
-			title = va("%i kill", cgs.scores1);
-		}
-		else
-		{
-			title = va("%i kills", cgs.scores1);
-		}
-		*/
-		clientNum = cgs.duelWinner;
-	}
-
-	if ( clientNum >= MAX_CLIENTS || !(&cgs.clientinfo[ clientNum ]) )
-	{
-		return y;
-	}
-
-	ci = &cgs.clientinfo[ clientNum ];
-
-	size = ICON_SIZE * 1.25;
-	y += 5;
-
-	if ( ci->modelIcon )
-	{
-		CG_DrawPic( 640 - size - 5 + xOffset, y, size, size, ci->modelIcon );
-	}
-
-
-	y += size;
-
-//	CG_Text_Paint( 630 - CG_Text_Width ( ci->name, 0.7f, FONT_MEDIUM ) + xOffset, y, 0.7f, colorWhite, ci->name, 0, 0, 0, FONT_MEDIUM );
-	CG_Text_Paint( 630 - CG_Text_Width ( ci->name, 1.0f, FONT_SMALL2 ) + xOffset, y, 1.0f, colorWhite, ci->name, 0, 0, 0, FONT_SMALL2 );
-
-	y += 15;
-//	CG_Text_Paint( 630 - CG_Text_Width ( title, 0.7f, FONT_MEDIUM ) + xOffset, y, 0.7f, colorWhite, title, 0, 0, 0, FONT_MEDIUM );
-	CG_Text_Paint( 630 - CG_Text_Width ( title, 1.0f, FONT_SMALL2 ) + xOffset, y, 1.0f, colorWhite, title, 0, 0, 0, FONT_SMALL2 );
-
-	if ( (cgs.gametype == GT_DUEL || cgs.gametype == GT_POWERDUEL) && cgs.clientinfo[cg.snap->ps.clientNum].team != TEAM_SPECTATOR)
-	{//also print their score
-		char text[1024];
-		y += 15;
-		Com_sprintf(text, sizeof(text), "%i/%i", cgs.clientinfo[clientNum].score, cgs.fraglimit );
-		CG_Text_Paint( 630 - CG_Text_Width ( text, 0.7f, FONT_MEDIUM ) + xOffset, y, 0.7f, colorWhite, text, 0, 0, 0, FONT_MEDIUM );
-	}
-
-// nmckenzie: DUEL_HEALTH - fixme - need checks and such here.  And this is coded to duelist 1 right now, which is wrongly.
-	if ( cgs.showDuelHealths >= 2)
-	{
-		y += 15;
-		if ( cgs.duelist1 == clientNum )
-		{
-			CG_DrawDuelistHealth ( 640 - size - 5 + xOffset, y, 64, 8, 1 );
-		}
-		else if ( cgs.duelist2 == clientNum )
-		{
-			CG_DrawDuelistHealth ( 640 - size - 5 + xOffset, y, 64, 8, 2 );
-		}
-	}
-
-	return y + BIGCHAR_HEIGHT + 2;
+    const char *title;
+    int clientNum;
+    float width = right - OBP_HUD_DIAG_LEFT;
+    float bottom = cg_lagometer.integer && !cgs.localServer ?
+        OBP_HUD_GRAPH_Y - OBP_HUD_MARGIN : OBP_HUD_DIAG_BOTTOM;
+    if (!cg.snap || !cg_drawEnemyInfo.integer || cg.scoreBoardShowing ||
+        cg.predictedPlayerState.stats[STAT_HEALTH] <= 0 || cgs.gametype == GT_POWERDUEL ||
+        y + OBP_HUD_TEXT_HEIGHT > bottom) return y;
+    if (cgs.gametype == GT_JEDIMASTER) {
+        title = CG_GetStringEdString("MP_INGAME", "MASTERY7");
+        clientNum = cgs.jediMaster;
+        if (clientNum < 0) {
+            if (y + OBP_HUD_STATUS_ICON_SIZE + OBP_HUD_MARGIN + OBP_HUD_TEXT_HEIGHT <= bottom) {
+                CG_DrawPic(right - OBP_HUD_STATUS_ICON_SIZE, y,
+                    OBP_HUD_STATUS_ICON_SIZE, OBP_HUD_STATUS_ICON_SIZE, cgs.media.weaponIcons[WP_SABER]);
+                y += OBP_HUD_STATUS_ICON_SIZE + OBP_HUD_MARGIN;
+            }
+            CG_OBPDrawBoundedText(OBP_HUD_DIAG_LEFT, y, width, OBP_HUD_TEXT_HEIGHT,
+                CG_GetStringEdString("MP_INGAME", "GET_SABER"), CG_HudTextScale(), FONT_SMALL, colorWhite, qfalse);
+            return y + OBP_HUD_LINE_PITCH;
+        }
+    } else if (cg.snap->ps.duelInProgress) {
+        title = CG_GetStringEdString("MP_INGAME", "DUELING");
+        clientNum = cg.snap->ps.duelIndex;
+    } else if (cgs.gametype == GT_DUEL && cg.snap->ps.persistant[PERS_TEAM] != TEAM_SPECTATOR) {
+        title = CG_GetStringEdString("MP_INGAME", "DUELING");
+        if (cg.snap->ps.clientNum == cgs.duelist1) clientNum = cgs.duelist2;
+        else if (cg.snap->ps.clientNum == cgs.duelist2 || cg.snap->ps.clientNum == cgs.duelist3) clientNum = cgs.duelist1;
+        else return y;
+    } else return y;
+    if (clientNum < 0 || clientNum >= MAX_CLIENTS) return y;
+    CG_OBPDrawBoundedText(OBP_HUD_DIAG_LEFT, y, width, OBP_HUD_TEXT_HEIGHT,
+        va("%s: %s", title, cgs.clientinfo[clientNum].name), CG_HudTextScale(), FONT_SMALL, colorWhite, qfalse);
+    y += OBP_HUD_LINE_PITCH;
+    if (cg_drawTargetHealth.integer && cgs.showDuelHealths >= 2 && y + 8.0f <= bottom) {
+        if (cgs.duelist1 == clientNum) CG_DrawDuelistHealth(right - 64, y, 64, 8, 1);
+        else if (cgs.duelist2 == clientNum) CG_DrawDuelistHealth(right - 64, y, 64, 8, 2);
+        y += 8.0f + OBP_HUD_MARGIN;
+    }
+    return y;
 }
+
 
 /*
 ==================
 CG_DrawSnapshot
 ==================
 */
-static float CG_DrawSnapshot( float y ) {
-	char		*s;
-	int			w;
-	int			xOffset = 0;
-
-	s = va( "time:%i snap:%i cmd:%i", cg.snap->serverTime, 
-		cg.latestSnapshotNum, cgs.serverCommandSequence );
-	w = CG_DrawStrlen( s ) * BIGCHAR_WIDTH;
-
-	CG_DrawBigString( 635 - w + xOffset, y + 2, s, 1.0F);
-
-	return y + BIGCHAR_HEIGHT + 4;
+static float CG_DrawSnapshot(float y, float right)
+{
+    const char *labels[3] = {OBP_LocalText("OBP_RUNTIME_TIME_336074805F", "time"), OBP_LocalText("OBP_RUNTIME_SNAP_1C27324F01", "snap"), OBP_LocalText("OBP_RUNTIME_CMD_04DC5B2136", "cmd")};
+    int values[3], i;
+    float bottom = cg_lagometer.integer && !cgs.localServer ?
+        OBP_HUD_GRAPH_Y - OBP_HUD_MARGIN : OBP_HUD_DIAG_BOTTOM;
+    values[0] = cg.snap->serverTime;
+    values[1] = cg.latestSnapshotNum;
+    values[2] = cgs.serverCommandSequence;
+    for (i = 0; i < 3 && y + OBP_HUD_TEXT_HEIGHT <= bottom; ++i) {
+        CG_OBPDrawBoundedText(OBP_HUD_DIAG_LEFT, y, right - OBP_HUD_DIAG_LEFT,
+            OBP_HUD_TEXT_HEIGHT, va("%s:%i", labels[i], values[i]), CG_HudTextScale(), FONT_SMALL, colorWhite, qfalse);
+        y += OBP_HUD_LINE_PITCH;
+    }
+    return y;
 }
+
 
 /*
 ==================
@@ -5114,15 +5951,13 @@ CG_DrawFPS
 ==================
 */
 #define	FPS_FRAMES	16
-static float CG_DrawFPS( float y ) {
+static float CG_DrawFPS( float y, float right ) {
 	char		*s;
-	int			w;
 	static unsigned short previousTimes[FPS_FRAMES];
 	static unsigned short index;
 	static int	previous, lastupdate;
 	int		t, i, fps, total;
 	unsigned short frameTime;
-	const int		xOffset = 0;
 
 
 	// don't use serverTime, because that will be drifting to
@@ -5147,17 +5982,17 @@ static float CG_DrawFPS( float y ) {
 	fps = 1000 * FPS_FRAMES / total;
 
 	s = va( "%ifps", fps );
-	w = CG_DrawStrlen( s ) * BIGCHAR_WIDTH;
 
-	CG_DrawBigString( 635 - w + xOffset, y + 2, s, 1.0F);
+	CG_OBPDrawTopAlignedRightText(right, y, OBP_HUD_FPS_WIDTH, s, CG_OBPScoreTextScale(s), FONT_MEDIUM);
 
-	return y + BIGCHAR_HEIGHT + 4;
+	return y + CG_OBPScoreRowHeight();
 }
 
 // nmckenzie: DUEL_HEALTH
 #define MAX_HEALTH_FOR_IFACE	100
 void CG_DrawHealthBarRough (float x, float y, int width, int height, float ratio, const float *color1, const float *color2)
 {
+	if (!cg_drawTargetHealth.integer) return;
 	float midpoint, remainder;
 	float color3[4] = {1, 0, 0, .7f};
 
@@ -5173,6 +6008,7 @@ void CG_DrawHealthBarRough (float x, float y, int width, int height, float ratio
 
 void CG_DrawDuelistHealth ( float x, float y, float w, float h, int duelist )
 {
+	if (!cg_drawTargetHealth.integer) return;
 	float	duelHealthColor[4] = {1, 0, 0, 0.7f};
 	float	healthSrc = 0.0f;
 	float	ratio;
@@ -5208,15 +6044,102 @@ CG_DrawRadar
 //#define RADAR_RANGE				2500
 float	cg_radarRange = 2500.0f;
 
-#define RADAR_RADIUS			60
-#define RADAR_X					(580 - RADAR_RADIUS)
-//#define RADAR_Y					10 //dynamic based on passed Y val
 #define RADAR_CHAT_DURATION		6000
 static int radarLockSoundDebounceTime = 0;
 static int impactSoundDebounceTime = 0;
 #define	RADAR_MISSILE_RANGE					3000.0f
 #define	RADAR_ASTEROID_RANGE				10000.0f
 #define	RADAR_MIN_ASTEROID_SURF_WARN_DIST	1200.0f
+
+/* The button controls visibility, not ownership. Siege classes grant radar
+ * through SK_RADAR, published by the server in STAT_RADAR_LEVEL. */
+static qboolean CG_RadarAvailable(void)
+{
+ if (!cg.snap || !cg_drawRadar.integer) return qfalse;
+ if (cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR &&
+     !(cg.snap->ps.pm_flags & PMF_FOLLOW)) return qfalse;
+ return cgs.gametype == GT_HOLOCRON ||
+        cg.snap->ps.stats[STAT_RADAR_LEVEL] > 0;
+}
+
+static const float cg_radarSkillRange[4] = { 1, 256, 512, 1024 };
+
+static int CG_RadarSkillLevel(void)
+{
+	return cgs.gametype == GT_HOLOCRON ? 2 :
+		Com_Clampi(0, 3, cg.snap->ps.stats[STAT_RADAR_LEVEL]);
+}
+
+/* Called after CG_Player collects the character for this frame's radar. */
+qboolean CG_RadarRevealsFaction(const centity_t *cent)
+{
+	int i;
+	if (!CG_RadarAvailable() || CG_RadarSkillLevel() != 3 ||
+		!cgs.clientinfo[cg.snap->ps.clientNum].infoValid ||
+		DistanceSquared(cent->lerpOrigin, cg.snap->ps.origin) >
+			cg_radarSkillRange[3] * cg_radarSkillRange[3])
+		return qfalse;
+
+	for (i = 0; i < cg.radarEntityCount; ++i) {
+		if (cg.radarEntities[i] == cent->currentState.number)
+			return qtrue;
+	}
+	return qfalse;
+}
+
+/* Keep contacts inside the visible radar artwork when the radar is against
+ * the screen margin. This changes only their painted position at the rim. */
+static void CG_OBPClampRadarPoint(float radarY, float halfWidth, float halfHeight,
+    float *x, float *y)
+{
+    const float left = RADAR_X + RADAR_ART_INSET;
+    const float right = RADAR_X + 2.0f * RADAR_RADIUS - RADAR_ART_INSET;
+    const float top = radarY + RADAR_ART_INSET;
+    const float bottom = radarY + 2.0f * RADAR_RADIUS - RADAR_ART_INSET;
+    if (*x < left + halfWidth) *x = left + halfWidth;
+    if (*x > right - halfWidth) *x = right - halfWidth;
+    if (*y < top + halfHeight) *y = top + halfHeight;
+    if (*y > bottom - halfHeight) *y = bottom - halfHeight;
+}
+
+static void CG_OBPDrawRadarPic(float radarY, float x, float y,
+    float size, qhandle_t shader)
+{
+    float half = size * 0.5f;
+    x += half; y += half;
+    CG_OBPClampRadarPoint(radarY, half, half, &x, &y);
+    CG_DrawPic(x - half, y - half, size, size, shader);
+}
+
+static void CG_OBPDrawRadarBox(float radarY, float x, float y,
+    float size, float stroke, const float *color)
+{
+    float half = size * 0.5f;
+    x += half; y += half;
+    CG_OBPClampRadarPoint(radarY, half, half, &x, &y);
+    if (stroke > 0.0f) {
+        /* These bounds and strokes use virtual HUD units. The legacy generic
+         * rectangle helper scales strokes again and can overrun small icons. */
+        if (stroke > half) stroke = half;
+        trap_R_SetColor(color);
+        CG_DrawPic(x - half, y - half, size, stroke, cgs.media.whiteShader);
+        CG_DrawPic(x - half, y + half - stroke, size, stroke, cgs.media.whiteShader);
+        CG_DrawPic(x - half, y - half + stroke, stroke, size - 2.0f * stroke, cgs.media.whiteShader);
+        CG_DrawPic(x + half - stroke, y - half + stroke, stroke, size - 2.0f * stroke, cgs.media.whiteShader);
+        trap_R_SetColor(NULL);
+    } else {
+        CG_FillRect(x - half, y - half, size, size, color);
+    }
+}
+
+static void CG_OBPDrawRadarArrow(float radarY, float x, float y,
+    float width, float height, float angle, qhandle_t shader)
+{
+    /* Half the diagonal bounds the arrow at every rotation. */
+    float half = 0.5f * sqrtf(width * width + height * height);
+    CG_OBPClampRadarPoint(radarY, half, half, &x, &y);
+    CG_DrawRotatePic2(x, y, width, height, angle, shader);
+}
 
 float CG_DrawRadar ( float y )
 {
@@ -5230,22 +6153,17 @@ float CG_DrawRadar ( float y )
 	float			arrowBaseScale;
 	float			zScale;
 	int				xOffset = 0;
+	int radarLevel;
+	float radarRange;
 
-	if (!cg.snap)
+	if (CG_AutoMapHudActive() || !CG_RadarAvailable())
 	{
 		return y;
 	}
 
-	// Make sure the radar should be showing
-	if ( cg.snap->ps.stats[STAT_HEALTH] <= 0 )
-	{
-		return y;
-	}
-
-	if ( (cg.predictedPlayerState.pm_flags & PMF_FOLLOW) || cg.predictedPlayerState.persistant[PERS_TEAM] == TEAM_SPECTATOR )
-	{
-		return y;
-	}
+	/* Availability and the user toggle are checked before drawing anything. */
+	radarLevel = CG_RadarSkillLevel();
+	radarRange = cg_radarSkillRange[radarLevel] / 0.8f;
 
 	local = &cgs.clientinfo[ cg.snap->ps.clientNum ];
 	if ( !local->infoValid )
@@ -5258,6 +6176,7 @@ float CG_DrawRadar ( float y )
 	color[3] = 0.6f;
 	trap_R_SetColor ( color );
 	CG_DrawPic( RADAR_X + xOffset, y, RADAR_RADIUS*2, RADAR_RADIUS*2, cgs.media.radarShader );
+
 
 	//Always green for your own team.
 	VectorCopy ( g_color_table[ColorIndex(COLOR_GREEN)], teamColor );
@@ -5273,22 +6192,58 @@ float CG_DrawRadar ( float y )
 		float		angle;
 		float		distance, actualDist;
 		centity_t*	cent;
+		qboolean missionMarker, vehicle, legacyWarning;
 
 		cent = &cg_entities[cg.radarEntities[i]];
+
+		missionMarker = (cent->currentState.eFlags & EF_RADAROBJECT) &&
+			cent->currentState.eType != ET_PLAYER && cent->currentState.eType != ET_NPC &&
+			cent->currentState.eType != ET_MISSILE && cent->currentState.eType != ET_MOVER;
+		vehicle = cent->currentState.eType == ET_NPC && cent->currentState.NPC_class == CLASS_VEHICLE;
+		legacyWarning = (cgs.gametype == GT_SIEGE && vehicle) ||
+			(radarLevel == 3 && (vehicle ||
+			(cent->currentState.eType == ET_MOVER && (cent->currentState.eFlags & EF_RADAROBJECT)) ||
+			(cent->currentState.eType == ET_MISSILE && cent->currentState.owner >= MAX_CLIENTS &&
+			 cent->currentState.owner < MAX_GENTITIES &&
+			 cg_entities[cent->currentState.owner].currentState.NPC_class == CLASS_VEHICLE)));
+		if (cent->currentState.eFlags & EF_NODRAW) continue;
+		if (cent->currentState.eType == ET_NPC && radarLevel < 2 &&
+			!(cgs.gametype == GT_SIEGE && vehicle)) continue;
+		if ((cent->currentState.eType == ET_MISSILE || cent->currentState.eType == ET_MOVER) && radarLevel < 3) continue;
+		if (cent->currentState.eType == ET_PLAYER || cent->currentState.eType == ET_NPC) {
+			if (cent->currentState.eFlags & EF_DEAD) continue;
+			if (cent->currentState.powerups & (1 << PW_CLOAKED)) continue;
+		}
+		/* Mission waypoints and full-level vehicle warnings retain Siege behaviour.
+		 * Ordinary contacts obey 3D range and L1/L2 line of sight. */
+		if (!missionMarker && !legacyWarning) {
+			vec3_t scanDelta;
+			VectorSubtract(cent->lerpOrigin, cg.snap->ps.origin, scanDelta);
+			if (VectorLength(scanDelta) > cg_radarSkillRange[radarLevel]) continue;
+			if (radarLevel < 3) {
+				trace_t scan;
+				vec3_t target;
+				VectorCopy(cent->lerpOrigin, target);
+				if (cent->currentState.eType == ET_PLAYER || cent->currentState.eType == ET_NPC) target[2] += 24;
+				CG_Trace(&scan, cg.refdef.vieworg, NULL, NULL, target,
+					cg.snap->ps.clientNum, CONTENTS_SOLID | CONTENTS_OPAQUE);
+				if (scan.fraction < 1.0f && scan.entityNum != cent->currentState.number) continue;
+			}
+		}
 
 		// Get the distances first
 		VectorSubtract ( cg.predictedPlayerState.origin, cent->lerpOrigin, dirPlayer );		
 		dirPlayer[2] = 0;
 		actualDist = distance = VectorNormalize ( dirPlayer );
 
-		if ( distance > cg_radarRange * 0.8f) 
+		if ( distance > radarRange * 0.8f) 
 		{
 			if ( (cent->currentState.eFlags & EF_RADAROBJECT)//still want to draw the direction
 				|| ( cent->currentState.eType==ET_NPC//FIXME: draw last, with players...
 					&& cent->currentState.NPC_class == CLASS_VEHICLE 
-					&& cent->currentState.speed > 0 ) )//always draw vehicles
+					&& (cent->currentState.speed > 0 || cgs.gametype == GT_SIEGE) ) )//always draw Siege vehicles
 			{ 
-				distance = cg_radarRange*0.8f;
+				distance = radarRange*0.8f;
 			}
 			else
 			{
@@ -5296,7 +6251,7 @@ float CG_DrawRadar ( float y )
 			}
 		}
 
-		distance  = distance / cg_radarRange;
+		distance  = distance / radarRange;
 		distance *= RADAR_RADIUS;
 
 		AngleVectors ( cg.predictedPlayerState.viewangles, dirLook, NULL, NULL );
@@ -5306,6 +6261,33 @@ float CG_DrawRadar ( float y )
 		VectorNormalize ( dirLook );
 		angleLook = atan2(dirLook[0],dirLook[1]);
 		angle = angleLook - anglePlayer;
+
+		if (!missionMarker && (cent->currentState.eType == ET_ITEM || cent->currentState.eType == ET_HOLOCRON)) {
+			vec4_t pickupColor = { 0.2f, 0.85f, 1.0f, 1.0f };
+			CG_OBPDrawRadarBox(y, RADAR_X + RADAR_RADIUS + sin(angle)*distance - 3,
+				y + RADAR_RADIUS + cos(angle)*distance - 3, 6, 1, pickupColor);
+			continue;
+		}
+		if (cent->currentState.eType == ET_MISSILE && !legacyWarning) {
+			trap_R_SetColor(g_color_table[ColorIndex(COLOR_RED)]);
+			CG_OBPDrawRadarPic(y, RADAR_X + RADAR_RADIUS + sin(angle)*distance - 4,
+				y + RADAR_RADIUS + cos(angle)*distance - 4, 8, cgs.media.mAutomapRocketIcon);
+			continue;
+		}
+		if (vehicle && (!cent->m_pVehicle || !cent->m_pVehicle->m_pVehicleInfo->radarIconHandle)) {
+			vec4_t vehicleColor = { 1.0f, 0.65f, 0.15f, 1.0f };
+			CG_OBPDrawRadarBox(y, RADAR_X + RADAR_RADIUS + sin(angle)*distance - 4,
+				y + RADAR_RADIUS + cos(angle)*distance - 4, 8, 2, vehicleColor);
+			continue;
+		}
+		if (cent->currentState.eType == ET_NPC && cent->currentState.NPC_class != CLASS_VEHICLE)
+		{
+			/* Neutral amber distinguishes NPC contacts without inventing a team. */
+			vec4_t npcColor = { 1.0f, 0.65f, 0.15f, 1.0f };
+			CG_OBPDrawRadarBox(y, RADAR_X + RADAR_RADIUS + sin(angle)*distance - 2,
+				y + RADAR_RADIUS + cos(angle)*distance - 2, 4, 0, npcColor);
+			continue;
+		}
 
 		switch ( cent->currentState.eType )
 		{
@@ -5368,7 +6350,7 @@ float CG_DrawRadar ( float y )
 						{
 						
 							// generic enemy index specifies a shader to use for the radar entity.
-							if ( cent->currentState.genericenemyindex )
+							if ( cent->currentState.genericenemyindex > 0 && cent->currentState.genericenemyindex < MAX_ICONS )
 							{
 								color[0] = color[1] = color[2] = color[3] = 1.0f;
 								shader = cgs.gameIcons[cent->currentState.genericenemyindex];
@@ -5394,7 +6376,7 @@ float CG_DrawRadar ( float y )
 						color[0] = color[1] = color[2] = color[3] = 1.0f;
 						
 						// generic enemy index specifies a shader to use for the radar entity.
-						if ( cent->currentState.genericenemyindex )
+						if ( cent->currentState.genericenemyindex > 0 && cent->currentState.genericenemyindex < MAX_ICONS )
 						{
 							shader = cgs.gameIcons[cent->currentState.genericenemyindex];
 						}
@@ -5422,14 +6404,13 @@ float CG_DrawRadar ( float y )
 						}
 
 						trap_R_SetColor ( color );
-						CG_DrawPic ( x - 4 + xOffset, ly - 4, arrowBaseScale, arrowBaseScale, shader );
+						CG_OBPDrawRadarPic ( y, x - 4 + xOffset, ly - 4, arrowBaseScale, shader );
 					}
 				}
 				break;
 
 			case ET_NPC://FIXME: draw last, with players...
-				if ( cent->currentState.NPC_class == CLASS_VEHICLE 
-					&& cent->currentState.speed > 0 )
+				if ( cent->currentState.NPC_class == CLASS_VEHICLE )
 				{
 					if ( cent->m_pVehicle && cent->m_pVehicle->m_pVehicleInfo->radarIconHandle )
 					{
@@ -5486,7 +6467,7 @@ float CG_DrawRadar ( float y )
 						{
 							trap_R_SetColor ( NULL );
 						}
-						CG_DrawPic ( x - 4 + xOffset, ly - 4, arrowBaseScale, arrowBaseScale, cent->m_pVehicle->m_pVehicleInfo->radarIconHandle );
+						CG_OBPDrawRadarPic ( y, x - 4 + xOffset, ly - 4, arrowBaseScale, cent->m_pVehicle->m_pVehicleInfo->radarIconHandle );
 					}
 				}
 				break; //maybe do something?
@@ -5588,14 +6569,15 @@ float CG_DrawRadar ( float y )
 						}
 
 						trap_R_SetColor ( asteroidColor );
-						CG_DrawPic ( x - 4 + xOffset, ly - 4, arrowBaseScale, arrowBaseScale, trap_R_RegisterShaderNoMip( "gfx/menus/radar/asteroid" ) );
+						CG_OBPDrawRadarPic ( y, x - 4 + xOffset, ly - 4, arrowBaseScale, trap_R_RegisterShaderNoMip( "gfx/menus/radar/asteroid" ) );
 					}
 				}
 				break;
 
 			case ET_MISSILE:
 				if ( //cent->currentState.weapon == WP_ROCKET_LAUNCHER &&//a rocket
-					cent->currentState.owner > MAX_CLIENTS //belongs to an NPC
+					cent->currentState.owner >= MAX_CLIENTS //belongs to an NPC
+					&& cent->currentState.owner < MAX_GENTITIES
 					&& cg_entities[cent->currentState.owner].currentState.NPC_class == CLASS_VEHICLE )
 				{//a rocket belonging to an NPC, FIXME: only tracking rockets!
 					float  x;
@@ -5672,7 +6654,9 @@ float CG_DrawRadar ( float y )
 					arrowBaseScale *= zScale;
 
 					if ( cent->currentState.owner >= MAX_CLIENTS//missile owned by an NPC
+						&& cent->currentState.owner < MAX_GENTITIES
 						&& cg_entities[cent->currentState.owner].currentState.NPC_class == CLASS_VEHICLE//NPC is a vehicle
+						&& cg_entities[cent->currentState.owner].currentState.m_iVehicleNum > 0
 						&& cg_entities[cent->currentState.owner].currentState.m_iVehicleNum <= MAX_CLIENTS//Vehicle has a player driver
 						&& cgs.clientinfo[cg_entities[cent->currentState.owner].currentState.m_iVehicleNum-1].infoValid ) //player driver is valid
 					{
@@ -5690,7 +6674,7 @@ float CG_DrawRadar ( float y )
 					{
 						trap_R_SetColor ( NULL );
 					}
-					CG_DrawPic ( x - 4 + xOffset, ly - 4, arrowBaseScale, arrowBaseScale, cgs.media.mAutomapRocketIcon );
+					CG_OBPDrawRadarPic ( y, x - 4 + xOffset, ly - 4, arrowBaseScale, cgs.media.mAutomapRocketIcon );
 				}
 				break;
 
@@ -5706,7 +6690,10 @@ float CG_DrawRadar ( float y )
 					continue;
 				}
 
-				VectorCopy4 ( teamColor, color );
+				if (BG_IsTeamGametype(cgs.gametype) && cl->team == local->team)
+					VectorCopy4(teamColor, color);
+				else
+					VectorCopy4(g_color_table[ColorIndex(COLOR_RED)], color);
 
 				arrowBaseScale = 16.0f;
 				zScale = 1.0f;
@@ -5754,7 +6741,7 @@ float CG_DrawRadar ( float y )
 				arrow_w = arrowBaseScale * RADAR_RADIUS / 128;
 				arrow_h = arrowBaseScale * RADAR_RADIUS / 128;
 
-				CG_DrawRotatePic2( RADAR_X + RADAR_RADIUS + sin (angle) * distance + xOffset,
+				CG_OBPDrawRadarArrow( y, RADAR_X + RADAR_RADIUS + sin (angle) * distance + xOffset,
 								   y + RADAR_RADIUS + cos (angle) * distance, 
 								   arrow_w, arrow_h, 
 								   (360 - cent->lerpAngles[YAW]) + cg.predictedPlayerState.viewangles[YAW], cgs.media.mAutomapPlayerIcon );
@@ -5769,9 +6756,10 @@ float CG_DrawRadar ( float y )
 	arrow_h = arrowBaseScale * RADAR_RADIUS / 128;
 
 	trap_R_SetColor ( colorWhite );
-	CG_DrawRotatePic2( RADAR_X + RADAR_RADIUS + xOffset, y + RADAR_RADIUS, arrow_w, arrow_h, 
+	CG_OBPDrawRadarArrow( y, RADAR_X + RADAR_RADIUS + xOffset, y + RADAR_RADIUS, arrow_w, arrow_h, 
 					   0, cgs.media.mAutomapPlayerIcon );
 
+	trap_R_SetColor(NULL);
 	return y+(RADAR_RADIUS*2);
 }
 
@@ -5780,28 +6768,19 @@ float CG_DrawRadar ( float y )
 CG_DrawTimer
 =================
 */
-static float CG_DrawTimer( float y ) {
-	char		*s;
-	int			w;
-	int			mins, seconds, tens;
-	int			msec;
-	int			xOffset = 0;
-
-	msec = cg.time - cgs.levelStartTime;
-
-	seconds = msec / 1000;
-	mins = seconds / 60;
-	seconds -= mins * 60;
-	tens = seconds / 10;
-	seconds -= tens * 10;
-
-	s = va( "%i:%i%i", mins, tens, seconds );
-	w = CG_DrawStrlen( s ) * BIGCHAR_WIDTH;
-
-	CG_DrawBigString( 635 - w + xOffset, y + 2, s, 1.0F);
-
-	return y + BIGCHAR_HEIGHT + 4;
+static float CG_DrawTimer(float y, float right)
+{
+    int seconds = (cg.time - cgs.levelStartTime) / 1000;
+    float bottom = cg_lagometer.integer && !cgs.localServer ?
+        OBP_HUD_GRAPH_Y - OBP_HUD_MARGIN : OBP_HUD_DIAG_BOTTOM;
+    if (seconds < 0) seconds = 0;
+    if (y + OBP_HUD_TEXT_HEIGHT > bottom) return y;
+    CG_OBPDrawBoundedText(OBP_HUD_DIAG_LEFT, y, right - OBP_HUD_DIAG_LEFT,
+        OBP_HUD_TEXT_HEIGHT, va("%s %i:%02i", CG_GetStringEdString("MP_INGAME", "TIME"),
+            seconds / 60, seconds % 60), CG_HudTextScale(), FONT_SMALL, colorWhite, qfalse);
+    return y + OBP_HUD_LINE_PITCH;
 }
+
 
 
 /*
@@ -5810,235 +6789,117 @@ CG_DrawTeamOverlay
 =================
 */
 extern const char *CG_GetLocationString(const char *loc); //cg_main.c
-static float CG_DrawTeamOverlay( float y, qboolean right, qboolean upper ) {
-	int x, w, h, xx;
-	int i, j, len;
-	const char *p;
-	vec4_t		hcolor;
-	int pwidth, lwidth;
-	int plyrs;
-	char st[16];
-	clientInfo_t *ci;
-	gitem_t	*item;
-	int ret_y, count;
-	int xOffset = 0;
-
-	if ( !cg_drawTeamOverlay.integer ) {
-		return y;
-	}
-
-	if ( cg.snap->ps.persistant[PERS_TEAM] != TEAM_RED && cg.snap->ps.persistant[PERS_TEAM] != TEAM_BLUE ) {
-		return y; // Not on any team
-	}
-
-	plyrs = 0;
-
-	// max player name width
-	pwidth = 0;
-	count = (numSortedTeamPlayers > 8) ? 8 : numSortedTeamPlayers;
-	for (i = 0; i < count; i++) {
-		ci = cgs.clientinfo + sortedTeamPlayers[i];
-		if ( ci->infoValid && ci->team == cg.snap->ps.persistant[PERS_TEAM]) {
-			plyrs++;
-			len = CG_DrawStrlen(ci->name);
-			if (len > pwidth)
-				pwidth = len;
-		}
-	}
-
-	if (!plyrs)
-		return y;
-
-	if (pwidth > TEAM_OVERLAY_MAXNAME_WIDTH)
-		pwidth = TEAM_OVERLAY_MAXNAME_WIDTH;
-
-	// max location name width
-	lwidth = 0;
-	for (i = 1; i < MAX_LOCATIONS; i++) {
-		p = CG_GetLocationString(CG_ConfigString(CS_LOCATIONS+i));
-		if (p && *p) {
-			len = CG_DrawStrlen(p);
-			if (len > lwidth)
-				lwidth = len;
-		}
-	}
-
-	if (lwidth > TEAM_OVERLAY_MAXLOCATION_WIDTH)
-		lwidth = TEAM_OVERLAY_MAXLOCATION_WIDTH;
-
-	w = (pwidth + lwidth + 4 + 7) * TINYCHAR_WIDTH;
-
-	if ( right )
-		x = 640 - w;
-	else
-		x = 0;
-
-	h = plyrs * TINYCHAR_HEIGHT;
-
-	if ( upper ) {
-		ret_y = y + h;
-	} else {
-		y -= h;
-		ret_y = y;
-	}
-
-	if ( cg.snap->ps.persistant[PERS_TEAM] == TEAM_RED ) {
-		hcolor[0] = 1.0f;
-		hcolor[1] = 0.0f;
-		hcolor[2] = 0.0f;
-		hcolor[3] = 0.33f;
-	} else { // if ( cg.snap->ps.persistant[PERS_TEAM] == TEAM_BLUE )
-		hcolor[0] = 0.0f;
-		hcolor[1] = 0.0f;
-		hcolor[2] = 1.0f;
-		hcolor[3] = 0.33f;
-	}
-	trap_R_SetColor( hcolor );
-	CG_DrawPic( x + xOffset, y, w, h, cgs.media.teamStatusBar );
-	trap_R_SetColor( NULL );
-
-	for (i = 0; i < count; i++) {
-		ci = cgs.clientinfo + sortedTeamPlayers[i];
-		if ( ci->infoValid && ci->team == cg.snap->ps.persistant[PERS_TEAM]) {
-
-			hcolor[0] = hcolor[1] = hcolor[2] = hcolor[3] = 1.0;
-
-			xx = x + TINYCHAR_WIDTH;
-
-			CG_DrawStringExt( xx + xOffset, y,
-				ci->name, hcolor, qfalse, qfalse,
-				TINYCHAR_WIDTH, TINYCHAR_HEIGHT, TEAM_OVERLAY_MAXNAME_WIDTH);
-
-			if (lwidth) {
-				p = CG_GetLocationString(CG_ConfigString(CS_LOCATIONS+ci->location));
-				if (!p || !*p)
-					p = "unknown";
-				len = CG_DrawStrlen(p);
-				if (len > lwidth)
-					len = lwidth;
-
-//				xx = x + TINYCHAR_WIDTH * 2 + TINYCHAR_WIDTH * pwidth + 
-//					((lwidth/2 - len/2) * TINYCHAR_WIDTH);
-				xx = x + TINYCHAR_WIDTH * 2 + TINYCHAR_WIDTH * pwidth;
-				CG_DrawStringExt( xx + xOffset, y,
-					p, hcolor, qfalse, qfalse, TINYCHAR_WIDTH, TINYCHAR_HEIGHT,
-					TEAM_OVERLAY_MAXLOCATION_WIDTH);
-			}
-
-			CG_GetColorForHealth( ci->health, ci->armor, hcolor );
-
-			Com_sprintf (st, sizeof(st), "%3i %3i", ci->health,	ci->armor);
-
-			xx = x + TINYCHAR_WIDTH * 3 + 
-				TINYCHAR_WIDTH * pwidth + TINYCHAR_WIDTH * lwidth;
-
-			CG_DrawStringExt( xx + xOffset, y,
-				st, hcolor, qfalse, qfalse,
-				TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 0 );
-
-			// draw weapon icon
-			xx += TINYCHAR_WIDTH * 3;
-
-			if ( ci->curWeapon > WP_NONE && ci->curWeapon < MAX_WEAPONS && cg_weapons[ci->curWeapon].weaponIcon ) {
-			
-				CG_DrawPic( xx + xOffset, y, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 
-					cg_weapons[ci->curWeapon].weaponIcon );
-			
-			} else {
-				CG_DrawPic( xx + xOffset, y, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 
-					cgs.media.deferShader );
-			}
-
-			// Draw powerup icons
-			if (right) {
-				xx = x;
-			} else {
-				xx = x + w - TINYCHAR_WIDTH;
-			}
-			for (j = 0; j <= PW_NUM_POWERUPS; j++) {
-				if (ci->powerups & (1 << j)) {
-
-					item = BG_FindItemForPowerup( j );
-
-					if (item) {
-						CG_DrawPic( xx + xOffset, y, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 
-						trap_R_RegisterShader( item->icon ) );
-						if (right) {
-							xx -= TINYCHAR_WIDTH;
-						} else {
-							xx += TINYCHAR_WIDTH;
-						}
-					}
-				}
-			}
-
-			y += TINYCHAR_HEIGHT;
-		}
-	}
-
-	return ret_y;
-//#endif
-}
-
-
-static void CG_DrawPowerupIcons(int y)
+static float CG_DrawTeamOverlay(float y, qboolean right, qboolean upper)
 {
-	int j;
-	int ico_size = 64;
-	//int y = ico_size/2;
-	int xOffset = 0;
-	gitem_t	*item;
-
-	//Raz: was missing this
-	trap_R_SetColor( NULL );
-	if (!cg.snap)
-	{
-		return;
-	}
-
-	y += 16;
-	//Raz: fixed potential buffer overrun of cg.snap->ps.powerups
-	for (j = 0; j <= PW_NUM_POWERUPS; j++)
-	{
-		if (cg.snap->ps.powerups[j] > cg.time)
-		{
-			int secondsleft = (cg.snap->ps.powerups[j] - cg.time)/1000;
-
-			item = BG_FindItemForPowerup( j );
-
-			if (item)
-			{
-				int icoShader = 0;
-				if (cgs.gametype == GT_CTY && (j == PW_REDFLAG || j == PW_BLUEFLAG))
-				{
-					if (j == PW_REDFLAG)
-					{
-						icoShader = trap_R_RegisterShaderNoMip( "gfx/hud/mpi_rflag_ys" );
-					}
-					else
-					{
-						icoShader = trap_R_RegisterShaderNoMip( "gfx/hud/mpi_bflag_ys" );
-					}
-				}
-				else
-				{
-					icoShader = trap_R_RegisterShader( item->icon );
-				}
-
-				CG_DrawPic( (640-(ico_size*1.1)) + xOffset, y, ico_size, ico_size, icoShader );
-	
-				y += ico_size;
-
-				if (j != PW_REDFLAG && j != PW_BLUEFLAG && secondsleft < 999)
-				{
-					UI_DrawProportionalString((640-(ico_size*1.1))+(ico_size/2) + xOffset, y-8, va("%i", secondsleft), UI_CENTER | UI_BIGFONT | UI_DROPSHADOW, colorTable[CT_WHITE]);
-				}
-
-				y += (ico_size/3);
-			}
-		}
-	}
+    int clients[8], count = 0, i, j, rows, limit;
+    const float x = OBP_HUD_NOTICE_LEFT;
+    (void)right; (void)upper;
+    if (cgs.gametype == GT_SINGLEPLAYER || !cg.snap ||
+        !cg_drawTeamOverlay.integer || cg.scoreBoardShowing) return y;
+    if (cg.snap->ps.persistant[PERS_TEAM] != TEAM_RED &&
+        cg.snap->ps.persistant[PERS_TEAM] != TEAM_BLUE) return y;
+    rows = (int)((OBP_HUD_NOTICE_BOTTOM - y + OBP_HUD_MARGIN) / OBP_HUD_LINE_PITCH);
+    if (rows > 8) rows = 8;
+    if (rows <= 0) return y;
+    limit = numSortedTeamPlayers < TEAM_MAXOVERLAY ? numSortedTeamPlayers : TEAM_MAXOVERLAY;
+    for (i = 0; i < limit && count < rows; ++i) {
+        int client = sortedTeamPlayers[i];
+        if (client >= 0 && client < MAX_CLIENTS && cgs.clientinfo[client].infoValid &&
+            cgs.clientinfo[client].team == cg.snap->ps.persistant[PERS_TEAM])
+            clients[count++] = client;
+    }
+    /* Text and badges float over the scene, with no fifth dark panel. */
+    trap_R_SetColor(NULL);
+    for (i = 0; i < count; ++i) {
+        clientInfo_t *ci = &cgs.clientinfo[clients[i]];
+        const char *location = NULL;
+        qhandle_t badges[PW_NUM_POWERUPS];
+        int badgeCount = 0;
+        char values[48];
+        vec4_t healthColor;
+        float rowY = y + i * OBP_HUD_LINE_PITCH;
+        if (ci->location >= 0 && ci->location < MAX_LOCATIONS)
+            location = CG_GetLocationString(CG_ConfigString(CS_LOCATIONS + ci->location));
+        if (!location || !*location) location = "?";
+        CG_OBPDrawBoundedText(x, rowY, 115, OBP_HUD_TEXT_HEIGHT,
+            ci->name, CG_HudTextScale(), FONT_SMALL, colorWhite, qfalse);
+        CG_OBPDrawBoundedText(x + 120, rowY, 45, OBP_HUD_TEXT_HEIGHT,
+            location, CG_HudTextScale(), FONT_SMALL, colorWhite, qfalse);
+        CG_GetColorForHealth(Com_Clampi(0, 100, ci->health), Com_Clampi(0, 100, ci->armor), healthColor);
+        Com_sprintf(values, sizeof(values), "%i/%i", ci->health, ci->armor);
+        CG_OBPDrawBoundedText(x + 170, rowY, 73, OBP_HUD_TEXT_HEIGHT,
+            values, CG_HudTextScale(), FONT_SMALL, healthColor, qfalse);
+        CG_DrawPic(x + 248, rowY, 10, 10,
+            ci->curWeapon > WP_NONE && ci->curWeapon < MAX_WEAPONS &&
+            cg_weapons[ci->curWeapon].weaponIcon ?
+            cg_weapons[ci->curWeapon].weaponIcon : cgs.media.deferShader);
+        for (j = 0; j < PW_NUM_POWERUPS; ++j) {
+            gitem_t *item;
+            if (!(ci->powerups & (1u << j))) continue;
+            item = BG_FindItemForPowerup(j);
+            if (item && item->icon) badges[badgeCount++] = trap_R_RegisterShader(item->icon);
+        }
+        /* Four fixed-size badges at a time, keeping5-unit gaps and all text
+         * at the common font size even for unusual servers/item tables. */
+        if (badgeCount) {
+            int page = ((unsigned int)cg.time / 3000u) % ((badgeCount + 3) / 4);
+            for (j = 0; j < 4 && page * 4 + j < badgeCount; ++j)
+                CG_DrawPic(x + 263 + j * 15, rowY, 10, 10, badges[page * 4 + j]);
+        }
+    }
+    trap_R_SetColor(NULL);
+    return y + count * OBP_HUD_LINE_PITCH;
 }
+
+
+
+static void CG_DrawPowerupIcons(int y, float right)
+{
+    int powers[PW_NUM_POWERUPS], count = 0, i, page, first;
+    (void)y; (void)right;
+    if (!cg.snap || CG_OBPMidTrayHidden() || cg.snap->ps.zoomMode ||
+        cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR) return;
+    for (i = 0; i < PW_NUM_POWERUPS; ++i) {
+        /* Carried flags/ysalamiri objectives already occupy the portrait slot. */
+        if (i == PW_REDFLAG || i == PW_BLUEFLAG || i == PW_NEUTRALFLAG) continue;
+        if (cg.snap->ps.powerups[i] > cg.time && BG_FindItemForPowerup(i))
+            powers[count++] = i;
+    }
+    if (!count) return;
+    /* Keep fixed artwork/font dimensions. Unusual extra simultaneous powers
+     * page inside the same three slots instead of crossing the holocrons. */
+    page = ((unsigned int)cg.time / 3000u) % ((count + 2) / 3);
+    first = page * 3;
+    trap_R_SetColor(NULL);
+    for (i = 0; i < 3 && first + i < count; ++i) {
+        int power = powers[first + i];
+        gitem_t *item = BG_FindItemForPowerup(power);
+        float top = OBP_HUD_POWERUP_TOP + i * OBP_HUD_ICON_PITCH;
+        int secondsleft = (cg.snap->ps.powerups[power] - cg.time) / 1000;
+        char seconds[32];
+        if (!item || !item->icon) continue;
+        CG_DrawPic(OBP_HUD_ICON_X, top, OBP_HUD_ICON_SIZE, OBP_HUD_ICON_SIZE,
+            trap_R_RegisterShader(item->icon));
+        if (secondsleft < 999) {
+            float textWidth, textX;
+            Com_sprintf(seconds, sizeof(seconds), "%is", secondsleft);
+            /* Follow the moved icon, but keep longer countdowns and their
+             * shadow at least5 units from the health/armor panel. */
+            textWidth = CG_OBPTextPaintWidth(seconds, OBP_HUD_CAPTION_SCALE, FONT_MEDIUM) +
+                OBP_HUD_TEXT_SHADOW;
+            textX = OBP_HUD_ICON_X + (OBP_HUD_ICON_SIZE - textWidth) * 0.5f;
+            if (textX + textWidth > OBP_HUD_POWERUP_RIGHT)
+                textX = OBP_HUD_POWERUP_RIGHT - textWidth;
+            if (textX < OBP_HUD_POWERUP_LEFT) textX = OBP_HUD_POWERUP_LEFT;
+            CG_OBPDrawBoundedText(textX,
+                top + OBP_HUD_ICON_SIZE + 3.0f,
+                OBP_HUD_POWERUP_RIGHT - textX, OBP_HUD_CAPTION_HEIGHT, seconds,
+                OBP_HUD_CAPTION_SCALE, FONT_MEDIUM, colorWhite, qfalse);
+        }
+    }
+    trap_R_SetColor(NULL);
+}
+
 
 
 /*
@@ -6047,40 +6908,38 @@ CG_DrawUpperRight
 
 =====================
 */
-static void CG_DrawUpperRight( void ) {
-	float	y=0;
+/* Classic skin portrait, once only, for the player currently being viewed. */
+static void CG_DrawSkinPortrait(void)
+{
+ int client;
+ const clientInfo_t *ci;
+ if (!cg.snap) return;
+ client = cg.snap->ps.clientNum;
+ if (client < 0 || client >= MAX_CLIENTS) return;
+ ci = &cgs.clientinfo[client];
+ if (!ci->infoValid || !ci->modelIcon) return;
+ trap_R_SetColor(NULL);
+ /* Match the health/armor frame, above it at the resource-panel height. */
+ CG_OBPDrawBracketPanel(OBP_HUD_LEFT_MARGIN, OBP_HUD_PORTRAIT_TOP, 89.0f, OBP_HUD_PANEL_HEIGHT);
+ trap_R_SetColor(NULL);
+ CG_DrawPic(OBP_HUD_LEFT_MARGIN + (89.0f - 80.0f) * 0.5f,
+            OBP_HUD_PORTRAIT_TOP + (OBP_HUD_PANEL_HEIGHT - 80.0f) * 0.5f, 80, 80, ci->modelIcon);
+ trap_R_SetColor(NULL);
+}
 
-	trap_R_SetColor( colorTable[CT_WHITE] );
-
-	//[CoOp]
-	//allow overlays in CoOp.
-	if ( cgs.gametype >= GT_SINGLE_PLAYER && cg_drawTeamOverlay.integer == 1 ) {
-	//if ( cgs.gametype >= GT_TEAM && cg_drawTeamOverlay.integer == 1 ) {
-	//[/CoOp]
-		y = CG_DrawTeamOverlay( y, qtrue, qtrue );
-	} 
-	if ( cg_drawSnapshot.integer ) {
-		y = CG_DrawSnapshot( y );
-	}
-
-	if ( cg_drawFPS.integer ) {
-		y = CG_DrawFPS( y );
-	}
-	if ( cg_drawTimer.integer ) {
-		y = CG_DrawTimer( y );
-	}
-
-	if ( ( cgs.gametype >= GT_TEAM || cg.predictedPlayerState.m_iVehicleNum )
-		&& cg_drawRadar.integer )
-	{//draw Radar in Siege mode or when in a vehicle of any kind
-		y = CG_DrawRadar ( y );
-	}
-
-	y = CG_DrawEnemyInfo ( y );
-
-	y = CG_DrawMiniScoreboard ( y );
-
-	CG_DrawPowerupIcons(y);
+static void CG_DrawUpperRight(float y)
+{
+    trap_R_SetColor(colorWhite);
+    if (cg_drawFPS.integer) CG_DrawFPS(OBP_HUD_TOP, OBP_HUD_FPS_RIGHT);
+    if (BG_IsTeamGametype(cgs.gametype) && cg_drawTeamOverlay.integer == 1)
+        CG_DrawTeamOverlay(CG_OBPNoticeCursor, qfalse, qtrue);
+    if (!CG_OBPEngineDiagnostics()) {
+        y = OBP_HUD_DIAG_TOP;
+        if (cg_drawSnapshot.integer) y = CG_DrawSnapshot(y, OBP_HUD_DIAG_RIGHT);
+        if (cg_drawTimer.integer) y = CG_DrawTimer(y, OBP_HUD_DIAG_RIGHT);
+        CG_DrawEnemyInfo(y, OBP_HUD_DIAG_RIGHT);
+    }
+    CG_DrawPowerupIcons(OBP_HUD_POWERUP_TOP, OBP_HUD_POWERUP_RIGHT);
 }
 
 /*
@@ -6138,9 +6997,8 @@ static void CG_DrawReward( void ) {
 		x = 320 - ICON_SIZE/2;
 		CG_DrawPic( x, y, ICON_SIZE-4, ICON_SIZE-4, cg.rewardShader[0] );
 		Com_sprintf(buf, sizeof(buf), "%d", cg.rewardCount[0]);
-		x = ( SCREEN_WIDTH - SMALLCHAR_WIDTH * CG_DrawStrlen( buf ) ) / 2;
-		CG_DrawStringExt( x, y+ICON_SIZE, buf, color, qfalse, qtrue,
-								SMALLCHAR_WIDTH, SMALLCHAR_HEIGHT, 0 );
+		CG_OBPDrawBoundedText(200, y + ICON_SIZE, 240, OBP_HUD_TEXT_HEIGHT,
+			buf, OBP_HUD_DATA_SCALE, FONT_MEDIUM, color, qtrue);
 	}
 	else {
 
@@ -6225,48 +7083,32 @@ CG_DrawDisconnect
 Should we draw something differnet for long lag vs no packets?
 ==============
 */
-static void CG_DrawDisconnect( void ) {
-	float		x, y;
-	int			cmdNum;
-	usercmd_t	cmd;
-	const char		*s;
-	int			w;  // bk010215 - FIXME char message[1024];
-
-	if (cg.mMapChange)
-	{			
-		s = CG_GetStringEdString("MP_INGAME", "SERVER_CHANGING_MAPS");	// s = "Server Changing Maps";			
-		w = CG_DrawStrlen( s ) * BIGCHAR_WIDTH;
-		CG_DrawBigString( 320 - w/2, 100, s, 1.0F);
-
-		s = CG_GetStringEdString("MP_INGAME", "PLEASE_WAIT");	// s = "Please wait...";
-		w = CG_DrawStrlen( s ) * BIGCHAR_WIDTH;
-		CG_DrawBigString( 320 - w/2, 200, s, 1.0F);
-		return;
-	}
-
-	// draw the phone jack if we are completely past our buffers
-	cmdNum = trap_GetCurrentCmdNumber() - CMD_BACKUP + 1;
-	trap_GetUserCmd( cmdNum, &cmd );
-	if ( cmd.serverTime <= cg.snap->ps.commandTime
-		|| cmd.serverTime > cg.time ) {	// special check for map_restart // bk 0102165 - FIXME
-		return;
-	}
-
-	// also add text in center of screen
-	s = CG_GetStringEdString("MP_INGAME", "CONNECTION_INTERRUPTED"); // s = "Connection Interrupted"; // bk 010215 - FIXME
-	w = CG_DrawStrlen( s ) * BIGCHAR_WIDTH;
-	CG_DrawBigString( 320 - w/2, 100, s, 1.0F);
-
-	// blink the icon
-	if ( ( cg.time >> 9 ) & 1 ) {
-		return;
-	}
-
-	x = 640 - 48;
-	y = 480 - 48;
-
-	CG_DrawPic( x, y, 48, 48, trap_R_RegisterShader("gfx/2d/net.tga" ) );
+static void CG_DrawDisconnect(void)
+{
+    const char *message;
+    float top, bottom;
+    if (cg.scoreBoardShowing || !cg_obpHudConnectionState || !CG_OBPMessageBounds(&top, &bottom)) return;
+    message = CG_GetStringEdString("MP_INGAME", cg_obpHudConnectionState == 2 ?
+        "SERVER_CHANGING_MAPS" : "CONNECTION_INTERRUPTED");
+    CG_OBPDrawBoundedText(OBP_HUD_MESSAGE_LEFT, top,
+        OBP_HUD_MESSAGE_RIGHT - OBP_HUD_MESSAGE_LEFT, OBP_HUD_TEXT_HEIGHT,
+        message, CG_HudTextScale(), FONT_SMALL, colorWhite, qtrue);
+    top += OBP_HUD_LINE_PITCH;
+    if (cg_obpHudConnectionState == 2) {
+        if (top + OBP_HUD_TEXT_HEIGHT <= bottom)
+            CG_OBPDrawBoundedText(OBP_HUD_MESSAGE_LEFT, top,
+                OBP_HUD_MESSAGE_RIGHT - OBP_HUD_MESSAGE_LEFT, OBP_HUD_TEXT_HEIGHT,
+                CG_GetStringEdString("MP_INGAME", "PLEASE_WAIT"), CG_HudTextScale(), FONT_SMALL, colorWhite, qtrue);
+        return;
+    }
+    /* Keep the warning readable if a large reticle leaves only one row. */
+    if (top + OBP_HUD_ICON_SIZE <= bottom && !((cg.time >> 9) & 1)) {
+        trap_R_SetColor(NULL);
+        CG_DrawPic(OBP_HUD_SELECT_CENTER - OBP_HUD_ICON_SIZE * 0.5f,
+            top, OBP_HUD_ICON_SIZE, OBP_HUD_ICON_SIZE, trap_R_RegisterShader("gfx/2d/net.tga"));
+    }
 }
+
 
 
 #define	MAX_LAGOMETER_PING	900
@@ -6284,7 +7126,7 @@ static void CG_DrawLagometer( void ) {
 	int		color;
 	float	vscale;
 
-	if ( !cg_lagometer.integer || cgs.localServer ) {
+	if (CG_OBPMidTrayHidden() || !cg_lagometer.integer || cgs.localServer || CG_OBPEngineDiagnostics()) {
 		CG_DrawDisconnect();
 		return;
 	}
@@ -6292,16 +7134,16 @@ static void CG_DrawLagometer( void ) {
 	//
 	// draw the graph
 	//
-	x = 640 - 48;
-	y = 480 - 144;
+	x = OBP_HUD_LAG_X;
+	y = OBP_HUD_LAG_Y;
 
 	trap_R_SetColor( NULL );
-	CG_DrawPic( x, y, 48, 48, cgs.media.lagometerShader );
+	/* Transparent graph traces: no conditional dark panel. */
 
 	ax = x;
 	ay = y;
-	aw = 48;
-	ah = 48;
+	aw = OBP_HUD_LAG_SIZE;
+	ah = OBP_HUD_LAG_SIZE;
 
 	color = -1;
 	range = ah / 3;
@@ -6322,7 +7164,7 @@ static void CG_DrawLagometer( void ) {
 			if ( v > range ) {
 				v = range;
 			}
-			trap_R_DrawStretchPic ( ax + aw - a, mid - v, 1, v, 0, 0, 0, 0, cgs.media.whiteShader );
+			trap_R_DrawStretchPic ( ax + aw - 1 - a, mid - v, 1, v, 0, 0, 0, 0, cgs.media.whiteShader );
 		} else if ( v < 0 ) {
 			if ( color != 2 ) {
 				color = 2;
@@ -6332,7 +7174,7 @@ static void CG_DrawLagometer( void ) {
 			if ( v > range ) {
 				v = range;
 			}
-			trap_R_DrawStretchPic( ax + aw - a, mid, 1, v, 0, 0, 0, 0, cgs.media.whiteShader );
+			trap_R_DrawStretchPic( ax + aw - 1 - a, mid, 1, v, 0, 0, 0, 0, cgs.media.whiteShader );
 		}
 	}
 
@@ -6359,20 +7201,20 @@ static void CG_DrawLagometer( void ) {
 			if ( v > range ) {
 				v = range;
 			}
-			trap_R_DrawStretchPic( ax + aw - a, ay + ah - v, 1, v, 0, 0, 0, 0, cgs.media.whiteShader );
+			trap_R_DrawStretchPic( ax + aw - 1 - a, ay + ah - v, 1, v, 0, 0, 0, 0, cgs.media.whiteShader );
 		} else if ( v < 0 ) {
 			if ( color != 4 ) {
 				color = 4;		// RED for dropped snapshots
 				trap_R_SetColor( g_color_table[ColorIndex(COLOR_RED)] );
 			}
-			trap_R_DrawStretchPic( ax + aw - a, ay + ah - range, 1, range, 0, 0, 0, 0, cgs.media.whiteShader );
+			trap_R_DrawStretchPic( ax + aw - 1 - a, ay + ah - range, 1, range, 0, 0, 0, 0, cgs.media.whiteShader );
 		}
 	}
 
 	trap_R_SetColor( NULL );
 
 	if ( cg_nopredict.integer || cg_synchronousClients.integer ) {
-		CG_DrawBigString( ax, ay, "snc", 1.0 );
+		CG_OBPDrawBoundedText(ax, ay, aw, 12, OBP_LocalText("OBP_RUNTIME_SNC_03233A2CDF", "snc"), OBP_HUD_CAPTION_SCALE, FONT_MEDIUM, colorWhite, qfalse);
 	}
 
 	CG_DrawDisconnect();
@@ -6426,36 +7268,16 @@ Called for important messages that should stay in the center of the screen
 for a few moments
 ==============
 */
-void CG_CenterPrint( const char *str, int y, int charWidth ) {
-	char	*s;
-	//[BugFix19]
-	int		i = 0;
-	//[/BugFix19]
-
-	Q_strncpyz( cg.centerPrint, str, sizeof(cg.centerPrint) );
-
-	cg.centerPrintTime = cg.time;
-	cg.centerPrintY = y;
-	cg.centerPrintCharWidth = charWidth;
-
-	// count the number of lines for centering
-	cg.centerPrintLines = 1;
-	s = cg.centerPrint;
-	while( *s ) 
-	{
-		//[BugFix19]
-		i++;
-		if(i >= 50)
-		{//maxed out a line of text, this will make the line spill over onto another line.
-			i = 0;
-			cg.centerPrintLines++;
-		}
-		else if (*s == '\n')
-		//if (*s == '\n')
-		//[/BugFix19]
-			cg.centerPrintLines++;
-		s++;
-	}
+void CG_CenterPrint(const char *str, int y, int charWidth)
+{
+    /* Keep complete language/color tokens. Actual displayed line count is
+     * computed from font width when the message is drawn. */
+    if (!CG_OBPCopyText(cg.centerPrint, sizeof(cg.centerPrint) - 3, str ? str : ""))
+        Q_strcat(cg.centerPrint, sizeof(cg.centerPrint), "...");
+    cg.centerPrintTime = cg.time;
+    cg.centerPrintY = y;
+    cg.centerPrintCharWidth = charWidth;
+    cg.centerPrintLines = 0;
 }
 
 
@@ -6464,90 +7286,122 @@ void CG_CenterPrint( const char *str, int y, int charWidth ) {
 CG_DrawCenterString
 ===================
 */
-static void CG_DrawCenterString(void) {
-	char* start;
-	int     l;
-	int     x, y, w;
-	int     h;
-	float* color;
-	const float scale = 1.0; //0.5
+#define OBP_CENTER_MAX_LINES 16
+#define OBP_CENTER_LINE_BYTES 512
 
-	if (!cg.centerPrintTime) {
-		return;
-	}
-
-	color = CG_FadeColor(cg.centerPrintTime, 1000 * cg_centertime.value);
-	if (!color) {
-		return;
-	}
-
-	trap_R_SetColor(color);
-
-	start = cg.centerPrint;
-
-	y = cg.centerPrintY - cg.centerPrintLines * BIGCHAR_HEIGHT / 2;
-
-	while (1)
-	{
-		char linebuffer[1024];
-		for (l = 0; l < 1023; l++)  // Ensure we do not overflow linebuffer
-		{
-			if (!start[l] || start[l] == '\n')
-			{
-				break;
-			}
-			linebuffer[l] = start[l];
-		}
-		linebuffer[l] = 0;  // Null-terminate linebuffer
-
-		//[BugFix19] Prevent reading past the end of 'start' or 'linebuffer'.
-		if (l == 1023 || (start[l] && start[l] != '\n'))  // Only check if it's not a newline
-		{
-			if (!BG_IsWhiteSpace(start[l]) && !BG_IsWhiteSpace(linebuffer[l - 1]))
-			{//we might have cut a word off, attempt to find a spot where we won't cut words off at.
-				int savedL = l;
-				int counter = l - 2;
-
-				for (; counter >= 0; counter--)
-				{
-					if (BG_IsWhiteSpace(start[counter]))
-					{//this location is whitespace, line break from this position
-						linebuffer[counter] = 0;
-						l = counter + 1;
-						break;
-					}
-				}
-				if (counter < 0)
-				{//couldn't find a break in the text, just go ahead and cut off the word mid-word.
-					l = savedL;
-				}
-			}
-		}
-		//[/BugFix19]
-
-		w = CG_Text_Width(linebuffer, scale, FONT_MEDIUM);
-		h = CG_Text_Height(linebuffer, scale, FONT_MEDIUM);
-		x = (SCREEN_WIDTH - w) / 2;
-		CG_Text_Paint(x, y + h, scale, color, linebuffer, 0, 0, ITEM_TEXTSTYLE_SHADOWEDMORE, FONT_MEDIUM);
-		y += h + 6;
-
-		//[BugFix19] Safe newline handling
-		if (start[l] && start[l] == '\n')  // Ensure we don't run off the end of the string
-		{
-			l++;
-		}
-
-		if (!start[l])
-		{// end of string, we're done.
-			break;
-		}
-
-		// advance pointer to the last character that we didn't read in.
-		start = &start[l];
-	}
-
-	trap_R_SetColor(NULL);
+static qboolean CG_OBPCenterMessageActive(void)
+{
+    return !cg.scoreBoardShowing && cg.centerPrintTime && cg.centerPrint[0] &&
+        CG_FadeColor(cg.centerPrintTime, 1000 * cg_centertime.value) != NULL;
 }
+
+/* Wrap the actual colored advances, preserving explicit line breaks and the
+ * active color across every continuation. All loops advance source tokens or
+ * emit a bounded line, including malformed/incomplete language tails. */
+static int CG_OBPWrapCenterText(const char *text, float scale,
+    char lines[OBP_CENTER_MAX_LINES][OBP_CENTER_LINE_BYTES], int limit,
+    qboolean *truncated)
+{
+    char color[16] = "^7";
+    int count = 0;
+    qboolean needLine = qtrue;
+    const float width = OBP_HUD_MESSAGE_RIGHT - OBP_HUD_MESSAGE_LEFT - 1.0f;
+
+    if (limit > OBP_CENTER_MAX_LINES) limit = OBP_CENTER_MAX_LINES;
+    while (needLine && count < limit) {
+        char *line = lines[count];
+        char breakColor[16];
+        const char *breakPoint = NULL;
+        int used, breakUsed = 0, visible = 0;
+        qboolean explicitBreak = qfalse;
+        while (*text == ' ') ++text;
+        Q_strncpyz(line, color, OBP_CENTER_LINE_BYTES);
+        used = strlen(line);
+        while (*text) {
+            int colorLength, token;
+            if (*text == '\n') { ++text; explicitBreak = qtrue; break; }
+            colorLength = Q_ColorStringLength(text);
+            token = CG_OBPTextTokenLength(text);
+            if (!token) { text += strlen(text); break; }
+            if (used + token >= OBP_CENTER_LINE_BYTES) {
+                if (visible) break;
+                /* A run containing only color changes has no width. */
+                Q_strncpyz(line, color, OBP_CENTER_LINE_BYTES);
+                used = strlen(line);
+            }
+            if (colorLength) {
+                memcpy(line + used, text, token);
+                used += token; line[used] = 0;
+                memcpy(color, text, token); color[token] = 0;
+                text += token;
+                continue;
+            }
+            if (*text == ' ' && visible) {
+                breakPoint = text + 1;
+                breakUsed = used;
+                Q_strncpyz(breakColor, color, sizeof(breakColor));
+            }
+            memcpy(line + used, text, token); line[used + token] = 0;
+            if (CG_OBPTextPaintWidth(line, scale, FONT_SMALL) > width) {
+                if (visible) {
+                    if (breakPoint) {
+                        text = breakPoint; used = breakUsed;
+                        Q_strncpyz(color, breakColor, sizeof(color));
+                    }
+                    line[used] = 0;
+                    break;
+                }
+                /* An unusually wide replacement glyph still cannot spill. */
+                line[used] = 0;
+                *truncated = qtrue;
+                return count;
+            }
+            used += token; text += token; ++visible;
+        }
+        line[used] = 0;
+        ++count;
+        needLine = *text != 0 || explicitBreak;
+    }
+    *truncated = needLine;
+    return count;
+}
+
+static void CG_DrawCenterString(void)
+{
+    char lines[OBP_CENTER_MAX_LINES][OBP_CENTER_LINE_BYTES];
+    float *color;
+    const float scale = CG_HudTextScale();
+    const float lineHeight = OBP_HUD_LINE_PITCH;
+    float totalHeight, y, top, bottom, available;
+    int count, i, limit;
+    qboolean truncated = qfalse;
+    if (cg_obpHudMenuOpen || !CG_OBPCenterMessageActive() || !CG_OBPMessageBounds(&top, &bottom)) return;
+    available = bottom - top;
+    color = CG_FadeColor(cg.centerPrintTime, 1000 * cg_centertime.value);
+    if (!color) return;
+    limit = (int)((available + OBP_HUD_MARGIN) / lineHeight);
+    count = CG_OBPWrapCenterText(cg.centerPrint, scale, lines, limit, &truncated);
+    if (count <= 0) return;
+    if (truncated) {
+        char tail[OBP_CENTER_LINE_BYTES + 4];
+        Com_sprintf(tail, sizeof(tail), "%s...", lines[count - 1]);
+        CG_OBPFitText(lines[count - 1], sizeof(lines[0]), tail, scale, FONT_SMALL,
+            OBP_HUD_MESSAGE_RIGHT - OBP_HUD_MESSAGE_LEFT - 1.0f);
+    }
+    cg.centerPrintLines = count;
+    totalHeight = (count - 1) * lineHeight + OBP_HUD_TEXT_HEIGHT;
+    y = cg.centerPrintY - totalHeight * 0.5f;
+    if (y < top) y = top;
+    if (y + totalHeight > bottom) y = bottom - totalHeight;
+    for (i = 0; i < count; ++i) {
+        CG_OBPDrawBoundedText(OBP_HUD_MESSAGE_LEFT, y,
+            OBP_HUD_MESSAGE_RIGHT - OBP_HUD_MESSAGE_LEFT, OBP_HUD_TEXT_HEIGHT,
+            lines[i], scale, FONT_SMALL, color, qtrue);
+        y += lineHeight;
+    }
+    trap_R_SetColor(NULL);
+}
+
 
 
 
@@ -6563,9 +7417,33 @@ CROSSHAIR
 #define HEALTH_WIDTH		50.0f
 #define HEALTH_HEIGHT		5.0f
 
-//see if we can draw some extra info on this guy based on our class
-void CG_DrawSiegeInfo(centity_t *cent, float chX, float chY, float chW, float chH)
+/* Target decorations may follow a projected crosshair close to an edge, but
+ * their rectangles must stay clear of the fixed HUD. Vehicle icon grids use
+ * the side parts of this space, leaving the narrow central column available. */
+static void CG_OBPClampTargetRect(float *x, float *y, float width, float height)
 {
+    float left = cg.predictedPlayerState.m_iVehicleNum ?
+        OBP_HUD_VEHICLE_TARGET_LEFT : OBP_HUD_MESSAGE_LEFT;
+    float right = cg.predictedPlayerState.m_iVehicleNum ?
+        OBP_HUD_VEHICLE_TARGET_RIGHT : OBP_HUD_ACTIVE_ITEM_LEFT - OBP_HUD_MARGIN;
+    float bottom = OBP_HUD_MESSAGE_BOTTOM;
+    if (cg_obpSelectionVisible && cg_obpSelectionTop - OBP_HUD_MARGIN < bottom)
+        bottom = cg_obpSelectionTop - OBP_HUD_MARGIN;
+    if (!(*x >= -1000000.0f && *x <= 1000000.0f)) *x = (left + right - width) * 0.5f;
+    if (!(*y >= -1000000.0f && *y <= 1000000.0f)) *y = OBP_HUD_MESSAGE_TOP;
+    if (*x < left) *x = left;
+    if (*x + width > right) *x = right - width;
+    if (*y < OBP_HUD_MESSAGE_TOP) *y = OBP_HUD_MESSAGE_TOP;
+    if (*y + height > bottom) *y = bottom - height;
+}
+
+//see if we can draw some extra info on this guy based on our class
+int CG_DrawSiegeInfo(centity_t *cent, float chX, float chY, float chW, float chH)
+{
+	if (CG_OBPMidTrayHidden() || !cent || cent->currentState.number < 0 ||
+        cent->currentState.number >= MAX_CLIENTS || cent->currentState.weapon < 0 ||
+        cent->currentState.weapon >= MAX_WEAPONS) return 0;
+
 	siegeExtended_t *se = &cg_siegeExtendedData[cent->currentState.number];
 	clientInfo_t *ci;
 	const char *configstring, *v;
@@ -6577,33 +7455,34 @@ void CG_DrawSiegeInfo(centity_t *cent, float chX, float chY, float chW, float ch
 	float y;
 	float percent;
 	int ammoMax;
+	int rows = cg_drawTargetHealth.integer ? 2 : 1;
 
 	assert(cent->currentState.number < MAX_CLIENTS);
 
 	if (se->lastUpdated > cg.time)
 	{ //strange, shouldn't happen
-		return;
+		return 0;
 	}
 	
 	if ((cg.time - se->lastUpdated) > 10000)
 	{ //if you haven't received a status update on this guy in 10 seconds, forget about it
-		return;
+		return 0;
 	}
 
 	if (cent->currentState.eFlags & EF_DEAD)
 	{ //he's dead, don't display info on him
-		return;
+		return 0;
 	}
 
 	if (cent->currentState.weapon != se->weapon)
 	{ //data is invalidated until it syncs back again
-		return;
+		return 0;
 	}
 
 	ci = &cgs.clientinfo[cent->currentState.number];
 	if (ci->team != cg.predictedPlayerState.persistant[PERS_TEAM])
 	{ //not on the same team
-		return;
+		return 0;
 	}
 
 	configstring = CG_ConfigString( cg.predictedPlayerState.clientNum + CS_PLAYERS );
@@ -6611,51 +7490,57 @@ void CG_DrawSiegeInfo(centity_t *cent, float chX, float chY, float chW, float ch
 
 	if (!v || !v[0])
 	{ //don't have siege class in info?
-		return;
+		return 0;
 	}
 
 	siegeClass = BG_SiegeFindClassByName(v);
 
 	if (!siegeClass)
 	{ //invalid
-		return;
+		return 0;
 	}
 
     if (!(siegeClass->classflags & (1<<CFL_STATVIEWER)))
 	{ //doesn't really have the ability to see others' stats
-		return;
+		return 0;
 	}
 
 	x = chX+((chW/2)-(HEALTH_WIDTH/2));
 	y = (chY+chH) + 8.0f;
-	percent = ((float)se->health/(float)se->maxhealth)*HEALTH_WIDTH;
+	CG_OBPClampTargetRect(&x, &y, HEALTH_WIDTH,
+        HEALTH_HEIGHT * rows + OBP_HUD_MARGIN * (rows - 1));
+	if (cg_drawTargetHealth.integer)
+	{
+		percent = se->maxhealth > 0 ? CG_OBPClamp01((float)se->health / se->maxhealth) * HEALTH_WIDTH : 0.0f;
 
-	//color of the bar
-	aColor[0] = 0.0f;
-	aColor[1] = 1.0f;
-	aColor[2] = 0.0f;
-	aColor[3] = 0.4f;
+		//color of the bar
+		aColor[0] = 0.0f;
+		aColor[1] = 1.0f;
+		aColor[2] = 0.0f;
+		aColor[3] = 0.4f;
 
-	//color of the border
-	bColor[0] = 0.0f;
-	bColor[1] = 0.0f;
-	bColor[2] = 0.0f;
-	bColor[3] = 0.3f;
+		//color of the border
+		bColor[0] = 0.0f;
+		bColor[1] = 0.0f;
+		bColor[2] = 0.0f;
+		bColor[3] = 0.3f;
 
-	//color of greyed out "missing health"
-	cColor[0] = 0.5f;
-	cColor[1] = 0.5f;
-	cColor[2] = 0.5f;
-	cColor[3] = 0.4f;
+		//color of greyed out "missing health"
+		cColor[0] = 0.5f;
+		cColor[1] = 0.5f;
+		cColor[2] = 0.5f;
+		cColor[3] = 0.4f;
 
-	//draw the background (black)
-	CG_DrawRect(x, y, HEALTH_WIDTH, HEALTH_HEIGHT, 1.0f, colorTable[CT_BLACK]);
+		//draw the background (black)
+		CG_DrawRect(x, y, HEALTH_WIDTH, HEALTH_HEIGHT, 1.0f, colorTable[CT_BLACK]);
 
-	//now draw the part to show how much health there is in the color specified
-	CG_FillRect(x+1.0f, y+1.0f, percent-1.0f, HEALTH_HEIGHT-1.0f, aColor);
+		//now draw the part to show how much health there is in the color specified
+		if (percent > 1.0f) CG_FillRect(x+1.0f, y+1.0f, percent-1.0f, HEALTH_HEIGHT-1.0f, aColor);
 
-	//then draw the other part greyed out
-	CG_FillRect(x+percent, y+1.0f, HEALTH_WIDTH-percent-1.0f, HEALTH_HEIGHT-1.0f, cColor);
+		//then draw the other part greyed out
+		if (percent < HEALTH_WIDTH - 1.0f) CG_FillRect(x+percent, y+1.0f, HEALTH_WIDTH-percent-1.0f, HEALTH_HEIGHT-1.0f, cColor);
+		y += HEALTH_HEIGHT + OBP_HUD_MARGIN;
+	}
 
 
 	//now draw his ammo
@@ -6665,9 +7550,6 @@ void CG_DrawSiegeInfo(centity_t *cent, float chX, float chY, float chW, float ch
 	//	ammoMax *= 2;
 	//}
 
-	x = chX+((chW/2)-(HEALTH_WIDTH/2));
-	y = (chY+chH) + HEALTH_HEIGHT + 10.0f;
-
 	if (!weaponData[cent->currentState.weapon].energyPerShot &&
 		!weaponData[cent->currentState.weapon].altEnergyPerShot)
 	{ //a weapon that takes no ammo, so show full
@@ -6675,7 +7557,7 @@ void CG_DrawSiegeInfo(centity_t *cent, float chX, float chY, float chW, float ch
 	}
 	else
 	{
-		percent = ((float)se->ammo/(float)ammoMax)*HEALTH_WIDTH;
+		percent = ammoMax > 0 ? CG_OBPClamp01((float)se->ammo / ammoMax) * HEALTH_WIDTH : 0.0f;
 	}
 
 	//color of the bar
@@ -6700,35 +7582,48 @@ void CG_DrawSiegeInfo(centity_t *cent, float chX, float chY, float chW, float ch
 	CG_DrawRect(x, y, HEALTH_WIDTH, HEALTH_HEIGHT, 1.0f, colorTable[CT_BLACK]);
 
 	//now draw the part to show how much health there is in the color specified
-	CG_FillRect(x+1.0f, y+1.0f, percent-1.0f, HEALTH_HEIGHT-1.0f, aColor);
+	if (percent > 1.0f) CG_FillRect(x+1.0f, y+1.0f, percent-1.0f, HEALTH_HEIGHT-1.0f, aColor);
 
 	//then draw the other part greyed out
-	CG_FillRect(x+percent, y+1.0f, HEALTH_WIDTH-percent-1.0f, HEALTH_HEIGHT-1.0f, cColor);
+	if (percent < HEALTH_WIDTH - 1.0f) CG_FillRect(x+percent, y+1.0f, HEALTH_WIDTH-percent-1.0f, HEALTH_HEIGHT-1.0f, cColor);
+	return rows;
+}
+
+/* One local preference controls every target health bar. Server health data
+ * remains eligibility information, never an instruction to force a bar on. */
+static qboolean CG_OBPHealthBarEnabled(const centity_t *cent)
+{
+    return cg_drawTargetHealth.integer && cent &&
+        cent->currentState.health > 0 && cent->currentState.maxhealth > 0;
 }
 
 //draw the health bar based on current "health" and maxhealth
 void CG_DrawHealthBar(centity_t *cent, float chX, float chY, float chW, float chH)
 {
+	if (CG_OBPMidTrayHidden() || !CG_OBPHealthBarEnabled(cent)) return;
+
 	vec4_t aColor;
 	vec4_t bColor;
 	vec4_t cColor;
 	float x = chX+((chW/2)-(HEALTH_WIDTH/2));
 	float y = (chY+chH) + 8.0f;
-	float percent = ((float)cent->currentState.health/(float)cent->currentState.maxhealth)*HEALTH_WIDTH;
+	float percent = cent->currentState.maxhealth > 0 ?
+        CG_OBPClamp01((float)cent->currentState.health / cent->currentState.maxhealth) * HEALTH_WIDTH : 0.0f;
+	CG_OBPClampTargetRect(&x, &y, HEALTH_WIDTH, HEALTH_HEIGHT);
 	if (percent <= 0)
 	{
 		return;
 	}
 
 	//color of the bar
-	if (!cent->currentState.teamowner || cgs.gametype < GT_TEAM)
+	if (!cent->currentState.teamowner || !BG_IsTeamGametype(cgs.gametype))
 	{ //not owned by a team or teamplay
 		aColor[0] = 1.0f;
 		aColor[1] = 1.0f;
 		aColor[2] = 0.0f;
 		aColor[3] = 0.4f;
 	}
-	else if (cent->currentState.teamowner == cg.predictedPlayerState.persistant[PERS_TEAM])
+	else if (cent->currentState.teamowner == (cgs.gametype == GT_SINGLEPLAYER ? TEAM_BLUE : cg.predictedPlayerState.persistant[PERS_TEAM]))
 	{ //owned by my team
 		aColor[0] = 0.0f;
 		aColor[1] = 1.0f;
@@ -6759,21 +7654,27 @@ void CG_DrawHealthBar(centity_t *cent, float chX, float chY, float chW, float ch
 	CG_DrawRect(x, y, HEALTH_WIDTH, HEALTH_HEIGHT, 1.0f, colorTable[CT_BLACK]);
 
 	//now draw the part to show how much health there is in the color specified
-	CG_FillRect(x+1.0f, y+1.0f, percent-1.0f, HEALTH_HEIGHT-1.0f, aColor);
+	if (percent > 1.0f) CG_FillRect(x+1.0f, y+1.0f, percent-1.0f, HEALTH_HEIGHT-1.0f, aColor);
 
 	//then draw the other part greyed out
-	CG_FillRect(x+percent, y+1.0f, HEALTH_WIDTH-percent-1.0f, HEALTH_HEIGHT-1.0f, cColor);
+	if (percent < HEALTH_WIDTH - 1.0f) CG_FillRect(x+percent, y+1.0f, HEALTH_WIDTH-percent-1.0f, HEALTH_HEIGHT-1.0f, cColor);
 }
 
 //same routine (at least for now), draw progress of a "hack" or whatever
 void CG_DrawHaqrBar(float chX, float chY, float chW, float chH)
 {
+	if (CG_OBPMidTrayHidden()) return;
+
 	vec4_t aColor;
 	vec4_t bColor;
 	vec4_t cColor;
 	float x = chX+((chW/2)-(HEALTH_WIDTH/2));
 	float y = (chY+chH) + 8.0f;
-	float percent = (((float)cg.predictedPlayerState.hackingTime-(float)cg.time)/(float)cg.predictedPlayerState.hackingBaseTime)*HEALTH_WIDTH;
+	float percent;
+	if (cg.predictedPlayerState.hackingBaseTime <= 0) return;
+	percent = (((float)cg.predictedPlayerState.hackingTime-(float)cg.time)/(float)cg.predictedPlayerState.hackingBaseTime)*HEALTH_WIDTH;
+	CG_OBPClampTargetRect(&x, &y, HEALTH_WIDTH + OBP_HUD_MARGIN + 16.0f, 16.0f);
+	y += OBP_HUD_MARGIN;
 
 	if (percent > HEALTH_WIDTH ||
 		percent < 1.0f)
@@ -6803,70 +7704,19 @@ void CG_DrawHaqrBar(float chX, float chY, float chW, float chH)
 	CG_DrawRect(x, y, HEALTH_WIDTH, HEALTH_HEIGHT, 1.0f, colorTable[CT_BLACK]);
 
 	//now draw the part to show how much health there is in the color specified
-	CG_FillRect(x+1.0f, y+1.0f, percent-1.0f, HEALTH_HEIGHT-1.0f, aColor);
+	if (percent > 1.0f) CG_FillRect(x+1.0f, y+1.0f, percent-1.0f, HEALTH_HEIGHT-1.0f, aColor);
 
 	//then draw the other part greyed out
-	CG_FillRect(x+percent, y+1.0f, HEALTH_WIDTH-percent-1.0f, HEALTH_HEIGHT-1.0f, cColor);
+	if (percent < HEALTH_WIDTH - 1.0f) CG_FillRect(x+percent, y+1.0f, HEALTH_WIDTH-percent-1.0f, HEALTH_HEIGHT-1.0f, cColor);
 
 	//draw the hacker icon
-	CG_DrawPic(x, y-HEALTH_WIDTH, HEALTH_WIDTH, HEALTH_WIDTH, cgs.media.hackerIconShader);
+	CG_DrawPic(x + HEALTH_WIDTH + 5.0f, y - 5.0f, 16.0f, 16.0f, cgs.media.hackerIconShader);
 }
 
 //generic timing bar
 int cg_genericTimerBar = 0;
 int cg_genericTimerDur = 0;
 vec4_t cg_genericTimerColor;
-#define CGTIMERBAR_H			50.0f
-#define CGTIMERBAR_W			10.0f
-#define CGTIMERBAR_X			(SCREEN_WIDTH-CGTIMERBAR_W-120.0f)
-#define CGTIMERBAR_Y			(SCREEN_HEIGHT-CGTIMERBAR_H-20.0f)
-void CG_DrawGenericTimerBar(void)
-{
-	vec4_t aColor;
-	vec4_t bColor;
-	vec4_t cColor;
-	float x = CGTIMERBAR_X;
-	float y = CGTIMERBAR_Y;
-	float percent = ((float)(cg_genericTimerBar-cg.time)/(float)cg_genericTimerDur)*CGTIMERBAR_H;
-
-	if (percent > CGTIMERBAR_H)
-	{
-		return;
-	}
-
-	if (percent < 0.1f)
-	{
-		percent = 0.1f;
-	}
-
-	//color of the bar
-	aColor[0] = cg_genericTimerColor[0];
-	aColor[1] = cg_genericTimerColor[1];
-	aColor[2] = cg_genericTimerColor[2];
-	aColor[3] = cg_genericTimerColor[3];
-
-	//color of the border
-	bColor[0] = 0.0f;
-	bColor[1] = 0.0f;
-	bColor[2] = 0.0f;
-	bColor[3] = 0.3f;
-
-	//color of greyed out "missing fuel"
-	cColor[0] = 0.5f;
-	cColor[1] = 0.5f;
-	cColor[2] = 0.5f;
-	cColor[3] = 0.1f;
-
-	//draw the background (black)
-	CG_DrawRect(x, y, CGTIMERBAR_W, CGTIMERBAR_H, 1.0f, colorTable[CT_BLACK]);
-
-	//now draw the part to show how much health there is in the color specified
-	CG_FillRect(x+1.0f, y+1.0f+(CGTIMERBAR_H-percent), CGTIMERBAR_W-2.0f, CGTIMERBAR_H-1.0f-(CGTIMERBAR_H-percent), aColor);
-
-	//then draw the other part greyed out
-	CG_FillRect(x+1.0f, y+1.0f, CGTIMERBAR_W-2.0f, CGTIMERBAR_H-percent, cColor);
-}
-
 /*
 =================
 CG_DrawCrosshair
@@ -7015,7 +7865,7 @@ static void CG_DrawCrosshair( vec3_t worldPoint, int chEntValid ) {
 				//[CoOp]
 				//make other players show as allies in CoOp
 				//if (cgs.gametype >= GT_TEAM &&
-				if (cgs.gametype >= GT_SINGLE_PLAYER &&
+				if (BG_IsTeamGametype(cgs.gametype) &&
 				//[/CoOp]
 					cgs.clientinfo[crossEnt->currentState.number].team == cgs.clientinfo[cg.snap->ps.clientNum].team )
 				{
@@ -7072,7 +7922,7 @@ static void CG_DrawCrosshair( vec3_t worldPoint, int chEntValid ) {
 				if (crossEnt->currentState.eType == ET_NPC)
 				{
 					int plTeam;
-					if (cgs.gametype == GT_SIEGE)
+					if (cgs.gametype == GT_SIEGE || cgs.gametype == GT_COOPERATIVE)
 					{
 						plTeam = cg.predictedPlayerState.persistant[PERS_TEAM];
 					}
@@ -7096,7 +7946,7 @@ static void CG_DrawCrosshair( vec3_t worldPoint, int chEntValid ) {
 							{ //base color on who is pilotting this thing
 								clientInfo_t *ci = &cgs.clientinfo[crossEnt->currentState.owner];
 
-								if (cgs.gametype >= GT_TEAM && ci->team == cg.predictedPlayerState.persistant[PERS_TEAM])
+								if (BG_IsTeamGametype(cgs.gametype) && ci->team == cg.predictedPlayerState.persistant[PERS_TEAM])
 								{ //friendly
 									ecolor[0] = 0.0;//R
 									ecolor[1] = 1.0;//G
@@ -7139,13 +7989,13 @@ static void CG_DrawCrosshair( vec3_t worldPoint, int chEntValid ) {
 				else if ( crossEnt->currentState.teamowner == TEAM_RED
 					|| crossEnt->currentState.teamowner == TEAM_BLUE )
 				{
-					if (cgs.gametype < GT_TEAM)
+					if (!BG_IsTeamGametype(cgs.gametype))
 					{ //not teamplay, just neutral then
 						ecolor[0] = 1.0;//R
 						ecolor[1] = 1.0;//G
 						ecolor[2] = 0.0;//B
 					}
-					else if ( crossEnt->currentState.teamowner != cgs.clientinfo[cg.snap->ps.clientNum].team )
+					else if ( crossEnt->currentState.teamowner != (cgs.gametype == GT_SINGLEPLAYER ? TEAM_BLUE : cgs.clientinfo[cg.snap->ps.clientNum].team) )
 					{ //on the enemy team
 						ecolor[0] = 1.0;//R
 						ecolor[1] = 0.0;//G
@@ -7159,14 +8009,14 @@ static void CG_DrawCrosshair( vec3_t worldPoint, int chEntValid ) {
 					}
 				}
 				else if (crossEnt->currentState.owner == cg.snap->ps.clientNum ||
-					(cgs.gametype >= GT_TEAM && crossEnt->currentState.teamowner == cgs.clientinfo[cg.snap->ps.clientNum].team))
+					(BG_IsTeamGametype(cgs.gametype) && crossEnt->currentState.teamowner == (cgs.gametype == GT_SINGLEPLAYER ? TEAM_BLUE : cgs.clientinfo[cg.snap->ps.clientNum].team)))
 				{
 					ecolor[0] = 0.0;//R
 					ecolor[1] = 1.0;//G
 					ecolor[2] = 0.0;//B
 				}
 				else if (crossEnt->currentState.teamowner == 16 ||
-					(cgs.gametype >= GT_TEAM && crossEnt->currentState.teamowner && crossEnt->currentState.teamowner != cgs.clientinfo[cg.snap->ps.clientNum].team))
+					(BG_IsTeamGametype(cgs.gametype) && crossEnt->currentState.teamowner && crossEnt->currentState.teamowner != (cgs.gametype == GT_SINGLEPLAYER ? TEAM_BLUE : cgs.clientinfo[cg.snap->ps.clientNum].team)))
 				{
 					ecolor[0] = 1.0;//R
 					ecolor[1] = 0.0;//G
@@ -7183,13 +8033,13 @@ static void CG_DrawCrosshair( vec3_t worldPoint, int chEntValid ) {
 			}
 			else if (crossEnt->currentState.eType == ET_MOVER && crossEnt->currentState.teamowner)
 			{ //a team owns this - if it's my team green, if not red, if not teamplay then yellow
-				if (cgs.gametype < GT_TEAM)
+				if (!BG_IsTeamGametype(cgs.gametype))
 				{
 					ecolor[0] = 1.0;//R
 					ecolor[1] = 1.0;//G
 					ecolor[2] = 0.0;//B
 				}
-                else if (cg.predictedPlayerState.persistant[PERS_TEAM] != crossEnt->currentState.teamowner)
+                else if ((cgs.gametype == GT_SINGLEPLAYER ? TEAM_BLUE : cg.predictedPlayerState.persistant[PERS_TEAM]) != crossEnt->currentState.teamowner)
 				{ //not my team
 					ecolor[0] = 1.0;//R
 					ecolor[1] = 0.0;//G
@@ -7204,13 +8054,13 @@ static void CG_DrawCrosshair( vec3_t worldPoint, int chEntValid ) {
 			}
 			else if (crossEnt->currentState.health)
 			{
-				if (!crossEnt->currentState.teamowner || cgs.gametype < GT_TEAM)
+				if (!crossEnt->currentState.teamowner || !BG_IsTeamGametype(cgs.gametype))
 				{ //not owned by a team or teamplay
 					ecolor[0] = 1.0f;
 					ecolor[1] = 1.0f;
 					ecolor[2] = 0.0f;
 				}
-				else if (crossEnt->currentState.teamowner == cg.predictedPlayerState.persistant[PERS_TEAM])
+				else if (crossEnt->currentState.teamowner == (cgs.gametype == GT_SINGLEPLAYER ? TEAM_BLUE : cg.predictedPlayerState.persistant[PERS_TEAM]))
 				{ //owned by my team
 					ecolor[0] = 0.0f;
 					ecolor[1] = 1.0f;
@@ -7280,6 +8130,7 @@ static void CG_DrawCrosshair( vec3_t worldPoint, int chEntValid ) {
 
 	chX = x + cg.refdef.x + 0.5 * (640 - w);
 	chY = y + cg.refdef.y + 0.5 * (480 - h);
+	CG_OBPReserveReticle(chX, chY, w, h);
 	trap_R_DrawStretchPic( chX, chY, w, h, 0, 0, 1, 1, hShader );
 
 	//[SaberLockSys]
@@ -7320,25 +8171,40 @@ static void CG_DrawCrosshair( vec3_t worldPoint, int chEntValid ) {
 
 		if(drawDir)
 		{
+			CG_OBPReserveReticle(dirX, dirY, dirW, dirH);
 			CG_DrawRect(dirX, dirY, dirW, dirH, 1.0f, colorTable[color]);
 		}
 	}
 	//[/SaberLockSys]
 
+	/* Clamp the complete possible decoration stack once, before adding its
+     * successive rows. Independent bottom clamps would put several bars on
+     * top of each other when the reticle is near the bottom of the screen. */
+    {
+        float decorationX = chX + w * 0.5f - HEALTH_WIDTH * 0.5f;
+        float decorationY = chY + h + 8.0f;
+        CG_OBPClampTargetRect(&decorationX, &decorationY,
+            HEALTH_WIDTH + OBP_HUD_MARGIN + 16.0f, 51.0f);
+        chX = decorationX - w * 0.5f + HEALTH_WIDTH * 0.5f;
+        chY = decorationY - h - 8.0f;
+    }
+
 	//draw a health bar directly under the crosshair if we're looking at something
 	//that takes damage
-	if (crossEnt &&
-		crossEnt->currentState.maxhealth)
+	if (crossEnt && crossEnt->currentState.maxhealth)
 	{
-		CG_DrawHealthBar(crossEnt, chX, chY, w, h);
-		chY += HEALTH_HEIGHT*2;
+		if (CG_OBPHealthBarEnabled(crossEnt))
+		{
+			CG_DrawHealthBar(crossEnt, chX, chY, w, h);
+			chY += HEALTH_HEIGHT + OBP_HUD_MARGIN;
+		}
 	}
 	else if (crossEnt && crossEnt->currentState.number < MAX_CLIENTS)
 	{
 		if (cgs.gametype == GT_SIEGE)
 		{
-			CG_DrawSiegeInfo(crossEnt, chX, chY, w, h);
-			chY += HEALTH_HEIGHT*4;
+			chY += CG_DrawSiegeInfo(crossEnt, chX, chY, w, h) *
+                (HEALTH_HEIGHT + OBP_HUD_MARGIN);
 		}
 		if (cg.crosshairVehNum && cg.time == cg.crosshairVehTime)
 		{ //it was in the crosshair this frame
@@ -7346,11 +8212,11 @@ static void CG_DrawCrosshair( vec3_t worldPoint, int chEntValid ) {
 
 			if (hisVeh->currentState.eType == ET_NPC &&
 				hisVeh->currentState.NPC_class == CLASS_VEHICLE &&
-				hisVeh->currentState.maxhealth &&
+				hisVeh->currentState.maxhealth && CG_OBPHealthBarEnabled(hisVeh) &&
 				hisVeh->m_pVehicle)
 			{ //draw the health for this vehicle
 				CG_DrawHealthBar(hisVeh, chX, chY, w, h);
-				chY += HEALTH_HEIGHT*2;
+				chY += HEALTH_HEIGHT + OBP_HUD_MARGIN;
 			}
 		}
 	}
@@ -7360,10 +8226,6 @@ static void CG_DrawCrosshair( vec3_t worldPoint, int chEntValid ) {
 		CG_DrawHaqrBar(chX, chY, w, h);
 	}
 
-	if (cg_genericTimerBar > cg.time)
-	{ //draw generic timing bar, can be used for whatever
-		CG_DrawGenericTimerBar();
-	}
 
 	if ( corona ) // drawing extra bits
 	{
@@ -7376,6 +8238,8 @@ static void CG_DrawCrosshair( vec3_t worldPoint, int chEntValid ) {
 		w *= 2.0f;
 		h *= 2.0f;
 
+        CG_OBPReserveReticle(x + cg.refdef.x + 0.5f * (640 - w),
+            y + cg.refdef.y + 0.5f * (480 - h), w, h);
 		trap_R_DrawStretchPic( x + cg.refdef.x + 0.5 * (640 - w), 
 			y + cg.refdef.y + 0.5 * (480 - h), 
 			w, h, 0, 0, 1, 1, cgs.media.forceCoronaShader );
@@ -7569,7 +8433,7 @@ void CG_BracketEntity( centity_t *cent, float radius )
 	if ( cent->currentState.m_iVehicleNum //vehicle has a driver
 		&& cgs.clientinfo[ cent->currentState.m_iVehicleNum-1 ].infoValid )
 	{
-		if ( cgs.gametype < GT_TEAM )
+		if ( !BG_IsTeamGametype(cgs.gametype) )
 		{//ffa?
 			isEnemy = qtrue;
 			trap_R_SetColor ( g_color_table[ColorIndex(COLOR_RED)] );
@@ -7586,12 +8450,12 @@ void CG_BracketEntity( centity_t *cent, float radius )
 	}
 	else if ( cent->currentState.teamowner )
 	{
-		if ( cgs.gametype < GT_TEAM )
+		if ( !BG_IsTeamGametype(cgs.gametype) )
 		{//ffa?
 			isEnemy = qtrue;
 			trap_R_SetColor ( g_color_table[ColorIndex(COLOR_RED)] );
 		}
-		else if ( cent->currentState.teamowner != cg.predictedPlayerState.persistant[PERS_TEAM] )
+		else if ( cent->currentState.teamowner != (cgs.gametype == GT_SINGLEPLAYER ? TEAM_BLUE : cg.predictedPlayerState.persistant[PERS_TEAM]) )
 		{// on enemy team
 			isEnemy = qtrue;
 			trap_R_SetColor ( g_color_table[ColorIndex(COLOR_RED)] );
@@ -7758,130 +8622,184 @@ void CG_DrawBracketedEntities( void )
 	}
 }
 
+/* All three grids share artwork size, pitch and a fixed nine-cell capacity.
+ * Whole-icon pages preserve additional statuses without shrinking the art. */
+static int CG_OBPStatusGridColumns(void)
+{
+    return OBP_HUD_STATUS_COLUMNS;
+}
+
+static float CG_OBPStatusGridWidth(int columns)
+{
+    return columns * OBP_HUD_STATUS_ICON_SIZE + (columns - 1) * OBP_HUD_STATUS_ICON_GAP;
+}
+
+static float CG_OBPStatusGridTop(int columns)
+{
+    if (cg.predictedPlayerState.m_iVehicleNum)
+        return OBP_HUD_VEHICLE_STATUS_ICON_TOP;
+    return OBP_HUD_STATUS_ICON_TOP;
+}
+
+static int CG_OBPStatusGridRows(void)
+{
+    /* Complete selection labels have their own horizontal reservation, so
+     * even a four-line name cannot remove or displace the last icon row. */
+    return OBP_HUD_STATUS_MAX_ROWS;
+}
+
+static void CG_OBPDrawIconGrid(const qhandle_t *icons, int count, float left, float top)
+{
+    const int columns = CG_OBPStatusGridColumns();
+    const int capacity = columns * CG_OBPStatusGridRows();
+    const float pitch = OBP_HUD_STATUS_ICON_SIZE + OBP_HUD_STATUS_ICON_GAP;
+    int pages, first, i;
+    if (capacity <= 0 || count <= 0) return;
+    pages = (count + capacity - 1) / capacity;
+    first = (((unsigned int)cg.time / OBP_HUD_STATUS_PAGE_MSEC) % pages) * capacity;
+    trap_R_SetColor(NULL);
+    for (i = 0; i < capacity && first + i < count; ++i)
+        CG_DrawPic(left + (i % columns) * pitch, top + (i / columns) * pitch,
+            OBP_HUD_STATUS_ICON_SIZE, OBP_HUD_STATUS_ICON_SIZE, icons[first + i]);
+}
+
+static void CG_OBPDrawStatusPage(const qhandle_t *icons, int count, float left)
+{
+    CG_OBPDrawIconGrid(icons, count, left,
+        CG_OBPStatusGridTop(CG_OBPStatusGridColumns()));
+}
+
+static qboolean CG_OBPStatusIconsHidden(void)
+{
+    return !cg.snap || cg.scoreBoardShowing || cg.snap->ps.zoomMode ||
+        cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR ||
+        (cg.predictedPlayerState.m_iVehicleNum && CG_OBPMidTrayHidden());
+}
+
+static qboolean CG_OBPItemPowerupActive(int powerup)
+{
+    int until;
+    if (!cg.snap || powerup < 0 || powerup >= PW_NUM_POWERUPS) return qfalse;
+    until = cg.snap->ps.powerups[powerup];
+    return until == Q3_INFINITE || until > cg.time;
+}
+
+/* This grid lists switched-on modes, not inventory or deployed devices.
+ * Read each toggle's authoritative state, independently of item selection. */
+static qboolean CG_OBPItemActive(int item)
+{
+    const playerState_t *ps;
+    int entityNum;
+    if (!cg.snap) return qfalse;
+    ps = &cg.snap->ps;
+    switch (item) {
+    case HI_BINOCULARS:
+        return ps->zoomMode == 2 || ps->zoomMode == 3;
+    case HI_CLOAK:
+        return CG_OBPItemPowerupActive(PW_CLOAKED);
+    case HI_SPHERESHIELD:
+        return CG_OBPItemPowerupActive(PW_SPHERESHIELDED);
+    case HI_OVERLOAD:
+        return CG_OBPItemPowerupActive(PW_OVERLOADED);
+    case HI_EWEB:
+        entityNum = ps->emplacedIndex;
+        return entityNum > 0 && entityNum < MAX_GENTITIES &&
+            cg_entities[entityNum].currentValid &&
+            cg_entities[entityNum].currentState.weapon == WP_NONE &&
+            cg_entities[entityNum].currentState.maxhealth > 0 &&
+            cg_entities[entityNum].currentState.health > 0;
+    default:
+        return qfalse;
+    }
+}
+
+static qhandle_t CG_OBPActiveItemIcon(int item)
+{
+    qhandle_t icon;
+    if (!cg.snap || item <= HI_NONE || item >= HI_NUM_HOLDABLE) return 0;
+    icon = cgs.media.invenIcons[item];
+    /* Optics use zoom state, not the selected inventory item's option bits. */
+    if (item == HI_BINOCULARS && cg.snap->ps.zoomMode == 3) {
+        icon = cg.snap->ps.zoomLocked ? cgs.media.invenIcons3[item] : cgs.media.invenIcons2[item];
+    }
+    return icon ? icon : cgs.media.invenIcons[item];
+}
+
+static void CG_DrawActiveItems(void)
+{
+    qhandle_t icons[HI_NUM_HOLDABLE];
+    int item, count = 0;
+    if (!cg.snap || cg.scoreBoardShowing || !cg_drawStatus.integer || CG_OBPMidTrayHidden() ||
+        cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR ||
+        (cg.snap->ps.zoomMode && cg.snap->ps.zoomMode != 2 && cg.snap->ps.zoomMode != 3) ||
+        cg.snap->ps.stats[STAT_HEALTH] <= 0 || cg.predictedPlayerState.m_iVehicleNum) return;
+    for (item = HI_NONE + 1; item < HI_NUM_HOLDABLE; ++item) {
+        qhandle_t icon;
+        if (!CG_OBPItemActive(item)) continue;
+        icon = CG_OBPActiveItemIcon(item);
+        if (icon) icons[count++] = icon;
+    }
+    CG_OBPDrawIconGrid(icons, count, OBP_HUD_ACTIVE_ITEM_LEFT, OBP_HUD_ACTIVE_ITEM_TOP);
+}
+
 //--------------------------------------------------------------
 static void CG_DrawHolocronIcons(void)
-//--------------------------------------------------------------
 {
-	int icon_size = 40;
-	int i = 0;
-	int startx = 10;
-	int starty = 10;//SCREEN_HEIGHT - icon_size*3;
-
-	int endx = icon_size;
-	int endy = icon_size;
-
-	if (cg.snap->ps.zoomMode)
-	{ //don't display over zoom mask
-		return;
-	}
-
-	if (cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_SPECTATOR)
-	{
-		return;
-	}
-
-	while (i < NUM_FORCE_POWERS)
-	{
-		if (cg.snap->ps.holocronBits & (1 << forcePowerSorted[i]))
-		{
-		if ( (CG_ActiveForceIconFlags( forcePowerSorted[i] ) & EF_FP_OPTION_2) &&
-			cgs.media.forcePowerIcons2[forcePowerSorted[i]] )
-		{
-			CG_DrawPic( startx, starty, endx, endy, cgs.media.forcePowerIcons2[forcePowerSorted[i]]);
-		}
-		else
-		{
-			CG_DrawPic( startx, starty, endx, endy, cgs.media.forcePowerIcons[forcePowerSorted[i]]);
-		}
-			starty += (icon_size+2); //+2 for spacing
-			if ((starty+icon_size) >= SCREEN_HEIGHT-80)
-			{
-				starty = 10;//SCREEN_HEIGHT - icon_size*3;
-				startx += (icon_size+2);
-			}
-		}
-
-		i++;
-	}
+    qhandle_t icons[NUM_FORCE_POWERS];
+    int i, count = 0;
+    if (CG_OBPStatusIconsHidden()) return;
+    for (i = 0; i < NUM_FORCE_POWERS; ++i) {
+        int power = forcePowerSorted[i];
+        qhandle_t shader;
+        if (!(cg.snap->ps.holocronBits & (1u << power))) continue;
+        shader = ((CG_ActiveForceIconFlags(power) & EF2_FP_OPTION_2) && cgs.media.forcePowerIcons2[power]) ?
+            cgs.media.forcePowerIcons2[power] : cgs.media.forcePowerIcons[power];
+        if (shader) icons[count++] = shader;
+    }
+    CG_OBPDrawStatusPage(icons, count, OBP_HUD_HOLOCRON_LEFT);
 }
 
-static qboolean CG_IsDurationPower(int power)
-{
-	if (power == FP_HEAL ||
-		//[ForceSys]
-		//power == FP_SPEED ||
-		//[/ForceSys]
-		power == FP_TELEPATHY ||
-		power == FP_RAGE ||
-		power == FP_PROTECT ||
-		power == FP_ABSORB ||
-		power == FP_TEAM_HEAL ||
-		power == FP_SEE)
-	{
-		return qtrue;
-	}
-
-	return qfalse;
-}
 
 //--------------------------------------------------------------
+static qboolean CG_OBPToggleForcePower(int power)
+{
+    /* HUD allowlist: See and the five paired toggle families.
+     * Speed, Jump and other held motion abilities have no status icon.
+     * Variants share these authoritative bits: Confusion/Corruption,
+     * Stasis/Insanity, Rage/Valor, Protect/Dark Aura and Absorb/Deadly Sight. */
+    switch (power) {
+    case FP_TELEPATHY:
+    case FP_TEAM_HEAL:
+    case FP_RAGE:
+    case FP_PROTECT:
+    case FP_ABSORB:
+    case FP_SEE:
+        return qtrue;
+    default:
+        return qfalse;
+    }
+}
+
 static void CG_DrawActivePowers(void)
-//--------------------------------------------------------------
 {
-	int icon_size = 40;
-	int i = 0;
-	int startx = icon_size*2+16;
-	int starty = SCREEN_HEIGHT - icon_size*2;
-
-	int endx = icon_size;
-	int endy = icon_size;
-
-	if (cg.snap->ps.zoomMode)
-	{ //don't display over zoom mask
-		return;
-	}
-
-	if (cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_SPECTATOR)
-	{
-		return;
-	}
-
-	CG_UpdateActiveForceIconFlags();
-
-	while (i < NUM_FORCE_POWERS)
-	{
-		if ((cg.snap->ps.fd.forcePowersActive & (1 << forcePowerSorted[i])) &&
-			CG_IsDurationPower(forcePowerSorted[i]))
-		{
-			int power = forcePowerSorted[i];
-
-			if ( (CG_ActiveForceIconFlags( power ) & EF_FP_OPTION_2) &&
-				cgs.media.forcePowerIcons2[power] )
-			{
-				CG_DrawPic( startx, starty, endx, endy, cgs.media.forcePowerIcons2[power]);
-			}
-			else if ( cgs.media.forcePowerIcons[power] )
-			{
-				CG_DrawPic( startx, starty, endx, endy, cgs.media.forcePowerIcons[power]);
-			}
-
-			startx += (icon_size+2); //+2 for spacing
-			if ((startx+icon_size) >= SCREEN_WIDTH-80)
-			{
-				startx = icon_size*2+16;
-				starty += (icon_size+2);
-			}
-		}
-
-		i++;
-	}
-
-	//additionally, draw an icon force force rage recovery
-	if (cg.snap->ps.fd.forceRageRecoveryTime > cg.time)
-	{
-		CG_DrawPic( startx, starty, endx, endy, cgs.media.rageRecShader);
-	}
+    qhandle_t icons[NUM_FORCE_POWERS];
+    int i, count = 0, columns = CG_OBPStatusGridColumns();
+    float left = OBP_HUD_ACTIVE_RIGHT - CG_OBPStatusGridWidth(columns);
+    if (CG_OBPStatusIconsHidden()) return;
+    CG_UpdateActiveForceIconFlags();
+    for (i = 0; i < NUM_FORCE_POWERS; ++i) {
+        int power = forcePowerSorted[i];
+        /* Selection/ownership and held channels do not populate this grid. */
+        if (CG_OBPToggleForcePower(power) &&
+            (cg.snap->ps.fd.forcePowersActive & (1u << power))) {
+            qhandle_t shader = ((CG_ActiveForceIconFlags(power) & EF2_FP_OPTION_2) && cgs.media.forcePowerIcons2[power]) ?
+                cgs.media.forcePowerIcons2[power] : cgs.media.forcePowerIcons[power];
+            if (shader) icons[count++] = shader;
+        }
+    }
+    CG_OBPDrawStatusPage(icons, count, left);
 }
+
 
 //--------------------------------------------------------------
 static void CG_DrawRocketLocking( int lockEntNum, int lockTime )
@@ -7963,12 +8881,12 @@ static void CG_DrawRocketLocking( int lockEntNum, int lockTime )
 		{
 			if (ci->team == cgs.clientinfo[cg.snap->ps.clientNum].team)
 			{
-				if (cgs.gametype >= GT_TEAM)
+				if (BG_IsTeamGametype(cgs.gametype))
 				{
 					return;
 				}
 			}
-			else if (cgs.gametype >= GT_TEAM)
+			else if (BG_IsTeamGametype(cgs.gametype))
 			{
 				centity_t *hitEnt = &cg_entities[cg.snap->ps.rocketLockIndex];
 				if (hitEnt->currentState.eType == ET_NPC &&
@@ -8102,7 +9020,28 @@ extern void CG_CalcVehMuzzle(Vehicle_t *pVeh, centity_t *ent, int muzzleNum);
 qboolean CG_CalcVehicleMuzzlePoint( int entityNum, vec3_t start, vec3_t d_f, vec3_t d_rt, vec3_t d_up)
 {
 	centity_t *vehCent = &cg_entities[entityNum];
-	if ( vehCent->m_pVehicle && vehCent->m_pVehicle->m_pVehicleInfo->type == VH_WALKER )
+	if ( vehCent->m_pVehicle && vehCent->m_pVehicle->m_pVehicleInfo->type == VH_FLOATER
+		&& !cg.predictedPlayerState.generic1 )
+	{
+		VectorCopy( cg.refdef.vieworg, start );
+		VectorCopy( cg.refdef.viewaxis[0], d_f );
+		VectorCopy( cg.refdef.viewaxis[1], d_rt );
+		VectorCopy( cg.refdef.viewaxis[2], d_up );
+		return qtrue;
+	}
+
+	/*
+	 * Open Battlefront Project R109: a VH_WALKER may also use the same
+	 * negative-passenger pilot-controlled articulated turret as the T1-B.
+	 * Do not take the stock walker crosshair shortcut for that case: it traces
+	 * from the hull/view angles and therefore becomes visibly detached from the
+	 * independently rotated turret.  Let the existing pilot-turret path below
+	 * calculate the crosshair from the actual rotated Ghoul2 muzzle matrices.
+	 */
+	if ( vehCent->m_pVehicle
+		&& vehCent->m_pVehicle->m_pVehicleInfo->type == VH_WALKER
+		&& !(vehCent->m_pVehicle->m_pVehicleInfo->turret[0].iAmmoMax
+			&& vehCent->m_pVehicle->m_pVehicleInfo->turret[0].passengerNum < 0) )
 	{//draw from barrels
 		VectorCopy( vehCent->lerpOrigin, start );
 		start[2] += vehCent->m_pVehicle->m_pVehicleInfo->height-DEFAULT_MINS_2-48;
@@ -8128,6 +9067,42 @@ qboolean CG_CalcVehicleMuzzlePoint( int entityNum, vec3_t start, vec3_t d_f, vec
 	}
 	else
 	{
+		/*
+		 * Open Battlefront Project: pilot-controlled articulated vehicle turret.
+		 * A negative passengerNum is the game-side sentinel for a turret driven
+		 * by the vehicle pilot.  The stock crosshair code only handled passenger
+		 * gunners (generic1), so a T1-B pilot fell through to the hull angles.
+		 * Trace from the actual rotated Ghoul2 muzzle matrices instead.
+		 */
+		if ( !cg.predictedPlayerState.generic1
+			&& vehCent->m_pVehicle
+			&& vehCent->m_pVehicle->m_pVehicleInfo )
+		{
+			int turretNum;
+
+			for ( turretNum = 0; turretNum < MAX_VEHICLE_TURRETS; turretNum++ )
+			{
+				turretStats_t *turretStats = &vehCent->m_pVehicle->m_pVehicleInfo->turret[turretNum];
+
+				if ( turretStats->iAmmoMax && turretStats->passengerNum < 0 )
+				{
+					/*
+					 * Khetanna V10 / generic pilot-turret crosshair correction:
+					 * the visible reticle is the centre of the rendered camera, not
+					 * a line projected forward from the distant physical muzzle.
+					 * Trace crosshair queries from the exact rendered view.  The
+					 * server converges the real muzzle projectile on this same
+					 * camera-space target.
+					 */
+					VectorCopy( cg.refdef.vieworg, start );
+					VectorCopy( cg.refdef.viewaxis[0], d_f );
+					VectorClear( d_rt );
+					VectorClear( d_up );
+					return qtrue;
+				}
+			}
+		}
+
 		//check to see if we're a turret gunner on this vehicle
 		if ( cg.predictedPlayerState.generic1 )//as a passenger
 		{//passenger in a vehicle
@@ -8324,9 +9299,6 @@ static void CG_ScanForCrosshairEntity(void) {
 	// Handle entity interaction when trace hits
 	if (trace.entityNum < MAX_CLIENTS) {
 		if (cg.snap && CG_IsMindTricked(cg_entities[trace.entityNum].currentState.trickedentindex,
-			cg_entities[trace.entityNum].currentState.trickedentindex2,
-			cg_entities[trace.entityNum].currentState.trickedentindex3,
-			cg_entities[trace.entityNum].currentState.trickedentindex4,
 			cg.snap->ps.clientNum)) {
 			if (cg.crosshairClientNum == trace.entityNum) {
 				cg.crosshairClientNum = ENTITYNUM_NONE;
@@ -8447,13 +9419,13 @@ static void CG_DrawCrosshairNames( void ) {
 	}
 	//rww - still do the trace, our dynamic crosshair depends on it
 
-	if (cg.crosshairClientNum < ENTITYNUM_WORLD)
+	if (cg.crosshairClientNum >= 0 && cg.crosshairClientNum < ENTITYNUM_WORLD)
 	{
 		centity_t *veh = &cg_entities[cg.crosshairClientNum];
 
 		if (veh->currentState.eType == ET_NPC &&
 			veh->currentState.NPC_class == CLASS_VEHICLE &&
-			veh->currentState.owner < MAX_CLIENTS)
+			veh->currentState.owner >= 0 && veh->currentState.owner < MAX_CLIENTS)
 		{ //draw the name of the pilot then
 			cg.crosshairClientNum = veh->currentState.owner;
 			cg.crosshairVehNum = veh->currentState.number;
@@ -8462,7 +9434,7 @@ static void CG_DrawCrosshairNames( void ) {
 		}
 	}
 
-	if (cg.crosshairClientNum >= MAX_CLIENTS)
+	if (cg.crosshairClientNum < 0 || cg.crosshairClientNum >= MAX_CLIENTS)
 	{
 		return;
 	}
@@ -8484,7 +9456,7 @@ static void CG_DrawCrosshairNames( void ) {
 	//[CoOp]
 	//make other players show as allies in CoOp
 	//if (cgs.gametype >= GT_TEAM)
-	if (cgs.gametype >= GT_SINGLE_PLAYER)
+	if (BG_IsTeamGametype(cgs.gametype))
 	//[/CoOp]
 	{
 		//if (cgs.gametype == GT_SIEGE)
@@ -8545,16 +9517,17 @@ static void CG_DrawCrosshairNames( void ) {
 	tcolor[3] = color[3]*0.5f;
 
 	CG_SanitizeString(name, sanitized);
+	if (cg.scoreBoardShowing) return;
 
 	if (isVeh)
 	{
 		char str[MAX_STRING_CHARS];
 		Com_sprintf(str, MAX_STRING_CHARS, "%s (pilot)", sanitized);
-		UI_DrawProportionalString(320, 170, str, UI_CENTER, tcolor);
+		CG_OBPDrawBoundedText(OBP_HUD_TARGET_LEFT, OBP_HUD_TARGET_TOP, OBP_HUD_TARGET_RIGHT - OBP_HUD_TARGET_LEFT, OBP_HUD_TEXT_HEIGHT, str, 1.0f, FONT_MEDIUM, tcolor, qtrue);
 	}
 	else
 	{
-		UI_DrawProportionalString(320, 170, sanitized, UI_CENTER, tcolor);
+		CG_OBPDrawBoundedText(OBP_HUD_TARGET_LEFT, OBP_HUD_TARGET_TOP, OBP_HUD_TARGET_RIGHT - OBP_HUD_TARGET_LEFT, OBP_HUD_TEXT_HEIGHT, sanitized, 1.0f, FONT_MEDIUM, tcolor, qtrue);
 	}
 
 	trap_R_SetColor( NULL );
@@ -8568,84 +9541,57 @@ static void CG_DrawCrosshairNames( void ) {
 CG_DrawSpectator
 =================
 */
-static void CG_DrawSpectator(void) 
-{	
-	const char* s;
+static void CG_DrawSpectator(void)
+{
+    const char *s;
+    const float centerLeft = OBP_HUD_MESSAGE_LEFT, centerWidth = OBP_HUD_MESSAGE_RIGHT - OBP_HUD_MESSAGE_LEFT;
+    if (!cg.snap || cg.scoreBoardShowing) return;
 
-	s = CG_GetStringEdString("MP_INGAME", "SPECTATOR");
-	if ((cgs.gametype == GT_DUEL || cgs.gametype == GT_POWERDUEL) &&
-		cgs.duelist1 != -1 &&
-		cgs.duelist2 != -1)
-	{
-		char text[1024];
-		int size = 64;
-
-		if (cgs.gametype == GT_POWERDUEL && cgs.duelist3 != -1)
-		{
-			Com_sprintf(text, sizeof(text), "%s^7 %s %s^7 %s %s", cgs.clientinfo[cgs.duelist1].name, CG_GetStringEdString("MP_INGAME", "SPECHUD_VERSUS"), cgs.clientinfo[cgs.duelist2].name, CG_GetStringEdString("MP_INGAME", "AND"), cgs.clientinfo[cgs.duelist3].name);
-		}
-		else
-		{
-			Com_sprintf(text, sizeof(text), "%s^7 %s %s", cgs.clientinfo[cgs.duelist1].name, CG_GetStringEdString("MP_INGAME", "SPECHUD_VERSUS"), cgs.clientinfo[cgs.duelist2].name);
-		}
-		CG_Text_Paint ( 320 - CG_Text_Width ( text, 1.0f, 3 ) / 2, 420, 1.0f, colorWhite, text, 0, 0, 0, 3 );
-
-		trap_R_SetColor( colorTable[CT_WHITE] );
-		if ( cgs.clientinfo[cgs.duelist1].modelIcon )
-		{
-			CG_DrawPic( 10, SCREEN_HEIGHT-(size*1.5), size, size, cgs.clientinfo[cgs.duelist1].modelIcon );
-		}
-		if ( cgs.clientinfo[cgs.duelist2].modelIcon )
-		{
-			CG_DrawPic( SCREEN_WIDTH-size-10, SCREEN_HEIGHT-(size*1.5), size, size, cgs.clientinfo[cgs.duelist2].modelIcon );
-		}
-
-
-
-
-// nmckenzie: DUEL_HEALTH
-		if (cgs.gametype == GT_DUEL)
-		{
-			if ( cgs.showDuelHealths >= 1)
-			{	// draw the healths on the two guys - how does this interact with power duel, though?
-				CG_DrawDuelistHealth ( 10, SCREEN_HEIGHT-(size*1.5) - 12, 64, 8, 1 );
-				CG_DrawDuelistHealth ( SCREEN_WIDTH-size-10, SCREEN_HEIGHT-(size*1.5) - 12, 64, 8, 2 );
-			}
-		}
-
-		if (cgs.gametype != GT_POWERDUEL)
-		{
-			Com_sprintf(text, sizeof(text), "%i/%i", cgs.clientinfo[cgs.duelist1].score, cgs.fraglimit );
-			CG_Text_Paint( 42 - CG_Text_Width( text, 1.0f, 2 ) / 2, SCREEN_HEIGHT-(size*1.5) + 64, 1.0f, colorWhite, text, 0, 0, 0, 2 );
-
-			Com_sprintf(text, sizeof(text), "%i/%i", cgs.clientinfo[cgs.duelist2].score, cgs.fraglimit );
-			CG_Text_Paint( SCREEN_WIDTH-size+22 - CG_Text_Width( text, 1.0f, 2 ) / 2, SCREEN_HEIGHT-(size*1.5) + 64, 1.0f, colorWhite, text, 0, 0, 0, 2 );
-		}
-
-		if (cgs.gametype == GT_POWERDUEL && cgs.duelist3 != -1)
-		{
-			if ( cgs.clientinfo[cgs.duelist3].modelIcon )
-			{
-				CG_DrawPic( SCREEN_WIDTH-size-10, SCREEN_HEIGHT-(size*2.8), size, size, cgs.clientinfo[cgs.duelist3].modelIcon );
-			}
-		}
-	}
-	else
-	{
-		CG_Text_Paint ( 320 - CG_Text_Width ( s, 1.0f, 3 ) / 2, 420, 1.0f, colorWhite, s, 0, 0, 0, 3 );
-	}
-
-	if ( cgs.gametype == GT_DUEL || cgs.gametype == GT_POWERDUEL ) 
-	{
-		s = CG_GetStringEdString("MP_INGAME", "WAITING_TO_PLAY");	// "waiting to play";
-		CG_Text_Paint ( 320 - CG_Text_Width ( s, 1.0f, 3 ) / 2, 440, 1.0f, colorWhite, s, 0, 0, 0, 3 );
-	}
-	else //if ( cgs.gametype >= GT_TEAM ) 
-	{
-		//s = "press ESC and use the JOIN menu to play";
-		s = CG_GetStringEdString("MP_INGAME", "SPEC_CHOOSEJOIN");
-		CG_Text_Paint ( 320 - CG_Text_Width ( s, 1.0f, 3 ) / 2, 440, 1.0f, colorWhite, s, 0, 0, 0, 3 );
-	}
+    s = CG_GetStringEdString("MP_INGAME", "SPECTATOR");
+    if ((cgs.gametype == GT_DUEL || cgs.gametype == GT_POWERDUEL) &&
+        cgs.duelist1 >= 0 && cgs.duelist1 < MAX_CLIENTS &&
+        cgs.duelist2 >= 0 && cgs.duelist2 < MAX_CLIENTS) {
+        char text[1024];
+        if (cgs.gametype == GT_POWERDUEL && cgs.duelist3 >= 0 &&
+            cgs.duelist3 < MAX_CLIENTS) {
+            Com_sprintf(text, sizeof(text), "%s^7 %s %s^7 %s %s",
+                cgs.clientinfo[cgs.duelist1].name,
+                CG_GetStringEdString("MP_INGAME", "SPECHUD_VERSUS"),
+                cgs.clientinfo[cgs.duelist2].name,
+                CG_GetStringEdString("MP_INGAME", "AND"),
+                cgs.clientinfo[cgs.duelist3].name);
+        } else {
+            Com_sprintf(text, sizeof(text), "%s^7 %s %s",
+                cgs.clientinfo[cgs.duelist1].name,
+                CG_GetStringEdString("MP_INGAME", "SPECHUD_VERSUS"),
+                cgs.clientinfo[cgs.duelist2].name);
+        }
+        CG_OBPDrawBoundedText(centerLeft, OBP_HUD_SPECTATOR_TOP, centerWidth, OBP_HUD_TEXT_HEIGHT,
+            text, 1.0f, FONT_MEDIUM, colorWhite, qtrue);
+        trap_R_SetColor(colorTable[CT_WHITE]);
+        if (cg_drawTargetHealth.integer && cgs.gametype == GT_DUEL && cgs.showDuelHealths >= 1) {
+            CG_DrawDuelistHealth(5, 372, 64, 8, 1);
+            CG_DrawDuelistHealth(SCREEN_WIDTH - 5 - 64, 372, 64, 8, 2);
+        }
+        if (cgs.gametype != GT_POWERDUEL) {
+            Com_sprintf(text, sizeof(text), "%i/%i",
+                cgs.clientinfo[cgs.duelist1].score, cgs.fraglimit);
+            CG_OBPDrawBoundedText(5, 448, 89, OBP_HUD_TEXT_HEIGHT,
+                text, 1.0f, FONT_MEDIUM, colorWhite, qtrue);
+            Com_sprintf(text, sizeof(text), "%i/%i",
+                cgs.clientinfo[cgs.duelist2].score, cgs.fraglimit);
+            CG_OBPDrawBoundedText(507, 448, 128, OBP_HUD_TEXT_HEIGHT,
+                text, 1.0f, FONT_MEDIUM, colorWhite, qtrue);
+        }
+    } else {
+        CG_OBPDrawBoundedText(centerLeft, OBP_HUD_SPECTATOR_TOP, centerWidth, OBP_HUD_TEXT_HEIGHT,
+            s, 1.0f, FONT_MEDIUM, colorWhite, qtrue);
+    }
+    s = CG_GetStringEdString("MP_INGAME",
+        cgs.gametype == GT_DUEL || cgs.gametype == GT_POWERDUEL ?
+            "WAITING_TO_PLAY" : "SPEC_CHOOSEJOIN");
+    CG_OBPDrawBoundedText(centerLeft, OBP_HUD_SPECTATOR_HINT_TOP, centerWidth, OBP_HUD_CAPTION_HEIGHT,
+        s, OBP_HUD_CAPTION_SCALE, FONT_MEDIUM, colorWhite, qtrue);
 }
 
 /*
@@ -8778,7 +9724,8 @@ static void CG_DrawVote(void) {
 		}
 		//[CoOp]
 		//[VoteSys]
-		else if ( Q_stricmp("Single Player", cgs.voteString+11)==0 )
+		else if ( Q_stricmp("Cooperative", cgs.voteString+11)==0 ||
+			Q_stricmp("Single Player", cgs.voteString+11)==0 )
 		{
 			
 			Q_strncpyz(sParm, CG_GetStringEdString("OBP_MENUS", "COOP"), sizeof(sParm));
@@ -8841,19 +9788,19 @@ static void CG_DrawVote(void) {
 	//trap_SP_GetStringTextString("MENUS_YES", sYes, sizeof(sYes) );
 	//trap_SP_GetStringTextString("MENUS_NO",  sNo,  sizeof(sNo) );
 
-	if (sParm && sParm[0])
-	//if (sParm && sParm[0])
+	if (sParm[0])
+	//if (sParm[0])
 	//[/VoteSys]
 	{
-		s = va("%s(%i):<%s %s> %s:%i %s:%i", sVote, sec, sCmd, sParm, sYes, cgs.voteYes, sNo, cgs.voteNo);
+		s = va("%s(%i):<%s %s>", sVote, sec, sCmd, sParm);
 	}
 	else
 	{
-		s = va("%s(%i):<%s> %s:%i %s:%i",    sVote, sec, sCmd,        sYes, cgs.voteYes, sNo, cgs.voteNo);
+		s = va("%s(%i):<%s>", sVote, sec, sCmd);
 	}
-	CG_DrawSmallString( 4, 58, s, 1.0F );
+	CG_OBPDrawNotice(s);
 	s = CG_GetStringEdString("MP_INGAME", "OR_PRESS_ESC_THEN_CLICK_VOTE");	//	s = "or press ESC then click Vote";
-	CG_DrawSmallString( 4, 58 + SMALLCHAR_HEIGHT + 2, s, 1.0F );
+	CG_OBPDrawNotice(va("%s:%i %s:%i  %s", sYes, cgs.voteYes, sNo, cgs.voteNo, s));
 }
 
 /*
@@ -8861,72 +9808,38 @@ static void CG_DrawVote(void) {
 CG_DrawTeamVote
 =================
 */
-static void CG_DrawTeamVote(void) {
-	char	*s;
-	int		sec, cs_offset;
+static void CG_DrawTeamVote(void)
+{
+    const char *s;
+    int sec, cs_offset, clientNum;
+    if (!cg.snap) return;
+    clientNum = cg.snap->ps.clientNum;
+    if (clientNum < 0 || clientNum >= MAX_CLIENTS) return;
+    if (cgs.clientinfo[clientNum].team == TEAM_RED) cs_offset = 0;
+    else if (cgs.clientinfo[clientNum].team == TEAM_BLUE) cs_offset = 1;
+    else return;
+    if (!cgs.teamVoteTime[cs_offset]) return;
 
-	if ( cgs.clientinfo->team == TEAM_RED )
-		cs_offset = 0;
-	else if ( cgs.clientinfo->team == TEAM_BLUE )
-		cs_offset = 1;
-	else
-		return;
-
-	if ( !cgs.teamVoteTime[cs_offset] ) {
-		return;
-	}
-
-	// play a talk beep whenever it is modified
-	if ( cgs.teamVoteModified[cs_offset] ) {
-		cgs.teamVoteModified[cs_offset] = qfalse;
-//		trap_S_StartLocalSound( cgs.media.talkSound, CHAN_LOCAL_SOUND );
-	}
-
-	sec = ( VOTE_TIME - ( cg.time - cgs.teamVoteTime[cs_offset] ) ) / 1000;
-	if ( sec < 0 ) {
-		sec = 0;
-	}
-	if (strstr(cgs.teamVoteString[cs_offset], "leader"))
-	{
-		int i = 0;
-
-		while (cgs.teamVoteString[cs_offset][i] && cgs.teamVoteString[cs_offset][i] != ' ')
-		{
-			i++;
-		}
-
-		if (cgs.teamVoteString[cs_offset][i] == ' ')
-		{
-			int voteIndex = 0;
-			char voteIndexStr[256];
-
-			i++;
-
-			while (cgs.teamVoteString[cs_offset][i])
-			{
-				voteIndexStr[voteIndex] = cgs.teamVoteString[cs_offset][i];
-				voteIndex++;
-				i++;
-			}
-			voteIndexStr[voteIndex] = 0;
-
-			voteIndex = atoi(voteIndexStr);
-
-			s = va("TEAMVOTE(%i):(Make %s the new team leader) yes:%i no:%i", sec, cgs.clientinfo[voteIndex].name,
-									cgs.teamVoteYes[cs_offset], cgs.teamVoteNo[cs_offset] );
-		}
-		else
-		{
-			s = va("TEAMVOTE(%i):%s yes:%i no:%i", sec, cgs.teamVoteString[cs_offset],
-									cgs.teamVoteYes[cs_offset], cgs.teamVoteNo[cs_offset] );
-		}
-	}
-	else
-	{
-		s = va("TEAMVOTE(%i):%s yes:%i no:%i", sec, cgs.teamVoteString[cs_offset],
-								cgs.teamVoteYes[cs_offset], cgs.teamVoteNo[cs_offset] );
-	}
-	CG_DrawSmallString( 4, 90, s, 1.0F );
+    /* The viewed client's team is authoritative, not client slot zero. */
+    cgs.teamVoteModified[cs_offset] = qfalse;
+    sec = (VOTE_TIME - (cg.time - cgs.teamVoteTime[cs_offset])) / 1000;
+    if (sec < 0) sec = 0;
+    s = va("TEAMVOTE(%i) yes:%i no:%i: %s", sec,
+        cgs.teamVoteYes[cs_offset], cgs.teamVoteNo[cs_offset],
+        cgs.teamVoteString[cs_offset]);
+    if (!Q_stricmpn(cgs.teamVoteString[cs_offset], "leader ", 7)) {
+        const char *argument = cgs.teamVoteString[cs_offset] + 7;
+        char *end;
+        long voteIndex = strtol(argument, &end, 10);
+        qboolean parsed = end != argument;
+        while (*end == ' ') ++end;
+        if (parsed && !*end && voteIndex >= 0 && voteIndex < MAX_CLIENTS) {
+            s = va("TEAMVOTE(%i) yes:%i no:%i: Make %s^7 the new team leader", sec,
+                cgs.teamVoteYes[cs_offset], cgs.teamVoteNo[cs_offset],
+                cgs.clientinfo[voteIndex].name);
+        }
+    }
+    CG_OBPDrawNotice(s);
 }
 
 static qboolean CG_DrawScoreboard() {
@@ -8945,7 +9858,7 @@ static qboolean CG_DrawScoreboard() {
 	}
 
 	// should never happen in Team Arena
-	if (cgs.gametype == GT_SINGLE_PLAYER && cg.predictedPlayerState.pm_type == PM_INTERMISSION ) {
+	if (BG_IsCooperativeGametype(cgs.gametype) && cg.predictedPlayerState.pm_type == PM_INTERMISSION ) {
 		cg.deferredPlayerLoading = 0;
 		firstTime = qtrue;
 		return qfalse;
@@ -8973,7 +9886,7 @@ static qboolean CG_DrawScoreboard() {
 
 
 	if (menuScoreboard == NULL) {
-		if ( cgs.gametype >= GT_TEAM ) {
+		if ( BG_IsTeamGametype(cgs.gametype) ) {
 			menuScoreboard = Menus_FindByName("teamscore_menu");
 		} else {
 			menuScoreboard = Menus_FindByName("score_menu");
@@ -9021,7 +9934,8 @@ static qboolean CG_DrawFollow( void )
 {
 	const char	*s;
 
-	if ( !(cg.snap->ps.pm_flags & PMF_FOLLOW) ) 
+	if (!cg.snap || cg.snap->ps.clientNum < 0 || cg.snap->ps.clientNum >= MAX_CLIENTS ||
+		!(cg.snap->ps.pm_flags & PMF_FOLLOW)) 
 	{
 		return qfalse;
 	}
@@ -9049,10 +9963,10 @@ static qboolean CG_DrawFollow( void )
 		s = CG_GetStringEdString("MP_INGAME", "FOLLOWING");
 	}
 
-	CG_Text_Paint ( 320 - CG_Text_Width ( s, 1.0f, FONT_MEDIUM ) / 2, 60, 1.0f, colorWhite, s, 0, 0, 0, FONT_MEDIUM );
+	CG_OBPDrawNotice(s);
 
 	s = cgs.clientinfo[ cg.snap->ps.clientNum ].name;
-	CG_Text_Paint ( 320 - CG_Text_Width ( s, 2.0f, FONT_MEDIUM ) / 2, 80, 2.0f, colorWhite, s, 0, 0, 0, FONT_MEDIUM );
+	CG_OBPDrawNotice(s);
 
 	return qtrue;
 }
@@ -9126,11 +10040,8 @@ CG_DrawWarmup
 =================
 */
 static void CG_DrawWarmup( void ) {
-	int			w;
 	int			sec;
 	int			i;
-	float scale;
-	int			cw;
 	const char	*s;
 
 	sec = cg.warmup;
@@ -9141,8 +10052,7 @@ static void CG_DrawWarmup( void ) {
 	if ( sec < 0 ) {
 //		s = "Waiting for players";		
 		s = CG_GetStringEdString("MP_INGAME", "WAITING_FOR_PLAYERS");
-		w = CG_DrawStrlen( s ) * BIGCHAR_WIDTH;
-		CG_DrawBigString(320 - w / 2, 24, s, 1.0F);
+		CG_OBPDrawNotice(s);
 		cg.warmupCount = 0;
 		return;
 	}
@@ -9158,22 +10068,22 @@ static void CG_DrawWarmup( void ) {
 
 		if (cgs.gametype == GT_POWERDUEL)
 		{
-			if (cgs.duelist1 != -1)
+			if (cgs.duelist1 >= 0 && cgs.duelist1 < MAX_CLIENTS)
 			{
 				ci1 = &cgs.clientinfo[cgs.duelist1];
 			}
-			if (cgs.duelist2 != -1)
+			if (cgs.duelist2 >= 0 && cgs.duelist2 < MAX_CLIENTS)
 			{
 				ci2 = &cgs.clientinfo[cgs.duelist2];
 			}
-			if (cgs.duelist3 != -1)
+			if (cgs.duelist3 >= 0 && cgs.duelist3 < MAX_CLIENTS)
 			{
 				ci3 = &cgs.clientinfo[cgs.duelist3];
 			}
 		}
 		else
 		{
-			for ( i = 0 ; i < cgs.maxclients ; i++ ) {
+			for ( i = 0 ; i < cgs.maxclients && i < MAX_CLIENTS ; i++ ) {
 				if ( cgs.clientinfo[i].infoValid && cgs.clientinfo[i].team == TEAM_FREE ) {
 					if ( !ci1 ) {
 						ci1 = &cgs.clientinfo[i];
@@ -9193,8 +10103,7 @@ static void CG_DrawWarmup( void ) {
 			{
 				s = va( "%s vs %s", ci1->name, ci2->name );
 			}
-			w = CG_Text_Width(s, 0.6f, FONT_MEDIUM);
-			CG_Text_Paint(320 - w / 2, 60, 0.6f, colorWhite, s, 0, 0, ITEM_TEXTSTYLE_SHADOWEDMORE,FONT_MEDIUM);
+			CG_OBPDrawNotice(s);
 		}
 	} else {
 		if ( cgs.gametype == GT_FFA ) {
@@ -9215,14 +10124,15 @@ static void CG_DrawWarmup( void ) {
 		} else if ( cgs.gametype == GT_CTY ) {
 			s = CG_GetStringEdString("MENUS", "CAPTURE_THE_YSALIMARI");//"Capture the Ysalamiri";
 		//[CoOp]
-		} else if ( cgs.gametype == GT_SINGLE_PLAYER ) {
+		} else if ( cgs.gametype == GT_SINGLEPLAYER ) {
+			s = CG_GetStringEdString("OBP_MENUS", "SINGLEPLAYER");
+		} else if ( cgs.gametype == GT_COOPERATIVE ) {
 			s = CG_GetStringEdString("OBP_MENUS", "COOP");//"Cooperative";
 		//[/CoOp]
 		} else {
 			s = "";
 		}
-		w = CG_Text_Width(s, 1.5f, FONT_MEDIUM);
-		CG_Text_Paint(320 - w / 2, 90, 1.5f, colorWhite, s, 0, 0, ITEM_TEXTSTYLE_SHADOWEDMORE,FONT_MEDIUM);
+		CG_OBPDrawNotice(s);
 	}
 
 	sec = ( sec - cg.time ) / 1000;
@@ -9252,28 +10162,8 @@ static void CG_DrawWarmup( void ) {
 			}
 		}
 	}
-	scale = 0.45f;
-	switch ( cg.warmupCount ) {
-	case 0:
-		cw = 28;
-		scale = 1.25f;
-		break;
-	case 1:
-		cw = 24;
-		scale = 1.15f;
-		break;
-	case 2:
-		cw = 20;
-		scale = 1.05f;
-		break;
-	default:
-		cw = 16;
-		scale = 0.9f;
-		break;
-	}
 
-	w = CG_Text_Width(s, scale, FONT_MEDIUM);
-	CG_Text_Paint(320 - w / 2, 125, scale, colorWhite, s, 0, 0, ITEM_TEXTSTYLE_SHADOWEDMORE, FONT_MEDIUM);
+	CG_OBPDrawNotice(s);
 }
 
 //==================================================================================
@@ -9293,69 +10183,28 @@ void CG_DrawTimedMenus() {
 	}
 }
 
-void CG_DrawFlagStatus()
+void CG_DrawFlagStatus(void)
 {
-	int myFlagTakenShader = 0;
-	int theirFlagShader = 0;
-	int team = 0;
-	int startDrawPos = 2;
-	int ico_size = 32;
-
-	//Raz: was missing this
-	trap_R_SetColor( NULL );
-
-	if (!cg.snap)
-	{
-		return;
-	}
-
-	if (cgs.gametype != GT_CTF && cgs.gametype != GT_CTY)
-	{
-		return;
-	}
-
-	team = cg.snap->ps.persistant[PERS_TEAM];
-
-	if (cgs.gametype == GT_CTY)
-	{
-		if (team == TEAM_RED)
-		{
-			myFlagTakenShader = trap_R_RegisterShaderNoMip( "gfx/hud/mpi_rflag_x" );
-			theirFlagShader = trap_R_RegisterShaderNoMip( "gfx/hud/mpi_bflag_ys" );
-		}
-		else
-		{
-			myFlagTakenShader = trap_R_RegisterShaderNoMip( "gfx/hud/mpi_bflag_x" );
-			theirFlagShader = trap_R_RegisterShaderNoMip( "gfx/hud/mpi_rflag_ys" );
-		}
-	}
-	else
-	{
-		if (team == TEAM_RED)
-		{
-			myFlagTakenShader = trap_R_RegisterShaderNoMip( "gfx/hud/mpi_rflag_x" );
-			theirFlagShader = trap_R_RegisterShaderNoMip( "gfx/hud/mpi_bflag" );
-		}
-		else
-		{
-			myFlagTakenShader = trap_R_RegisterShaderNoMip( "gfx/hud/mpi_bflag_x" );
-			theirFlagShader = trap_R_RegisterShaderNoMip( "gfx/hud/mpi_rflag" );
-		}
-	}
-
-	if (CG_YourTeamHasFlag())
-	{
-		//CG_DrawPic( startDrawPos, 330, ico_size, ico_size, theirFlagShader );
-		CG_DrawPic( 2, 330-startDrawPos, ico_size, ico_size, theirFlagShader );
-		startDrawPos += ico_size+2;
-	}
-
-	if (CG_OtherTeamHasFlag())
-	{
-		//CG_DrawPic( startDrawPos, 330, ico_size, ico_size, myFlagTakenShader );
-		CG_DrawPic( 2, 330-startDrawPos, ico_size, ico_size, myFlagTakenShader );
-	}
+    qhandle_t icons[2];
+    int count = 0, team;
+    const char *enemyFlag;
+    if (!cg.snap || CG_OBPMidTrayHidden()) return;
+    if (cgs.gametype != GT_CTF && cgs.gametype != GT_CTY) return;
+    team = cg.snap->ps.persistant[PERS_TEAM];
+    if (team != TEAM_RED && team != TEAM_BLUE) return;
+    if (cgs.gametype == GT_CTY)
+        enemyFlag = team == TEAM_RED ? "gfx/hud/mpi_bflag_ys" : "gfx/hud/mpi_rflag_ys";
+    else enemyFlag = team == TEAM_RED ? "gfx/hud/mpi_bflag" : "gfx/hud/mpi_rflag";
+    if (CG_YourTeamHasFlag()) icons[count++] = trap_R_RegisterShaderNoMip(enemyFlag);
+    if (CG_OtherTeamHasFlag()) icons[count++] = trap_R_RegisterShaderNoMip(team == TEAM_RED ?
+        "gfx/hud/mpi_rflag_x" : "gfx/hud/mpi_bflag_x");
+    trap_R_SetColor(NULL);
+    /* Two simultaneous flag states share the objective cell. Alternating
+     * them preserves both indications without covering the held item. */
+    if (count) CG_DrawPic(OBP_HUD_OBJECTIVE_X, OBP_HUD_OBJECTIVE_Y,
+        OBP_HUD_OBJECTIVE_SIZE, OBP_HUD_OBJECTIVE_SIZE, icons[(cg.time / 1500) % count]);
 }
+
 
 //draw meter showing jetpack fuel when it's not full
 #define JPFUELBAR_H			100.0f
@@ -9572,6 +10421,30 @@ float cgBlindingFadeVal = 0;
 qboolean gCGHasFallVector = qfalse;
 vec3_t gCGFallVector;
 
+/* Clear only transient presentation state when the simulation changes epoch.
+ * Drawing, HUD placement and the viewing-power artwork are unaffected. */
+void CG_ResetScreenEffects(void)
+{
+    cgRageTime = cgRageFadeTime = 0;
+    cgRageFadeVal = 0;
+    cgRageRecTime = cgRageRecFadeTime = 0;
+    cgRageRecFadeVal = 0;
+    cgRageWasAlt = qfalse;
+    cgAbsorbTime = cgAbsorbFadeTime = 0;
+    cgAbsorbFadeVal = 0;
+    cgAbsorbWasDeadlySight = qfalse;
+    cgProtectTime = cgProtectFadeTime = 0;
+    cgProtectFadeVal = 0;
+    cgProtectWasAlt = qfalse;
+    cgYsalTime = cgYsalFadeTime = 0;
+    cgYsalFadeVal = 0;
+    cgBlindingTime = cgBlindingFadeTime = 0;
+    cgBlindingFadeVal = 0;
+    gCGHasFallVector = qfalse;
+    VectorClear(gCGFallVector);
+    radarLockSoundDebounceTime = impactSoundDebounceTime = 0;
+}
+
 /*
 =================
 CG_Draw2D
@@ -9589,126 +10462,37 @@ int cgSiegeRoundBeganTime = 0;
 int cgSiegeRoundCountTime = 0;
 
 static void CG_DrawSiegeTimer(int timeRemaining, qboolean isMyTeam)
-{ //rwwFIXMEFIXME: Make someone make assets and use them.
-  //this function is pretty much totally placeholder.
-//	int x = 0;
-//	int y = SCREEN_HEIGHT-160;
-	int fColor = 0;
-	int minutes = 0;
-	int seconds = 0;
-	char timeStr[1024];
-	menuDef_t	*menuHUD = NULL;
-	itemDef_t	*item = NULL;
-
-	menuHUD = Menus_FindByName("mp_timer");
-	if (!menuHUD)
-	{
-		return;
-	}
-
-	item = Menu_FindItemByName(menuHUD, "frame");
-
-	if (item)
-	{
-		trap_R_SetColor( item->window.foreColor );
-		CG_DrawPic( 
-			item->window.rect.x, 
-			item->window.rect.y, 
-			item->window.rect.w, 
-			item->window.rect.h, 
-			item->window.background );
-	}
-
-	seconds = timeRemaining;
-
-	while (seconds >= 60)
-	{
-		minutes++;
-		seconds -= 60;
-	}
-
-	Q_strncpyz( timeStr, va( "%i:%02i", minutes, seconds ), sizeof(timeStr) );
-	if (isMyTeam)
-	{
-		fColor = CT_HUD_RED;
-	}
-	else
-	{
-		fColor = CT_HUD_GREEN;
-	}
-
-//	trap_Cvar_Set("ui_siegeTimer", timeStr);
-
-//	UI_DrawProportionalString( x+16, y+40, timeStr,
-//		UI_SMALLFONT|UI_DROPSHADOW, colorTable[fColor] );
-
-	item = Menu_FindItemByName(menuHUD, "timer");
-	if (item)
-	{
-		UI_DrawProportionalString( 
-			item->window.rect.x, 
-			item->window.rect.y, 
-			timeStr,
-			UI_SMALLFONT|UI_DROPSHADOW, 
-			colorTable[fColor] );
-	}
-
-}
-
-static void CG_DrawSiegeDeathTimer( int timeRemaining )
 {
-	int minutes = 0;
-	int seconds = 0;
-	char timeStr[1024];
-	menuDef_t	*menuHUD = NULL;
-	itemDef_t	*item = NULL;
-
-	menuHUD = Menus_FindByName("mp_timer");
-	if (!menuHUD)
-	{
-		return;
-	}
-
-	item = Menu_FindItemByName(menuHUD, "frame");
-
-	if (item)
-	{
-		trap_R_SetColor( item->window.foreColor );
-		CG_DrawPic( 
-			item->window.rect.x, 
-			item->window.rect.y, 
-			item->window.rect.w, 
-			item->window.rect.h, 
-			item->window.background );
-	}
-
-	seconds = timeRemaining;
-
-	while (seconds >= 60)
-	{
-		minutes++;
-		seconds -= 60;
-	}
-
-	if (seconds < 10)
-	{
-		Q_strncpyz( timeStr, va( "%i:0%i", minutes, seconds ), sizeof(timeStr) );	}
-	else
-	{
-		Q_strncpyz( timeStr, va( "%i:%i", minutes, seconds ), sizeof(timeStr) );	}
-
-	item = Menu_FindItemByName(menuHUD, "deathtimer");
-	if (item)
-	{
-		UI_DrawProportionalString( 
-			item->window.rect.x, 
-			item->window.rect.y, 
-			timeStr,
-			UI_SMALLFONT|UI_DROPSHADOW, 
-			item->window.foreColor );
-	}
-	
+    const float *color = colorTable[isMyTeam ? CT_HUD_RED : CT_HUD_GREEN];
+    char text[64];
+    float width;
+    if (cg.scoreBoardShowing) return;
+    if (timeRemaining < 0) timeRemaining = 0;
+    Com_sprintf(text, sizeof(text), "%i:%02i", timeRemaining / 60, timeRemaining % 60);
+    width = CG_OBPTextPaintWidth(text, CG_HudTextScale(), FONT_SMALL) + OBP_HUD_TEXT_SHADOW;
+    if (width > OBP_HUD_SIEGE_TIMER_RIGHT - OBP_HUD_SIEGE_TIMER_LEFT)
+        width = OBP_HUD_SIEGE_TIMER_RIGHT - OBP_HUD_SIEGE_TIMER_LEFT;
+    CG_OBPDrawBoundedText(OBP_HUD_SIEGE_TIMER_RIGHT - width, OBP_HUD_SIEGE_TIMER_TOP,
+        width, OBP_HUD_TEXT_HEIGHT,
+        text, CG_HudTextScale(), FONT_SMALL, color, qfalse);
 }
+
+static void CG_DrawSiegeDeathTimer(int timeRemaining)
+{
+    char text[64];
+    float width;
+    if (cg.scoreBoardShowing) return;
+    if (timeRemaining < 0) timeRemaining = 0;
+    Com_sprintf(text, sizeof(text), "RESP %i:%02i", timeRemaining / 60, timeRemaining % 60);
+    width = CG_OBPTextPaintWidth(text, CG_HudTextScale(), FONT_SMALL) + OBP_HUD_TEXT_SHADOW;
+    if (width > OBP_HUD_SIEGE_TIMER_RIGHT - OBP_HUD_SIEGE_TIMER_LEFT)
+        width = OBP_HUD_SIEGE_TIMER_RIGHT - OBP_HUD_SIEGE_TIMER_LEFT;
+    CG_OBPDrawBoundedText(OBP_HUD_SIEGE_TIMER_RIGHT - width,
+        OBP_HUD_SIEGE_TIMER_TOP + OBP_HUD_SIEGE_TIMER_PITCH,
+        width, OBP_HUD_TEXT_HEIGHT,
+        text, CG_HudTextScale(), FONT_SMALL, colorWhite, qfalse);
+}
+
 
 int cgSiegeEntityRender = 0;
 
@@ -9719,7 +10503,13 @@ static void CG_DrawSiegeHUDItem(void)
 	vec3_t origin, angles;
 	vec3_t mins, maxs;
 	float len;
-	centity_t *cent = &cg_entities[cgSiegeEntityRender];
+	centity_t *cent;
+    if (CG_OBPMidTrayHidden() ||
+        cgSiegeEntityRender <= 0 || cgSiegeEntityRender >= MAX_GENTITIES) {
+        cgSiegeEntityRender = 0;
+        return;
+    }
+    cent = &cg_entities[cgSiegeEntityRender];
 
 	if (cent->ghoul2)
 	{
@@ -9728,7 +10518,7 @@ static void CG_DrawSiegeHUDItem(void)
 	}
 	else
 	{
-		handle = cgs.gameModels[cent->currentState.modelindex];
+		handle = CG_GameModelForIndex(cent->currentState.modelindex);
 		g2 = NULL;
 	}
 
@@ -9750,7 +10540,7 @@ static void CG_DrawSiegeHUDItem(void)
 	VectorClear(angles);
 	angles[YAW] = cg.autoAngles[YAW];
 
-	CG_Draw3DModel( 8, 8, 64, 64, handle, g2, cent->currentState.g2radius, 0, origin, angles );
+	CG_Draw3DModel(OBP_HUD_OBJECTIVE_X, OBP_HUD_OBJECTIVE_Y, OBP_HUD_OBJECTIVE_SIZE, OBP_HUD_OBJECTIVE_SIZE, handle, g2, cent->currentState.g2radius, 0, origin, angles );
 
 	cgSiegeEntityRender = 0; //reset for next frame
 }
@@ -9758,190 +10548,165 @@ static void CG_DrawSiegeHUDItem(void)
 /*====================================
 chatbox functionality -rww
 ====================================*/
-#define	CHATBOX_CUTOFF_LEN	550
-#define	CHATBOX_FONT_HEIGHT	20
+#define CHATBOX_FONT_HEIGHT 20.0f
+#define CHATBOX_FONT_SCALE 0.65f
+#define CHATBOX_DISPLAY_LINES 3
+#define CHATBOX_GAME_WIDTH 280.0f
+#define CHATBOX_LINE_BYTES (MAX_SAY_TEXT + 16)
+#define CHATBOX_SCOREBOARD_TOP 466.0f
 
-//utility func, insert a string into a string at the specified
-//place (assuming this will not overflow the buffer)
-void CG_ChatBox_StrInsert(char *buffer, int place, char *str)
-{
-	int insLen = strlen(str);
-	int i = strlen(buffer);
-	int k = 0;
-
-	buffer[i+insLen+1] = 0; //terminate the string at its new length
-	while (i >= place)
-	{
-		buffer[i+insLen] = buffer[i];
-		i--;
-	}
-
-	i++;
-	while (k < insLen)
-	{
-		buffer[i] = str[k];
-		i++;
-		k++;
-	}
-}
-
-//add chatbox string
+/* Store the original bounded message. Gameplay chat uses the two rows below
+ * console notifications; the scoreboard keeps an independent footer row. */
 void CG_ChatBox_AddString(char *chatStr)
 {
-	chatBoxItem_t *chat = &cg.chatItems[cg.chatItemActive];
-	float chatLen;
-
-	if (cg_chatBox.integer<=0)
-	{ //don't bother then.
-		return;
-	}
-
-	memset(chat, 0, sizeof(chatBoxItem_t));
-
-	if (strlen(chatStr) > sizeof(chat->string))
-	{ //too long, terminate at proper len.
-		chatStr[sizeof(chat->string)-1] = 0;
-	}
-
-	Q_strncpyz( chat->string, chatStr, sizeof( chat->string ) );
-	chat->time = cg.time + cg_chatBox.integer;
-
-	chat->lines = 1;
-
-	chatLen = CG_Text_Width(chat->string, 1.0f, FONT_SMALL);
-	if (chatLen > CHATBOX_CUTOFF_LEN)
-	{ //we have to break it into segments...
-        int i = 0;
-		int lastLinePt = 0;
-		char s[2];
-
-		chatLen = 0;
-		while (chat->string[i])
-		{
-			s[0] = chat->string[i];
-			s[1] = 0;
-			chatLen += CG_Text_Width(s, 0.65f, FONT_SMALL);
-
-			if (chatLen >= CHATBOX_CUTOFF_LEN)
-			{
-				int j = i;
-				while (j > 0 && j > lastLinePt)
-				{
-					if (chat->string[j] == ' ')
-					{
-						break;
-					}
-					j--;
-				}
-				if (chat->string[j] == ' ')
-				{
-					i = j;
-				}
-
-                chat->lines++;
-				CG_ChatBox_StrInsert(chat->string, i, "\n");
-				i++;
-				chatLen = 0;
-				lastLinePt = i+1;
-			}
-			i++;
-		}
-	}
-
-	cg.chatItemActive++;
-	if (cg.chatItemActive >= MAX_CHATBOX_ITEMS)
-	{
-		cg.chatItemActive = 0;
-	}
+    chatBoxItem_t *chat;
+    if (cg_chatBox.integer <= 0) return;
+    chat = &cg.chatItems[cg.chatItemActive];
+    memset(chat, 0, sizeof(*chat));
+    CG_OBPCopyText(chat->string, sizeof(chat->string), chatStr);
+    chat->time = cg.time + cg_chatBox.integer;
+    chat->lines = 1;
+    cg.chatItemActive = (cg.chatItemActive + 1) % MAX_CHATBOX_ITEMS;
 }
 
-//insert item into array (rearranging the array if necessary)
-void CG_ChatBox_ArrayInsert(chatBoxItem_t **array, int insPoint, int maxNum, chatBoxItem_t *item)
+static void CG_OBPChatPushLine(char lines[CHATBOX_DISPLAY_LINES][CHATBOX_LINE_BYTES],
+    int *count, int limit, const char *text)
 {
-    if (array[insPoint])
-	{ //recursively call, to move everything up to the top
-		if (insPoint+1 >= maxNum)
-		{
-			CG_Error("CG_ChatBox_ArrayInsert: Exceeded array size");
-		}
-		CG_ChatBox_ArrayInsert(array, insPoint+1, maxNum, array[insPoint]);
-	}
-
-	//now that we have moved anything that would be in this slot up, insert what we want into the slot
-	array[insPoint] = item;
+    if (*count == limit) {
+        memmove(lines[0], lines[1], (limit - 1) * sizeof(lines[0]));
+        --*count;
+    }
+    Q_strncpyz(lines[(*count)++], text, CHATBOX_LINE_BYTES);
 }
 
-//go through all the chat strings and draw them if they are not yet expired
+/* Word-wrap without splitting language characters or color escapes. Carry the
+ * last color onto a continuation and retain only the newest visible lines. */
+static void CG_OBPChatWrap(const char *text, float scale, float width,
+    char lines[CHATBOX_DISPLAY_LINES][CHATBOX_LINE_BYTES], int *count, int limit)
+{
+    char color[16] = "^7";
+    while (*text) {
+        char line[CHATBOX_LINE_BYTES], breakColor[16];
+        const char *breakPoint = NULL;
+        int used, breakUsed = 0, visible = 0;
+        while (*text == ' ') ++text;
+        Q_strncpyz(line, color, sizeof(line));
+        used = strlen(line);
+        while (*text) {
+            int colorLength = Q_ColorStringLength(text);
+            int token = CG_OBPTextTokenLength(text);
+            if (!token) { text += strlen(text); break; }
+            if (*text == '\n') { ++text; break; }
+            if (used + token + 1 >= sizeof(line)) break;
+            if (colorLength) {
+                memcpy(line + used, text, token);
+                used += token; line[used] = 0;
+                memcpy(color, text, token); color[token] = 0;
+                text += token;
+                continue;
+            }
+            if (*text == ' ') {
+                breakPoint = text + 1; breakUsed = used;
+                Q_strncpyz(breakColor, color, sizeof(breakColor));
+            }
+            memcpy(line + used, text, token); line[used + token] = 0;
+            /* Measure the complete prefix: summing integer per-glyph widths
+             * loses fractional advances and can let a long line overrun. */
+            if (visible && CG_OBPTextPaintWidth(line, scale, FONT_SMALL) > width) {
+                if (breakPoint) {
+                    text = breakPoint; used = breakUsed;
+                    Q_strncpyz(color, breakColor, sizeof(color));
+                }
+                line[used] = 0;
+                break;
+            }
+            used += token;
+            text += token; ++visible;
+        }
+        if (visible) CG_OBPChatPushLine(lines, count, limit, line);
+    }
+}
+
 CGAME_INLINE void CG_ChatBox_DrawStrings(void)
 {
-	chatBoxItem_t *drawThese[MAX_CHATBOX_ITEMS];
-	int numToDraw = 0;
-	int linesToDraw = 0;
-	int i = 0;
-	int x = 30;
-	int y = cg.scoreBoardShowing ? 475 : cg_chatBoxHeight.integer;
-	float fontScale = 0.65f;
-
-	if (!cg_chatBox.integer)
-	{
-		return;
-	}
-
-	memset(drawThese, 0, sizeof(drawThese));
-
-	while (i < MAX_CHATBOX_ITEMS)
-	{
-		if (cg.chatItems[i].time >= cg.time)
-		{
-			int check = numToDraw;
-			int insertionPoint = numToDraw;
-
-			while (check >= 0)
-			{
-				if (drawThese[check] &&
-					cg.chatItems[i].time < drawThese[check]->time)
-				{ //insert here
-					insertionPoint = check;
-				}
-				check--;
-			}
-			CG_ChatBox_ArrayInsert(drawThese, insertionPoint, MAX_CHATBOX_ITEMS, &cg.chatItems[i]);
-			numToDraw++;
-			linesToDraw += cg.chatItems[i].lines;
-		}
-		i++;
-	}
-
-	if (!numToDraw)
-	{ //nothing, then, just get out of here now.
-		return;
-	}
-
-	//move initial point up so we draw bottom-up (visually)
-	y -= (CHATBOX_FONT_HEIGHT*fontScale)*linesToDraw;
-
-	//we have the items we want to draw, just quickly loop through them now
-	i = 0;
-	while (i < numToDraw)
-	{
-		CG_Text_Paint(x, y, fontScale, colorWhite, drawThese[i]->string, 0, 0, ITEM_TEXTSTYLE_OUTLINED, FONT_SMALL );
-		y += ((CHATBOX_FONT_HEIGHT*fontScale)*drawThese[i]->lines);
-		i++;
-	}
+    chatBoxItem_t *messages[MAX_CHATBOX_ITEMS];
+    char lines[CHATBOX_DISPLAY_LINES][CHATBOX_LINE_BYTES];
+    int i, count = 0, lineCount = 0;
+    const int maxLines = cg.scoreBoardShowing ? 1 : 2;
+    const float scale = OBP_HUD_CAPTION_SCALE;
+    const float x = OBP_HUD_CHAT_LEFT;
+    const float width = cg.scoreBoardShowing ? SCREEN_WIDTH - 2 * OBP_HUD_MARGIN :
+        OBP_HUD_CHAT_RIGHT - OBP_HUD_CHAT_LEFT;
+    float y = cg.scoreBoardShowing ? 464.0f : OBP_HUD_CHAT_TOP;
+    if (cg_obpHudMenuOpen || !cg_chatBox.integer || (cg.scoreBoardShowing && (trap_Key_GetCatcher() & KEYCATCH_MESSAGE))) return;
+    /* Traverse oldest to newest, preserving tied timestamps and complete
+     * color/language tokens while retaining only the two reserved rows. */
+    for (i = 0; i < MAX_CHATBOX_ITEMS; ++i) {
+        chatBoxItem_t *chat = &cg.chatItems[(cg.chatItemActive + i) % MAX_CHATBOX_ITEMS];
+        int insert = count;
+        if (!chat->string[0] || chat->time < cg.time) continue;
+        while (insert > 0 && messages[insert - 1]->time > chat->time) {
+            messages[insert] = messages[insert - 1]; --insert;
+        }
+        messages[insert] = chat; ++count;
+    }
+    for (i = 0; i < count; ++i)
+        CG_OBPChatWrap(messages[i]->string, scale, width - 1.0f, lines, &lineCount, maxLines);
+    for (i = 0; i < lineCount; ++i) {
+        CG_OBPDrawBoundedText(x, y, width, OBP_HUD_CAPTION_HEIGHT, lines[i],
+            scale, FONT_SMALL, colorWhite, qfalse);
+        y += OBP_HUD_CAPTION_PITCH;
+    }
 }
 
 
-//[CoOp]
-void CGCam_DoFade(void);
-//[/CoOp]
+
+/* Preserve each authored tint's effective opacity: the old full-screen border
+ * applied its color four times. Compose that result once, then make only the
+ * non-vision overlays 15% lighter. Deadly Sight keeps its original strength. */
+static void CG_OBPAccumulateForceTint( vec4_t accumulated, const vec4_t tint, float strength )
+{
+	float alpha = tint[3];
+	float transmission;
+	int i;
+	if ( alpha <= 0.0f ) return;
+	if ( alpha > 1.0f ) alpha = 1.0f;
+	transmission = 1.0f - alpha;
+	transmission *= transmission;
+	alpha = (1.0f - transmission * transmission) * strength;
+	for ( i = 0; i < 3; ++i )
+	{
+		accumulated[i] = tint[i] * alpha + accumulated[i] * (1.0f - alpha);
+	}
+	accumulated[3] = alpha + accumulated[3] * (1.0f - alpha);
+}
+
+static void CG_OBPDrawForceTint( const vec4_t accumulated )
+{
+	vec4_t color;
+	int i;
+	if ( !CG_OBPForceViewEffectsVisible() || accumulated[3] <= 0.0f ) return;
+	for ( i = 0; i < 3; ++i )
+	{
+		color[i] = accumulated[i] / accumulated[3];
+	}
+	color[3] = accumulated[3];
+	CG_FillRect( 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, color );
+}
+
 static void CG_Draw2DScreenTints( void )
 {
 	float			rageTime, rageRecTime, absorbTime, protectTime, blindingTime , ysalTime;
 	vec4_t			hcolor;
+	vec4_t			forceTint = { 0, 0, 0, 0 };
+
+	if ( !cg.snap || cg.snap->ps.clientNum < 0 || cg.snap->ps.clientNum >= MAX_CLIENTS )
+	{
+		return;
+	}
 
 	//[CoOp]
-	//cutscene camera fade code
-	CGCam_DoFade();
+	// Scripted fades are drawn once with the cinematic bars in CG_Draw2D.
 	//[/CoOp]
 
 	if (cgs.clientinfo[cg.snap->ps.clientNum].team != TEAM_SPECTATOR)
@@ -9976,7 +10741,7 @@ static void CG_Draw2DScreenTints( void )
 			
 			if (!cg.renderingThirdPerson)
 			{
-				CG_DrawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*SCREEN_HEIGHT, hcolor);
+				CG_OBPAccumulateForceTint( forceTint, hcolor, OBP_SELF_POWER_OPACITY );
 			}
 			
 			cgRageFadeTime = 0;
@@ -10009,7 +10774,7 @@ static void CG_Draw2DScreenTints( void )
 			
 			if (!cg.renderingThirdPerson)
 			{
-				CG_DrawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*SCREEN_HEIGHT, hcolor);
+				CG_OBPAccumulateForceTint( forceTint, hcolor, OBP_SELF_POWER_OPACITY );
 			}
 			
 			cgRageFadeTime = 0;
@@ -10071,7 +10836,7 @@ static void CG_Draw2DScreenTints( void )
 			
 			if (!cg.renderingThirdPerson && rageTime)
 			{
-				CG_DrawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*SCREEN_HEIGHT, hcolor);
+				CG_OBPAccumulateForceTint( forceTint, hcolor, OBP_SELF_POWER_OPACITY );
 			}
 			else
 			{
@@ -10081,7 +10846,7 @@ static void CG_Draw2DScreenTints( void )
 					hcolor[0] = 0.2;
 					hcolor[1] = 0.2;
 					hcolor[2] = 0.2;
-					CG_DrawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*SCREEN_HEIGHT, hcolor);
+					CG_OBPAccumulateForceTint( forceTint, hcolor, OBP_SELF_POWER_OPACITY );
 				}
 				cgRageTime = 0;
 				cgRageWasAlt = qfalse;
@@ -10136,7 +10901,7 @@ static void CG_Draw2DScreenTints( void )
 			
 			if (!cg.renderingThirdPerson && rageTime)
 			{
-				CG_DrawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*SCREEN_HEIGHT, hcolor);
+				CG_OBPAccumulateForceTint( forceTint, hcolor, OBP_SELF_POWER_OPACITY );
 			}
 			else
 			{
@@ -10146,7 +10911,7 @@ static void CG_Draw2DScreenTints( void )
 					hcolor[0] = 0.2;
 					hcolor[1] = 0.2;
 					hcolor[2] = 0.2;
-					CG_DrawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*SCREEN_HEIGHT, hcolor);
+					CG_OBPAccumulateForceTint( forceTint, hcolor, OBP_SELF_POWER_OPACITY );
 				}
 				cgRageTime = 0;
 				cgRageWasAlt = qfalse;
@@ -10182,7 +10947,7 @@ static void CG_Draw2DScreenTints( void )
 			
 			if (!cg.renderingThirdPerson)
 			{
-				CG_DrawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*SCREEN_HEIGHT, hcolor);
+				CG_OBPAccumulateForceTint( forceTint, hcolor, OBP_SELF_POWER_OPACITY );
 			}
 			
 			cgRageRecFadeTime = 0;
@@ -10215,7 +10980,7 @@ static void CG_Draw2DScreenTints( void )
 			
 			if (!cg.renderingThirdPerson)
 			{
-				CG_DrawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*SCREEN_HEIGHT, hcolor);
+				CG_OBPAccumulateForceTint( forceTint, hcolor, OBP_SELF_POWER_OPACITY );
 			}
 			
 			cgRageRecFadeTime = 0;
@@ -10252,7 +11017,7 @@ static void CG_Draw2DScreenTints( void )
 			
 			if (!cg.renderingThirdPerson && rageRecTime)
 			{
-				CG_DrawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*SCREEN_HEIGHT, hcolor);
+				CG_OBPAccumulateForceTint( forceTint, hcolor, OBP_SELF_POWER_OPACITY );
 			}
 			else
 			{
@@ -10288,7 +11053,7 @@ static void CG_Draw2DScreenTints( void )
 			
 			if (!cg.renderingThirdPerson && rageRecTime)
 			{
-				CG_DrawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*SCREEN_HEIGHT, hcolor);
+				CG_OBPAccumulateForceTint( forceTint, hcolor, OBP_SELF_POWER_OPACITY );
 			}
 			else
 			{
@@ -10328,7 +11093,7 @@ static void CG_Draw2DScreenTints( void )
 			
 			if (!cg.renderingThirdPerson)
 			{
-				CG_DrawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*SCREEN_HEIGHT, hcolor);
+				CG_OBPAccumulateForceTint( forceTint, hcolor, 1.0f );
 			}
 			
 			cgAbsorbFadeTime = 0;
@@ -10361,7 +11126,7 @@ static void CG_Draw2DScreenTints( void )
 			
 			if (!cg.renderingThirdPerson)
 			{
-				CG_DrawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*SCREEN_HEIGHT, hcolor);
+				CG_OBPAccumulateForceTint( forceTint, hcolor, OBP_SELF_POWER_OPACITY );
 			}
 			
 			cgAbsorbFadeTime = 0;
@@ -10398,7 +11163,7 @@ static void CG_Draw2DScreenTints( void )
 			
 			if (!cg.renderingThirdPerson && absorbTime)
 			{
-				CG_DrawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*SCREEN_HEIGHT, hcolor);
+				CG_OBPAccumulateForceTint( forceTint, hcolor, 1.0f );
 			}
 			else
 			{
@@ -10434,7 +11199,7 @@ static void CG_Draw2DScreenTints( void )
 			
 			if (!cg.renderingThirdPerson && absorbTime)
 			{
-				CG_DrawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*SCREEN_HEIGHT, hcolor);
+				CG_OBPAccumulateForceTint( forceTint, hcolor, OBP_SELF_POWER_OPACITY );
 			}
 			else
 			{
@@ -10474,7 +11239,7 @@ static void CG_Draw2DScreenTints( void )
 			
 			if (!cg.renderingThirdPerson)
 			{
-				CG_DrawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*SCREEN_HEIGHT, hcolor);
+				CG_OBPAccumulateForceTint( forceTint, hcolor, OBP_SELF_POWER_OPACITY );
 			}
 			
 			cgProtectFadeTime = 0;
@@ -10507,7 +11272,7 @@ static void CG_Draw2DScreenTints( void )
 			
 			if (!cg.renderingThirdPerson)
 			{
-				CG_DrawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*SCREEN_HEIGHT, hcolor);
+				CG_OBPAccumulateForceTint( forceTint, hcolor, OBP_SELF_POWER_OPACITY );
 			}
 			
 			cgProtectFadeTime = 0;
@@ -10544,7 +11309,7 @@ static void CG_Draw2DScreenTints( void )
 			
 			if (!cg.renderingThirdPerson && protectTime)
 			{
-				CG_DrawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*SCREEN_HEIGHT, hcolor);
+				CG_OBPAccumulateForceTint( forceTint, hcolor, OBP_SELF_POWER_OPACITY );
 			}
 			else
 			{
@@ -10580,7 +11345,7 @@ static void CG_Draw2DScreenTints( void )
 			
 			if (!cg.renderingThirdPerson && protectTime)
 			{
-				CG_DrawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*SCREEN_HEIGHT, hcolor);
+				CG_OBPAccumulateForceTint( forceTint, hcolor, OBP_SELF_POWER_OPACITY );
 			}
 			else
 			{
@@ -10589,6 +11354,77 @@ static void CG_Draw2DScreenTints( void )
 			}						
 			}
 		}
+		if (BG_HasYsalamiri(cgs.gametype, &cg.snap->ps))
+		{
+			if (!cgYsalTime)
+			{
+				cgYsalTime = cg.time;
+			}
+			
+			ysalTime = (float)(cg.time - cgYsalTime);
+			
+			ysalTime /= 9000;
+			
+			if (ysalTime < 0)
+			{
+				ysalTime = 0;
+			}
+			if (ysalTime > 0.15)
+			{
+				ysalTime = 0.15;
+			}
+			
+			hcolor[3] = ysalTime/2;
+			hcolor[0] = 0.7;
+			hcolor[1] = 0.7;
+			hcolor[2] = 0;
+			
+			if (!cg.renderingThirdPerson)
+			{
+				CG_OBPAccumulateForceTint( forceTint, hcolor, OBP_SELF_POWER_OPACITY );
+			}
+			
+			cgYsalFadeTime = 0;
+			cgYsalFadeVal = 0;
+		}
+		else if (cgYsalTime)
+		{
+			if (!cgYsalFadeTime)
+			{
+				cgYsalFadeTime = cg.time;
+				cgYsalFadeVal = 0.15;
+			}
+			
+			ysalTime = cgYsalFadeVal;
+			
+			cgYsalFadeVal -= (cg.time - cgYsalFadeTime)*0.000005;
+			
+			if (ysalTime < 0)
+			{
+				ysalTime = 0;
+			}
+			if (ysalTime > 0.15)
+			{
+				ysalTime = 0.15;
+			}
+			
+			hcolor[3] = ysalTime/2;
+			hcolor[0] = 0.7;
+			hcolor[1] = 0.7;
+			hcolor[2] = 0;
+			
+			if (!cg.renderingThirdPerson && ysalTime)
+			{
+				CG_OBPAccumulateForceTint( forceTint, hcolor, OBP_SELF_POWER_OPACITY );
+			}
+			else
+			{
+				cgYsalTime = 0;
+			}
+		}
+
+		CG_OBPDrawForceTint( forceTint );
+
 		if( (cg_entities[cg.snap->ps.clientNum].teamPowerEffectTimes[8] > cg.time)
 			|| (cg_entities[cg.snap->ps.clientNum].teamPowerEffectTime > cg.time && cg_entities[cg.snap->ps.clientNum].teamPowerType == 8) )
 		{
@@ -10745,79 +11581,8 @@ static void CG_Draw2DScreenTints( void )
 			}						
 			
 		}
-		if (cg.snap->ps.rocketLockIndex != ENTITYNUM_NONE && (cg.time - cg.snap->ps.rocketLockTime) > 0)
-		{
-			CG_DrawRocketLocking( cg.snap->ps.rocketLockIndex, cg.snap->ps.rocketLockTime );
-		}
 		
-		if (BG_HasYsalamiri(cgs.gametype, &cg.snap->ps))
-		{
-			if (!cgYsalTime)
-			{
-				cgYsalTime = cg.time;
-			}
-			
-			ysalTime = (float)(cg.time - cgYsalTime);
-			
-			ysalTime /= 9000;
-			
-			if (ysalTime < 0)
-			{
-				ysalTime = 0;
-			}
-			if (ysalTime > 0.15)
-			{
-				ysalTime = 0.15;
-			}
-			
-			hcolor[3] = ysalTime/2;
-			hcolor[0] = 0.7;
-			hcolor[1] = 0.7;
-			hcolor[2] = 0;
-			
-			if (!cg.renderingThirdPerson)
-			{
-				CG_DrawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*SCREEN_HEIGHT, hcolor);
-			}
-			
-			cgYsalFadeTime = 0;
-			cgYsalFadeVal = 0;
-		}
-		else if (cgYsalTime)
-		{
-			if (!cgYsalFadeTime)
-			{
-				cgYsalFadeTime = cg.time;
-				cgYsalFadeVal = 0.15;
-			}
-			
-			ysalTime = cgYsalFadeVal;
-			
-			cgYsalFadeVal -= (cg.time - cgYsalFadeTime)*0.000005;
-			
-			if (ysalTime < 0)
-			{
-				ysalTime = 0;
-			}
-			if (ysalTime > 0.15)
-			{
-				ysalTime = 0.15;
-			}
-			
-			hcolor[3] = ysalTime/2;
-			hcolor[0] = 0.7;
-			hcolor[1] = 0.7;
-			hcolor[2] = 0;
-			
-			if (!cg.renderingThirdPerson && ysalTime)
-			{
-				CG_DrawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*SCREEN_HEIGHT, hcolor);
-			}
-			else
-			{
-				cgYsalTime = 0;
-			}
-		}
+
 	}
 
 	if ( (cg.refdef.viewContents&CONTENTS_LAVA) )
@@ -10859,8 +11624,13 @@ static void CG_Draw2D( void ) {
 	float			bestTime;
 	int				drawSelect = 0;
 
+    cg_obpReticleBoundsValid = qfalse;
+    cg_obpHudMenuOpen = (trap_Key_GetCatcher() & KEYCATCH_UI) ? qtrue : qfalse;
+    CG_OBPResetHudSelection();
+
 	// if we are taking a levelshot for the menu, don't draw anything
 	if ( cg.levelShot ) {
+        CG_OBPPublishHudVisibility(qtrue);
 		return;
 	}
 
@@ -10894,14 +11664,32 @@ static void CG_Draw2D( void ) {
 		cgYsalFadeVal = 0;
 	}
 
+	// Failure choices are a UI flow, independent of whether the HUD is enabled.
+	CG_CampaignUpdateMissionMenu();
 	if ( cg_draw2D.integer == 0 ) 
 		{//Raz: If you fall to your death, then turn cg_draw2D off, your camera will not update
 		//		Clear the fall vector to avoid that.
 		gCGHasFallVector = qfalse;
 		VectorClear( gCGFallVector );
+        CG_OBPPublishHudVisibility(qtrue);
 		return;
 	}
 
+
+    /* The draw path uses the same predicate; avoid a one-frame radar/HUD
+     * flash when opening the scoreboard or while its fade is still visible. */
+    cg.scoreBoardShowing = CG_ScoreboardVisible();
+    CG_OBPPublishHudVisibility(cg_obpHudMenuOpen ? 1 : (cg.scoreBoardShowing || cg.snap->ps.pm_type == PM_INTERMISSION) ? 2 : in_camera ? 1 : 0);
+    CG_OBPNoticeCursor = OBP_HUD_NOTICE_TOP;
+    CG_OBPUpdateConnectionState();
+
+	if (in_camera || CG_CampaignHideHUD()) {
+		CGCam_DrawWideScreen();
+		CG_CampaignDraw();
+		CG_OBPPublishHudVisibility(1);
+		if (in_camera) CG_SaberClashFlare();
+		return;
+	}
 
 	if ( cg.snap->ps.pm_type == PM_INTERMISSION ) {
 		CG_DrawIntermission();
@@ -10910,24 +11698,17 @@ static void CG_Draw2D( void ) {
 	}
 
 	CG_Draw2DScreenTints();
+	CGCam_DrawWideScreen();
 
-	if (cg.snap->ps.rocketLockIndex != ENTITYNUM_NONE && (cg.time - cg.snap->ps.rocketLockTime) > 0)
+	if (!cg.scoreBoardShowing && cg.snap->ps.rocketLockIndex != ENTITYNUM_NONE && (cg.time - cg.snap->ps.rocketLockTime) > 0)
 	{
 		CG_DrawRocketLocking( cg.snap->ps.rocketLockIndex, cg.snap->ps.rocketLockTime );
 	}
 
-	if (cg.snap->ps.holocronBits)
-	{
-		CG_DrawHolocronIcons();
-	}
-	if (cg.snap->ps.fd.forcePowersActive || cg.snap->ps.fd.forceRageRecoveryTime > cg.time)
-	{
-		CG_DrawActivePowers();
-	}
-
 	/*
-	 * OBP Battlefront HUD draws jetpack fuel and cloak battery together
-	 * inside one framed right-side module. Do not draw the old loose bars.
+	 * OBP Battlefront HUD draws E-Web ITEM health, cloak battery and jetpack
+	 * fuel together inside one framed right-side module. Do not draw the old
+	 * loose resource/E-Web bars.
 	 */
 	if (0 && cg.snap->ps.jetpackFuel <= 250 && cgs.clientinfo[cg.snap->ps.clientNum].team != TEAM_SPECTATOR)
 	{
@@ -10937,15 +11718,7 @@ static void CG_Draw2D( void ) {
 	{
 		CG_DrawCloakFuel();
 	}
-	if (cg.predictedPlayerState.emplacedIndex > 0)
-	{
-		centity_t *eweb = &cg_entities[cg.predictedPlayerState.emplacedIndex];
-
-		if (eweb->currentState.weapon == WP_NONE)
-		{ //using an e-web, draw its health
-			CG_DrawEWebHealth();
-		}
-	}
+	/* E-Web health is now the white ITEM column in CG_OBPDrawFuelBattery(). */
 
 	CG_DrawForceSeeVanillaAura();
 	CG_DrawDeadlySightAura();
@@ -10959,13 +11732,15 @@ static void CG_Draw2D( void ) {
 	}
 */
 	if ( cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR ) {
-		CG_DrawSpectator();
-		CG_DrawCrosshair(NULL, 0);
-		CG_DrawCrosshairNames();
-		CG_SaberClashFlare();
+        if (!cg.scoreBoardShowing) {
+            CG_DrawSpectator();
+            CG_DrawCrosshair(NULL, 0);
+            CG_DrawCrosshairNames();
+            CG_SaberClashFlare();
+        }
 	} else {
 		// don't draw any status if dead or the scoreboard is being explicitly shown
-		if ( !cg.showScores && cg.snap->ps.stats[STAT_HEALTH] > 0 ) {
+		if ( !cg.scoreBoardShowing && cg.snap->ps.stats[STAT_HEALTH] > 0 ) {
 
 			if ( /*cg_drawStatus.integer*/0 ) {
 				//Reenable if stats are drawn with menu system again
@@ -10976,8 +11751,6 @@ static void CG_Draw2D( void ) {
 			//CG_DrawTemporaryStats();
 
 			CG_DrawAmmoWarning();
-
-			CG_DrawCrosshairNames();
 
 			if (cg_drawStatus.integer)
 			{
@@ -10999,7 +11772,8 @@ static void CG_Draw2D( void ) {
 			{
 				drawSelect = 3;
 			}
-	if (cg.delaySelectTime <cg.time )	// Time is up for the HUD to display
+	if (cg.delaySelectTime < cg.time && !cg.snap->ps.zoomMode &&
+        (!cg.predictedPlayerState.m_iVehicleNum || !CG_OBPMidTrayHidden()))	// Time is up for the HUD to display
 	{
 			switch(drawSelect)
 			{
@@ -11020,6 +11794,8 @@ static void CG_Draw2D( void ) {
 			}
 	}
 
+			/* Wrapped selection labels establish their reservation first. */
+			CG_DrawCrosshairNames();
 
 			if (cg_drawStatus.integer)
 			{
@@ -11036,12 +11812,20 @@ static void CG_Draw2D( void ) {
 				CG_DrawStats();
 			}
 
+			CG_DrawActiveItems();
 			CG_DrawPickupItem();
 			//Do we want to use this system again at some point?
 			//CG_DrawReward();
 		}
     
 	}
+
+	/* Status pages use this frame's measured selection label, never a stale
+	 * previous-frame height. Both sides retain identical reservations. */
+	if (!cg.scoreBoardShowing && cg.snap->ps.holocronBits)
+		CG_DrawHolocronIcons();
+	if (!cg.scoreBoardShowing && cg.snap->ps.fd.forcePowersActive)
+		CG_DrawActivePowers();
 
 	if (cg.snap->ps.fallingToDeath)
 	{
@@ -11082,20 +11866,30 @@ static void CG_Draw2D( void ) {
 		}
 	}
 
-	CG_DrawVote();
-	CG_DrawTeamVote();
-
-	CG_DrawLagometer();
-	
-
-	if (!cg_paused.integer) {
-		CG_DrawBracketedEntities();
-		CG_DrawUpperRight();
-	}
+    if (!cg.scoreBoardShowing) {
+        CG_DrawMiniScoreboard();
+        CG_DrawRadar(RADAR_Y);
+    }
 
 	if ( !CG_DrawFollow() ) {
 		CG_DrawWarmup();
 	}
+
+	CG_DrawVote();
+	CG_DrawTeamVote();
+
+    /* The graph/disconnect icon can extend below the scoreboard backdrop
+     * into its chat strip; keep that strip clear while the board is visible. */
+    if (!cg.scoreBoardShowing)
+        CG_DrawLagometer();
+	
+
+	if (!cg_paused.integer && !cg.scoreBoardShowing) {
+		CG_DrawBracketedEntities();
+		CG_DrawUpperRight(OBP_HUD_AUX_TOP);
+	}
+
+
 
 	if (cgSiegeRoundState)
 	{
@@ -11267,10 +12061,11 @@ static void CG_Draw2D( void ) {
 
 	// don't draw center string if scoreboard is up
 	cg.scoreBoardShowing = CG_DrawScoreboard();
-	if ( !cg.scoreBoardShowing) {
+	if (!cg.scoreBoardShowing && !cg_obpHudConnectionState) {
 		CG_DrawCenterString();
 	}
 	
+	CG_CampaignDraw();
 	// always draw chat
 	CG_ChatBox_DrawStrings();
 }

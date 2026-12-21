@@ -3,7 +3,9 @@
 // cg_event.c -- handle entity events at snapshot or playerstate transitions
 
 #include "cg_local.h"
+#include "../game/obp_localization.h"
 #include "fx_local.h"
+#include "../shared/obp_force_charge.h"
 #include "../ui/ui_shared.h"
 #include "../ui/ui_public.h"
 
@@ -21,7 +23,7 @@ extern void BG_EnsureVehWeaponAssetsLoaded( int weaponIndex );
 //==========================================================================
 
 extern qboolean WP_SaberBladeUseSecondBladeStyle( saberInfo_t *saber, int bladeNum );
-extern qboolean CG_VehicleWeaponImpact( centity_t *cent );
+extern qboolean CG_VehicleWeaponImpact( centity_t *cent, vec3_t impactOrigin );
 extern qboolean CG_InFighter( void );
 extern qboolean CG_InATST( void );
 extern int cg_saberFlashTime;
@@ -32,6 +34,102 @@ extern int cg_siegeDeathTime;
 extern int cg_siegeDeathDelay;
 extern int cg_vehicleAmmoWarning;
 extern int cg_vehicleAmmoWarningTime;
+
+
+/* R157 mass-fire impact QoS.  R156 guaranteed the authoritative projectile
+ * streak itself; the next bottleneck is hundreds of simultaneous impact FX and
+ * impact sounds.  Thin only ordinary remote energy-bolt cosmetics, by distance,
+ * after a pathological per-frame impact count.  Damage/events are untouched. */
+static int s_obpR157ImpactFrameTime = -1;
+static int s_obpR157ImpactsThisFrame = 0;
+
+static qboolean CG_OBP_R157_IsOrdinaryEnergyImpact( const entityState_t *es )
+{
+    if (!es || (es->eFlags & (EF_ALT_FIRING | EF_JETPACK_ACTIVE)) || es->emplacedOwner)
+        return qfalse;
+    switch (es->weapon)
+    {
+    case WP_BRYAR_PISTOL:
+    case WP_BLASTER:
+    case WP_BOWCASTER:
+    case WP_REPEATER:
+    case WP_BRYAR_OLD:
+    case WP_EMPLACED_GUN:
+    case WP_TURRET:
+        return qtrue;
+    default:
+        return qfalse;
+    }
+}
+
+static qboolean CG_OBP_R157_CullEnergyImpact( const entityState_t *es,
+    const vec3_t origin, qboolean hitPlayer )
+{
+    float distSq;
+    int phase, count;
+
+    if (!CG_OBP_R157_IsOrdinaryEnergyImpact(es))
+        return qfalse;
+
+    if (s_obpR157ImpactFrameTime != cg.time)
+    {
+        s_obpR157ImpactFrameTime = cg.time;
+        s_obpR157ImpactsThisFrame = 0;
+    }
+    count = ++s_obpR157ImpactsThisFrame;
+    /* Staggered 128-way fire often stays below 48 impacts in every rendered
+     * frame.  Use the same actor/projectile load signal as live bolts and
+     * muzzle flashes, applying only the existing ordinary-storm distances.
+     * Local hits, nearby impacts and authored special effects stay intact. */
+    if (count < OBP_GUNFIRE_STORM_EVENTS_PER_FRAME && CG_OBP_MassFirePresentation())
+        count = OBP_GUNFIRE_STORM_EVENTS_PER_FRAME;
+    if (count < OBP_GUNFIRE_STORM_EVENTS_PER_FRAME)
+        return qfalse;
+
+    /* Never suppress direct feedback on the local player or very close hits. */
+    if (hitPlayer && es->otherEntityNum == cg.predictedPlayerState.clientNum)
+        return qfalse;
+    distSq = DistanceSquared(origin, cg.refdef.vieworg);
+    phase = es->number + es->owner * 7 + (cg.time >> 4);
+
+    if (hitPlayer)
+    {
+        if (distSq <= 640.0f * 640.0f)
+            return qfalse;
+        if (count >= OBP_GUNFIRE_EXTREME_EVENTS_PER_FRAME)
+        {
+            if (distSq > 1400.0f * 1400.0f) return qtrue;
+            if (distSq > 800.0f * 800.0f && (phase & 3)) return qtrue;
+            return (phase & 1) ? qtrue : qfalse;
+        }
+        if (count >= OBP_GUNFIRE_SEVERE_EVENTS_PER_FRAME)
+        {
+            if (distSq > 1800.0f * 1800.0f) return qtrue;
+            if (distSq > 1000.0f * 1000.0f && (phase & 1)) return qtrue;
+        }
+        return qfalse;
+    }
+
+    /* Wall impacts are much less important than living-player feedback and are
+     * the dominant spark/sound spam in a 128-way automatic-fire stress test. */
+    if (distSq <= 384.0f * 384.0f)
+        return qfalse;
+    if (count >= OBP_GUNFIRE_EXTREME_EVENTS_PER_FRAME)
+    {
+        if (distSq > 1200.0f * 1200.0f) return qtrue;
+        if (distSq > 700.0f * 700.0f && (phase & 3)) return qtrue;
+        return (phase & 1) ? qtrue : qfalse;
+    }
+    if (count >= OBP_GUNFIRE_SEVERE_EVENTS_PER_FRAME)
+    {
+        if (distSq > 1800.0f * 1800.0f) return qtrue;
+        if (distSq > 900.0f * 900.0f && (phase & 1)) return qtrue;
+        return qfalse;
+    }
+    if (distSq > 2400.0f * 2400.0f)
+        return qtrue;
+    return qfalse;
+}
 
 static void CG_SetTeamPowerEffect( int entNum, int type, int endTime )
 {
@@ -203,6 +301,7 @@ stringID_table_t NPCClasses[] =
 	{"Sentry",				CLASS_SENTRY},
 	{"Shadowtrooper",		CLASS_SHADOWTROOPER},
 	{"Stormtrooper",			CLASS_STORMTROOPER},
+	{"Squad Team Melee", CLASS_SQUADTEAM_MELEE},
 	{"Squad Team",			CLASS_SQUADTEAM},			// droid
 	{"Swamp?",				CLASS_SWAMP},
 	{"Swamptrooper",			CLASS_SWAMPTROOPER},
@@ -258,12 +357,17 @@ static void CG_Obituary( entityState_t *ent ) {
 	attacker = ent->otherEntityNum2;
 	mod = ent->eventParm;
 
-	if ( target < 0 || target >= MAX_CLIENTS ) {
-		CG_Error( "CG_Obituary: target out of range" );
+	// Obituaries describe connected client slots, never map NPCs or props.
+	// A stale/invalid event must not disconnect the client or index clientinfo.
+	if (target < 0 || target >= MAX_CLIENTS || target >= cgs.maxclients) {
+		CG_Printf("OBP: ignored obituary for non-client target %d (maxclients %d)\n", target, cgs.maxclients);
+		return;
 	}
+	if (attacker < 0 || attacker >= ENTITYNUM_WORLD)
+		attacker = ENTITYNUM_WORLD;
 	ci = &cgs.clientinfo[target];
 
-	if ( attacker < 0 || attacker >= MAX_CLIENTS ) {
+	if (attacker >= MAX_CLIENTS || attacker >= cgs.maxclients) {
 
 		//[Asteroids]
 		//attacker = ENTITYNUM_WORLD;
@@ -275,7 +379,7 @@ static void CG_Obituary( entityState_t *ent ) {
 	}
 
 	targetInfo = CG_ConfigString( CS_PLAYERS + target );
-	if ( !targetInfo ) {
+	if (!targetInfo || !*targetInfo || !ci->infoValid) {
 		return;
 	}
 	Q_strncpyz( targetName, Info_ValueForKey( targetInfo, "n" ), sizeof(targetName) - 2);
@@ -289,7 +393,7 @@ static void CG_Obituary( entityState_t *ent ) {
 	}
 
 	// check for attacker in a vehicle
-	if ( ent->brokenLimbs >= MAX_CLIENTS )
+	if (ent->brokenLimbs >= MAX_CLIENTS && ent->brokenLimbs < ENTITYNUM_WORLD)
 	{
 		centity_t *attVehCent = &cg_entities[ent->brokenLimbs];
 		if ( attVehCent && attVehCent->m_pVehicle && attVehCent->m_pVehicle->m_pVehicleInfo )
@@ -302,7 +406,7 @@ static void CG_Obituary( entityState_t *ent ) {
 	}
 
 	//check for specific vehicle weapon
-	if ( ent->weapon > 0 )
+	if (ent->weapon > 0 && ent->weapon <= MAX_VEH_WEAPONS)
 	{
 		if ( g_vehWeaponInfo[ent->weapon-1].name )
 		{
@@ -474,7 +578,7 @@ clientkilled:
 	if ( attacker == cg.snap->ps.clientNum ) {
 		char	*s;
 
-		if ( cgs.gametype < GT_TEAM && cgs.gametype != GT_DUEL && cgs.gametype != GT_POWERDUEL ) {
+		if ( !BG_IsTeamGametype(cgs.gametype) && cgs.gametype != GT_DUEL && cgs.gametype != GT_POWERDUEL ) {
 			if (cgs.gametype == GT_JEDIMASTER &&
 				attacker < MAX_CLIENTS &&
 				!ent->isJediMaster &&
@@ -536,7 +640,11 @@ clientkilled:
 		//[/Asteroids]
 
 		//[ImprovedObituary]
-		Q_strncpyz(attackerName, GetStringForID( NPCClasses, cg_entities[attacker].currentState.NPC_class ), sizeof(attackerName));
+		const char *npcName = NULL;
+		if (attacker >= MAX_CLIENTS && attacker < ENTITYNUM_WORLD &&
+			cg_entities[attacker].currentState.eType == ET_NPC)
+			npcName = OBP_LocalName("NPC", GetStringForID(NPCClasses, cg_entities[attacker].currentState.NPC_class));
+		Q_strncpyz(attackerName, npcName && *npcName ? npcName : "<world>", sizeof(attackerName));
 		//Q_strncpyz( attackerName, "noname" , sizeof(attackerName) );		
 		//[/ImprovedObituary]
 	} else {
@@ -950,8 +1058,10 @@ static void CG_UseItem( centity_t *cent ) {
 			ci = &cgs.clientinfo[ clientNum ];
 			ci->medkitUsageTime = cg.time;
 		}
-		//Different sound for big bacta?
-		trap_S_StartSound (NULL, es->number, CHAN_AUTO, cgs.media.medkitSound );
+		// Original Bacta consumption sound, not the pickup sound.
+		if (cgs.media.medkitSound) {
+			trap_S_StartSound (NULL, es->number, CHAN_AUTO, cgs.media.medkitSound);
+		}
 		break;
 	case HI_SHIELDBOOSTER:
 		clientNum = cent->currentState.clientNum;
@@ -959,8 +1069,10 @@ static void CG_UseItem( centity_t *cent ) {
 			ci = &cgs.clientinfo[ clientNum ];
 			ci->medkitUsageTime = cg.time;
 		}
-		//Different sound for big bacta?
-		trap_S_StartSound (NULL, es->number, CHAN_AUTO, cgs.media.medkitSound );
+		// Never substitute the Bacta sound for shield restoration.
+		if (cgs.media.shieldBoosterSound) {
+			trap_S_StartSound (NULL, es->number, CHAN_AUTO, cgs.media.shieldBoosterSound);
+		}
 		break;
 	case HI_JETPACK:
 		break; //Do something?
@@ -1304,8 +1416,8 @@ doPrint:
 
 void CG_GetCTFMessageEvent(entityState_t *es)
 {
-	int clIndex = es->trickedentindex;
-	int teamIndex = es->trickedentindex2;
+	int clIndex = es->trickedentindex[0];
+	int teamIndex = es->trickedentindex[1];
 	clientInfo_t *ci = NULL;
 	const char *teamName = NULL;
 
@@ -1392,35 +1504,7 @@ void DoFall(centity_t *cent, entityState_t *es, int clientNum)
 
 int CG_InClientBitflags(entityState_t *ent, int client)
 {
-	int checkIn;
-	int sub = 0;
-
-	if (client > 47)
-	{
-		checkIn = ent->trickedentindex4;
-		sub = 48;
-	}
-	else if (client > 31)
-	{
-		checkIn = ent->trickedentindex3;
-		sub = 32;
-	}
-	else if (client > 15)
-	{
-		checkIn = ent->trickedentindex2;
-		sub = 16;
-	}
-	else
-	{
-		checkIn = ent->trickedentindex;
-	}
-
-	if (checkIn & (1 << (client-sub)))
-	{
-		return 1;
-	}
-	
-	return 0;
+	return OBP_ClientMaskContains(ent->trickedentindex, client);
 }
 
 void CG_PlayDoorLoopSound( centity_t *cent );
@@ -1616,49 +1700,87 @@ void CG_CalcVehMuzzle(Vehicle_t *pVeh, centity_t *ent, int muzzleNum)
 	BG_GiveMeVectorFromMatrix(&boltMatrix, NEGATIVE_Y, pVeh->m_vMuzzleDir[muzzleNum]);
 }
 
+/* Campaign AT-STs are articulated NPCs, not drivable Vehicle_t instances.
+ * Their projectiles still use the shared vehicle weapon definitions. Resolve
+ * the barrel locally; Ghoul2 bolt indexes are not shared between VMs. */
+static void CG_ATSTMuzzleFireFX( centity_t *walker, const entityState_t *shot )
+{
+	static const char *tags[] = { "*flash1", "*flash2", "*flash3", "*flash4" };
+	int muzzle, weapon, effect;
+
+	if ( !walker || !walker->ghoul2 || walker->m_pVehicle ||
+		walker->currentState.eType != ET_NPC || walker->currentState.NPC_class != CLASS_ATST ||
+		!CG_IsVehicleWeaponMissile( shot ) )
+	{
+		return;
+	}
+	weapon = shot->otherEntityNum2;
+	BG_EnsureVehWeaponAssetsLoaded( weapon );
+	effect = g_vehWeaponInfo[weapon].iMuzzleFX;
+	if ( !effect )
+	{
+		return;
+	}
+	for ( muzzle = 0; muzzle < 4; ++muzzle )
+	{
+		if ( shot->trickedentindex[0] & (1 << muzzle) )
+		{
+			int bolt = trap_G2API_AddBolt( walker->ghoul2, 0, tags[muzzle] );
+			if ( bolt >= 0 )
+			{
+				trap_FX_PlayBoltedEffectID( effect, walker->lerpOrigin, walker->ghoul2,
+					bolt, walker->currentState.number, 0, 0, qtrue );
+			}
+		}
+	}
+}
+
 //corresponds to G_VehMuzzleFireFX -rww
 void CG_VehMuzzleFireFX(centity_t *veh, entityState_t *broadcaster)
 {
 	Vehicle_t *pVeh = veh->m_pVehicle;
-	int curMuz = 0, muzFX = 0;
+	int curMuz;
+	int firedWeapon = CG_IsVehicleWeaponMissile( broadcaster ) ? broadcaster->otherEntityNum2 : VEH_WEAPON_NONE;
 
-	if (!pVeh || !veh->ghoul2)
+	if ( !pVeh && veh->currentState.eType == ET_NPC && veh->currentState.NPC_class == CLASS_ATST )
+	{
+		CG_ATSTMuzzleFireFX( veh, broadcaster );
+		return;
+	}
+	if ( !pVeh || !pVeh->m_pVehicleInfo || !veh->ghoul2 )
 	{
 		return;
 	}
-
 	for ( curMuz = 0; curMuz < MAX_VEHICLE_MUZZLES; curMuz++ )
-	{//go through all muzzles and 
-		if ( pVeh->m_iMuzzleTag[curMuz] != -1//valid muzzle bolt
-			&& (broadcaster->trickedentindex&(1<<curMuz)) )//fired
-		{//this muzzle fired
-			muzFX = 0;
-			if ( pVeh->m_pVehicleInfo->weapMuzzle[curMuz] == 0 )
-			{//no weaopon for this muzzle?  check turrets
+	{
+		if ( pVeh->m_iMuzzleTag[curMuz] != -1 && (broadcaster->trickedentindex[0] & (1 << curMuz)) )
+		{
+			int weapon = firedWeapon;
+			int muzFX;
+			// Shared launchers can fire different rounds through the same barrel.
+			// Temp-entity events have no projectile identity. Use the configured mount.
+			if ( weapon == VEH_WEAPON_NONE )
+				weapon = pVeh->m_pVehicleInfo->weapMuzzle[curMuz];
+			if ( weapon == VEH_WEAPON_NONE )
+			{
 				int i, j;
-				for ( i = 0; i < MAX_VEHICLE_TURRETS; i++ )
-				{
-					for ( j = 0; j < MAX_VEHICLE_TURRETS; j++ )
-					{
-						if ( pVeh->m_pVehicleInfo->turret[i].iMuzzle[j]-1 == curMuz )
-						{//this muzzle belongs to this turret
-								BG_EnsureVehWeaponAssetsLoaded( pVeh->m_pVehicleInfo->turret[i].iWeapon );
-							muzFX = g_vehWeaponInfo[pVeh->m_pVehicleInfo->turret[i].iWeapon].iMuzzleFX;
+				for ( i = 0; i < MAX_VEHICLE_TURRETS && !weapon; i++ )
+					for ( j = 0; j < MAX_VEHICLE_TURRET_MUZZLES; j++ )
+						if ( pVeh->m_pVehicleInfo->turret[i].iMuzzle[j] - 1 == curMuz )
+						{
+							weapon = pVeh->m_pVehicleInfo->turret[i].iWeapon;
 							break;
 						}
-					}
-				}
 			}
-			else
-			{
-					BG_EnsureVehWeaponAssetsLoaded( pVeh->m_pVehicleInfo->weapMuzzle[curMuz] );
-				muzFX = g_vehWeaponInfo[pVeh->m_pVehicleInfo->weapMuzzle[curMuz]].iMuzzleFX;
-			}
+			if ( weapon <= VEH_WEAPON_NONE || weapon >= MAX_VEH_WEAPONS )
+				continue;
+			BG_EnsureVehWeaponAssetsLoaded( weapon );
+			muzFX = g_vehWeaponInfo[weapon].iMuzzleFX;
 			if ( muzFX )
 			{
 				//CG_CalcVehMuzzle(pVeh, veh, curMuz);
 				//trap_FX_PlayEffectID(muzFX, pVeh->m_vMuzzlePos[curMuz], pVeh->m_vMuzzleDir[curMuz], -1, -1);
-				trap_FX_PlayBoltedEffectID(muzFX, veh->currentState.origin, veh->ghoul2, pVeh->m_iMuzzleTag[curMuz], veh->currentState.number, 0, 0, qtrue);
+				trap_FX_PlayBoltedEffectID(muzFX, veh->lerpOrigin, veh->ghoul2, pVeh->m_iMuzzleTag[curMuz], veh->currentState.number, 0, 0, qtrue);
 			}
 		}
 	}
@@ -1729,6 +1851,19 @@ extern float ShortestLineSegBewteen2LineSegs( vec3_t start1, vec3_t end1, vec3_t
 //[/SaberLockSys]
 #define	DEBUGNAME(x) if(cg_debugEvents.integer){CG_Printf(x"\n");}
 extern void CG_ChatBox_AddString(char *chatStr); //cg_draw.c
+/* R212: real rocket flight with the original backpack impact visuals.
+ * Backpacks previously used WP_THERMAL / WP_CONCUSSION in s.weapon solely
+ * to choose explosion effects, so map back only for impact presentation. */
+static int CG_OBP_BackpackImpactWeapon(const entityState_t *es)
+{
+	if (es->weapon == WP_ROCKET_LAUNCHER)
+	{
+		if (es->generic1 == OBP_PROJTAG_BACKPACK_THERMAL) return WP_THERMAL;
+		if (es->generic1 == OBP_PROJTAG_BACKPACK_CONC) return WP_CONCUSSION;
+	}
+	return es->weapon;
+}
+
 void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	entityState_t	*es;
 	int				event;
@@ -1794,6 +1929,11 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	//
 	case EV_CLIENTJOIN:
 		DEBUGNAME("EV_CLIENTJOIN");
+
+		if (es->eventParm < 0 || es->eventParm >= MAX_CLIENTS)
+		{
+			break;
+		}
 
 		//Slight hack to force a local reinit of client entity on join.
 		cl_ent = &cg_entities[es->eventParm];
@@ -2440,11 +2580,16 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 			int		index;
 			qboolean	newindex = qfalse;
 
+			if (es->eventParm < 0 || es->eventParm >= MAX_GENTITIES)
+			{
+				break;
+			}
+
 			index = cg_entities[es->eventParm].currentState.modelindex;		// player predicted
 
 			if (index < 1 && cg_entities[es->eventParm].currentState.isJediMaster)
 			{ //a holocron most likely
-				index = cg_entities[es->eventParm].currentState.trickedentindex4;
+				index = cg_entities[es->eventParm].currentState.trickedentindex[3];
 				trap_S_StartSound (NULL, es->number, CHAN_AUTO,	cgs.media.holocronPickup );
 								
 				if (es->number == cg.snap->ps.clientNum && showPowersName[index])
@@ -2542,7 +2687,12 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_VEH_FIRE:
 		DEBUGNAME("EV_VEH_FIRE");
 		{
-			centity_t *veh = &cg_entities[es->owner];
+			centity_t *veh;
+			if (es->owner < 0 || es->owner >= MAX_GENTITIES)
+			{
+				break;
+			}
+			veh = &cg_entities[es->owner];
 			CG_VehMuzzleFireFX(veh, es);
 		}
 		break;
@@ -2576,7 +2726,8 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 			{//just letting us know our vehicle is out of ammo
 				//FIXME: flash something on HUD or give some message so we know we have no ammo
 				centity_t *localCent = &cg_entities[cg.snap->ps.clientNum];
-				if ( localCent->m_pVehicle 
+				if ( es->eventParm >= 0 && es->eventParm < MAX_VEHICLE_WEAPONS
+					&& localCent->m_pVehicle 
 					&& localCent->m_pVehicle->m_pVehicleInfo
 					&& localCent->m_pVehicle->m_pVehicleInfo->weapon[es->eventParm].soundNoAmmo )
 				{//play the "no Ammo" sound for this weapon
@@ -3121,44 +3272,29 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_DISRUPTOR_MAIN_SHOT:
 		DEBUGNAME("EV_DISRUPTOR_MAIN_SHOT");
-		if (cent->currentState.eventParm != cg.snap->ps.clientNum ||
-			//[TrueView]
-			cg.renderingThirdPerson || cg_trueguns.integer 
-			|| cg.predictedPlayerState.weapon == WP_SABER || cg.predictedPlayerState.weapon == WP_MELEE)
-			//cg.renderingThirdPerson)
-			//[/TrueView]
-		{ //h4q3ry
-			//[DualPistols]
-			if (cent->currentState.eFlags & EF_DUAL_WEAPONS)
-				CG_GetClientWeaponMuzzleBoltPoint(cent->currentState.eventParm, cent->currentState.origin2,qtrue);
-			else
-				CG_GetClientWeaponMuzzleBoltPoint(cent->currentState.eventParm, cent->currentState.origin2,qfalse);
-			//[/DualPistols]
-		}
-		else
 		{
-			if (cg.lastFPFlashPoint[0] ||cg.lastFPFlashPoint[1] || cg.lastFPFlashPoint[2])
-			{ //get the position of the muzzle flash for the first person weapon model from the last frame
-				VectorCopy(cg.lastFPFlashPoint, cent->currentState.origin2);
-			}
+			int shooter = es->weapon == WP_DISRUPTOR ? es->owner : es->eventParm;
+			vec3_t aligned;
+			if (CG_OBP_GetVisualMuzzle(shooter, 0, WP_DISRUPTOR, es->eFlags2, es->origin2, aligned))
+				VectorCopy(aligned, es->origin2);
 		}
-		if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		if (cent->currentState.eFlags2 & EF2_WP_OPTION_6  )
 		{
 		FX_DisruptorMainShot6( cent->currentState.origin2, cent->lerpOrigin ); 	
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_5  )
 		{
 		FX_DisruptorMainShot5( cent->currentState.origin2, cent->lerpOrigin ); 	
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_4  )
 		{
 		FX_DisruptorMainShot4( cent->currentState.origin2, cent->lerpOrigin ); 	
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_3  )
 		{
 		FX_DisruptorMainShot3( cent->currentState.origin2, cent->lerpOrigin ); 				
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_2  )
 		{
 		FX_DisruptorMainShot2( cent->currentState.origin2, cent->lerpOrigin ); 				
 		}
@@ -3170,40 +3306,29 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_DISRUPTOR_SNIPER_SHOT:
 		DEBUGNAME("EV_DISRUPTOR_SNIPER_SHOT");
-		if (cent->currentState.eventParm != cg.snap->ps.clientNum ||
-			cg.renderingThirdPerson)
-		{ //h4q3ry
-			//[DualPistols]
-			if (cent->currentState.eFlags & EF_DUAL_WEAPONS)
-				CG_GetClientWeaponMuzzleBoltPoint(cent->currentState.eventParm, cent->currentState.origin2,qtrue);
-			else
-				CG_GetClientWeaponMuzzleBoltPoint(cent->currentState.eventParm, cent->currentState.origin2,qfalse);
-			//[/DualPistols]
-		}
-		else
 		{
-			if (cg.lastFPFlashPoint[0] ||cg.lastFPFlashPoint[1] || cg.lastFPFlashPoint[2])
-			{ //get the position of the muzzle flash for the first person weapon model from the last frame
-				VectorCopy(cg.lastFPFlashPoint, cent->currentState.origin2);
-			}
+			int shooter = es->weapon == WP_DISRUPTOR ? es->owner : es->eventParm;
+			vec3_t aligned;
+			if (CG_OBP_GetVisualMuzzle(shooter, 0, WP_DISRUPTOR, es->eFlags2, es->origin2, aligned))
+				VectorCopy(aligned, es->origin2);
 		}
-		if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		if (cent->currentState.eFlags2 & EF2_WP_OPTION_6  )
 		{
 		FX_DisruptorAltShot6( cent->currentState.origin2, cent->lerpOrigin, cent->currentState.shouldtarget );
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_5  )
 		{
 		FX_DisruptorAltShot5( cent->currentState.origin2, cent->lerpOrigin, cent->currentState.shouldtarget );
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_4  )
 		{
 		FX_DisruptorAltShot4( cent->currentState.origin2, cent->lerpOrigin, cent->currentState.shouldtarget );
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_3  )
 		{
 		FX_DisruptorAltShot3( cent->currentState.origin2, cent->lerpOrigin, cent->currentState.shouldtarget );				
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_2  )
 		{
 		FX_DisruptorAltShot2( cent->currentState.origin2, cent->lerpOrigin, cent->currentState.shouldtarget ); 				
 		}
@@ -3273,9 +3398,9 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 			case PDSOUND_ABSORBHIT:
 				sID = trap_S_RegisterSound("sound/weapons/force/absorbhit.mp3");
 /*
-				if (es->trickedentindex >= 0 && es->trickedentindex < MAX_CLIENTS)
+				if (es->trickedentindex[0] >= 0 && es->trickedentindex[0] < MAX_CLIENTS)
 				{
-					int clnum = es->trickedentindex;
+					int clnum = es->trickedentindex[0];
 
 					cg_entities[clnum].teamPowerEffectTime = cg.time + 1000;
 					cg_entities[clnum].teamPowerType = 3;
@@ -3557,11 +3682,15 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		break;
 	case EV_SIEGE_OBJECTIVECOMPLETE:
 		DEBUGNAME("EV_SIEGE_OBJECTIVECOMPLETE");
-		CG_SiegeObjectiveCompleted(&cg_entities[cent->currentState.weapon], cent->currentState.eventParm, cent->currentState.trickedentindex);
+		CG_SiegeObjectiveCompleted(&cg_entities[cent->currentState.weapon], cent->currentState.eventParm, cent->currentState.trickedentindex[0]);
 		break;
 
 	case EV_DESTROY_GHOUL2_INSTANCE:
 		DEBUGNAME("EV_DESTROY_GHOUL2_INSTANCE");
+		if (es->eventParm < 0 || es->eventParm >= MAX_GENTITIES)
+		{
+			break;
+		}
 		if (cg_entities[es->eventParm].ghoul2 && trap_G2_HaveWeGhoul2Models(cg_entities[es->eventParm].ghoul2))
 		{
 			if (es->eventParm < MAX_CLIENTS)
@@ -3577,6 +3706,10 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_DESTROY_WEAPON_MODEL:
 		DEBUGNAME("EV_DESTROY_WEAPON_MODEL");
+		if (es->eventParm < 0 || es->eventParm >= MAX_GENTITIES)
+		{
+			break;
+		}
 		if (cg_entities[es->eventParm].ghoul2 && trap_G2_HaveWeGhoul2Models(cg_entities[es->eventParm].ghoul2) &&
 			trap_G2API_HasGhoul2ModelOnIndex(&(cg_entities[es->eventParm].ghoul2), 1))
 		{
@@ -3586,7 +3719,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_GIVE_NEW_RANK:
 		DEBUGNAME("EV_GIVE_NEW_RANK");
-		if (es->trickedentindex == cg.snap->ps.clientNum)
+		if (es->trickedentindex[0] == cg.snap->ps.clientNum)
 		{
 			trap_Cvar_Set("ui_rankChange", va("%i", es->eventParm));
 
@@ -3617,6 +3750,31 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_CONC_ALT_IMPACT:
 		DEBUGNAME("EV_CONC_ALT_IMPACT");
 		{
+			vec3_t aligned;
+			if (CG_OBP_GetVisualMuzzle(es->owner, 0, WP_CONCUSSION, es->eFlags2, es->origin2, aligned))
+				VectorCopy(aligned, es->origin2);
+		}
+		/* Pulse and Sonic carry explicit variants.  Do not feed either into
+		 * the Stouker's beam/ring path or manufacture an unrelated impact. */
+		if (es->eFlags2 & EF2_WP_OPTION_3)
+		{
+			FX_PulseCannonBeam(es->origin2, position);
+			if (es->generic1)
+			{
+				ByteToDir(es->eventParm, dir);
+				if (es->otherEntityNum != ENTITYNUM_NONE)
+					CG_MissileHitPlayer3(WP_CONCUSSION, position, dir, es->otherEntityNum, qtrue);
+				else
+					CG_MissileHitWall3(WP_CONCUSSION, es->owner, position, dir, IMPACTSOUND_DEFAULT, qtrue, 0);
+			}
+			break;
+		}
+		if (es->eFlags2 & EF2_WP_OPTION_4)
+		{
+			FX_GeonosianShockwaveOnce(es->owner, es->origin2, es->angles2, (es->eFlags & EF_ALT_FIRING) != 0);
+			break;
+		}
+		{
 			float dist;
 			float shotDist = VectorNormalize(es->angles);
 			vec3_t spot;
@@ -3628,23 +3786,23 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 			}
 
 			ByteToDir( es->eventParm, dir );
-		if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		if (cent->currentState.eFlags2 & EF2_WP_OPTION_6  )
 		{
 			CG_MissileHitWall6(WP_CONCUSSION, es->owner, position, dir, IMPACTSOUND_DEFAULT, qtrue, 0);
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_5  )
 		{
 			CG_MissileHitWall5(WP_CONCUSSION, es->owner, position, dir, IMPACTSOUND_DEFAULT, qtrue, 0);
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_4  )
 		{
 			CG_MissileHitWall4(WP_CONCUSSION, es->owner, position, dir, IMPACTSOUND_DEFAULT, qtrue, 0);
 		}
-		else if (cent->currentState.eFlags & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_3  )
 		{
 			CG_MissileHitWall3(WP_CONCUSSION, es->owner, position, dir, IMPACTSOUND_DEFAULT, qtrue, 0);
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_2  )
 		{
 			CG_MissileHitWall2(WP_CONCUSSION, es->owner, position, dir, IMPACTSOUND_DEFAULT, qtrue, 0);
 		}
@@ -3654,7 +3812,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		}
 
 
-			FX_ConcAltShot(es->origin2, spot);
+			FX_ConcAltShot(es->origin2, position);
 
 			//steal the bezier effect from the disruptor
 			FX_DisruptorAltMiss(position, dir);
@@ -3669,66 +3827,76 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_MISSILE_HIT:
 		DEBUGNAME("EV_MISSILE_HIT");
 		ByteToDir( es->eventParm, dir );
+		CG_OBP_RecordBoltImpactReceipt(cent);
+        if (es->weapon == WP_STUN_BATON && es->generic1 >= OBP_FORCE_MIN_PERCENT && es->generic1 <= 100)
+        {
+            FX_ChargedDestructionImpact(position, dir, es->generic1);
+            break;
+        }
+		if (CG_OBP_R157_CullEnergyImpact(es, position, qtrue))
+		{
+			break;
+		}
 		if ( es->emplacedOwner )
 		{//hack: this is an index to a custom effect to use
-			trap_FX_PlayEffectID(cgs.gameEffects[es->emplacedOwner], position, dir, -1, -1);
+			trap_FX_PlayEffectID(CG_GameEffectForIndex(es->emplacedOwner), position, dir, -1, -1);
 		}
-		else if ( CG_VehicleWeaponImpact( cent ) )
+		else if ( CG_VehicleWeaponImpact( cent, position ) )
 		{//a vehicle missile that uses an overridden impact effect...
 		}
 		else if (cent->currentState.eFlags & EF_ALT_FIRING)
 		{
-		if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		if (cent->currentState.eFlags2 & EF2_WP_OPTION_6  )
 		{
-			CG_MissileHitPlayer6( es->weapon, position, dir, es->otherEntityNum, qtrue);
+			CG_MissileHitPlayer6( CG_OBP_BackpackImpactWeapon(es), position, dir, es->otherEntityNum, qtrue);
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_5  )
 		{
-			CG_MissileHitPlayer5( es->weapon, position, dir, es->otherEntityNum, qtrue);
+			CG_MissileHitPlayer5( CG_OBP_BackpackImpactWeapon(es), position, dir, es->otherEntityNum, qtrue);
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_4  )
 		{
-			CG_MissileHitPlayer4( es->weapon, position, dir, es->otherEntityNum, qtrue);
+			CG_MissileHitPlayer4( CG_OBP_BackpackImpactWeapon(es), position, dir, es->otherEntityNum, qtrue);
 		}
-		else if (cent->currentState.eFlags & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_3  )
 		{
-			CG_MissileHitPlayer3( es->weapon, position, dir, es->otherEntityNum, qtrue);
+			CG_MissileHitPlayer3( CG_OBP_BackpackImpactWeapon(es), position, dir, es->otherEntityNum, qtrue);
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_2  )
 		{
-			CG_MissileHitPlayer2( es->weapon, position, dir, es->otherEntityNum, qtrue);
-		}
-		else
-		{
-			CG_MissileHitPlayer( es->weapon, position, dir, es->otherEntityNum, qtrue);
-		}
+			CG_MissileHitPlayer2( CG_OBP_BackpackImpactWeapon(es), position, dir, es->otherEntityNum, qtrue);
 		}
 		else
 		{
-		if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_4  )
-		{
-			CG_MissileHitPlayer6( es->weapon, position, dir, es->otherEntityNum, qfalse);
+			CG_MissileHitPlayer( CG_OBP_BackpackImpactWeapon(es), position, dir, es->otherEntityNum, qtrue);
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_3  )
-		{
-			CG_MissileHitPlayer5( es->weapon, position, dir, es->otherEntityNum, qfalse);
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		else
 		{
-			CG_MissileHitPlayer4( es->weapon, position, dir, es->otherEntityNum, qfalse);
+		if (cent->currentState.eFlags2 & EF2_WP_OPTION_6  )
+		{
+			CG_MissileHitPlayer6( CG_OBP_BackpackImpactWeapon(es), position, dir, es->otherEntityNum, qfalse);
 		}
-		else if (cent->currentState.eFlags & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_5  )
 		{
-			CG_MissileHitPlayer3( es->weapon, position, dir, es->otherEntityNum, qfalse);
+			CG_MissileHitPlayer5( CG_OBP_BackpackImpactWeapon(es), position, dir, es->otherEntityNum, qfalse);
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_4  )
 		{
-			CG_MissileHitPlayer2( es->weapon, position, dir, es->otherEntityNum, qfalse);
+			CG_MissileHitPlayer4( CG_OBP_BackpackImpactWeapon(es), position, dir, es->otherEntityNum, qfalse);
+		}
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_3  )
+		{
+			CG_MissileHitPlayer3( CG_OBP_BackpackImpactWeapon(es), position, dir, es->otherEntityNum, qfalse);
+		}
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_2  )
+		{
+			CG_MissileHitPlayer2( CG_OBP_BackpackImpactWeapon(es), position, dir, es->otherEntityNum, qfalse);
 		}
 		else
 		{
 
-			CG_MissileHitPlayer( es->weapon, position, dir, es->otherEntityNum, qfalse);
+			CG_MissileHitPlayer( CG_OBP_BackpackImpactWeapon(es), position, dir, es->otherEntityNum, qfalse);
 		}
 
 		}
@@ -3736,7 +3904,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		
 
 		if (cg_ghoul2Marks.integer &&
-			es->trickedentindex)
+			es->trickedentindex[0])
 		{ //flag to place a ghoul2 mark
 			CG_G2MarkEvent(es);
 		}
@@ -3745,66 +3913,76 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_MISSILE_MISS:
 		DEBUGNAME("EV_MISSILE_MISS");
 		ByteToDir( es->eventParm, dir );
+		CG_OBP_RecordBoltImpactReceipt(cent);
+        if (es->weapon == WP_STUN_BATON && es->generic1 >= OBP_FORCE_MIN_PERCENT && es->generic1 <= 100)
+        {
+            FX_ChargedDestructionImpact(position, dir, es->generic1);
+            break;
+        }
+		if (CG_OBP_R157_CullEnergyImpact(es, position, qfalse))
+		{
+			break;
+		}
 		if ( es->emplacedOwner )
 		{//hack: this is an index to a custom effect to use
-			trap_FX_PlayEffectID(cgs.gameEffects[es->emplacedOwner], position, dir, -1, -1);
+			trap_FX_PlayEffectID(CG_GameEffectForIndex(es->emplacedOwner), position, dir, -1, -1);
 		}
-		else if ( CG_VehicleWeaponImpact( cent ) )
+		else if ( CG_VehicleWeaponImpact( cent, position ) )
 		{//a vehicle missile that used an overridden impact effect...
 		}
 		else if (cent->currentState.eFlags & EF_ALT_FIRING)
 		{
-		if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		if (cent->currentState.eFlags2 & EF2_WP_OPTION_6  )
 		{
-			CG_MissileHitWall6(es->weapon, 0, position, dir, IMPACTSOUND_DEFAULT, qtrue, es->generic1);
+			CG_MissileHitWall6(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_DEFAULT, qtrue, es->generic1);
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_5  )
 		{
-			CG_MissileHitWall5(es->weapon, 0, position, dir, IMPACTSOUND_DEFAULT, qtrue, es->generic1);
+			CG_MissileHitWall5(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_DEFAULT, qtrue, es->generic1);
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_4  )
 		{
-			CG_MissileHitWall4(es->weapon, 0, position, dir, IMPACTSOUND_DEFAULT, qtrue, es->generic1);
+			CG_MissileHitWall4(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_DEFAULT, qtrue, es->generic1);
 		}
-		else if (cent->currentState.eFlags & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_3  )
 		{
-			CG_MissileHitWall3(es->weapon, 0, position, dir, IMPACTSOUND_DEFAULT, qtrue, es->generic1);
+			CG_MissileHitWall3(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_DEFAULT, qtrue, es->generic1);
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_2  )
 		{
-			CG_MissileHitWall2(es->weapon, 0, position, dir, IMPACTSOUND_DEFAULT, qtrue, es->generic1);
+			CG_MissileHitWall2(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_DEFAULT, qtrue, es->generic1);
 		}
 		else
 		{
-			CG_MissileHitWall(es->weapon, 0, position, dir, IMPACTSOUND_DEFAULT, qtrue, es->generic1);
+			CG_MissileHitWall(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_DEFAULT, qtrue, es->generic1);
 		}
 
 		}
 		else
 		{
-		if (cent->currentState.eFlags  & EF_WP_OPTION_2  && cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		if (cent->currentState.eFlags2 & EF2_WP_OPTION_6  )
 		{
-			CG_MissileHitWall6(es->weapon, 0, position, dir, IMPACTSOUND_DEFAULT, qfalse, 0);
+			CG_MissileHitWall6(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_DEFAULT, qfalse, 0);
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2  && cent->currentState.eFlags  & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_5  )
 		{
-			CG_MissileHitWall5(es->weapon, 0, position, dir, IMPACTSOUND_DEFAULT, qfalse, 0);
+			CG_MissileHitWall5(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_DEFAULT, qfalse, 0);
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_4  )
 		{
-			CG_MissileHitWall4(es->weapon, 0, position, dir, IMPACTSOUND_DEFAULT, qfalse, 0);
+			CG_MissileHitWall4(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_DEFAULT, qfalse, 0);
 		}
-		else if (cent->currentState.eFlags & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_3  )
 		{
-			CG_MissileHitWall3(es->weapon, 0, position, dir, IMPACTSOUND_DEFAULT, qfalse, 0);
+			CG_MissileHitWall3(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_DEFAULT, qfalse, 0);
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_2  )
 		{
-			CG_MissileHitWall2(es->weapon, 0, position, dir, IMPACTSOUND_DEFAULT, qfalse, 0);
+			CG_MissileHitWall2(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_DEFAULT, qfalse, 0);
 		}
 		else
 		{
-			CG_MissileHitWall(es->weapon, 0, position, dir, IMPACTSOUND_DEFAULT, qfalse, 0);
+			CG_MissileHitWall(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_DEFAULT, qfalse, 0);
 		}
 
 		}
@@ -3812,7 +3990,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		
 
 		if (cg_ghoul2Marks.integer &&
-			es->trickedentindex)
+			es->trickedentindex[0])
 		{ //flag to place a ghoul2 mark
 			CG_G2MarkEvent(es);
 		}
@@ -3821,65 +3999,75 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_MISSILE_MISS_METAL:
 		DEBUGNAME("EV_MISSILE_MISS_METAL");
 		ByteToDir( es->eventParm, dir );
+		CG_OBP_RecordBoltImpactReceipt(cent);
+        if (es->weapon == WP_STUN_BATON && es->generic1 >= OBP_FORCE_MIN_PERCENT && es->generic1 <= 100)
+        {
+            FX_ChargedDestructionImpact(position, dir, es->generic1);
+            break;
+        }
+		if (CG_OBP_R157_CullEnergyImpact(es, position, qfalse))
+		{
+			break;
+		}
 		if ( es->emplacedOwner )
 		{//hack: this is an index to a custom effect to use
-			trap_FX_PlayEffectID(cgs.gameEffects[es->emplacedOwner], position, dir, -1, -1);
+			trap_FX_PlayEffectID(CG_GameEffectForIndex(es->emplacedOwner), position, dir, -1, -1);
 		}
-		else if ( CG_VehicleWeaponImpact( cent ) )
+		else if ( CG_VehicleWeaponImpact( cent, position ) )
 		{//a vehicle missile that used an overridden impact effect...
 		}
 		else if (cent->currentState.eFlags & EF_ALT_FIRING)
 		{
-		if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		if (cent->currentState.eFlags2 & EF2_WP_OPTION_6  )
 		{
-			CG_MissileHitWall6(es->weapon, 0, position, dir, IMPACTSOUND_METAL, qtrue, es->generic1);
+			CG_MissileHitWall6(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_METAL, qtrue, es->generic1);
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2 && cent->currentState.eFlags  & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_5  )
 		{
-			CG_MissileHitWall5(es->weapon, 0, position, dir, IMPACTSOUND_METAL, qtrue, es->generic1);
+			CG_MissileHitWall5(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_METAL, qtrue, es->generic1);
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_4  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_4  )
 		{
-			CG_MissileHitWall4(es->weapon, 0, position, dir, IMPACTSOUND_METAL, qtrue, es->generic1);
+			CG_MissileHitWall4(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_METAL, qtrue, es->generic1);
 		}
-		else if (cent->currentState.eFlags & EF_WP_OPTION_3  )
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_3  )
 		{
-			CG_MissileHitWall3(es->weapon, 0, position, dir, IMPACTSOUND_METAL, qtrue, es->generic1);
+			CG_MissileHitWall3(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_METAL, qtrue, es->generic1);
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2  )
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_2  )
 		{
-			CG_MissileHitWall2(es->weapon, 0, position, dir, IMPACTSOUND_METAL, qtrue, es->generic1);
-		}
-		else
-		{
-			CG_MissileHitWall(es->weapon, 0, position, dir, IMPACTSOUND_METAL, qtrue, es->generic1);
-		}
+			CG_MissileHitWall2(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_METAL, qtrue, es->generic1);
 		}
 		else
 		{
-		if (cent->currentState.eFlags  & EF_WP_OPTION_2  && cent->currentState.eFlags  & EF_WP_OPTION_4  )
-		{
-			CG_MissileHitWall6(es->weapon, 0, position, dir, IMPACTSOUND_METAL, qfalse, 0);
+			CG_MissileHitWall(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_METAL, qtrue, es->generic1);
 		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2  && cent->currentState.eFlags  & EF_WP_OPTION_3  )
-		{
-			CG_MissileHitWall5(es->weapon, 0, position, dir, IMPACTSOUND_METAL, qfalse, 0);
-		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_4  )
-		{
-			CG_MissileHitWall4(es->weapon, 0, position, dir, IMPACTSOUND_METAL, qfalse, 0);
-		}
-		else if (cent->currentState.eFlags & EF_WP_OPTION_3  )
-		{
-			CG_MissileHitWall3(es->weapon, 0, position, dir, IMPACTSOUND_METAL, qfalse, 0);
-		}
-		else if (cent->currentState.eFlags  & EF_WP_OPTION_2  )
-		{
-			CG_MissileHitWall2(es->weapon, 0, position, dir, IMPACTSOUND_METAL, qfalse, 0);
 		}
 		else
 		{
-			CG_MissileHitWall(es->weapon, 0, position, dir, IMPACTSOUND_METAL, qfalse, 0);
+		if (cent->currentState.eFlags2 & EF2_WP_OPTION_6  )
+		{
+			CG_MissileHitWall6(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_METAL, qfalse, 0);
+		}
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_5  )
+		{
+			CG_MissileHitWall5(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_METAL, qfalse, 0);
+		}
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_4  )
+		{
+			CG_MissileHitWall4(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_METAL, qfalse, 0);
+		}
+		else if (cent->currentState.eFlags2 & EF2_WP_OPTION_3  )
+		{
+			CG_MissileHitWall3(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_METAL, qfalse, 0);
+		}
+		else if (cent->currentState.eFlags2  & EF2_WP_OPTION_2  )
+		{
+			CG_MissileHitWall2(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_METAL, qfalse, 0);
+		}
+		else
+		{
+			CG_MissileHitWall(CG_OBP_BackpackImpactWeapon(es), 0, position, dir, IMPACTSOUND_METAL, qfalse, 0);
 		}
 
 		}
@@ -4001,30 +4189,47 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_PLAY_EFFECT_BOLTED:
 		DEBUGNAME("EV_PLAY_EFFECT_BOLTED");
 		{
-			centity_t *effectOn = &cg_entities[es->owner];
+			centity_t *effectOn;
+			int effectBolt;
+			qboolean rancorBreath;
+
+			if (es->owner < 0 || es->owner >= MAX_GENTITIES)
+			{
+				break;
+			}
+			effectOn = &cg_entities[es->owner];
 
 			if( !effectOn->ghoul2 )					// don't play bolted effect if no ghoul on the entity
 				break;
 
+			rancorBreath = (qboolean)(es->time2 == 1 &&
+				effectOn->currentState.NPC_class == CLASS_RANCOR);
+			// Server and client Ghoul2 bolt indices are instance-local. The
+			// rancor mouth is not part of the generic client bolt setup.
+			effectBolt = rancorBreath
+				? trap_G2API_AddBolt(effectOn->ghoul2, 0, "*head_mouth")
+				: es->generic1;
+
 			eID = 0;
 
 			//if the effect is already registered go ahead grab it
-			if ( cgs.gameEffects[ es->eventParm ] )
-				eID = cgs.gameEffects[es->eventParm];
+			if ( CG_GameEffectForIndex(es->eventParm) )
+				eID = CG_GameEffectForIndex(es->eventParm);
 			else
 			{
 				//else it must be registered before using it
-				s = CG_ConfigString( CS_EFFECTS + es->eventParm );
+				s = CG_GameEffectConfigStringForIndex(es->eventParm);
 				if (s && s[0])
 					eID = trap_FX_RegisterEffect(s);
 			}
 
-			if( ( es->bolt1 == -1 ) || !eID )		//we don't have this particular bone or effect so can't play it
+			if( effectBolt < 0 || !eID )
 				break;
 
 			//attach the effect on the entity
 			trap_FX_PlayBoltedEffectID( eID, es->origin, effectOn->ghoul2, 
-				es->generic1, es->owner, 0, 0, qtrue);
+				effectBolt, es->owner, 0, 0,
+				(qboolean)!rancorBreath); // emitted acid moves in world space, as in SP
 		}
 		break;
 	//[/Bolted effect]
@@ -4049,13 +4254,19 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 				fxDir[1] = 1;
 			}
 
-			if ( cgs.gameEffects[ es->eventParm ] )
+			if (event == EV_PLAY_EFFECT_ID && es->time2 == OBP_FORCE_FLASH_TAG)
+            {
+                FX_ChargedBlindingRelease(position, fxDir, es->generic1);
+                break;
+            }
+
+            if ( CG_GameEffectForIndex(es->eventParm) )
 			{
-				efxIndex = cgs.gameEffects[es->eventParm];
+				efxIndex = CG_GameEffectForIndex(es->eventParm);
 			}
 			else
 			{
-				s = CG_ConfigString( CS_EFFECTS + es->eventParm );
+				s = CG_GameEffectConfigStringForIndex(es->eventParm);
 				if (s && s[0])
 				{
 					efxIndex = trap_FX_RegisterEffect(s);
@@ -4109,12 +4320,12 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_MUTE_SOUND:
 		DEBUGNAME("EV_MUTE_SOUND");
-		if (cg_entities[es->trickedentindex2].currentState.eFlags & EF_SOUNDTRACKER)
+		if (cg_entities[es->trickedentindex[1]].currentState.eFlags & EF_SOUNDTRACKER)
 		{
-			cg_entities[es->trickedentindex2].currentState.eFlags -= EF_SOUNDTRACKER;
+			cg_entities[es->trickedentindex[1]].currentState.eFlags -= EF_SOUNDTRACKER;
 		}
-		trap_S_MuteSound(es->trickedentindex2, es->trickedentindex);
-		CG_S_StopLoopingSound(es->trickedentindex2, -1);
+		trap_S_MuteSound(es->trickedentindex[1], es->trickedentindex[0]);
+		CG_S_StopLoopingSound(es->trickedentindex[1], -1);
 		break;
 
 	case EV_VOICECMD_SOUND:
@@ -4124,16 +4335,16 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 			break;
 		}
 		{
-			sfxHandle_t sfx = cgs.gameSounds[ es->eventParm ];
+			sfxHandle_t sfx = CG_GameSoundForIndex(es->eventParm);
 			clientInfo_t *ci = &cgs.clientinfo[es->groundEntityNum];
 			centity_t *vChatEnt = &cg_entities[es->groundEntityNum];
 			char descr[1024];
 
-			Q_strncpyz(descr, CG_GetStringForVoiceSound(CG_ConfigString( CS_SOUNDS + es->eventParm )), sizeof(descr));
+			Q_strncpyz(descr, CG_GetStringForVoiceSound(CG_GameSoundConfigStringForIndex(es->eventParm)), sizeof(descr));
 
 			if (!sfx)
 			{
-				s = CG_ConfigString( CS_SOUNDS + es->eventParm );
+				s = CG_GameSoundConfigStringForIndex(es->eventParm);
 				sfx = CG_CustomSound( es->groundEntityNum, s );
 			}
 
@@ -4168,17 +4379,17 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		if (es->saberEntityNum == TRACK_CHANNEL_2 || es->saberEntityNum == TRACK_CHANNEL_3 ||
 			es->saberEntityNum == TRACK_CHANNEL_5)
 		{ //channels 2 and 3 are for speed and rage, 5 for sight
-			if ( cgs.gameSounds[ es->eventParm ] )
+			if ( CG_GameSoundForIndex(es->eventParm) )
 			{
-				CG_S_AddRealLoopingSound(es->number, es->pos.trBase, vec3_origin, cgs.gameSounds[ es->eventParm ] );
+				CG_S_AddRealLoopingSound(es->number, es->pos.trBase, vec3_origin, CG_GameSoundForIndex(es->eventParm) );
 			}
 		}
 		else
 		{
-			if ( cgs.gameSounds[ es->eventParm ] ) {
-				trap_S_StartSound (NULL, es->number, es->saberEntityNum, cgs.gameSounds[ es->eventParm ] );
+			if ( CG_GameSoundForIndex(es->eventParm) ) {
+				trap_S_StartSound (NULL, es->number, es->saberEntityNum, CG_GameSoundForIndex(es->eventParm) );
 			} else {
-				s = CG_ConfigString( CS_SOUNDS + es->eventParm );
+				s = CG_GameSoundConfigStringForIndex(es->eventParm);
 				trap_S_StartSound (NULL, es->number, es->saberEntityNum, CG_CustomSound( es->number, s ) );
 			}
 		}
@@ -4186,10 +4397,10 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_GLOBAL_SOUND:	// play from the player's head so it never diminishes
 		DEBUGNAME("EV_GLOBAL_SOUND");
-		if ( cgs.gameSounds[ es->eventParm ] ) {
-			trap_S_StartSound (NULL, cg.snap->ps.clientNum, CHAN_MENU1, cgs.gameSounds[ es->eventParm ] );
+		if ( CG_GameSoundForIndex(es->eventParm) ) {
+			trap_S_StartSound (NULL, cg.snap->ps.clientNum, CHAN_MENU1, CG_GameSoundForIndex(es->eventParm) );
 		} else {
-			s = CG_ConfigString( CS_SOUNDS + es->eventParm );
+			s = CG_GameSoundConfigStringForIndex(es->eventParm);
 			trap_S_StartSound (NULL, cg.snap->ps.clientNum, CHAN_MENU1, CG_CustomSound( es->number, s ) );
 		}
 		break;
@@ -4273,7 +4484,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		//somewhat of a hack - weapon is the caller entity's index, trickedentindex is the proper sound channel
 		//[CoOp]
 		//determine gender
-		if(es->trickedentindex == CHAN_VOICE || es->trickedentindex == CHAN_VOICE_GLOBAL)
+		if(es->trickedentindex[0] == CHAN_VOICE || es->trickedentindex[0] == CHAN_VOICE_GLOBAL)
 		{
 			int gender = GENDER_MALE;
 			
@@ -4296,7 +4507,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 			if(gender == GENDER_FEMALE)
 			{		
 				char *r;
-				s = CG_ConfigString( CS_SOUNDS + es->eventParm );
+				s = CG_GameSoundConfigStringForIndex(es->eventParm);
 				r = strstr(s, "SOUND/CHARS/JADEN_MALE/");
 
 				if(r)
@@ -4322,35 +4533,35 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 					if(nameSlash && fileName)
 					{
 						Q_strncpyz( nameSlash, fileName, sizeof(soundName) - (nameSlash - soundName) );
-						trap_S_StartSound (NULL, es->clientNum, es->trickedentindex, CG_CustomSound( es->clientNum, soundName ) );
+						trap_S_StartSound (NULL, es->clientNum, es->trickedentindex[0], CG_CustomSound( es->clientNum, soundName ) );
 						break;
 					}
 				}
 			}
 		}
 		//[/CoOp]
-		if ( cgs.gameSounds[ es->eventParm ] ) {
-			trap_S_StartSound (NULL, es->clientNum, es->trickedentindex, cgs.gameSounds[ es->eventParm ] );
+		if ( CG_GameSoundForIndex(es->eventParm) ) {
+			trap_S_StartSound (NULL, es->clientNum, es->trickedentindex[0], CG_GameSoundForIndex(es->eventParm) );
 		} else {
-			s = CG_ConfigString( CS_SOUNDS + es->eventParm );
-			trap_S_StartSound (NULL, es->clientNum, es->trickedentindex, CG_CustomSound( es->clientNum, s ) );
+			s = CG_GameSoundConfigStringForIndex(es->eventParm);
+			trap_S_StartSound (NULL, es->clientNum, es->trickedentindex[0], CG_CustomSound( es->clientNum, s ) );
 		}
 		break;
 
 	case EV_PLAY_ROFF:
 		DEBUGNAME("EV_PLAY_ROFF");
-		trap_ROFF_Play(es->weapon, es->eventParm, es->trickedentindex);
+		trap_ROFF_Play(es->weapon, es->eventParm, es->trickedentindex[0]);
 		break;
 
 	case EV_GLASS_SHATTER:
 		DEBUGNAME("EV_GLASS_SHATTER");
-		CG_GlassShatter(es->genericenemyindex, es->origin, es->angles, es->trickedentindex, es->pos.trTime);
+		CG_GlassShatter(es->genericenemyindex, es->origin, es->angles, es->trickedentindex[0], es->pos.trTime);
 		break;
 
 	case EV_DEBRIS:
 		DEBUGNAME("EV_DEBRIS");
 		CG_Chunks(es->owner, es->origin, es->angles, es->origin2, es->angles2, es->speed,
-			es->eventParm, es->trickedentindex, es->modelindex, es->apos.trBase[0]);
+			es->eventParm, es->trickedentindex[0], es->modelindex, es->apos.trBase[0]);
 		break;
 
 	case EV_MISC_MODEL_EXP:
@@ -4464,7 +4675,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_FORCE_BLINDED:
 		DEBUGNAME("EV_FORCE_BLINDED");
 		ByteToDir( es->eventParm, dir );
-		CG_SetTeamPowerEffect( es->owner, 8, cg.time + 2500*es->otherEntityNum2 );
+		CG_SetTeamPowerEffect(es->owner, 8, cg.time + ((es->time2 > 0 && es->time2 <= 10000) ? es->time2 : 2500*es->otherEntityNum2));
 		break;
 	case EV_FORCE_CONFUSED:
 		DEBUGNAME("EV_FORCE_CONFUSED");
@@ -4633,13 +4844,13 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_STARTLOOPINGSOUND:
 		DEBUGNAME("EV_STARTLOOPINGSOUND");
-		if ( cgs.gameSounds[ es->eventParm ] )
+		if ( CG_GameSoundForIndex(es->eventParm) )
 		{
-			isnd = cgs.gameSounds[es->eventParm];
+			isnd = CG_GameSoundForIndex(es->eventParm);
 		}
 		else
 		{
-			s = CG_ConfigString( CS_SOUNDS + es->eventParm );
+			s = CG_GameSoundConfigStringForIndex(es->eventParm);
 			isnd = CG_CustomSound(es->number, s);
 		}
 
@@ -4655,6 +4866,10 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_WEAPON_CHARGE:
 		DEBUGNAME("EV_WEAPON_CHARGE");
+		if (es->eventParm <= WP_NONE || es->eventParm >= WP_NUM_WEAPONS)
+		{
+			break;
+		}
 		if ( es->eventParm <= WP_NONE || es->eventParm >= MAX_WEAPONS )
 		{
 			break;
@@ -4671,6 +4886,10 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_WEAPON_CHARGE_ALT:
 		DEBUGNAME("EV_WEAPON_CHARGE_ALT");
+		if (es->eventParm <= WP_NONE || es->eventParm >= WP_NUM_WEAPONS)
+		{
+			break;
+		}
 
 		if ( es->eventParm <= WP_NONE || es->eventParm >= MAX_WEAPONS )
 		{
@@ -4724,6 +4943,10 @@ CG_CheckEvents
 ==============
 */
 void CG_CheckEvents( centity_t *cent ) {
+	/* A reused missile slot can arrive first as an impact with exactly the
+	 * previous event/toggle bits.  Its generation still identifies a new shot;
+	 * capture that receipt before the legacy cosmetic-event equality return. */
+	CG_OBP_RecordBoltImpactReceipt(cent);
 	// check for event-only entities
 	if ( cent->currentState.eType > ET_EVENTS ) {
 		if ( cent->previousEvent ) {

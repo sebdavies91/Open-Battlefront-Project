@@ -1,9 +1,11 @@
-﻿// Copyright (C) 1999-2000 Id Software, Inc.
+// Copyright (C) 1999-2000 Id Software, Inc.
 //
 // g_weapon.c 
 // perform the server side effects of a weapon firing
 
 #include "g_local.h"
+
+static int G_DetPackOwnerLimit(void);
 #include "be_aas.h"
 #include "bg_saga.h"
 #include "../ghoul2/g2.h"
@@ -139,7 +141,6 @@ static  vec3_t  muzzle2;//[DualPistols]
 
 #define	ROCKET_DAMAGE				300
 #define	ROCKET_SPLASH_DAMAGE		150
-#define	ROCKET_SPLASH_RADIUS		512
 //#define	ROCKET_DAMAGE				100
 //#define	ROCKET_SPLASH_DAMAGE		100
 //#define	ROCKET_SPLASH_RADIUS		160
@@ -512,7 +513,7 @@ static void WP_FireBryarPistol2Main(gentity_t*ent)
 
 	missile->classname = "bryar_proj";
 	missile->s.weapon = WP_BRYAR_PISTOL;
-	missile->s.eFlags |= EF_WP_OPTION_2;
+	missile->s.eFlags2 |= EF2_WP_OPTION_2;
 	//[DualPistols]
 	/*
 	if((ent->client->ps.eFlags & EF_DUAL_WEAPONS))
@@ -566,7 +567,7 @@ static void WP_FireBryarPistol2Alt(gentity_t*ent)
 
 	missile->classname = "bryar_proj";
 	missile->s.weapon = WP_BRYAR_PISTOL;
-	missile->s.eFlags |= EF_WP_OPTION_2;
+	missile->s.eFlags2 |= EF2_WP_OPTION_2;
 
 	missile->damage = damage;
 	missile->dflags = DAMAGE_DEATH_KNOCKBACK;
@@ -620,7 +621,7 @@ static void WP_FireBryarPistol3Main(gentity_t*ent)
 	missile->classname = "bryar_proj";
 
 	missile->s.weapon = WP_BRYAR_PISTOL;
-	missile->s.eFlags |= EF_WP_OPTION_3;
+	missile->s.eFlags2 |= EF2_WP_OPTION_3;
 
 	//[DualPistols]
 	/*
@@ -681,7 +682,7 @@ static void WP_FireBryarPistol3Alt(gentity_t*ent)
 	missile->classname = "bryar_proj";
 
 	missile->s.weapon = WP_BRYAR_PISTOL;
-	missile->s.eFlags |= EF_WP_OPTION_3;
+	missile->s.eFlags2 |= EF2_WP_OPTION_3;
 
 	//[DualPistols]
 	/*
@@ -761,7 +762,7 @@ static void WP_FireBryarPistol4Main(gentity_t*ent)
 
 	missile->classname = "bryar_proj";
 	missile->s.weapon = WP_BRYAR_PISTOL;
-	missile->s.eFlags |= EF_WP_OPTION_4;
+	missile->s.eFlags2 |= EF2_WP_OPTION_4;
 
 	//[DualPistols]
 	/*
@@ -823,7 +824,7 @@ static void WP_FireBryarPistol4Alt(gentity_t*ent)
 
 	missile->classname = "bryar_proj";
 	missile->s.weapon = WP_BRYAR_PISTOL;
-	missile->s.eFlags |= EF_WP_OPTION_4;
+	missile->s.eFlags2 |= EF2_WP_OPTION_4;
 	//[DualPistols]
 	/*
 	if((ent->client->ps.eFlags & EF_DUAL_WEAPONS))
@@ -903,8 +904,7 @@ static void WP_FireBryarPistol5Main(gentity_t*ent)
 	missile->classname = "bryar_proj";
 	
 	missile->s.weapon = WP_BRYAR_PISTOL;
-	missile->s.eFlags |= EF_WP_OPTION_2;
-	missile->s.eFlags |= EF_WP_OPTION_3;
+	missile->s.eFlags2 |= EF2_WP_OPTION_5;
 	//[DualPistols]
 	/*
 	if((ent->client->ps.eFlags & EF_DUAL_WEAPONS))
@@ -958,7 +958,7 @@ static void WP_FireBryarPistol5Alt(gentity_t*ent)
 
 	missile->classname = "bryar_proj";
 	missile->s.weapon = WP_BRYAR_PISTOL;
-	missile->s.eFlags |= (EF_WP_OPTION_2|EF_WP_OPTION_3);
+	missile->s.eFlags2 |= EF2_WP_OPTION_5;
 
 	missile->damage = damage;
 	missile->dflags = DAMAGE_DEATH_KNOCKBACK;
@@ -1014,8 +1014,7 @@ static void WP_FireBryarPistol6Main(gentity_t*ent)
 
 	missile->classname = "bryar_proj";
 	missile->s.weapon = WP_BRYAR_PISTOL;
-	missile->s.eFlags |= EF_WP_OPTION_2;
-	missile->s.eFlags |= EF_WP_OPTION_4;
+	missile->s.eFlags2 |= EF2_WP_OPTION_6;
 	//[DualPistols]
 	/*
 	if((ent->client->ps.eFlags & EF_DUAL_WEAPONS))
@@ -1071,16 +1070,14 @@ static void WP_FireBryarPistol6Alt(gentity_t*ent)
 
 	missile->classname = "bryar_proj";
 	missile->s.weapon = WP_BRYAR_PISTOL;
-	missile->s.eFlags |= EF_WP_OPTION_2;
-	missile->s.eFlags |= EF_WP_OPTION_4;
+	missile->s.eFlags2 |= EF2_WP_OPTION_6;
 
 	//[DualPistols]
 	if((ent->client->ps.eFlags & EF_DUAL_WEAPONS))
 	{
 	missile2->classname = "bryar_proj";
 	missile2->s.weapon = WP_BRYAR_PISTOL;
-	missile2->s.eFlags |= EF_WP_OPTION_2;
-	missile2->s.eFlags |= EF_WP_OPTION_4;
+	missile2->s.eFlags2 |= EF2_WP_OPTION_6;
 	}
 	//[/DualPistols]
 	//[/DualPistols]
@@ -1183,10 +1180,10 @@ void WP_FireTurretMissile( gentity_t *ent, vec3_t start, vec3_t dir, qboolean al
 		missile->classname = "bowcaster_alt_proj";
 		missile->s.weapon = WP_BOWCASTER;
 
-		if (g_gametype.integer >= GT_TEAM && ent && ent->client &&
-			ent->client->sess.sessionTeam == TEAM_RED)
+		if (BG_IsTeamGametype(g_gametype.integer) && ent && ent->client &&
+			G_EquipmentTeam(ent) == TEAM_RED)
 		{
-			missile->s.eFlags |= (EF_WP_OPTION_2|EF_WP_OPTION_4);
+			missile->s.eFlags2 |= EF2_WP_OPTION_6;
 		}
 	}
 	else
@@ -1255,7 +1252,7 @@ void WP_FireBlasterMissile( gentity_t *ent, vec3_t start, vec3_t dir, qboolean a
 //---------------------------------------------------------
 {
 	int velocity	= BLASTER_VELOCITY;
-	int	damage		= BLASTER_DAMAGE;
+	int	damage		= 30; /* E-11: same damage/sec at 300/200 ms. */
 	gentity_t *missile;
 
 
@@ -1392,7 +1389,7 @@ void WP_FireBlaster2Missile( gentity_t *ent, vec3_t start, vec3_t dir, qboolean 
 //---------------------------------------------------------
 {
 	int velocity	= BLASTER_VELOCITY;
-	int	damage		= BLASTER_DAMAGE*13/27; /* Both fire modes are three-round bursts. */
+	int	damage		= 24; /* A280: preserve previous complete-volley DPS. */
 	gentity_t *missile;
 
 
@@ -1406,7 +1403,7 @@ void WP_FireBlaster2Missile( gentity_t *ent, vec3_t start, vec3_t dir, qboolean 
 	missile->classname = "blaster_proj";
 
 	missile->s.weapon = WP_BLASTER;
-	missile->s.eFlags |= EF_WP_OPTION_2;
+	missile->s.eFlags2 |= EF2_WP_OPTION_2;
 	missile->damage = damage;
 	missile->dflags = DAMAGE_DEATH_KNOCKBACK;
 	missile->methodOfDeath = MOD_BLASTER;
@@ -1477,7 +1474,7 @@ void WP_FireBlaster3Missile( gentity_t *ent, vec3_t start, vec3_t dir, qboolean 
 	missile->classname = "blaster_proj";
 
 	missile->s.weapon = WP_BLASTER;
-	missile->s.eFlags |= EF_WP_OPTION_3;
+	missile->s.eFlags2 |= EF2_WP_OPTION_3;
 	missile->damage = damage;
 	missile->dflags = DAMAGE_DEATH_KNOCKBACK;
 	missile->methodOfDeath = MOD_BLASTER;
@@ -1535,7 +1532,7 @@ void WP_FireBlaster4Missile( gentity_t *ent, vec3_t start, vec3_t dir, qboolean 
 //---------------------------------------------------------
 {
 	int velocity	= BLASTER_VELOCITY;
-	int	damage		= BLASTER_DAMAGE*11/9;
+	int	damage		= altFire ? 40 : 36; /* E-5B: preserve previous complete-volley DPS. */
 	gentity_t *missile;
 
 
@@ -1547,7 +1544,7 @@ void WP_FireBlaster4Missile( gentity_t *ent, vec3_t start, vec3_t dir, qboolean 
 	missile->classname = "blaster_proj";
 
 	missile->s.weapon = WP_BLASTER;
-	missile->s.eFlags |= EF_WP_OPTION_4;
+	missile->s.eFlags2 |= EF2_WP_OPTION_4;
 	missile->damage = damage;
 	missile->dflags = DAMAGE_DEATH_KNOCKBACK;
 	missile->methodOfDeath = MOD_BLASTER;
@@ -1606,7 +1603,7 @@ void WP_FireBlaster5Missile( gentity_t *ent, vec3_t start, vec3_t dir, qboolean 
 //---------------------------------------------------------
 {
 	int velocity	= BLASTER_VELOCITY;
-	int	damage		= BLASTER_DAMAGE*15/27; /* Both fire modes are three-round bursts. */
+	int	damage		= altFire ? 24 : 25; /* EL-16: preserve previous complete-volley DPS. */
 	gentity_t *missile;
 
 
@@ -1620,8 +1617,7 @@ void WP_FireBlaster5Missile( gentity_t *ent, vec3_t start, vec3_t dir, qboolean 
 	missile->classname = "blaster_proj";
 
 	missile->s.weapon = WP_BLASTER;
-	missile->s.eFlags |= EF_WP_OPTION_2;
-	missile->s.eFlags |= EF_WP_OPTION_3;
+	missile->s.eFlags2 |= EF2_WP_OPTION_5;
 	missile->damage = damage;
 	missile->dflags = DAMAGE_DEATH_KNOCKBACK;
 	missile->methodOfDeath = MOD_BLASTER;
@@ -1691,8 +1687,7 @@ void WP_FireBlaster6Missile( gentity_t *ent, vec3_t start, vec3_t dir, qboolean 
 	missile->classname = "blaster_proj";
 
 	missile->s.weapon = WP_BLASTER;
-	missile->s.eFlags |= EF_WP_OPTION_2;
-	missile->s.eFlags |= EF_WP_OPTION_4;
+	missile->s.eFlags2 |= EF2_WP_OPTION_6;
 	missile->damage = damage;
 	missile->dflags = DAMAGE_DEATH_KNOCKBACK;
 	missile->methodOfDeath = MOD_BLASTER;
@@ -1840,6 +1835,8 @@ static void WP_DisruptorMainFire( gentity_t *ent )
 			gentity_t *te = NULL;
 
 			tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_MAIN_SHOT );
+			tent->s.weapon = WP_DISRUPTOR;
+			tent->s.owner = ent->s.number;
 			VectorCopy( muzzle, tent->s.origin2 );
 			tent->s.eventParm = ent->s.number;
 
@@ -1887,6 +1884,8 @@ static void WP_DisruptorMainFire( gentity_t *ent )
 				gentity_t *te = NULL;
 
 				tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_MAIN_SHOT );
+			tent->s.weapon = WP_DISRUPTOR;
+			tent->s.owner = ent->s.number;
 				VectorCopy( muzzle, tent->s.origin2 );
 				tent->s.eventParm = ent->s.number;
 
@@ -1921,6 +1920,8 @@ static void WP_DisruptorMainFire( gentity_t *ent )
 
 	// always render a shot beam, doing this the old way because I don't much feel like overriding the effect.
 	tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_MAIN_SHOT );
+			tent->s.weapon = WP_DISRUPTOR;
+			tent->s.owner = ent->s.number;
 	VectorCopy( muzzle, tent->s.origin2 );
 	tent->s.eventParm = ent->s.number;
 
@@ -2133,6 +2134,8 @@ void WP_DisruptorAltFire( gentity_t *ent )
 
 		// always render a shot beam, doing this the old way because I don't much feel like overriding the effect.
 		tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_SNIPER_SHOT );
+			tent->s.weapon = WP_DISRUPTOR;
+			tent->s.owner = ent->s.number;
 		VectorCopy( muzzle, tent->s.origin2 );
 		tent->s.shouldtarget = fullCharge;
 		tent->s.eventParm = ent->s.number;
@@ -2368,7 +2371,9 @@ static void WP_Disruptor2MainFire( gentity_t *ent )
 			gentity_t *te = NULL;
 
 			tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_MAIN_SHOT );
-			tent->s.eFlags |= EF_WP_OPTION_2;
+			tent->s.weapon = WP_DISRUPTOR;
+			tent->s.owner = ent->s.number;
+			tent->s.eFlags2 |= EF2_WP_OPTION_2;
 			VectorCopy( muzzle, tent->s.origin2 );
 			tent->s.eventParm = ent->s.number;
 
@@ -2416,6 +2421,8 @@ static void WP_Disruptor2MainFire( gentity_t *ent )
 				gentity_t *te = NULL;
 
 				tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_MAIN_SHOT );
+			tent->s.weapon = WP_DISRUPTOR;
+			tent->s.owner = ent->s.number;
 				VectorCopy( muzzle, tent->s.origin2 );
 				tent->s.eventParm = ent->s.number;
 
@@ -2450,7 +2457,9 @@ static void WP_Disruptor2MainFire( gentity_t *ent )
 
 	// always render a shot beam, doing this the old way because I don't much feel like overriding the effect.
 	tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_MAIN_SHOT );
-	tent->s.eFlags |= EF_WP_OPTION_2;
+			tent->s.weapon = WP_DISRUPTOR;
+			tent->s.owner = ent->s.number;
+	tent->s.eFlags2 |= EF2_WP_OPTION_2;
 	VectorCopy( muzzle, tent->s.origin2 );
 	tent->s.eventParm = ent->s.number;
 
@@ -2615,7 +2624,9 @@ void WP_Disruptor2AltFire( gentity_t *ent )
 
 		// always render a shot beam, doing this the old way because I don't much feel like overriding the effect.
 		tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_SNIPER_SHOT );
-		tent->s.eFlags |= EF_WP_OPTION_2;
+			tent->s.weapon = WP_DISRUPTOR;
+			tent->s.owner = ent->s.number;
+		tent->s.eFlags2 |= EF2_WP_OPTION_2;
 		VectorCopy( muzzle, tent->s.origin2 );
 		tent->s.shouldtarget = fullCharge;
 		tent->s.eventParm = ent->s.number;
@@ -2765,7 +2776,8 @@ extern void WP_SaberBlockNonRandom( gentity_t *self, vec3_t hitloc, qboolean mis
 static void WP_Disruptor3MainFire( gentity_t *ent )
 //---------------------------------------------------------
 {
-	int			damage = DISRUPTOR_MAIN_DAMAGE*1/2;
+	/* R210: faster DC-15X, with the original 100/200 direct damage per second. */
+	int			damage = DISRUPTOR_MAIN_DAMAGE*2/5;
 	qboolean	render_impact = qtrue;
 	vec3_t		start, end;
 	trace_t		tr;
@@ -2849,7 +2861,9 @@ static void WP_Disruptor3MainFire( gentity_t *ent )
 			gentity_t *te = NULL;
 
 			tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_MAIN_SHOT );
-			tent->s.eFlags |= EF_WP_OPTION_3;
+			tent->s.weapon = WP_DISRUPTOR;
+			tent->s.owner = ent->s.number;
+			tent->s.eFlags2 |= EF2_WP_OPTION_3;
 			VectorCopy( muzzle, tent->s.origin2 );
 			tent->s.eventParm = ent->s.number;
 
@@ -2897,6 +2911,8 @@ static void WP_Disruptor3MainFire( gentity_t *ent )
 				gentity_t *te = NULL;
 
 				tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_MAIN_SHOT );
+			tent->s.weapon = WP_DISRUPTOR;
+			tent->s.owner = ent->s.number;
 				VectorCopy( muzzle, tent->s.origin2 );
 				tent->s.eventParm = ent->s.number;
 
@@ -2931,7 +2947,9 @@ static void WP_Disruptor3MainFire( gentity_t *ent )
 
 	// always render a shot beam, doing this the old way because I don't much feel like overriding the effect.
 	tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_MAIN_SHOT );
-	tent->s.eFlags |= EF_WP_OPTION_3;
+			tent->s.weapon = WP_DISRUPTOR;
+			tent->s.owner = ent->s.number;
+	tent->s.eFlags2 |= EF2_WP_OPTION_3;
 	VectorCopy( muzzle, tent->s.origin2 );
 	tent->s.eventParm = ent->s.number;
 
@@ -3096,7 +3114,9 @@ void WP_Disruptor3AltFire( gentity_t *ent )
 
 		// always render a shot beam, doing this the old way because I don't much feel like overriding the effect.
 		tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_SNIPER_SHOT );
-		tent->s.eFlags |= EF_WP_OPTION_3;
+			tent->s.weapon = WP_DISRUPTOR;
+			tent->s.owner = ent->s.number;
+		tent->s.eFlags2 |= EF2_WP_OPTION_3;
 		VectorCopy( muzzle, tent->s.origin2 );
 		tent->s.shouldtarget = fullCharge;
 		tent->s.eventParm = ent->s.number;
@@ -3330,7 +3350,9 @@ static void WP_Disruptor4MainFire( gentity_t *ent )
 			gentity_t *te = NULL;
 
 			tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_MAIN_SHOT );
-			tent->s.eFlags |= EF_WP_OPTION_4;
+			tent->s.weapon = WP_DISRUPTOR;
+			tent->s.owner = ent->s.number;
+			tent->s.eFlags2 |= EF2_WP_OPTION_4;
 			VectorCopy( muzzle, tent->s.origin2 );
 			tent->s.eventParm = ent->s.number;
 
@@ -3378,6 +3400,8 @@ static void WP_Disruptor4MainFire( gentity_t *ent )
 				gentity_t *te = NULL;
 
 				tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_MAIN_SHOT );
+			tent->s.weapon = WP_DISRUPTOR;
+			tent->s.owner = ent->s.number;
 				VectorCopy( muzzle, tent->s.origin2 );
 				tent->s.eventParm = ent->s.number;
 
@@ -3412,7 +3436,9 @@ static void WP_Disruptor4MainFire( gentity_t *ent )
 
 	// always render a shot beam, doing this the old way because I don't much feel like overriding the effect.
 	tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_MAIN_SHOT );
-	tent->s.eFlags |= EF_WP_OPTION_4;
+			tent->s.weapon = WP_DISRUPTOR;
+			tent->s.owner = ent->s.number;
+	tent->s.eFlags2 |= EF2_WP_OPTION_4;
 	VectorCopy( muzzle, tent->s.origin2 );
 	tent->s.eventParm = ent->s.number;
 
@@ -3577,7 +3603,9 @@ void WP_Disruptor4AltFire( gentity_t *ent )
 
 		// always render a shot beam, doing this the old way because I don't much feel like overriding the effect.
 		tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_SNIPER_SHOT );
-		tent->s.eFlags |= EF_WP_OPTION_4;
+			tent->s.weapon = WP_DISRUPTOR;
+			tent->s.owner = ent->s.number;
+		tent->s.eFlags2 |= EF2_WP_OPTION_4;
 		VectorCopy( muzzle, tent->s.origin2 );
 		tent->s.shouldtarget = fullCharge;
 		tent->s.eventParm = ent->s.number;
@@ -3832,448 +3860,45 @@ extern int OBP_SaberCanBlock(gentity_t *self, gentity_t *atk, qboolean checkBBox
 extern void WP_SaberBlockNonRandom( gentity_t *self, vec3_t hitloc, qboolean missileBlock );
 //[/DodgeSys]
 //---------------------------------------------------------
-static void WP_Disruptor6MainFire( gentity_t *ent )
-//---------------------------------------------------------
+/* PSG retains its own projectile identity for its red trail and impact FX.
+ * Like the Cycler, each normal firing event launches one travelling shot. */
+static void WP_PSGProjectile( gentity_t *ent, qboolean altFire )
 {
-	int			damage = DISRUPTOR_MAIN_DAMAGE*7/6;
-	qboolean	render_impact = qtrue;
-	vec3_t		start, end;
-	trace_t		tr;
-	gentity_t	*traceEnt, *tent;
-	float		shotRange = 8192;
-	int			ignore, traces;
-	//[WeaponSys]
-	vec3_t		shotMaxs = { DISRUPTOR_SHOT_SIZE, DISRUPTOR_SHOT_SIZE, DISRUPTOR_SHOT_SIZE };
-	vec3_t		shotMins = { -DISRUPTOR_SHOT_SIZE, -DISRUPTOR_SHOT_SIZE, -DISRUPTOR_SHOT_SIZE };
-	//[/WeaponSys]
+	gentity_t *missile;
+	/* Secondary emits one projectile per predicted event, three per burst.
+	 * Round its old 350-damage budget to 3 x 117; primary stays at 175. */
+	int damage = altFire ? (DISRUPTOR_ALT_DAMAGE * 7 / 6 + 1) / 3 :
+		DISRUPTOR_MAIN_DAMAGE * 7 / 6;
 
-
-
-	if(ent->client->skillLevel[SK_DISRUPTOR] == FORCE_LEVEL_3)
+	if (!ent || !ent->client)
 	{
-		damage *= 2.0;
+		return;
 	}
-	memset(&tr, 0, sizeof(tr)); //to shut the compiler up
-
-	VectorCopy( ent->client->ps.origin, start );
-	start[2] += ent->client->ps.viewheight;//By eyes
-
-	VectorMA( start, shotRange, forward, end );
-
-	ignore = ent->s.number;
-	traces = 0;
-	while ( traces < 10 )
-	{//need to loop this in case we hit a Jedi who dodges the shot
-		if (d_projectileGhoul2Collision.integer)
-		{
-			//[WeaponSys]
-			trap_G2Trace( &tr, start, shotMins, shotMaxs, end, ignore, MASK_SHOT, G2TRFLAG_DOGHOULTRACE|G2TRFLAG_GETSURFINDEX|G2TRFLAG_THICK|G2TRFLAG_HITCORPSES, g_g2TraceLod.integer );
-			//trap_G2Trace( &tr, start, NULL, NULL, end, ignore, MASK_SHOT, G2TRFLAG_DOGHOULTRACE|G2TRFLAG_GETSURFINDEX|G2TRFLAG_THICK|G2TRFLAG_HITCORPSES, g_g2TraceLod.integer );
-			//[/WeaponSys]
-		}
-		else
-		{
-			//[WeaponSys]
-			trap_Trace( &tr, start, shotMins, shotMaxs, end, ignore, MASK_SHOT );
-			//trap_Trace( &tr, start, NULL, NULL, end, ignore, MASK_SHOT );
-			//[/WeaponSys]
-		}
-
-		traceEnt = &g_entities[tr.entityNum];
-
-		if (d_projectileGhoul2Collision.integer && traceEnt->inuse && traceEnt->client)
-		{ //g2 collision checks -rww
-			if (traceEnt->inuse && traceEnt->client && traceEnt->ghoul2)
-			{ //since we used G2TRFLAG_GETSURFINDEX, tr.surfaceFlags will actually contain the index of the surface on the ghoul2 model we collided with.
-				traceEnt->client->g2LastSurfaceHit = tr.surfaceFlags;
-				traceEnt->client->g2LastSurfaceTime = level.time;
-				//[BugFix12]
-				//BUGFIX12RAFIXME - ugh, can't seem to get the model index on the 
-				//trap_G2Traces.  These probably need to be replaced with the more
-				//indepth G2traces.  For now, just assume that the player model was hit.
-				traceEnt->client->g2LastSurfaceModel = G2MODEL_PLAYER;
-				//[/BugFix12]
-			}
-
-			if (traceEnt->ghoul2)
-			{
-				tr.surfaceFlags = 0; //clear the surface flags after, since we actually care about them in here.
-			}
-		}
-
-		if (traceEnt && traceEnt->client && traceEnt->client->ps.duelInProgress &&
-			traceEnt->client->ps.duelIndex != ent->s.number)
-		{
-			VectorCopy( tr.endpos, start );
-			ignore = tr.entityNum;
-			traces++;
-			continue;
-		}
-
-		//[BoltBlockSys]
-		//players can block or dodge disruptor shots.
-		if(OBP_SaberCanBlock(traceEnt, ent, qfalse, tr.endpos, -1, -1) )
-		{//saber can be used to block the shot.
-
-			//broadcast shot blocked effect
-			gentity_t *te = NULL;
-
-			tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_MAIN_SHOT );
-			tent->s.eFlags |= EF_WP_OPTION_2;
-			tent->s.eFlags |= EF_WP_OPTION_4;
-			VectorCopy( muzzle, tent->s.origin2 );
-			tent->s.eventParm = ent->s.number;
-
-			te = G_TempEntity( tr.endpos, EV_SABER_BLOCK );
-			VectorCopy(tr.endpos, te->s.origin);
-			VectorCopy(tr.plane.normal, te->s.angles);
-			if (!te->s.angles[0] && !te->s.angles[1] && !te->s.angles[2])
-			{
-				te->s.angles[1] = 1;
-			}
-			te->s.eventParm = 0;
-			te->s.weapon = 0;//saberNum
-			te->s.legsAnim = 0;//bladeNum
-
-			//reduce DP cost of the block
-			//[ExpSys]
-			G_DodgeDrain(traceEnt, ent, OBP_SaberBlockCost(traceEnt, ent, tr.endpos));
-			//[/ExpSys]
-
-			//force player into a projective block move.
-			WP_SaberBlockNonRandom(traceEnt, tr.endpos, qtrue);
-			return;
-		}
-		//[/BoltBlockSys]
-		//[DodgeSys]
-		else if(G_DoDodge(traceEnt, ent, tr.endpos, -1, &damage, MOD_DISRUPTOR))
-		{//player physically dodged the damage.  Act like we didn't hit him.
-			VectorCopy( tr.endpos, start );
-			ignore = tr.entityNum;
-			traces++;
-			continue;
-		}
-		/* basejka block/dodge code...redundent with dodgesys code in place.
-		if ( Jedi_DodgeEvasion( traceEnt, ent, &tr, G_GetHitLocation(traceEnt, tr.endpos) ) )
-		{//act like we didn't even hit him
-			VectorCopy( tr.endpos, start );
-			ignore = tr.entityNum;
-			traces++;
-			continue;
-		}
-		else if (traceEnt && traceEnt->client && traceEnt->client->ps.fd.forcePowerLevel[FP_SABER_DEFENSE] >= FORCE_LEVEL_3)
-		{
-			if (WP_SaberCanBlock(traceEnt, tr.endpos, 0, MOD_DISRUPTOR, qtrue, 0))
-			{ //broadcast and stop the shot because it was blocked
-				gentity_t *te = NULL;
-
-				tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_MAIN_SHOT );
-				VectorCopy( muzzle, tent->s.origin2 );
-				tent->s.eventParm = ent->s.number;
-
-				te = G_TempEntity( tr.endpos, EV_SABER_BLOCK );
-				VectorCopy(tr.endpos, te->s.origin);
-				VectorCopy(tr.plane.normal, te->s.angles);
-				if (!te->s.angles[0] && !te->s.angles[1] && !te->s.angles[2])
-				{
-					te->s.angles[1] = 1;
-				}
-				te->s.eventParm = 0;
-				te->s.weapon = 0;//saberNum
-				te->s.legsAnim = 0;//bladeNum
-
-				return;
-			}
-		}
-		*/
-		//[/DodgeSys]
-		else if ( (traceEnt->flags&FL_SHIELDED) )
-		{//stopped cold
-			return;
-		}
-		//a Jedi is not dodging this shot
-		break;
-	}
-
-	if ( tr.surfaceFlags & SURF_NOIMPACT ) 
+	if (ent->client->skillLevel[SK_DISRUPTOR] == FORCE_LEVEL_3)
 	{
-		render_impact = qfalse;
+		damage *= 2;
 	}
+	missile = CreateMissile(muzzle, forward, BLASTER_VELOCITY, 10000, ent, altFire);
+	missile->classname = "psg_proj";
+	missile->s.weapon = WP_DISRUPTOR;
+	missile->s.eFlags2 |= EF2_WP_OPTION_6;
+	missile->damage = damage;
+	missile->dflags = DAMAGE_DEATH_KNOCKBACK;
+	missile->methodOfDeath = MOD_BLASTER;
+	missile->clipmask = MASK_SHOT | CONTENTS_LIGHTSABER;
+	missile->bounceCount = 8;
+}
 
-	// always render a shot beam, doing this the old way because I don't much feel like overriding the effect.
-	tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_MAIN_SHOT );
-	tent->s.eFlags |= EF_WP_OPTION_2;
-	tent->s.eFlags |= EF_WP_OPTION_4;
-	VectorCopy( muzzle, tent->s.origin2 );
-	tent->s.eventParm = ent->s.number;
-
-	traceEnt = &g_entities[tr.entityNum];
-
-	if ( render_impact )
-	{
-		if ( tr.entityNum < ENTITYNUM_WORLD && traceEnt->takedamage )
-		{
-			if ( traceEnt->client && LogAccuracyHit( traceEnt, ent )) 
-			{
-				ent->client->accuracy_hits++;
-			} 
-
-			G_Damage( traceEnt, ent, ent, forward, tr.endpos, damage, DAMAGE_NORMAL, MOD_DISRUPTOR );
-			
-			tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_HIT );
-			tent->s.eventParm = DirToByte( tr.plane.normal );
-			if (traceEnt->client)
-			{
-				tent->s.weapon = 1;
-			}
-		}
-		else 
-		{
-			 // Hmmm, maybe don't make any marks on things that could break
-			tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_SNIPER_MISS );
-			tent->s.eventParm = DirToByte( tr.plane.normal );
-			tent->s.weapon = 1;
-		}
-	}
+static void WP_Disruptor6MainFire( gentity_t *ent )
+{
+	WP_PSGProjectile(ent, qfalse);
 }
 
 
 //---------------------------------------------------------
 void WP_Disruptor6AltFire( gentity_t *ent )
-//---------------------------------------------------------
 {
-	if ( !ent || !ent->client )
-	{
-		return;
-	}
-
-	int			damage = 0, skip;
-	qboolean	render_impact = qtrue;
-	vec3_t		start, end;
-	vec3_t		muzzle2;
-	trace_t		tr;
-	gentity_t	*traceEnt, *tent;
-	float		shotRange = 8192.0f;
-	int			i;
-	//[DodgeSys]
-	int			count;
-	//int			count, maxCount = 60;
-	//[/DodgeSys]
-	int			traces = DISRUPTOR_ALT_TRACES;
-	qboolean	fullCharge = qfalse;
-
-	//[WeaponSys]
-	vec3_t	shotMaxs = { DISRUPTOR_SHOT_SIZE, DISRUPTOR_SHOT_SIZE, DISRUPTOR_SHOT_SIZE };
-	vec3_t	shotMins = { -DISRUPTOR_SHOT_SIZE, -DISRUPTOR_SHOT_SIZE, -DISRUPTOR_SHOT_SIZE };
-	//[/WeaponSys]
-
-	damage = DISRUPTOR_ALT_DAMAGE*7/6;
-	if(ent->client->skillLevel[SK_DISRUPTOR] == FORCE_LEVEL_3)
-	{
-		damage *= 2.0;
-	}
-	VectorCopy( muzzle, muzzle2 ); // making a backup copy
-
-	if (ent->client)
-	{
-		VectorCopy( ent->client->ps.origin, start );
-		start[2] += ent->client->ps.viewheight;//By eyes
-	}
-	else
-	{
-		VectorCopy( ent->r.currentOrigin, start );
-		start[2] += 24;
-	}
-
-	//[DodgeSys]
-	//moved into DetermineDisruptorCharge so we can use it for Dodge cost calcs
-	count = DetermineDisruptorCharge(ent);
-
-	if(count >= DISRUPTOR_MAX_CHARGE)
-	{
-		fullCharge = qtrue;
-	}
-
-	// more powerful charges go through more things
-	if ( count < 10 )
-	{
-		traces = 1;
-	}
-	else if ( count < 20 )
-	{
-		traces = 2;
-	}
-
-	//ent->s.generic1=count;
-	ent->genericValue6=count;
-
-	damage += count;
-	
-	skip = ent->s.number;
-
-	for (i = 0; i < traces; i++ )
-	{
-		VectorMA( start, shotRange, forward, end );
-
-		if (d_projectileGhoul2Collision.integer)
-		{
-			//[WeaponSys]
-			trap_G2Trace( &tr, start, shotMins, shotMaxs, end, skip, MASK_SHOT, G2TRFLAG_DOGHOULTRACE|G2TRFLAG_GETSURFINDEX|G2TRFLAG_THICK|G2TRFLAG_HITCORPSES, g_g2TraceLod.integer );
-			//trap_G2Trace( &tr, start, NULL, NULL, end, skip, MASK_SHOT, G2TRFLAG_DOGHOULTRACE|G2TRFLAG_GETSURFINDEX|G2TRFLAG_THICK|G2TRFLAG_HITCORPSES, g_g2TraceLod.integer );
-			//[/WeaponSys]
-		}
-		else
-		{
-			//[WeaponSys]
-			trap_Trace( &tr, start, shotMins, shotMaxs, end, skip, MASK_SHOT );
-			//[/WeaponSys]
-		}
-
-		traceEnt = &g_entities[tr.entityNum];
-
-		if (d_projectileGhoul2Collision.integer && traceEnt->inuse && traceEnt->client)
-		{ //g2 collision checks -rww
-			if (traceEnt->inuse && traceEnt->client && traceEnt->ghoul2)
-			{ //since we used G2TRFLAG_GETSURFINDEX, tr.surfaceFlags will actually contain the index of the surface on the ghoul2 model we collided with.
-				traceEnt->client->g2LastSurfaceHit = tr.surfaceFlags;
-				traceEnt->client->g2LastSurfaceTime = level.time;
-				traceEnt->client->g2LastSurfaceModel = G2MODEL_PLAYER;
-			}
-
-			if (traceEnt->ghoul2)
-			{
-				tr.surfaceFlags = 0; //clear the surface flags after, since we actually care about them in here.
-			}
-		}
-
-		if ( tr.surfaceFlags & SURF_NOIMPACT ) 
-		{
-			render_impact = qfalse;
-		}
-
-		if (traceEnt && traceEnt->client && traceEnt->client->ps.duelInProgress &&
-			traceEnt->client->ps.duelIndex != ent->s.number)
-		{
-			skip = tr.entityNum;
-			VectorCopy(tr.endpos, start);
-			continue;
-		}
-
-		if(G_DoDodge(traceEnt, ent, tr.endpos, -1, &damage, MOD_DISRUPTOR_SNIPER))
-		{//player physically dodged the damage.  Act like we didn't hit him.
-			skip = tr.entityNum;
-			VectorCopy(tr.endpos, start);
-			continue;
-		}
-
-		// always render a shot beam, doing this the old way because I don't much feel like overriding the effect.
-		tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_SNIPER_SHOT );
-		tent->s.eFlags |= EF_WP_OPTION_2;
-		tent->s.eFlags |= EF_WP_OPTION_4;
-		VectorCopy( muzzle, tent->s.origin2 );
-		tent->s.shouldtarget = fullCharge;
-		tent->s.eventParm = ent->s.number;
-
-		// If the beam hits a skybox, etc. it would look foolish to add impact effects
-		if ( render_impact ) 
-		{
-			if ( traceEnt->takedamage && traceEnt->client )
-			{
-				tent->s.otherEntityNum = traceEnt->s.number;
-
-				// Create a simple impact type mark
-				tent = G_TempEntity(tr.endpos, EV_MISSILE_MISS);
-				tent->s.eventParm = DirToByte(tr.plane.normal);
-				tent->s.eFlags |= EF_ALT_FIRING;
-	
-				if ( LogAccuracyHit( traceEnt, ent )) 
-				{
-					if (ent->client)
-					{
-						ent->client->accuracy_hits++;
-					}
-				}
-			} 
-			else 
-			{
-				 if ( traceEnt->r.svFlags & SVF_GLASS_BRUSH 
-						|| traceEnt->takedamage 
-						|| traceEnt->s.eType == ET_MOVER )
-				 {
-					if ( traceEnt->takedamage )
-					{
-						G_Damage( traceEnt, ent, ent, forward, tr.endpos, damage, 
-								DAMAGE_NO_KNOCKBACK, MOD_DISRUPTOR_SNIPER );
-
-						tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_HIT );
-						tent->s.eventParm = DirToByte( tr.plane.normal );
-					}
-				 }
-				 else
-				 {
-					 // Hmmm, maybe don't make any marks on things that could break
-					tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_SNIPER_MISS );
-					tent->s.eventParm = DirToByte( tr.plane.normal );
-				 }
-				break; // and don't try any more traces
-			}
-
-			if ( (traceEnt->flags&FL_SHIELDED) )
-			{//stops us cold
-				break;
-			}
-
-			if ( traceEnt->takedamage )
-			{
-				vec3_t preAng;
-				int preHealth = traceEnt->health;
-				int preLegs = 0;
-				int preTorso = 0;
-
-
-				if (traceEnt->client)
-				{
-					preLegs = traceEnt->client->ps.legsAnim;
-					preTorso = traceEnt->client->ps.torsoAnim;
-					VectorCopy(traceEnt->client->ps.viewangles, preAng);
-				}
-
-				G_Damage( traceEnt, ent, ent, forward, tr.endpos, damage, DAMAGE_NO_KNOCKBACK, MOD_DISRUPTOR_SNIPER );
-
-				if (traceEnt->client && preHealth > 0 && traceEnt->health <= 0 && fullCharge &&
-					G_CanDisruptify(traceEnt))
-				{ //was killed by a fully charged sniper shot, so disintegrate
-					VectorCopy(preAng, traceEnt->client->ps.viewangles);
-
-					traceEnt->client->ps.eFlags |= EF_DISINTEGRATION;
-					VectorCopy(tr.endpos, traceEnt->client->ps.lastHitLoc);
-
-					traceEnt->client->ps.legsAnim = preLegs;
-					traceEnt->client->ps.torsoAnim = preTorso;
-
-					traceEnt->r.contents = 0;
-
-					VectorClear(traceEnt->client->ps.velocity);
-				}
-
-				tent = G_TempEntity( tr.endpos, EV_DISRUPTOR_HIT );
-				tent->s.eventParm = DirToByte( tr.plane.normal );
-				if (traceEnt->client)
-				{
-					tent->s.weapon = 1;
-				}
-			}
-		}
-		else // not rendering impact, must be a skybox or other similar thing?
-		{
-			break; // don't try anymore traces
-		}
-
-		// Get ready for an attempt to trace through another person
-		VectorCopy( tr.endpos, muzzle );
-		VectorCopy( tr.endpos, start );
-		skip = tr.entityNum;
-	}
+	WP_PSGProjectile(ent, qtrue);
 }
 
 
@@ -4433,7 +4058,7 @@ static void WP_Bowcaster2AltFire( gentity_t *ent )
 
 	missile->classname = "bowcaster_proj";
 	missile->s.weapon = WP_BOWCASTER;	
-	missile->s.eFlags |= EF_WP_OPTION_2;
+	missile->s.eFlags2 |= EF2_WP_OPTION_2;
 	
 
 	VectorSet( missile->r.maxs, BOWCASTER_SIZE, BOWCASTER_SIZE, BOWCASTER_SIZE );
@@ -4456,7 +4081,7 @@ static void WP_Bowcaster2AltFire( gentity_t *ent )
 static void WP_Bowcaster2MainFire( gentity_t *ent )
 //---------------------------------------------------------
 {
-	int			damage	= BOWCASTER_DAMAGE*1/2, count=1,dp=0;
+	int			damage	= BOWCASTER_DAMAGE/3, count=1,dp=0; /* 40 x 3 / 1200 ms = 100 nominal damage/s. */
 	float		vel;
 	vec3_t		angs, dir;
 	gentity_t	*missile;
@@ -4491,7 +4116,7 @@ static void WP_Bowcaster2MainFire( gentity_t *ent )
 
 		missile->classname = "bowcaster_alt_proj";
 		missile->s.weapon = WP_BOWCASTER;	
-		missile->s.eFlags |= EF_WP_OPTION_2;
+		missile->s.eFlags2 |= EF2_WP_OPTION_2;
 
 		VectorSet( missile->r.maxs, BOWCASTER_SIZE, BOWCASTER_SIZE, BOWCASTER_SIZE );
 		VectorScale( missile->r.maxs, -1, missile->r.mins );
@@ -4506,6 +4131,11 @@ static void WP_Bowcaster2MainFire( gentity_t *ent )
 		missile->bounceCount = 0;
 
 		missile->damageDecreaseTime = level.time + 300;
+		/* Three EE-3 bolts share the original four-point travel decay.
+		 * Server-only genericValue11/12/13: numerator/denominator/remainder. */
+		missile->genericValue11 = 4;
+		missile->genericValue12 = 3;
+		missile->genericValue13 = 0;
 }
 //[/Bowcaster]
 
@@ -4545,7 +4175,7 @@ static void WP_Bowcaster3AltFire( gentity_t *ent )
 
 	missile->classname = "bowcaster_proj";
 	missile->s.weapon = WP_BOWCASTER ;
-	missile->s.eFlags |= EF_WP_OPTION_3;
+	missile->s.eFlags2 |= EF2_WP_OPTION_3;
 	
 
 	VectorSet( missile->r.maxs, BOWCASTER_SIZE, BOWCASTER_SIZE, BOWCASTER_SIZE );
@@ -4568,7 +4198,7 @@ static void WP_Bowcaster3AltFire( gentity_t *ent )
 static void WP_Bowcaster3MainFire( gentity_t *ent )
 //---------------------------------------------------------
 {
-	int			damage	= BOWCASTER_DAMAGE*4/5, count=1,dp=0;
+	int			damage	= BOWCASTER_DAMAGE*4/5, count=1,dp=1;
 	float		vel;
 	vec3_t		angs, dir;
 	gentity_t	*missile;
@@ -4577,17 +4207,7 @@ static void WP_Bowcaster3MainFire( gentity_t *ent )
 	{
 		damage *= 2.0;
 	}
-	dp = (level.time - ent->client->ps.weaponChargeTime) / BOWCASTER_CHARGE_UNIT;
-		
-		if ( dp < 1 )
-		{
-			dp = 1;
-		}
-		else if ( dp > BRYAR_MAX_CHARGE )
-		{
-			dp = BRYAR_MAX_CHARGE;
-		}
-
+	/* BC-W has no charging; idle time must not inflate charge-effect metadata. */
 		// create a range of different velocities
 		vel = BOWCASTER_VELOCITY * ( crandom() * BOWCASTER_VEL_RANGE + 1.0f );
 
@@ -4603,7 +4223,7 @@ static void WP_Bowcaster3MainFire( gentity_t *ent )
 
 		missile->classname = "bowcaster_alt_proj";
 		missile->s.weapon = WP_BOWCASTER;
-		missile->s.eFlags |= EF_WP_OPTION_3;
+		missile->s.eFlags2 |= EF2_WP_OPTION_3;
 
 		VectorSet( missile->r.maxs, BOWCASTER_SIZE, BOWCASTER_SIZE, BOWCASTER_SIZE );
 		VectorScale( missile->r.maxs, -1, missile->r.mins );
@@ -4657,7 +4277,7 @@ static void WP_Bowcaster4AltFire( gentity_t *ent )
 
 	missile->classname = "bowcaster_proj";
 	missile->s.weapon = WP_BOWCASTER;
-	missile->s.eFlags |= EF_WP_OPTION_4;
+	missile->s.eFlags2 |= EF2_WP_OPTION_4;
 	
 
 	VectorSet( missile->r.maxs, BOWCASTER_SIZE, BOWCASTER_SIZE, BOWCASTER_SIZE );
@@ -4688,6 +4308,7 @@ static void WP_Bowcaster4MainFire( gentity_t *ent )
 	if(ent->client->skillLevel[SK_BOWCASTER] == FORCE_LEVEL_3)
 	{
 		damage *= 2.0;
+		count = 2; /* CO: a simultaneous pair only at level 3. */
 	}
 	dp = (level.time - ent->client->ps.weaponChargeTime) / BOWCASTER_CHARGE_UNIT;
 		
@@ -4700,14 +4321,16 @@ static void WP_Bowcaster4MainFire( gentity_t *ent )
 			dp = BRYAR_MAX_CHARGE;
 		}
 
-		// create a range of different velocities
-		vel = BOWCASTER_VELOCITY * ( crandom() * BOWCASTER_VEL_RANGE + 1.0f );
+	/* Both CO bolts share the original muzzle and one velocity sample. */
+	vel = BOWCASTER_VELOCITY * ( crandom() * BOWCASTER_VEL_RANGE + 1.0f );
+	for (i = 0; i < count; ++i)
+	{
 
 		vectoangles( forward, angs );
 
-		// add some slop to the alt-fire direction
-		angs[PITCH] += crandom() * BOWCASTER_ALT_SPREAD * 0.2f;
-		angs[YAW]	+= ((i+0.5f) * BOWCASTER_ALT_SPREAD - count * 0.5f * BOWCASTER_ALT_SPREAD );
+		/* Tight, symmetric pair: half a degree of total horizontal spread. */
+		if (count == 2)
+			angs[YAW] += (i == 0 ? -0.25f : 0.25f);
 		
 		AngleVectors( angs, dir, NULL, NULL );
 
@@ -4715,12 +4338,12 @@ static void WP_Bowcaster4MainFire( gentity_t *ent )
 
 		missile->classname = "bowcaster_alt_proj";
 		missile->s.weapon = WP_BOWCASTER;
-		missile->s.eFlags |= EF_WP_OPTION_4;
+		missile->s.eFlags2 |= EF2_WP_OPTION_4;
 
 		VectorSet( missile->r.maxs, BOWCASTER_SIZE, BOWCASTER_SIZE, BOWCASTER_SIZE );
 		VectorScale( missile->r.maxs, -1, missile->r.mins );
 
-		missile->damage = damage;
+		missile->damage = damage / count;
 		missile->dflags = DAMAGE_DEATH_KNOCKBACK;
 		missile->methodOfDeath = MOD_BOWCASTER;
 		missile->clipmask = MASK_SHOT | CONTENTS_LIGHTSABER;
@@ -4730,6 +4353,11 @@ static void WP_Bowcaster4MainFire( gentity_t *ent )
 		missile->bounceCount = 0;
 
 		missile->damageDecreaseTime = level.time + 300;
+		/* Split the original four-point travel loss across the whole volley. */
+		missile->genericValue11 = 4;
+		missile->genericValue12 = count;
+		missile->genericValue13 = 0;
+	}
 }
 //[/Bowcaster]
 
@@ -4769,8 +4397,7 @@ static void WP_Bowcaster5AltFire( gentity_t *ent )
 
 	missile->classname = "bowcaster_proj";
 	missile->s.weapon = WP_BOWCASTER;
-	missile->s.eFlags |= EF_WP_OPTION_2;
-	missile->s.eFlags |= EF_WP_OPTION_3;	
+	missile->s.eFlags2 |= EF2_WP_OPTION_5;	
 
 	VectorSet( missile->r.maxs, BOWCASTER_SIZE, BOWCASTER_SIZE, BOWCASTER_SIZE );
 	VectorScale( missile->r.maxs, -1, missile->r.mins );
@@ -4790,59 +4417,64 @@ static void WP_Bowcaster5AltFire( gentity_t *ent )
 //[Bowcaster]
 //---------------------------------------------------------
 static void WP_Bowcaster5MainFire( gentity_t *ent )
-//---------------------------------------------------------
 {
-	int			damage	= BOWCASTER_DAMAGE*7/8, count=1,dp=0;
-	float		vel;
-	vec3_t		angs, dir;
-	gentity_t	*missile;
-	int i=0;
-	if(ent->client->skillLevel[SK_BOWCASTER] == FORCE_LEVEL_3)
+	int damage = BOWCASTER_DAMAGE * 7 / 8;
+	int charge, count, i;
+	float velocity;
+	vec3_t angles, direction;
+	gentity_t *missile;
+
+	if (ent->client->skillLevel[SK_BOWCASTER] == FORCE_LEVEL_3)
 	{
-		damage *= 2.0;
+		damage *= 2;
 	}
-	dp = (level.time - ent->client->ps.weaponChargeTime) / BOWCASTER_CHARGE_UNIT;
-		
-		if ( dp < 1 )
-		{
-			dp = 1;
-		}
-		else if ( dp > BRYAR_MAX_CHARGE )
-		{
-			dp = BRYAR_MAX_CHARGE;
-		}
-
-		// create a range of different velocities
-		vel = BOWCASTER_VELOCITY * ( crandom() * BOWCASTER_VEL_RANGE + 1.0f );
-
-		vectoangles( forward, angs );
-
-		// add some slop to the alt-fire direction
-		angs[PITCH] += crandom() * BOWCASTER_ALT_SPREAD * 0.2f;
-		angs[YAW]	+= ((i+0.5f) * BOWCASTER_ALT_SPREAD - count * 0.5f * BOWCASTER_ALT_SPREAD );
-		
-		AngleVectors( angs, dir, NULL, NULL );
-
-		missile = CreateMissile( muzzle, dir, vel, 10000, ent, qtrue );
-
+	charge = (level.time - ent->client->ps.weaponChargeTime) / BOWCASTER_CHARGE_UNIT;
+	if (charge < 1)
+	{
+		charge = 1;
+	}
+	else if (charge > BRYAR_MAX_CHARGE)
+	{
+		charge = BRYAR_MAX_CHARGE;
+	}
+	/* Short / medium / full charge: a centered 1 / 3 / 5 bolt fan.
+	 * Keep the original muzzle and speed range; share a charged-shot budget.
+	 * A shared velocity and 0.8 degree spacing keep the group together. */
+	count = charge >= 5 ? 5 : (charge >= 3 ? 3 : 1);
+	/* At the minimum 600 / 1000 ms charge thresholds plus the 1050 ms
+	 * recovery, total damage tracks elapsed firing time: 105 / 165 / 205. */
+	if (count > 1)
+	{
+		damage = damage * (count == 3 ? 1650 : 2050) / 1050 / count;
+	}
+	velocity = BOWCASTER_VELOCITY * (crandom() * BOWCASTER_VEL_RANGE + 1.0f);
+	ent->client->ps.userInt2 = charge;
+	for (i = 0; i < count; ++i)
+	{
+		vectoangles(forward, angles);
+		angles[YAW] += (i - (count - 1) * 0.5f) * 0.8f;
+		AngleVectors(angles, direction, NULL, NULL);
+		missile = CreateMissile(muzzle, direction, velocity, 10000, ent, qtrue);
 		missile->classname = "bowcaster_alt_proj";
 		missile->s.weapon = WP_BOWCASTER;
-		missile->s.eFlags |= EF_WP_OPTION_2;
-		missile->s.eFlags |= EF_WP_OPTION_3;
-		
-		VectorSet( missile->r.maxs, BOWCASTER_SIZE, BOWCASTER_SIZE, BOWCASTER_SIZE );
-		VectorScale( missile->r.maxs, -1, missile->r.mins );
-
+		missile->s.eFlags2 |= EF2_WP_OPTION_5;
+		VectorSet(missile->r.maxs, BOWCASTER_SIZE, BOWCASTER_SIZE, BOWCASTER_SIZE);
+		VectorScale(missile->r.maxs, -1, missile->r.mins);
 		missile->damage = damage;
 		missile->dflags = DAMAGE_DEATH_KNOCKBACK;
 		missile->methodOfDeath = MOD_BOWCASTER;
 		missile->clipmask = MASK_SHOT | CONTENTS_LIGHTSABER;
-		missile->s.generic1 = dp;
-		ent->client->ps.userInt2=dp;
-		// we don't want it to bounce
+		missile->s.generic1 = charge;
 		missile->bounceCount = 0;
-
 		missile->damageDecreaseTime = level.time + 300;
+		/* Scale travel decay by this bolt's unscaled damage share.  Level 3
+		 * keeps the original fixed-decay advantage instead of doubling loss.
+		 * Server-only genericValue11/12/13: numerator/denominator/remainder. */
+		missile->genericValue11 = 4 * (damage /
+			(ent->client->skillLevel[SK_BOWCASTER] == FORCE_LEVEL_3 ? 2 : 1));
+		missile->genericValue12 = BOWCASTER_DAMAGE * 7 / 8;
+		missile->genericValue13 = 0;
+	}
 }
 //[/Bowcaster]
 
@@ -4883,8 +4515,7 @@ static void WP_Bowcaster6AltFire( gentity_t *ent )
 
 	missile->classname = "bowcaster_proj";
 	missile->s.weapon = WP_BOWCASTER;
-	missile->s.eFlags |= EF_WP_OPTION_2;
-	missile->s.eFlags |= EF_WP_OPTION_4;	
+	missile->s.eFlags2 |= EF2_WP_OPTION_6;	
 
 	VectorSet( missile->r.maxs, BOWCASTER_SIZE, BOWCASTER_SIZE, BOWCASTER_SIZE );
 	VectorScale( missile->r.maxs, -1, missile->r.mins );
@@ -4906,7 +4537,7 @@ static void WP_Bowcaster6AltFire( gentity_t *ent )
 static void WP_Bowcaster6MainFire( gentity_t *ent )
 //---------------------------------------------------------
 {
-	int			damage	= BOWCASTER_DAMAGE*2/5, count=1,dp=0;
+	int			damage	= 37, count=1,dp=0; /* 48 at 450 ms -> 37 at 350 ms: preserve sustained damage. */
 	float		vel;
 	vec3_t		angs, dir;
 	gentity_t	*missile;
@@ -4941,8 +4572,7 @@ static void WP_Bowcaster6MainFire( gentity_t *ent )
 
 		missile->classname = "bowcaster_alt_proj";
 		missile->s.weapon = WP_BOWCASTER;
-		missile->s.eFlags |= EF_WP_OPTION_2;
-		missile->s.eFlags |= EF_WP_OPTION_4;
+		missile->s.eFlags2 |= EF2_WP_OPTION_6;
 		
 		VectorSet( missile->r.maxs, BOWCASTER_SIZE, BOWCASTER_SIZE, BOWCASTER_SIZE );
 		VectorScale( missile->r.maxs, -1, missile->r.mins );
@@ -4957,6 +4587,11 @@ static void WP_Bowcaster6MainFire( gentity_t *ent )
 		missile->bounceCount = 0;
 
 		missile->damageDecreaseTime = level.time + 300;
+		/* Preserve ST-C travel falloff relative to its 37/48 shot budget.
+		 * Server-only genericValue11/12/13: numerator/denominator/remainder. */
+		missile->genericValue11 = 4 * 37;
+		missile->genericValue12 = BOWCASTER_DAMAGE * 2 / 5;
+		missile->genericValue13 = 0;
 }
 //[/Bowcaster]
 
@@ -5156,7 +4791,7 @@ static void WP_Repeater2MainFire( gentity_t *ent, vec3_t dir )
 
 		missile->classname = "repeater_proj";
 		missile->s.weapon = WP_REPEATER;	
-		missile->s.eFlags |= EF_WP_OPTION_2;
+		missile->s.eFlags2 |= EF2_WP_OPTION_2;
 
 
 		VectorSet( missile->r.maxs, REPEATER_SIZE, REPEATER_SIZE, REPEATER_SIZE );
@@ -5208,7 +4843,7 @@ static void WP_Repeater2AltFire( gentity_t *ent, vec3_t dir )
 
 		missile->classname = "repeater_proj";
 		missile->s.weapon = WP_REPEATER;	
-		missile->s.eFlags |= EF_WP_OPTION_2;
+		missile->s.eFlags2 |= EF2_WP_OPTION_2;
 
 
 		VectorSet( missile->r.maxs, REPEATER_SIZE, REPEATER_SIZE, REPEATER_SIZE );
@@ -5293,7 +4928,7 @@ static void WP_Repeater3MainFire( gentity_t *ent, vec3_t dir )
 
 		missile->classname = "repeater_proj";
 		missile->s.weapon = WP_REPEATER ;
-		missile->s.eFlags |= EF_WP_OPTION_3;
+		missile->s.eFlags2 |= EF2_WP_OPTION_3;
 
 		VectorSet( missile->r.maxs, REPEATER_SIZE, REPEATER_SIZE, REPEATER_SIZE );
 		VectorScale( missile->r.maxs, -1, missile->r.mins );
@@ -5328,11 +4963,11 @@ static void WP_Repeater3AltFire( gentity_t *ent )
 
 	missile->classname = "repeater_alt_proj";
 	missile->s.weapon = WP_REPEATER ;
-	missile->s.eFlags |= EF_WP_OPTION_3;
+	missile->s.eFlags2 |= EF2_WP_OPTION_3;
 	VectorSet( missile->r.maxs, REPEATER_ALT_SIZE, REPEATER_ALT_SIZE, REPEATER_ALT_SIZE );
 	VectorScale( missile->r.maxs, -1, missile->r.mins );
-	missile->s.pos.trType = TR_GRAVITY;
-	missile->s.pos.trDelta[2] += 45.0f; //give a slight boost in the upward direction
+	/* DC-15A secondary follows the muzzle direction without gravity. */
+	missile->s.pos.trType = TR_LINEAR;
 	missile->damage = damage;
 	missile->dflags = DAMAGE_DEATH_KNOCKBACK;
 	missile->methodOfDeath = MOD_REPEATER_ALT;
@@ -5409,7 +5044,7 @@ static void WP_Repeater4MainFire( gentity_t *ent, vec3_t dir )
 
 		missile->classname = "repeater_proj";
 		missile->s.weapon = WP_REPEATER;
-		missile->s.eFlags |= EF_WP_OPTION_4;
+		missile->s.eFlags2 |= EF2_WP_OPTION_4;
 
 		VectorSet( missile->r.maxs, REPEATER_SIZE, REPEATER_SIZE, REPEATER_SIZE );
 		VectorScale( missile->r.maxs, -1, missile->r.mins );
@@ -5436,24 +5071,20 @@ static void WP_Repeater4AltFire( gentity_t *ent, vec3_t dir )
 	gentity_t	*missile;
 	int i;
 	int damage = REPEATER_DAMAGE*9/2;
-	int shots;
+	/* T-21: one bolt at level 2, a simultaneous pair only at level 3. */
+	int shots = 1;
 	if (ent->client->skillLevel[SK_REPEATER] == FORCE_LEVEL_3)
 	{
-		shots = REPEATER_SHOTS + 1;
-	}
-	else 
-	{
-		shots = REPEATER_SHOTS;
+		damage *= 2;
+		shots = 2;
 	}	
 	for (i = 0; i < shots; i++ )
 	{
 		vectoangles( forward, angs );
 
-		if (i != 0)
-		{ //do nothing on the first shot, it will hit the crosshairs
-			angs[PITCH] += crandom() * REPEATER_SPREAD;
-			angs[YAW]	+= crandom() * REPEATER_SPREAD;
-		}
+		/* Tight, symmetric pair around the existing muzzle aim; no random fan. */
+		if (shots == 2)
+			angs[YAW] += (i == 0 ? -0.25f : 0.25f);
 
 		AngleVectors( angs, fwd, NULL, NULL );
 
@@ -5461,12 +5092,13 @@ static void WP_Repeater4AltFire( gentity_t *ent, vec3_t dir )
 
 		missile->classname = "repeater_proj";
 		missile->s.weapon = WP_REPEATER;
-		missile->s.eFlags |= EF_WP_OPTION_4;
+		missile->s.eFlags2 |= EF2_WP_OPTION_4;
 
 		VectorSet( missile->r.maxs, REPEATER_SIZE, REPEATER_SIZE, REPEATER_SIZE );
 		VectorScale( missile->r.maxs, -1, missile->r.mins );
 
-		missile->damage = damage;
+		/* Split the original total shot damage between the two bolts. */
+		missile->damage = damage / shots + (i < damage % shots ? 1 : 0);
 		missile->dflags = DAMAGE_DEATH_KNOCKBACK;
 		missile->methodOfDeath = MOD_REPEATER;
 		missile->clipmask = MASK_SHOT | CONTENTS_LIGHTSABER;
@@ -5546,8 +5178,7 @@ static void WP_Repeater5MainFire( gentity_t *ent, vec3_t dir )
 
 		missile->classname = "repeater_proj";
 		missile->s.weapon = WP_REPEATER ;
-		missile->s.eFlags |= EF_WP_OPTION_2;
-		missile->s.eFlags |= EF_WP_OPTION_3;
+		missile->s.eFlags2 |= EF2_WP_OPTION_5;
 		
 		VectorSet( missile->r.maxs, REPEATER_SIZE, REPEATER_SIZE, REPEATER_SIZE );
 		VectorScale( missile->r.maxs, -1, missile->r.mins );
@@ -5568,81 +5199,33 @@ static void WP_Repeater5MainFire( gentity_t *ent, vec3_t dir )
 
 //---------------------------------------------------------
 static void WP_Repeater5AltFire( gentity_t *ent )
-//---------------------------------------------------------
 {
-	
-	int	damage	= REPEATER_ALT_DAMAGE*4/3;
+	int damage = REPEATER_ALT_DAMAGE * 4 / 3;
+	int splashDamage = REPEATER_ALT_SPLASH_DAMAGE;
+	gentity_t *missile;
 
-
-	
-	gentity_t *missile = CreateMissile( muzzle, forward, REPEATER_ALT_VELOCITY, 10000, ent, qtrue );
-
+	if (ent->client->skillLevel[SK_REPEATER] == FORCE_LEVEL_3)
+	{
+		/* Consolidate the original three-projectile volley into one pulse. */
+		damage *= 3;
+		splashDamage *= 3;
+	}
+	missile = CreateMissile(muzzle, forward, REPEATER_ALT_VELOCITY, 10000, ent, qtrue);
 	missile->classname = "repeater_alt_proj";
-	missile->s.weapon = WP_REPEATER ;
-	missile->s.eFlags |= EF_WP_OPTION_2;
-	missile->s.eFlags |= EF_WP_OPTION_3;
-	VectorSet( missile->r.maxs, REPEATER_ALT_SIZE, REPEATER_ALT_SIZE, REPEATER_ALT_SIZE );
-	VectorScale( missile->r.maxs, -1, missile->r.mins );
+	missile->s.weapon = WP_REPEATER;
+	missile->s.eFlags2 |= EF2_WP_OPTION_5;
+	VectorSet(missile->r.maxs, REPEATER_ALT_SIZE, REPEATER_ALT_SIZE, REPEATER_ALT_SIZE);
+	VectorScale(missile->r.maxs, -1, missile->r.mins);
 	missile->s.pos.trType = TR_GRAVITY;
-	missile->s.pos.trDelta[2] += 45.0f; //give a slight boost in the upward direction
+	missile->s.pos.trDelta[2] += 45.0f;
 	missile->damage = damage;
 	missile->dflags = DAMAGE_DEATH_KNOCKBACK;
 	missile->methodOfDeath = MOD_REPEATER_ALT;
 	missile->splashMethodOfDeath = MOD_REPEATER_ALT_SPLASH;
 	missile->clipmask = MASK_SHOT | CONTENTS_LIGHTSABER;
-	missile->splashDamage = REPEATER_ALT_SPLASH_DAMAGE;
+	missile->splashDamage = splashDamage;
 	missile->splashRadius = REPEATER_ALT_SPLASH_RADIUS;
-
-
-	// we don't want it to bounce forever
 	missile->bounceCount = 8;
-	if(ent->client->skillLevel[SK_REPEATER] == FORCE_LEVEL_3)
-	{
-	gentity_t *missile2 = CreateMissile( muzzle, forward, REPEATER_ALT_VELOCITY, 10000, ent, qtrue );
-
-	missile2->classname = "repeater_alt_proj";
-	missile2->s.weapon = WP_REPEATER;
-	missile2->s.eFlags |= EF_WP_OPTION_2;
-	missile2->s.eFlags |= EF_WP_OPTION_3;	
-	VectorSet( missile2->r.maxs, REPEATER_ALT_SIZE, REPEATER_ALT_SIZE, REPEATER_ALT_SIZE );
-	VectorScale( missile2->r.maxs, -1, missile2->r.mins );
-	missile2->s.pos.trType = TR_GRAVITY;
-	missile2->s.pos.trDelta[2] += 90.0f;
-	missile2->damage = damage;
-	missile2->dflags = DAMAGE_DEATH_KNOCKBACK;
-	missile2->methodOfDeath = MOD_REPEATER_ALT;
-	missile2->splashMethodOfDeath = MOD_REPEATER_ALT_SPLASH;
-	missile2->clipmask = MASK_SHOT | CONTENTS_LIGHTSABER;
-	missile2->splashDamage = REPEATER_ALT_SPLASH_DAMAGE;
-	missile2->splashRadius = REPEATER_ALT_SPLASH_RADIUS;
-
-
-	// we don't want it to bounce forever
-	missile2->bounceCount = 8;
-	
-
-	gentity_t *missile3 = CreateMissile( muzzle, forward, REPEATER_ALT_VELOCITY, 10000, ent, qtrue );
-
-	missile3->classname = "repeater_alt_proj";
-	missile3->s.weapon = WP_REPEATER;
-	missile3->s.eFlags |= EF_WP_OPTION_2;
-	missile3->s.eFlags |= EF_WP_OPTION_3;	
-	VectorSet( missile3->r.maxs, REPEATER_ALT_SIZE, REPEATER_ALT_SIZE, REPEATER_ALT_SIZE );
-	VectorScale( missile3->r.maxs, -1, missile3->r.mins );
-	missile3->s.pos.trType = TR_GRAVITY;
-	missile3->s.pos.trDelta[2] += 135.0f; //give a slight boost in the upward direction
-	missile3->damage = damage;
-	missile3->dflags = DAMAGE_DEATH_KNOCKBACK;
-	missile3->methodOfDeath = MOD_REPEATER_ALT;
-	missile3->splashMethodOfDeath = MOD_REPEATER_ALT_SPLASH;
-	missile3->clipmask = MASK_SHOT | CONTENTS_LIGHTSABER;
-	missile3->splashDamage = REPEATER_ALT_SPLASH_DAMAGE;
-	missile3->splashRadius = REPEATER_ALT_SPLASH_RADIUS;
-
-
-	// we don't want it to bounce forever
-	missile3->bounceCount = 8;
-	}
 }
 
 //---------------------------------------------------------
@@ -5710,8 +5293,7 @@ static void WP_Repeater6MainFire( gentity_t *ent, vec3_t dir )
 
 		missile->classname = "repeater_proj";
 		missile->s.weapon = WP_REPEATER;	
-		missile->s.eFlags |= EF_WP_OPTION_2;
-		missile->s.eFlags |= EF_WP_OPTION_4;
+		missile->s.eFlags2 |= EF2_WP_OPTION_6;
 
 		VectorSet( missile->r.maxs, REPEATER_SIZE, REPEATER_SIZE, REPEATER_SIZE );
 		VectorScale( missile->r.maxs, -1, missile->r.mins );
@@ -5762,8 +5344,7 @@ static void WP_Repeater6AltFire( gentity_t *ent, vec3_t dir )
 
 		missile->classname = "repeater_proj";
 		missile->s.weapon = WP_REPEATER;	
-		missile->s.eFlags |= EF_WP_OPTION_2;
-		missile->s.eFlags |= EF_WP_OPTION_4;
+		missile->s.eFlags2 |= EF2_WP_OPTION_6;
 
 		VectorSet( missile->r.maxs, REPEATER_SIZE, REPEATER_SIZE, REPEATER_SIZE );
 		VectorScale( missile->r.maxs, -1, missile->r.mins );
@@ -6146,7 +5727,7 @@ static void WP_DEMP22_MainFire(gentity_t* ent, vec3_t start, vec3_t dir, qboolea
 
 	missile->classname = "demp2_proj";
 	missile->s.weapon = WP_DEMP2;
-	missile->s.eFlags |= EF_WP_OPTION_2;
+	missile->s.eFlags2 |= EF2_WP_OPTION_2;
 
 
 	VectorSet( missile->r.maxs, DEMP2_SIZE, DEMP2_SIZE, DEMP2_SIZE );
@@ -6176,7 +5757,7 @@ static void WP_DEMP22_AltFire(gentity_t* ent, vec3_t start, vec3_t dir, qboolean
 
 	missile->classname = "demp2_proj";
 	missile->s.weapon = WP_DEMP2;
-	missile->s.eFlags |= EF_WP_OPTION_2;
+	missile->s.eFlags2 |= EF2_WP_OPTION_2;
 
 
 	VectorSet( missile->r.maxs, DEMP2_SIZE, DEMP2_SIZE, DEMP2_SIZE );
@@ -6223,7 +5804,7 @@ static void WP_DEMP23_MainFire( gentity_t *ent )
 
 	missile->classname = "demp2_proj";
 	missile->s.weapon = WP_DEMP2;
-	missile->s.eFlags |= EF_WP_OPTION_3;
+	missile->s.eFlags2 |= EF2_WP_OPTION_3;
 
 
 	VectorSet( missile->r.maxs, DEMP2_SIZE, DEMP2_SIZE, DEMP2_SIZE );
@@ -6252,7 +5833,7 @@ static void WP_DEMP23_AltFire( gentity_t *ent )
 
 	missile->classname = "demp2_proj";
 	missile->s.weapon = WP_DEMP2;
-	missile->s.eFlags |= EF_WP_OPTION_3;
+	missile->s.eFlags2 |= EF2_WP_OPTION_3;
 
 
 	VectorSet( missile->r.maxs, DEMP2_SIZE, DEMP2_SIZE, DEMP2_SIZE );
@@ -6306,7 +5887,7 @@ static void WP_DEMP24_MainFire(gentity_t* ent, vec3_t start, vec3_t dir, qboolea
 
 	missile->classname = "demp2_proj";
 	missile->s.weapon = WP_DEMP2;
-	missile->s.eFlags |= EF_WP_OPTION_4;
+	missile->s.eFlags2 |= EF2_WP_OPTION_4;
 
 	VectorSet(missile->r.maxs, DEMP2_SIZE, DEMP2_SIZE, DEMP2_SIZE);
 	VectorScale(missile->r.maxs, -1, missile->r.mins);
@@ -6342,7 +5923,7 @@ static void WP_DEMP24_AltFire(gentity_t* ent, vec3_t start, vec3_t dir, qboolean
 
 	missile->classname = "demp2_proj";
 	missile->s.weapon = WP_DEMP2;
-	missile->s.eFlags |= EF_WP_OPTION_4;
+	missile->s.eFlags2 |= EF2_WP_OPTION_4;
 
 	VectorSet(missile->r.maxs, DEMP2_SIZE, DEMP2_SIZE, DEMP2_SIZE);
 	VectorScale(missile->r.maxs, -1, missile->r.mins);
@@ -6398,8 +5979,7 @@ static void WP_DEMP25_MainFire(gentity_t* ent, vec3_t start, vec3_t dir, qboolea
 
 	missile->classname = "demp2_proj";
 	missile->s.weapon = WP_DEMP2;
-	missile->s.eFlags |= EF_WP_OPTION_2;
-	missile->s.eFlags |= EF_WP_OPTION_3;
+	missile->s.eFlags2 |= EF2_WP_OPTION_5;
 
 	VectorSet(missile->r.maxs, DEMP2_SIZE, DEMP2_SIZE, DEMP2_SIZE);
 	VectorScale(missile->r.maxs, -1, missile->r.mins);
@@ -6436,8 +6016,7 @@ static void WP_DEMP25_AltFire(gentity_t* ent, vec3_t start, vec3_t dir, qboolean
 
 	missile->classname = "demp2_proj";
 	missile->s.weapon = WP_DEMP2;
-	missile->s.eFlags |= EF_WP_OPTION_2;
-	missile->s.eFlags |= EF_WP_OPTION_3;
+	missile->s.eFlags2 |= EF2_WP_OPTION_5;
 
 	VectorSet(missile->r.maxs, DEMP2_SIZE, DEMP2_SIZE, DEMP2_SIZE);
 	VectorScale(missile->r.maxs, -1, missile->r.mins);
@@ -6497,8 +6076,7 @@ static void WP_DEMP26_MainFire(gentity_t* ent, vec3_t start, vec3_t dir, qboolea
 
 	missile->classname = "demp2_proj";
 	missile->s.weapon = WP_DEMP2;
-	missile->s.eFlags |= EF_WP_OPTION_2;
-	missile->s.eFlags |= EF_WP_OPTION_4;
+	missile->s.eFlags2 |= EF2_WP_OPTION_6;
 
 	VectorSet(missile->r.maxs, DEMP2_SIZE, DEMP2_SIZE, DEMP2_SIZE);
 	VectorScale(missile->r.maxs, -1, missile->r.mins);
@@ -6535,8 +6113,7 @@ static void WP_DEMP26_AltFire(gentity_t* ent, vec3_t start, vec3_t dir, qboolean
 
 	missile->classname = "demp2_proj";
 	missile->s.weapon = WP_DEMP2;
-	missile->s.eFlags |= EF_WP_OPTION_2;
-	missile->s.eFlags |= EF_WP_OPTION_4;
+	missile->s.eFlags2 |= EF2_WP_OPTION_6;
 
 	VectorSet(missile->r.maxs, DEMP2_SIZE, DEMP2_SIZE, DEMP2_SIZE);
 	VectorScale(missile->r.maxs, -1, missile->r.mins);
@@ -6930,7 +6507,7 @@ static void WP_Flechette2MainFire( gentity_t *ent )
 		missile->classname = "flech_proj";
 
 		missile->s.weapon = WP_FLECHETTE;
-		missile->s.eFlags |= EF_WP_OPTION_2;	
+		missile->s.eFlags2 |= EF2_WP_OPTION_2;	
 
 		VectorSet( missile->r.maxs, FLECHETTE_SIZE, FLECHETTE_SIZE, FLECHETTE_SIZE );
 		VectorScale( missile->r.maxs, -1, missile->r.mins );
@@ -6987,7 +6564,7 @@ static void WP_Flechette2AltFire( gentity_t *self )
 		missile->classname = "flech_proj";
 
 		missile->s.weapon = WP_FLECHETTE;
-		missile->s.eFlags |= EF_WP_OPTION_2;
+		missile->s.eFlags2 |= EF2_WP_OPTION_2;
 
 		
 		VectorSet( missile->r.maxs, FLECHETTE_SIZE, FLECHETTE_SIZE, FLECHETTE_SIZE );
@@ -7077,7 +6654,7 @@ static void WP_Flechette3MainFire( gentity_t *ent )
 		missile->classname = "flech_proj";
 
 		missile->s.weapon = WP_FLECHETTE;
-		missile->s.eFlags |= EF_WP_OPTION_3;	
+		missile->s.eFlags2 |= EF2_WP_OPTION_3;	
 
 		VectorSet( missile->r.maxs, FLECHETTE_SIZE, FLECHETTE_SIZE, FLECHETTE_SIZE );
 		VectorScale( missile->r.maxs, -1, missile->r.mins );
@@ -7113,15 +6690,8 @@ static void WP_Flechette3AltFire( gentity_t *self )
 	{
 		damage	*= 2.0;
 	}
-	int shots;
-	if (self->client->skillLevel[SK_FLECHETTE] == FORCE_LEVEL_3)
-	{
-		shots = FLECHETTE_SHOTS + 3;
-	}
-	else
-	{
-		shots = FLECHETTE_SHOTS +1;
-	}		
+	/* One pair per firing event. PMove schedules the second pair at level 3. */
+	int shots = 2;		
 	for (i = 0; i < shots; i++ )
 	{
 		vectoangles( forward, angs );
@@ -7139,7 +6709,7 @@ static void WP_Flechette3AltFire( gentity_t *self )
 		missile->classname = "flech_proj";
 
 		missile->s.weapon = WP_FLECHETTE;
-		missile->s.eFlags |= EF_WP_OPTION_3;
+		missile->s.eFlags2 |= EF2_WP_OPTION_3;
 
 		VectorSet( missile->r.maxs, FLECHETTE_SIZE, FLECHETTE_SIZE, FLECHETTE_SIZE );
 		VectorScale( missile->r.maxs, -1, missile->r.mins );
@@ -7226,7 +6796,7 @@ static void WP_Flechette4MainFire( gentity_t *ent )
 		missile->classname = "flech_proj";
 
 		missile->s.weapon = WP_FLECHETTE;
-		missile->s.eFlags |= EF_WP_OPTION_4;
+		missile->s.eFlags2 |= EF2_WP_OPTION_4;
 
 		VectorSet( missile->r.maxs, FLECHETTE_SIZE, FLECHETTE_SIZE, FLECHETTE_SIZE );
 		VectorScale( missile->r.maxs, -1, missile->r.mins );
@@ -7268,7 +6838,7 @@ static void WP_CreateFlechette4BouncyThing( vec3_t start, vec3_t fwd, gentity_t 
 
 
 	missile->s.weapon = WP_FLECHETTE;
-	missile->s.eFlags |= EF_WP_OPTION_4;
+	missile->s.eFlags2 |= EF2_WP_OPTION_4;
 	
 	missile->classname = "flech_alt";
 	missile->mass = 4;
@@ -7408,8 +6978,7 @@ static void WP_Flechette5MainFire( gentity_t *ent )
 
 		missile->classname = "flech_proj";
 		missile->s.weapon = WP_FLECHETTE;	
-		missile->s.eFlags |= EF_WP_OPTION_2;
-		missile->s.eFlags |= EF_WP_OPTION_3;
+		missile->s.eFlags2 |= EF2_WP_OPTION_5;
 		
 		VectorSet( missile->r.maxs, FLECHETTE_SIZE, FLECHETTE_SIZE, FLECHETTE_SIZE );
 		VectorScale( missile->r.maxs, -1, missile->r.mins );
@@ -7467,8 +7036,7 @@ static void WP_Flechette5AltFire( gentity_t *self )
 
 		missile->classname = "flech_proj";
 		missile->s.weapon = WP_FLECHETTE;	
-		missile->s.eFlags |= EF_WP_OPTION_2;
-		missile->s.eFlags |= EF_WP_OPTION_3;
+		missile->s.eFlags2 |= EF2_WP_OPTION_5;
 
 		VectorSet( missile->r.maxs, FLECHETTE_SIZE, FLECHETTE_SIZE, FLECHETTE_SIZE );
 		VectorScale( missile->r.maxs, -1, missile->r.mins );
@@ -7560,8 +7128,7 @@ static void WP_Flechette6MainFire( gentity_t *ent )
 		missile->classname = "flech_proj";
 
 		missile->s.weapon = WP_FLECHETTE;
-		missile->s.eFlags |= EF_WP_OPTION_2;	
-		missile->s.eFlags |= EF_WP_OPTION_4;
+		missile->s.eFlags2 |= EF2_WP_OPTION_6;
 		VectorSet( missile->r.maxs, FLECHETTE_SIZE, FLECHETTE_SIZE, FLECHETTE_SIZE );
 		VectorScale( missile->r.maxs, -1, missile->r.mins );
 
@@ -7603,8 +7170,7 @@ static void WP_CreateFlechette6BouncyThing( vec3_t start, vec3_t fwd, gentity_t 
 
 
 	missile->s.weapon = WP_FLECHETTE;
-	missile->s.eFlags |= EF_WP_OPTION_2;
-	missile->s.eFlags |= EF_WP_OPTION_4;
+	missile->s.eFlags2 |= EF2_WP_OPTION_6;
 	
 	missile->classname = "flech_alt";
 	missile->mass = 4;
@@ -7617,12 +7183,11 @@ static void WP_CreateFlechette6BouncyThing( vec3_t start, vec3_t fwd, gentity_t 
 	missile->touch = touch_NULL;
 
 	// normal ones bounce, alt ones explode on impact
-	missile->s.pos.trType = TR_GRAVITY;
+	/* S-22 travels without gravity, then sticks until its existing fuse expires. */
+	missile->s.pos.trType = TR_LINEAR;
 
-	missile->flags |= FL_BOUNCE_HALF;
-	missile->s.eFlags |= EF_ALT_FIRING;
-
-	missile->bounceCount = 50;
+	missile->s.eFlags |= EF_ALT_FIRING | EF_MISSILE_STICK;
+	missile->bounceCount = 0;
 
 	missile->damage = damage;
 	missile->dflags = 0;
@@ -7662,8 +7227,7 @@ static void WP_Flechette6AltFire( gentity_t *self )
 	{
 		VectorCopy( angs, dir );
 
-		dir[PITCH] -= random() * 4 + 8; // make it fly upwards
-		dir[YAW] += crandom() * 2;
+		/* A gravity-free shot needs no upward launch compensation. */
 		AngleVectors( dir, fwd, NULL, NULL );
 
 		WP_CreateFlechette6BouncyThing( start, fwd, self );
@@ -8008,100 +7572,45 @@ ROCKET LAUNCHER2
 
 //---------------------------------------------------------
 static void WP_FireRocket2( gentity_t *ent, qboolean altFire )
-//---------------------------------------------------------
 {
-	int	damage	= ROCKET_DAMAGE*2/3;
-	int	vel = ROCKET_VELOCITY;
-	int dif = 0;
-	float rTime;
+	int damage = ROCKET_DAMAGE * 2 / 3;
+	int splashDamage = ROCKET_SPLASH_DAMAGE;
+	int burstCount;
 	gentity_t *missile;
-if(ent->client->skillLevel[SK_ROCKET] == FORCE_LEVEL_3 && altFire)
-{
-	damage *= 3.0;
-}
-else if(altFire)
-{
-	damage *= 3 / 2;
-}
-else if(ent->client->skillLevel[SK_ROCKET] == FORCE_LEVEL_3)
-{
-	damage *= 2.0;
-}
-//	if ( altFire )
-//	{
-//		vel *= 0.5f;
-//	}
 
-	missile = CreateMissile( muzzle, forward, vel, 10000, ent, altFire );
-	if (ent->client && ent->client->ps.rocketLockIndex != ENTITYNUM_NONE)
+	if (ent->client->skillLevel[SK_ROCKET] == FORCE_LEVEL_3)
 	{
-		float lockTimeInterval = ((g_gametype.integer==GT_SIEGE)?2400.0f:1200.0f)/16.0f;
-		rTime = ent->client->ps.rocketLockTime;
-
-		if (rTime == -1)
-		{
-			rTime = ent->client->ps.rocketLastValidTime;
-		}
-		dif = ( level.time - rTime ) / lockTimeInterval;
-
-		if (dif < 0)
-		{
-			dif = 0;
-		}
-
-		//It's 10 even though it locks client-side at 8, because we want them to have a sturdy lock first, and because there's a slight difference in time between server and client
-		if ( dif >= 10 && rTime != -1 )
-		{
-			missile->enemy = &g_entities[ent->client->ps.rocketLockIndex];
-
-			if (missile->enemy && missile->enemy->client && missile->enemy->health > 0 && !OnSameTeam(ent, missile->enemy))
-			{ //if enemy became invalid, died, or is on the same team, then don't seek it
-				missile->angle = 0.5f;
-				missile->think = rocketThink;
-				missile->nextthink = level.time + ROCKET_ALT_THINK_TIME;
-			}
-		}
-
-		ent->client->ps.rocketLockIndex = ENTITYNUM_NONE;
-		ent->client->ps.rocketLockTime = 0;
-		ent->client->ps.rocketTargetTime = 0;
+		damage *= altFire ? 3 : 2;
 	}
-
-	missile->classname = "rocket_proj";
-	missile->s.weapon = WP_ROCKET_LAUNCHER;
-	missile->s.eFlags |= EF_WP_OPTION_2;
-
-	// Make it easier to hit things
-	VectorSet( missile->r.maxs, ROCKET_SIZE, ROCKET_SIZE, ROCKET_SIZE );
-	VectorScale( missile->r.maxs, -1, missile->r.mins );
-	missile->damage = damage;
-	missile->dflags = DAMAGE_DEATH_KNOCKBACK;
 	if (altFire)
 	{
-		missile->methodOfDeath = MOD_ROCKET_HOMING;
-		missile->splashMethodOfDeath = MOD_ROCKET_HOMING_SPLASH;
+		/* The sequential rockets share one original volley damage budget. */
+		burstCount = ent->client->skillLevel[SK_ROCKET] == FORCE_LEVEL_3 ? 4 : 2;
+		damage /= burstCount;
+		splashDamage /= burstCount;
 	}
-	else
-	{
-		missile->methodOfDeath = MOD_ROCKET;
-		missile->splashMethodOfDeath = MOD_ROCKET_SPLASH;
-	}
-//===testing being able to shoot rockets out of the air==================================
+	/* PMove emits one ordinary firing event per MML rocket. MML never locks. */
+	ent->client->ps.rocketLockIndex = ENTITYNUM_NONE;
+	ent->client->ps.rocketLockTime = 0;
+	ent->client->ps.rocketTargetTime = 0;
+	missile = CreateMissile(muzzle, forward, ROCKET_VELOCITY, 10000, ent, altFire);
+	missile->classname = "rocket_proj";
+	missile->s.weapon = WP_ROCKET_LAUNCHER;
+	missile->s.eFlags2 |= EF2_WP_OPTION_2;
+	VectorSet(missile->r.maxs, ROCKET_SIZE, ROCKET_SIZE, ROCKET_SIZE);
+	VectorScale(missile->r.maxs, -1, missile->r.mins);
+	missile->damage = damage;
+	missile->dflags = DAMAGE_DEATH_KNOCKBACK;
+	missile->methodOfDeath = MOD_ROCKET;
+	missile->splashMethodOfDeath = MOD_ROCKET_SPLASH;
 	missile->health = 10;
 	missile->takedamage = qtrue;
 	missile->r.contents = MASK_SHOT;
 	missile->die = RocketDie;
-//===testing being able to shoot rockets out of the air==================================
-	
 	missile->clipmask = MASK_SHOT;
-	missile->splashDamage = ROCKET_SPLASH_DAMAGE;
+	missile->splashDamage = splashDamage;
 	missile->splashRadius = ROCKET_SPLASH_RADIUS;
-
-	// we don't want it to ever bounce
 	missile->bounceCount = 0;
-	
-	
-
 }
 
 
@@ -8116,107 +7625,131 @@ ROCKET LAUNCHER3
 */
 
 //---------------------------------------------------------
-static void WP_FireRocket3( gentity_t *ent, qboolean altFire )
-//---------------------------------------------------------
+#define OBP_PLX1_GUIDANCE_MSEC 100
+
+/* Recover the previously working PLX-1 crosshair steering, scoped to alt fire.
+ * There is no target acquisition or enemy entity used for guidance. */
+static void OBP_PLX1CrosshairPoint( gentity_t *owner, vec3_t aimPoint )
 {
-	int	damage	= ROCKET_DAMAGE*4/3;
-	int	vel = ROCKET_VELOCITY;
-	int dif = 0;
+	vec3_t eye, viewDir, end;
+	trace_t tr;
+	AngleVectors(owner->client->ps.viewangles, viewDir, NULL, NULL);
+	VectorCopy(owner->client->ps.origin, eye);
+	eye[2] += owner->client->ps.viewheight;
+	VectorMA(eye, 8192.0f, viewDir, end);
+	trap_Trace(&tr, eye, NULL, NULL, end, owner->s.number, MASK_SHOT);
+	VectorCopy(tr.endpos, aimPoint);
+}
+
+static void OBP_PLX1CrosshairThink( gentity_t *rocket )
+{
+	gentity_t *owner = rocket->parent;
+	vec3_t eye, aimDir, target, wanted, direction;
+
+	if (rocket->genericValue1 <= level.time)
+	{
+		G_FreeEntity(rocket);
+		return;
+	}
+	if (!owner || !owner->inuse || !owner->client || owner->health <= 0 ||
+		owner->s.number != rocket->r.ownerNum ||
+		owner->client->ps.persistant[PERS_SPAWN_COUNT] != rocket->genericValue3 ||
+		owner->client->pers.enterTime != rocket->genericValue4 ||
+		owner->client->ps.weapon != WP_ROCKET_LAUNCHER ||
+		!(owner->client->ps.eFlags2 & EF2_WP_OPTION_3))
+	{
+		/* A deflected shot or a shot whose shooter switches away coasts. */
+		rocket->think = G_FreeEntity;
+		rocket->nextthink = rocket->genericValue1;
+		return;
+	}
+	AngleVectors(owner->client->ps.viewangles, aimDir, NULL, NULL);
+	VectorCopy(owner->client->ps.origin, eye);
+	eye[2] += owner->client->ps.viewheight;
+	VectorMA(eye, 4096.0f, aimDir, target);
+	VectorSubtract(target, rocket->r.currentOrigin, wanted);
+	VectorNormalize(wanted);
+	if (DotProduct(wanted, rocket->movedir) > 0.05f)
+	{
+		VectorMA(rocket->movedir, 0.22f, wanted, direction);
+		VectorNormalize(direction);
+		VectorCopy(direction, rocket->movedir);
+		VectorScale(direction, rocket->speed, rocket->s.pos.trDelta);
+		SnapVector(rocket->s.pos.trDelta);
+		VectorCopy(rocket->r.currentOrigin, rocket->s.pos.trBase);
+		rocket->s.pos.trTime = level.time;
+	}
+	rocket->nextthink = level.time + OBP_PLX1_GUIDANCE_MSEC;
+}
+
+static void OBP_PLX1GuideRocket( gentity_t *rocket )
+{
+	VectorCopy(rocket->s.pos.trDelta, rocket->movedir);
+	VectorNormalize(rocket->movedir);
+	rocket->speed = ROCKET_VELOCITY;
+	rocket->genericValue1 = level.time + 10000;
+	rocket->genericValue3 = rocket->parent->client->ps.persistant[PERS_SPAWN_COUNT];
+	rocket->genericValue4 = rocket->parent->client->pers.enterTime;
+	rocket->think = OBP_PLX1CrosshairThink;
+	rocket->nextthink = level.time + OBP_PLX1_GUIDANCE_MSEC;
+}
+
+static void WP_FireRocket3( gentity_t *ent, qboolean altFire )
+{
+	int damage = ROCKET_DAMAGE * 4 / 3;
+	int count = (altFire && ent->client->skillLevel[SK_ROCKET] == FORCE_LEVEL_3) ? 2 : 1;
+	int i;
+	vec3_t aimPoint = { 0.0f, 0.0f, 0.0f };
+	vec3_t launch, direction;
 	gentity_t *missile;
 
-if(altFire)
-{
-	damage *= 3 / 2;
-}
-else if(ent->client->skillLevel[SK_ROCKET] == FORCE_LEVEL_3 && !altFire )
-{
-	damage *= 2.0;
-}
-//	if ( altFire )
-//	{
-//		vel *= 0.5f;
-//	}
-
-	missile = CreateMissile( muzzle, forward, vel, 10000, ent, altFire );
-
-
-	missile->classname = "rocket_proj";
-	missile->s.weapon = WP_ROCKET_LAUNCHER;	
-	missile->s.eFlags |= EF_WP_OPTION_3;
-
-	// Make it easier to hit things
-	VectorSet( missile->r.maxs, ROCKET_SIZE, ROCKET_SIZE, ROCKET_SIZE );
-	VectorScale( missile->r.maxs, -1, missile->r.mins );
-	missile->damage = damage;
-	missile->dflags = DAMAGE_DEATH_KNOCKBACK;
+	if (!altFire && ent->client->skillLevel[SK_ROCKET] == FORCE_LEVEL_3)
+	{
+		damage *= 2;
+	}
+	ent->client->ps.rocketLockIndex = ENTITYNUM_NONE;
+	ent->client->ps.rocketLockTime = 0;
+	ent->client->ps.rocketTargetTime = 0;
 	if (altFire)
 	{
-		missile->methodOfDeath = MOD_ROCKET_HOMING;
-		missile->splashMethodOfDeath = MOD_ROCKET_HOMING_SPLASH;
+		OBP_PLX1CrosshairPoint(ent, aimPoint);
 	}
-	else
+	for (i = 0; i < count; ++i)
 	{
-		missile->methodOfDeath = MOD_ROCKET;
-		missile->splashMethodOfDeath = MOD_ROCKET_SPLASH;
-	}
-//===testing being able to shoot rockets out of the air==================================
-	missile->health = 10;
-	missile->takedamage = qtrue;
-	missile->r.contents = MASK_SHOT;
-	missile->die = RocketDie;
-//===testing being able to shoot rockets out of the air==================================
-	
-	missile->clipmask = MASK_SHOT;
-	missile->splashDamage = ROCKET_SPLASH_DAMAGE;
-	missile->splashRadius = ROCKET_SPLASH_RADIUS;
-
-	// we don't want it to ever bounce
-	missile->bounceCount = 0;
-	
-	
-	if(ent->client->skillLevel[SK_ROCKET] == FORCE_LEVEL_3 && altFire)
+		/* Preserve the original two barrel offsets. Aim both at the crosshair. */
+		VectorCopy(i ? muzzle2 : muzzle, launch);
+		VectorCopy(forward, direction);
+		if (altFire)
 		{
-	gentity_t *missile2 = NULL;
-
-//	if ( altFire )
-//	{
-//		vel *= 0.5f;
-//	}
-
-	missile2 = CreateMissile( muzzle2, forward, vel, 10000, ent, altFire );
-	missile2->classname = "rocket_proj";
-	missile2->s.weapon = WP_ROCKET_LAUNCHER;	
-	missile2->s.eFlags |= EF_WP_OPTION_3;
-
-	// Make it easier to hit things
-	VectorSet( missile2->r.maxs, ROCKET_SIZE, ROCKET_SIZE, ROCKET_SIZE );
-	VectorScale( missile2->r.maxs, -1, missile2->r.mins );
-	missile2->damage = damage;
-	missile2->dflags = DAMAGE_DEATH_KNOCKBACK;
-	if (altFire)
-	{
-		missile2->methodOfDeath = MOD_ROCKET_HOMING;
-		missile2->splashMethodOfDeath = MOD_ROCKET_HOMING_SPLASH;
-	}
-	else
-	{
-		missile2->methodOfDeath = MOD_ROCKET;
-		missile2->splashMethodOfDeath = MOD_ROCKET_SPLASH;
-	}
-//===testing being able to shoot rockets out of the air==================================
-	missile2->health = 10;
-	missile2->takedamage = qtrue;
-	missile2->r.contents = MASK_SHOT;
-	missile2->die = RocketDie;
-//===testing being able to shoot rockets out of the air==================================
-	
-	missile2->clipmask = MASK_SHOT;
-	missile2->splashDamage = ROCKET_SPLASH_DAMAGE;
-	missile2->splashRadius = ROCKET_SPLASH_RADIUS;
-
-	// we don't want it to ever bounce
-	missile2->bounceCount = 0;
+			VectorSubtract(aimPoint, launch, direction);
+			if (VectorNormalize(direction) == 0.0f)
+			{
+				VectorCopy(forward, direction);
+			}
 		}
+		missile = CreateMissile(launch, direction, ROCKET_VELOCITY, 10000, ent, altFire);
+		missile->classname = "rocket_proj";
+		missile->s.weapon = WP_ROCKET_LAUNCHER;
+		missile->s.eFlags2 |= EF2_WP_OPTION_3;
+		VectorSet(missile->r.maxs, ROCKET_SIZE, ROCKET_SIZE, ROCKET_SIZE);
+		VectorScale(missile->r.maxs, -1, missile->r.mins);
+		missile->damage = damage;
+		missile->dflags = DAMAGE_DEATH_KNOCKBACK;
+		missile->methodOfDeath = altFire ? MOD_ROCKET_HOMING : MOD_ROCKET;
+		missile->splashMethodOfDeath = altFire ? MOD_ROCKET_HOMING_SPLASH : MOD_ROCKET_SPLASH;
+		missile->health = 10;
+		missile->takedamage = qtrue;
+		missile->r.contents = MASK_SHOT;
+		missile->die = RocketDie;
+		missile->clipmask = MASK_SHOT;
+		missile->splashDamage = ROCKET_SPLASH_DAMAGE;
+		missile->splashRadius = ROCKET_SPLASH_RADIUS;
+		missile->bounceCount = 0;
+		if (altFire)
+		{
+			OBP_PLX1GuideRocket(missile);
+		}
+	}
 }
 
 
@@ -8294,7 +7827,7 @@ else if(ent->client->skillLevel[SK_ROCKET] == FORCE_LEVEL_3)
 
 	missile->classname = "rocket_proj";
 	missile->s.weapon = WP_ROCKET_LAUNCHER;
-	missile->s.eFlags |= EF_WP_OPTION_4;
+	missile->s.eFlags2 |= EF2_WP_OPTION_4;
 
 	// Make it easier to hit things
 	VectorSet( missile->r.maxs, ROCKET_SIZE, ROCKET_SIZE, ROCKET_SIZE );
@@ -8703,7 +8236,7 @@ static void WP_FireRocket6( gentity_t *ent, qboolean altFire )
 	bolt->s.eType = ET_MISSILE;
 	bolt->r.svFlags = SVF_USE_CURRENT_ORIGIN;
 	bolt->s.weapon = WP_THERMAL;
-	bolt->s.eFlags |= EF_WP_OPTION_2;
+	bolt->s.eFlags2 |= EF2_WP_OPTION_2;
 	bolt->methodOfDeath = MOD_THERMAL;
 	bolt->splashMethodOfDeath = MOD_THERMAL_SPLASH;
 
@@ -8772,7 +8305,7 @@ static void WP_FireRocket6( gentity_t *ent, qboolean altFire )
 	bolt2->s.eType = ET_MISSILE;
 	bolt2->r.svFlags = SVF_USE_CURRENT_ORIGIN;
 	bolt2->s.weapon = WP_THERMAL;
-	bolt2->s.eFlags |= EF_WP_OPTION_2;
+	bolt2->s.eFlags2 |= EF2_WP_OPTION_2;
 	bolt2->methodOfDeath = MOD_THERMAL;
 	bolt2->splashMethodOfDeath = MOD_THERMAL_SPLASH;
 
@@ -8855,7 +8388,7 @@ static void WP_FireRocket6( gentity_t *ent, qboolean altFire )
 	bolt->s.eType = ET_MISSILE;
 	bolt->r.svFlags = SVF_USE_CURRENT_ORIGIN;
 	bolt->s.weapon = WP_THERMAL;
-	bolt->s.eFlags |= EF_WP_OPTION_2;
+	bolt->s.eFlags2 |= EF2_WP_OPTION_2;
 	bolt->methodOfDeath = MOD_THERMAL;
 	bolt->splashMethodOfDeath = MOD_THERMAL_SPLASH;
 
@@ -9281,7 +8814,7 @@ gentity_t *WP_FireThermalDetonator2( gentity_t *ent, qboolean altFire )
 	bolt->s.eType = ET_MISSILE;
 	bolt->r.svFlags = SVF_USE_CURRENT_ORIGIN;
 	bolt->s.weapon = WP_THERMAL;
-	bolt->s.eFlags |= EF_WP_OPTION_2;
+	bolt->s.eFlags2 |= EF2_WP_OPTION_2;
 	bolt->methodOfDeath = MOD_FLAME_EXPLOSION;
 	bolt->splashMethodOfDeath = MOD_FLAME_EXPLOSION_SPLASH;
 
@@ -9350,7 +8883,7 @@ gentity_t *WP_FireThermalDetonator2( gentity_t *ent, qboolean altFire )
 	bolt2->s.eType = ET_MISSILE;
 	bolt2->r.svFlags = SVF_USE_CURRENT_ORIGIN;
 	bolt2->s.weapon = WP_THERMAL;
-	bolt2->s.eFlags |= EF_WP_OPTION_2;
+	bolt2->s.eFlags2 |= EF2_WP_OPTION_2;
 	bolt2->methodOfDeath = MOD_FLAME_EXPLOSION;
 	bolt2->splashMethodOfDeath = MOD_FLAME_EXPLOSION_SPLASH;
 
@@ -9437,7 +8970,7 @@ gentity_t *WP_FireThermalDetonator2( gentity_t *ent, qboolean altFire )
 	bolt->s.eType = ET_MISSILE;
 	bolt->r.svFlags = SVF_USE_CURRENT_ORIGIN;
 	bolt->s.weapon = WP_THERMAL;
-	bolt->s.eFlags |= EF_WP_OPTION_2;
+	bolt->s.eFlags2 |= EF2_WP_OPTION_2;
 	bolt->methodOfDeath = MOD_FLAME_EXPLOSION;
 	bolt->splashMethodOfDeath = MOD_FLAME_EXPLOSION_SPLASH;
 
@@ -9529,7 +9062,7 @@ gentity_t *WP_FireThermalDetonator3( gentity_t *ent, qboolean altFire )
 	bolt->s.eType = ET_MISSILE;
 	bolt->r.svFlags = SVF_USE_CURRENT_ORIGIN;
 	bolt->s.weapon = WP_THERMAL;
-	bolt->s.eFlags |= EF_WP_OPTION_3;
+	bolt->s.eFlags2 |= EF2_WP_OPTION_3;
 	bolt->methodOfDeath = MOD_DIOXIS_EXPLOSION;
 	bolt->splashMethodOfDeath = MOD_DIOXIS_EXPLOSION_SPLASH;
 
@@ -9598,7 +9131,7 @@ gentity_t *WP_FireThermalDetonator3( gentity_t *ent, qboolean altFire )
 	bolt2->s.eType = ET_MISSILE;
 	bolt2->r.svFlags = SVF_USE_CURRENT_ORIGIN;
 	bolt2->s.weapon = WP_THERMAL;
-	bolt2->s.eFlags |= EF_WP_OPTION_3;
+	bolt2->s.eFlags2 |= EF2_WP_OPTION_3;
 	bolt2->methodOfDeath = MOD_DIOXIS_EXPLOSION;
 	bolt2->splashMethodOfDeath = MOD_DIOXIS_EXPLOSION_SPLASH;
 
@@ -9685,7 +9218,7 @@ gentity_t *WP_FireThermalDetonator3( gentity_t *ent, qboolean altFire )
 	bolt->s.eType = ET_MISSILE;
 	bolt->r.svFlags = SVF_USE_CURRENT_ORIGIN;
 	bolt->s.weapon = WP_THERMAL;
-	bolt->s.eFlags |= EF_WP_OPTION_3;
+	bolt->s.eFlags2 |= EF2_WP_OPTION_3;
 	bolt->methodOfDeath = MOD_DIOXIS_EXPLOSION;
 	bolt->splashMethodOfDeath = MOD_DIOXIS_EXPLOSION_SPLASH;
 
@@ -9777,7 +9310,7 @@ gentity_t *WP_FireThermalDetonator4( gentity_t *ent, qboolean altFire )
 	bolt->s.eType = ET_MISSILE;
 	bolt->r.svFlags = SVF_USE_CURRENT_ORIGIN;
 	bolt->s.weapon = WP_THERMAL;
-	bolt->s.eFlags |= EF_WP_OPTION_4;
+	bolt->s.eFlags2 |= EF2_WP_OPTION_4;
 	bolt->methodOfDeath = MOD_ION_EXPLOSION;
 	bolt->splashMethodOfDeath = MOD_ION_EXPLOSION_SPLASH;
 
@@ -9846,7 +9379,7 @@ gentity_t *WP_FireThermalDetonator4( gentity_t *ent, qboolean altFire )
 	bolt2->s.eType = ET_MISSILE;
 	bolt2->r.svFlags = SVF_USE_CURRENT_ORIGIN;
 	bolt2->s.weapon = WP_THERMAL;
-	bolt2->s.eFlags |= EF_WP_OPTION_4;
+	bolt2->s.eFlags2 |= EF2_WP_OPTION_4;
 	bolt2->methodOfDeath = MOD_ION_EXPLOSION;
 	bolt2->splashMethodOfDeath = MOD_ION_EXPLOSION_SPLASH;
 
@@ -9933,7 +9466,7 @@ gentity_t *WP_FireThermalDetonator4( gentity_t *ent, qboolean altFire )
 	bolt->s.eType = ET_MISSILE;
 	bolt->r.svFlags = SVF_USE_CURRENT_ORIGIN;
 	bolt->s.weapon = WP_THERMAL;
-	bolt->s.eFlags |= EF_WP_OPTION_4;
+	bolt->s.eFlags2 |= EF2_WP_OPTION_4;
 	bolt->methodOfDeath = MOD_ION_EXPLOSION;
 	bolt->splashMethodOfDeath = MOD_ION_EXPLOSION_SPLASH;
 
@@ -10025,8 +9558,7 @@ gentity_t *WP_FireThermalDetonator5( gentity_t *ent, qboolean altFire )
 	bolt->s.eType = ET_MISSILE;
 	bolt->r.svFlags = SVF_USE_CURRENT_ORIGIN;
 	bolt->s.weapon = WP_THERMAL;
-	bolt->s.eFlags |= EF_WP_OPTION_2;
-	bolt->s.eFlags |= EF_WP_OPTION_3;
+	bolt->s.eFlags2 |= EF2_WP_OPTION_5;
 	bolt->methodOfDeath = MOD_SONIC_EXPLOSION;
 	bolt->splashMethodOfDeath = MOD_SONIC_EXPLOSION_SPLASH;
 
@@ -10095,8 +9627,7 @@ gentity_t *WP_FireThermalDetonator5( gentity_t *ent, qboolean altFire )
 	bolt2->s.eType = ET_MISSILE;
 	bolt2->r.svFlags = SVF_USE_CURRENT_ORIGIN;
 	bolt2->s.weapon = WP_THERMAL;
-	bolt2->s.eFlags |= EF_WP_OPTION_2;
-	bolt2->s.eFlags |= EF_WP_OPTION_3;
+	bolt2->s.eFlags2 |= EF2_WP_OPTION_5;
 	bolt2->methodOfDeath = MOD_SONIC_EXPLOSION;
 	bolt2->splashMethodOfDeath = MOD_SONIC_EXPLOSION_SPLASH;
 
@@ -10183,8 +9714,7 @@ gentity_t *WP_FireThermalDetonator5( gentity_t *ent, qboolean altFire )
 	bolt->s.eType = ET_MISSILE;
 	bolt->r.svFlags = SVF_USE_CURRENT_ORIGIN;
 	bolt->s.weapon = WP_THERMAL;
-	bolt->s.eFlags |= EF_WP_OPTION_2;
-	bolt->s.eFlags |= EF_WP_OPTION_3;
+	bolt->s.eFlags2 |= EF2_WP_OPTION_5;
 	bolt->methodOfDeath = MOD_SONIC_EXPLOSION;
 	bolt->splashMethodOfDeath = MOD_SONIC_EXPLOSION_SPLASH;
 
@@ -10276,8 +9806,7 @@ gentity_t *WP_FireThermalDetonator6( gentity_t *ent, qboolean altFire )
 	bolt->s.eType = ET_MISSILE;
 	bolt->r.svFlags = SVF_USE_CURRENT_ORIGIN;
 	bolt->s.weapon = WP_THERMAL;
-	bolt->s.eFlags |= EF_WP_OPTION_2;
-	bolt->s.eFlags |= EF_WP_OPTION_4;
+	bolt->s.eFlags2 |= EF2_WP_OPTION_6;
 	bolt->methodOfDeath = MOD_FLASH_EXPLOSION;
 	bolt->splashMethodOfDeath = MOD_FLASH_EXPLOSION_SPLASH;
 
@@ -10346,8 +9875,7 @@ gentity_t *WP_FireThermalDetonator6( gentity_t *ent, qboolean altFire )
 	bolt2->s.eType = ET_MISSILE;
 	bolt2->r.svFlags = SVF_USE_CURRENT_ORIGIN;
 	bolt2->s.weapon = WP_THERMAL;
-	bolt2->s.eFlags |= EF_WP_OPTION_2;
-	bolt2->s.eFlags |= EF_WP_OPTION_4;
+	bolt2->s.eFlags2 |= EF2_WP_OPTION_6;
 	bolt2->methodOfDeath = MOD_FLASH_EXPLOSION;
 	bolt2->splashMethodOfDeath = MOD_FLASH_EXPLOSION_SPLASH;
 
@@ -10434,8 +9962,7 @@ gentity_t *WP_FireThermalDetonator6( gentity_t *ent, qboolean altFire )
 	bolt->s.eType = ET_MISSILE;
 	bolt->r.svFlags = SVF_USE_CURRENT_ORIGIN;
 	bolt->s.weapon = WP_THERMAL;
-	bolt->s.eFlags |= EF_WP_OPTION_2;
-	bolt->s.eFlags |= EF_WP_OPTION_4;
+	bolt->s.eFlags2 |= EF2_WP_OPTION_6;
 	bolt->methodOfDeath = MOD_FLASH_EXPLOSION;
 	bolt->splashMethodOfDeath = MOD_FLASH_EXPLOSION_SPLASH;
 
@@ -10665,23 +10192,23 @@ void laserTrapExplode( gentity_t *self )
 	}
 	else
 	{
-	if (self->s.eFlags & EF_WP_OPTION_2 && self->s.eFlags & EF_WP_OPTION_4)
+	if (self->s.eFlags2 & EF2_WP_OPTION_6)
 	{
 		G_RadiusDamage( self->r.currentOrigin, self->activator, self->splashDamage, self->splashRadius, self, self, MOD_FLASH_EXPLOSION_SPLASH/*MOD_LT_SPLASH*/ );
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_2 && self->s.eFlags & EF_WP_OPTION_3)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_5)
 	{
 		G_RadiusDamage( self->r.currentOrigin, self->activator, self->splashDamage, self->splashRadius, self, self, MOD_SONIC_EXPLOSION_SPLASH/*MOD_LT_SPLASH*/ );
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_4)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_4)
 	{
 		G_RadiusDamage( self->r.currentOrigin, self->activator, self->splashDamage, self->splashRadius, self, self, MOD_ION_EXPLOSION_SPLASH/*MOD_LT_SPLASH*/ );
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_3)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_3)
 	{
 		G_RadiusDamage( self->r.currentOrigin, self->activator, self->splashDamage, self->splashRadius, self, self, MOD_DIOXIS_EXPLOSION_SPLASH/*MOD_LT_SPLASH*/ );
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_2)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_2)
 	{
 		G_RadiusDamage( self->r.currentOrigin, self->activator, self->splashDamage, self->splashRadius, self, self, MOD_FLAME_EXPLOSION_SPLASH/*MOD_LT_SPLASH*/ );
 	}
@@ -10714,23 +10241,23 @@ void laserTrapExplode( gentity_t *self )
 	}
 	else 
 	{
-		if(self->s.eFlags & EF_WP_OPTION_2 && self->s.eFlags & EF_WP_OPTION_4)
+		if(self->s.eFlags2 & EF2_WP_OPTION_6)
 		{
 		G_PlayEffect(EFFECT_EXPLOSION_TRIPMINE6, self->r.currentOrigin, v);			
 		}
-		else if(self->s.eFlags & EF_WP_OPTION_2 && self->s.eFlags & EF_WP_OPTION_3)
+		else if(self->s.eFlags2 & EF2_WP_OPTION_5)
 		{
 		G_PlayEffect(EFFECT_EXPLOSION_TRIPMINE5, self->r.currentOrigin, v);			
 		}
-		else if(self->s.eFlags & EF_WP_OPTION_4)
+		else if(self->s.eFlags2 & EF2_WP_OPTION_4)
 		{
 		G_PlayEffect(EFFECT_EXPLOSION_TRIPMINE4, self->r.currentOrigin, v);			
 		}
-		else if(self->s.eFlags & EF_WP_OPTION_3)
+		else if(self->s.eFlags2 & EF2_WP_OPTION_3)
 		{
 		G_PlayEffect(EFFECT_EXPLOSION_TRIPMINE3, self->r.currentOrigin, v);			
 		}		
-		else if(self->s.eFlags & EF_WP_OPTION_2)
+		else if(self->s.eFlags2 & EF2_WP_OPTION_2)
 		{
 		G_PlayEffect(EFFECT_EXPLOSION_TRIPMINE2, self->r.currentOrigin, v);			
 		}
@@ -11037,7 +10564,7 @@ void WP_PlaceLaserTrap(gentity_t* ent, qboolean alt_fire)
 	found = NULL;
 	trapcount_org = trapcount;
 	lowestTimeStamp = level.time;
-	while ( trapcount > 9 )
+	while ( trapcount >= G_DetPackOwnerLimit() )
 	{
 		removeMe = -1;
 		for ( i = 0; i < trapcount_org; i++ )
@@ -11125,7 +10652,7 @@ void CreateLaserTrap2( gentity_t *laserTrap, vec3_t start, gentity_t *owner )
 	
 
 	
-	laserTrap->s.eFlags |= EF_WP_OPTION_2;
+	laserTrap->s.eFlags2 |= EF2_WP_OPTION_2;
 	laserTrap->methodOfDeath = MOD_FLAME_EXPLOSION_SPLASH;
 	laserTrap->splashMethodOfDeath = MOD_FLAME_EXPLOSION_SPLASH;
 	
@@ -11207,7 +10734,7 @@ void WP_PlaceLaserTrap2(gentity_t* ent, qboolean alt_fire)
 	found = NULL;
 	trapcount_org = trapcount;
 	lowestTimeStamp = level.time;
-	while ( trapcount > 9 )
+	while ( trapcount >= G_DetPackOwnerLimit() )
 	{
 		removeMe = -1;
 		for ( i = 0; i < trapcount_org; i++ )
@@ -11294,7 +10821,7 @@ void CreateLaserTrap3( gentity_t *laserTrap, vec3_t start, gentity_t *owner )
 	
 
 	
-	laserTrap->s.eFlags |= EF_WP_OPTION_3;
+	laserTrap->s.eFlags2 |= EF2_WP_OPTION_3;
 	laserTrap->methodOfDeath = MOD_DIOXIS_EXPLOSION_SPLASH;
 	laserTrap->splashMethodOfDeath = MOD_DIOXIS_EXPLOSION_SPLASH;
 	
@@ -11376,7 +10903,7 @@ void WP_PlaceLaserTrap3(gentity_t* ent, qboolean alt_fire)
 	found = NULL;
 	trapcount_org = trapcount;
 	lowestTimeStamp = level.time;
-	while ( trapcount > 9 )
+	while ( trapcount >= G_DetPackOwnerLimit() )
 	{
 		removeMe = -1;
 		for ( i = 0; i < trapcount_org; i++ )
@@ -11462,7 +10989,7 @@ void CreateLaserTrap4( gentity_t *laserTrap, vec3_t start, gentity_t *owner )
 	}
 	
 	
-	laserTrap->s.eFlags |= EF_WP_OPTION_4;
+	laserTrap->s.eFlags2 |= EF2_WP_OPTION_4;
 	laserTrap->methodOfDeath = MOD_ION_EXPLOSION;
 	laserTrap->splashMethodOfDeath = MOD_ION_EXPLOSION_SPLASH;
 	
@@ -11544,7 +11071,7 @@ void WP_PlaceLaserTrap4(gentity_t* ent, qboolean alt_fire)
 	found = NULL;
 	trapcount_org = trapcount;
 	lowestTimeStamp = level.time;
-	while ( trapcount > 9 )
+	while ( trapcount >= G_DetPackOwnerLimit() )
 	{
 		removeMe = -1;
 		for ( i = 0; i < trapcount_org; i++ )
@@ -11632,8 +11159,7 @@ void CreateLaserTrap5( gentity_t *laserTrap, vec3_t start, gentity_t *owner )
 	}
 	
 	
-	laserTrap->s.eFlags |= EF_WP_OPTION_2;
-	laserTrap->s.eFlags |= EF_WP_OPTION_3;
+	laserTrap->s.eFlags2 |= EF2_WP_OPTION_5;
 	laserTrap->methodOfDeath = MOD_SONIC_EXPLOSION;
 	laserTrap->splashMethodOfDeath = MOD_SONIC_EXPLOSION_SPLASH;
 	
@@ -11715,7 +11241,7 @@ void WP_PlaceLaserTrap5(gentity_t* ent, qboolean alt_fire)
 	found = NULL;
 	trapcount_org = trapcount;
 	lowestTimeStamp = level.time;
-	while ( trapcount > 9 )
+	while ( trapcount >= G_DetPackOwnerLimit() )
 	{
 		removeMe = -1;
 		for ( i = 0; i < trapcount_org; i++ )
@@ -11798,8 +11324,7 @@ void CreateLaserTrap6( gentity_t *laserTrap, vec3_t start, gentity_t *owner )
 
 	
 	
-	laserTrap->s.eFlags |= EF_WP_OPTION_2;
-	laserTrap->s.eFlags |= EF_WP_OPTION_4;
+	laserTrap->s.eFlags2 |= EF2_WP_OPTION_6;
 	laserTrap->methodOfDeath = MOD_FLASH_EXPLOSION;
 	laserTrap->splashMethodOfDeath = MOD_FLASH_EXPLOSION_SPLASH;
 	
@@ -11881,7 +11406,7 @@ void WP_PlaceLaserTrap6(gentity_t* ent, qboolean alt_fire)
 	found = NULL;
 	trapcount_org = trapcount;
 	lowestTimeStamp = level.time;
-	while ( trapcount > 9 )
+	while ( trapcount >= G_DetPackOwnerLimit() )
 	{
 		removeMe = -1;
 		for ( i = 0; i < trapcount_org; i++ )
@@ -12014,23 +11539,23 @@ void charge_stick (gentity_t *self, gentity_t *other, trace_t *trace)
 		VectorClear(self->s.apos.trDelta);
 		self->s.apos.trType = TR_STATIONARY;
 
-	if (self->s.eFlags & EF_WP_OPTION_2 && self->s.eFlags & EF_WP_OPTION_4)
+	if (self->s.eFlags2 & EF2_WP_OPTION_6)
 	{
 		G_RadiusDamage( self->r.currentOrigin, self->parent, self->splashDamage, self->splashRadius, self, self, MOD_FLASH_EXPLOSION_SPLASH );
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_2 && self->s.eFlags & EF_WP_OPTION_3)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_5)
 	{
 		G_RadiusDamage( self->r.currentOrigin, self->parent, self->splashDamage, self->splashRadius, self, self, MOD_SONIC_EXPLOSION_SPLASH );
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_4)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_4)
 	{
 		G_RadiusDamage( self->r.currentOrigin, self->parent, self->splashDamage, self->splashRadius, self, self, MOD_ION_EXPLOSION_SPLASH );
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_3)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_3)
 	{
 		G_RadiusDamage( self->r.currentOrigin, self->parent, self->splashDamage, self->splashRadius, self, self, MOD_DIOXIS_EXPLOSION_SPLASH );
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_2)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_2)
 	{
 		G_RadiusDamage( self->r.currentOrigin, self->parent, self->splashDamage, self->splashRadius, self, self, MOD_FLAME_EXPLOSION_SPLASH );
 	}
@@ -12042,23 +11567,23 @@ void charge_stick (gentity_t *self, gentity_t *other, trace_t *trace)
 		VectorCopy(trace->plane.normal, v);
 		VectorCopy(v, self->pos2);
 		self->count = -1;
-	if (self->s.eFlags & EF_WP_OPTION_2 && self->s.eFlags & EF_WP_OPTION_4)
+	if (self->s.eFlags2 & EF2_WP_OPTION_6)
 	{
 		G_PlayEffect(EFFECT_EXPLOSION_DETPACK6, self->r.currentOrigin, v);
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_2 && self->s.eFlags & EF_WP_OPTION_3)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_5)
 	{
 		G_PlayEffect(EFFECT_EXPLOSION_DETPACK5, self->r.currentOrigin, v);
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_4)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_4)
 	{
 		G_PlayEffect(EFFECT_EXPLOSION_DETPACK4, self->r.currentOrigin, v);
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_3)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_3)
 	{
 		G_PlayEffect(EFFECT_EXPLOSION_DETPACK3, self->r.currentOrigin, v);
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_2)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_2)
 	{
 		G_PlayEffect(EFFECT_EXPLOSION_DETPACK2, self->r.currentOrigin, v);
 	}
@@ -12128,23 +11653,23 @@ void DetPackBlow(gentity_t *self)
 
 	if ( self->target_ent )
 	{//we were attached to something, do *direct* damage to it!
-	if (self->s.eFlags & EF_WP_OPTION_2 && self->s.eFlags & EF_WP_OPTION_4)
+	if (self->s.eFlags2 & EF2_WP_OPTION_6)
 	{
 		G_Damage( self->target_ent, self, attacker, v, self->r.currentOrigin, self->damage, 0, MOD_FLASH_EXPLOSION_SPLASH );
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_2 && self->s.eFlags & EF_WP_OPTION_3)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_5)
 	{
 		G_Damage( self->target_ent, self, attacker, v, self->r.currentOrigin, self->damage, 0, MOD_SONIC_EXPLOSION_SPLASH );
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_4)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_4)
 	{
 		G_Damage( self->target_ent, self, attacker, v, self->r.currentOrigin, self->damage, 0, MOD_ION_EXPLOSION_SPLASH );
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_3)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_3)
 	{
 		G_Damage( self->target_ent, self, attacker, v, self->r.currentOrigin, self->damage, 0, MOD_DIOXIS_EXPLOSION_SPLASH );
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_2)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_2)
 	{
 		G_Damage( self->target_ent, self, attacker, v, self->r.currentOrigin, self->damage, 0, MOD_FLAME_EXPLOSION_SPLASH );
 	}
@@ -12154,23 +11679,23 @@ void DetPackBlow(gentity_t *self)
 	}
 
 	}
-	if (self->s.eFlags & EF_WP_OPTION_2 && self->s.eFlags & EF_WP_OPTION_4)
+	if (self->s.eFlags2 & EF2_WP_OPTION_6)
 	{
 		G_RadiusDamage( self->r.currentOrigin, self->parent, self->splashDamage, self->splashRadius, self, self, MOD_FLASH_EXPLOSION_SPLASH );
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_2 && self->s.eFlags & EF_WP_OPTION_3)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_5)
 	{
 		G_RadiusDamage( self->r.currentOrigin, self->parent, self->splashDamage, self->splashRadius, self, self, MOD_SONIC_EXPLOSION_SPLASH );
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_4)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_4)
 	{
 		G_RadiusDamage( self->r.currentOrigin, self->parent, self->splashDamage, self->splashRadius, self, self, MOD_ION_EXPLOSION_SPLASH );
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_3)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_3)
 	{
 		G_RadiusDamage( self->r.currentOrigin, self->parent, self->splashDamage, self->splashRadius, self, self, MOD_DIOXIS_EXPLOSION_SPLASH );
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_2)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_2)
 	{
 		G_RadiusDamage( self->r.currentOrigin, self->parent, self->splashDamage, self->splashRadius, self, self, MOD_FLAME_EXPLOSION_SPLASH );
 	}
@@ -12178,23 +11703,23 @@ void DetPackBlow(gentity_t *self)
 	{
 		G_RadiusDamage( self->r.currentOrigin, self->parent, self->splashDamage, self->splashRadius, self, self, MOD_DET_PACK_SPLASH );
 	}
-	if (self->s.eFlags & EF_WP_OPTION_2 && self->s.eFlags & EF_WP_OPTION_4)
+	if (self->s.eFlags2 & EF2_WP_OPTION_6)
 	{
 		G_PlayEffect(EFFECT_EXPLOSION_DETPACK6, self->r.currentOrigin, v);
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_2 && self->s.eFlags & EF_WP_OPTION_3)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_5)
 	{
 		G_PlayEffect(EFFECT_EXPLOSION_DETPACK5, self->r.currentOrigin, v);
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_4)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_4)
 	{
 		G_PlayEffect(EFFECT_EXPLOSION_DETPACK4, self->r.currentOrigin, v);
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_3)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_3)
 	{
 		G_PlayEffect(EFFECT_EXPLOSION_DETPACK3, self->r.currentOrigin, v);
 	}
-	else if (self->s.eFlags & EF_WP_OPTION_2)
+	else if (self->s.eFlags2 & EF2_WP_OPTION_2)
 	{
 		G_PlayEffect(EFFECT_EXPLOSION_DETPACK2, self->r.currentOrigin, v);
 	}
@@ -12221,7 +11746,7 @@ void DetPackDie(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int 
 	self->takedamage = qfalse;
 }
 
-void drop_charge (gentity_t *self, vec3_t start, vec3_t dir) 
+gentity_t *drop_charge (gentity_t *self, vec3_t start, vec3_t dir) 
 {
 	gentity_t	*bolt;
 
@@ -12305,6 +11830,7 @@ void drop_charge (gentity_t *self, vec3_t start, vec3_t dir)
 	AddSoundEvent( NULL, bolt->r.currentOrigin, 128, AEL_MINOR, qtrue, qfalse );
 	AddSightEvent( NULL, bolt->r.currentOrigin, 128, AEL_SUSPICIOUS, 10 );
 	//[/CoOp]
+	return bolt;
 }
 
 void BlowDetpacks(gentity_t *ent)
@@ -12342,6 +11868,15 @@ qboolean CheatsOn(void)
 	return qtrue;
 }
 
+static int G_DetPackOwnerLimit(void)
+{
+	int clientCapacity = level.maxclients > 0 ? level.maxclients : MAX_CLIENTS;
+	int limit = 128 / clientCapacity;
+	if (limit < 2) limit = 2;
+	if (limit > 10) limit = 10;
+	return limit;
+}
+
 void WP_DropDetPack( gentity_t *ent, qboolean alt_fire )
 {
 	gentity_t	*found = NULL;
@@ -12371,7 +11906,7 @@ void WP_DropDetPack( gentity_t *ent, qboolean alt_fire )
 	found = NULL;
 	trapcount_org = trapcount;
 	lowestTimeStamp = level.time;
-	while ( trapcount > 9 )
+	while ( trapcount >= G_DetPackOwnerLimit() )
 	{
 		removeMe = -1;
 		for ( i = 0; i < trapcount_org; i++ )
@@ -12434,7 +11969,7 @@ DET PACK2
 
 ======================================================================
 */
-void drop_charge2 (gentity_t *self, vec3_t start, vec3_t dir) 
+gentity_t *drop_charge2 (gentity_t *self, vec3_t start, vec3_t dir) 
 {
 	gentity_t	*bolt;
 
@@ -12463,7 +11998,7 @@ void drop_charge2 (gentity_t *self, vec3_t start, vec3_t dir)
 	
 
 	
-	bolt->s.eFlags |= EF_WP_OPTION_2;
+	bolt->s.eFlags2 |= EF2_WP_OPTION_2;
 	bolt->methodOfDeath = MOD_FLAME_EXPLOSION_SPLASH;
 	bolt->splashMethodOfDeath = MOD_FLAME_EXPLOSION_SPLASH;
 	
@@ -12520,6 +12055,7 @@ void drop_charge2 (gentity_t *self, vec3_t start, vec3_t dir)
 	AddSoundEvent( NULL, bolt->r.currentOrigin, 128, AEL_MINOR, qtrue, qfalse );
 	AddSightEvent( NULL, bolt->r.currentOrigin, 128, AEL_SUSPICIOUS, 10 );
 	//[/CoOp]
+	return bolt;
 }
 
 
@@ -12552,7 +12088,7 @@ void WP_DropDetPack2( gentity_t *ent, qboolean alt_fire )
 	found = NULL;
 	trapcount_org = trapcount;
 	lowestTimeStamp = level.time;
-	while ( trapcount > 9 )
+	while ( trapcount >= G_DetPackOwnerLimit() )
 	{
 		removeMe = -1;
 		for ( i = 0; i < trapcount_org; i++ )
@@ -12615,7 +12151,7 @@ DET PACK3
 
 ======================================================================
 */
-void drop_charge3 (gentity_t *self, vec3_t start, vec3_t dir) 
+gentity_t *drop_charge3 (gentity_t *self, vec3_t start, vec3_t dir) 
 {
 	gentity_t	*bolt;
 
@@ -12645,7 +12181,7 @@ void drop_charge3 (gentity_t *self, vec3_t start, vec3_t dir)
 
 
 	
-	bolt->s.eFlags |= EF_WP_OPTION_3;
+	bolt->s.eFlags2 |= EF2_WP_OPTION_3;
 	bolt->methodOfDeath = MOD_DIOXIS_EXPLOSION_SPLASH;
 	bolt->splashMethodOfDeath = MOD_DIOXIS_EXPLOSION_SPLASH;
 	
@@ -12702,6 +12238,7 @@ void drop_charge3 (gentity_t *self, vec3_t start, vec3_t dir)
 	AddSoundEvent( NULL, bolt->r.currentOrigin, 128, AEL_MINOR, qtrue, qfalse );
 	AddSightEvent( NULL, bolt->r.currentOrigin, 128, AEL_SUSPICIOUS, 10 );
 	//[/CoOp]
+	return bolt;
 }
 
 
@@ -12734,7 +12271,7 @@ void WP_DropDetPack3( gentity_t *ent, qboolean alt_fire )
 	found = NULL;
 	trapcount_org = trapcount;
 	lowestTimeStamp = level.time;
-	while ( trapcount > 9 )
+	while ( trapcount >= G_DetPackOwnerLimit() )
 	{
 		removeMe = -1;
 		for ( i = 0; i < trapcount_org; i++ )
@@ -12797,7 +12334,7 @@ DET PACK4
 
 ======================================================================
 */
-void drop_charge4 (gentity_t *self, vec3_t start, vec3_t dir) 
+gentity_t *drop_charge4 (gentity_t *self, vec3_t start, vec3_t dir) 
 {
 	gentity_t	*bolt;
 
@@ -12826,7 +12363,7 @@ void drop_charge4 (gentity_t *self, vec3_t start, vec3_t dir)
 	
 
 	
-	bolt->s.eFlags |= EF_WP_OPTION_4;
+	bolt->s.eFlags2 |= EF2_WP_OPTION_4;
 	bolt->methodOfDeath = MOD_ION_EXPLOSION;
 	bolt->splashMethodOfDeath = MOD_ION_EXPLOSION_SPLASH;
 	
@@ -12883,6 +12420,7 @@ void drop_charge4 (gentity_t *self, vec3_t start, vec3_t dir)
 	AddSoundEvent( NULL, bolt->r.currentOrigin, 128, AEL_MINOR, qtrue, qfalse );
 	AddSightEvent( NULL, bolt->r.currentOrigin, 128, AEL_SUSPICIOUS, 10 );
 	//[/CoOp]
+	return bolt;
 }
 
 
@@ -12915,7 +12453,7 @@ void WP_DropDetPack4( gentity_t *ent, qboolean alt_fire )
 	found = NULL;
 	trapcount_org = trapcount;
 	lowestTimeStamp = level.time;
-	while ( trapcount > 9 )
+	while ( trapcount >= G_DetPackOwnerLimit() )
 	{
 		removeMe = -1;
 		for ( i = 0; i < trapcount_org; i++ )
@@ -12978,7 +12516,7 @@ DET PACK5
 
 ======================================================================
 */
-void drop_charge5 (gentity_t *self, vec3_t start, vec3_t dir) 
+gentity_t *drop_charge5 (gentity_t *self, vec3_t start, vec3_t dir) 
 {
 	gentity_t	*bolt;
 
@@ -13007,8 +12545,7 @@ void drop_charge5 (gentity_t *self, vec3_t start, vec3_t dir)
 	
 
 	
-	bolt->s.eFlags |= EF_WP_OPTION_2;
-	bolt->s.eFlags |= EF_WP_OPTION_3;
+	bolt->s.eFlags2 |= EF2_WP_OPTION_5;
 	bolt->methodOfDeath = MOD_SONIC_EXPLOSION;
 	bolt->splashMethodOfDeath = MOD_SONIC_EXPLOSION_SPLASH;
 	
@@ -13065,6 +12602,7 @@ void drop_charge5 (gentity_t *self, vec3_t start, vec3_t dir)
 	AddSoundEvent( NULL, bolt->r.currentOrigin, 128, AEL_MINOR, qtrue, qfalse );
 	AddSightEvent( NULL, bolt->r.currentOrigin, 128, AEL_SUSPICIOUS, 10 );
 	//[/CoOp]
+	return bolt;
 }
 
 
@@ -13097,7 +12635,7 @@ void WP_DropDetPack5( gentity_t *ent, qboolean alt_fire )
 	found = NULL;
 	trapcount_org = trapcount;
 	lowestTimeStamp = level.time;
-	while ( trapcount > 9 )
+	while ( trapcount >= G_DetPackOwnerLimit() )
 	{
 		removeMe = -1;
 		for ( i = 0; i < trapcount_org; i++ )
@@ -13160,7 +12698,7 @@ DET PACK6
 
 ======================================================================
 */
-void drop_charge6 (gentity_t *self, vec3_t start, vec3_t dir) 
+gentity_t *drop_charge6 (gentity_t *self, vec3_t start, vec3_t dir) 
 {
 	gentity_t	*bolt;
 
@@ -13189,8 +12727,7 @@ void drop_charge6 (gentity_t *self, vec3_t start, vec3_t dir)
 	
 
 	
-	bolt->s.eFlags |= EF_WP_OPTION_2;
-	bolt->s.eFlags |= EF_WP_OPTION_4;
+	bolt->s.eFlags2 |= EF2_WP_OPTION_6;
 	bolt->methodOfDeath = MOD_FLASH_EXPLOSION;
 	bolt->splashMethodOfDeath = MOD_FLASH_EXPLOSION_SPLASH;
 	
@@ -13247,6 +12784,7 @@ void drop_charge6 (gentity_t *self, vec3_t start, vec3_t dir)
 	AddSoundEvent( NULL, bolt->r.currentOrigin, 128, AEL_MINOR, qtrue, qfalse );
 	AddSightEvent( NULL, bolt->r.currentOrigin, 128, AEL_SUSPICIOUS, 10 );
 	//[/CoOp]
+	return bolt;
 }
 
 
@@ -13279,7 +12817,7 @@ void WP_DropDetPack6( gentity_t *ent, qboolean alt_fire )
 	found = NULL;
 	trapcount_org = trapcount;
 	lowestTimeStamp = level.time;
-	while ( trapcount > 9 )
+	while ( trapcount >= G_DetPackOwnerLimit() )
 	{
 		removeMe = -1;
 		for ( i = 0; i < trapcount_org; i++ )
@@ -13715,7 +13253,7 @@ static void WP_FireConcussion2Alt( gentity_t *ent )
 
 	missile->classname = "conc_proj";
 	missile->s.weapon = WP_CONCUSSION;	
-	missile->s.eFlags |= EF_WP_OPTION_2;
+	missile->s.eFlags2 |= EF2_WP_OPTION_2;
 
 	missile->mass = 10;
 
@@ -13759,7 +13297,7 @@ static void WP_FireConcussion2Alt( gentity_t *ent )
 	missile2->classname = "conc_proj";
 
 	missile2->s.weapon = WP_CONCUSSION;	
-	missile2->s.eFlags |= EF_WP_OPTION_2;
+	missile2->s.eFlags2 |= EF2_WP_OPTION_2;
 	missile2->mass = 10;
 
 	// Make it easier to hit things
@@ -13811,7 +13349,7 @@ static void WP_FireConcussion2Main( gentity_t *ent )
 
 	missile->classname = "conc_proj";
 	missile->s.weapon = WP_CONCUSSION;	
-	missile->s.eFlags |= EF_WP_OPTION_2;
+	missile->s.eFlags2 |= EF2_WP_OPTION_2;
 
 	missile->mass = 10;
 
@@ -13850,279 +13388,196 @@ CONCUSSION3
 
 ======================================================================
 */
-//#pragma warning(disable : 4701) //local variable may be used without having been initialized
-static void WP_FireConcussion3Alt( gentity_t *ent )
-{//a rail-gun-like beam
-	vec3_t	start;
-	int		damage	= CONC_ALT_DAMAGE*5/30;
-	float	vel = CONC_VELOCITY;
-	gentity_t *missile;
-
-	//hold us still for a bit
-	//ent->client->ps.pm_time = 300;
-	//ent->client->ps.pm_flags |= PMF_TIME_KNOCKBACK;
-	//add viewkick
-//	if ( ent->s.number < MAX_CLIENTS//player only
-//		&& !cg.renderingThirdPerson )//gives an advantage to being in 3rd person, but would look silly otherwise
-//	{//kick the view back
-//		cg.kick_angles[PITCH] = Q_flrand( -10, -15 );
-//		cg.kick_time = level.time;
-//	}
-	//mm..yeah..this needs some reworking for mp
-
-	VectorCopy( muzzle, start );
-	WP_TraceSetStart( ent, start, vec3_origin, vec3_origin );//make sure our start point isn't on the other side of a wall
-
-	missile = CreateMissile( start, forward, vel, 10000, ent, qfalse );
-
-	missile->classname = "conc_proj";
-	missile->s.weapon = WP_CONCUSSION;	
-	missile->s.eFlags |= EF_WP_OPTION_3;
-
-
-	missile->mass = 10;
-
-	// Make it easier to hit things
-	VectorSet( missile->r.maxs, ROCKET_SIZE, ROCKET_SIZE, ROCKET_SIZE );
-	VectorScale( missile->r.maxs, -1, missile->r.mins );
-
-	missile->damage = damage;
-	missile->dflags = DAMAGE_EXTRA_KNOCKBACK;
-
-	missile->methodOfDeath = MOD_CONC;
-	missile->splashMethodOfDeath = MOD_CONC;
-
-	missile->clipmask = MASK_SHOT | CONTENTS_LIGHTSABER;
-	missile->splashDamage = CONC_SPLASH_DAMAGE;
-	missile->splashRadius = CONC_SPLASH_RADIUS;
-
-	// we don't want it to ever bounce
-	missile->bounceCount = 0;
-	if(ent->client->skillLevel[SK_CONCUSSION] == FORCE_LEVEL_3)
-	{
-	gentity_t *missile2 = NULL;
-
-	//hold us still for a bit
-	//ent->client->ps.pm_time = 300;
-	//ent->client->ps.pm_flags |= PMF_TIME_KNOCKBACK;
-	//add viewkick
-//	if ( ent->s.number < MAX_CLIENTS//player only
-//		&& !cg.renderingThirdPerson )//gives an advantage to being in 3rd person, but would look silly otherwise
-//	{//kick the view back
-//		cg.kick_angles[PITCH] = Q_flrand( -10, -15 );
-//		cg.kick_time = level.time;
-//	}
-	//mm..yeah..this needs some reworking for mp
-
-	VectorCopy( muzzle2, start );
-	WP_TraceSetStart( ent, start, vec3_origin, vec3_origin );//make sure our start point isn't on the other side of a wall
-
-	missile2 = CreateMissile( start, forward, vel, 10000, ent, qfalse );
-
-	missile2->classname = "conc_proj";
-
-	missile2->s.weapon = WP_CONCUSSION;	
-	missile2->s.eFlags |= EF_WP_OPTION_3;
-	missile2->mass = 10;
-
-	// Make it easier to hit things
-	VectorSet( missile2->r.maxs, ROCKET_SIZE, ROCKET_SIZE, ROCKET_SIZE );
-	VectorScale( missile2->r.maxs, -1, missile2->r.mins );
-
-	missile2->damage = damage;
-	missile2->dflags = DAMAGE_EXTRA_KNOCKBACK;
-
-	missile2->methodOfDeath = MOD_CONC;
-	missile2->splashMethodOfDeath = MOD_CONC;
-
-	missile2->clipmask = MASK_SHOT | CONTENTS_LIGHTSABER;
-	missile2->splashDamage = CONC_SPLASH_DAMAGE;
-	missile2->splashRadius = CONC_SPLASH_RADIUS;
-
-	// we don't want it to ever bounce
-	missile2->bounceCount = 0;
-	}
-}
-//#pragma warning(default : 4701) //local variable may be used without having been initialized
-
-static void WP_FireConcussion3Main( gentity_t *ent )
-{//a fast rocket-like projectile
-	vec3_t	start;
-	int		damage	= CONC_DAMAGE*5/30;
-	float	vel = CONC_VELOCITY;
-	gentity_t *missile;
-	if(ent->client->skillLevel[SK_CONCUSSION] == FORCE_LEVEL_3)
-	{
-		damage *= 2.0;
-	}	
-	//hold us still for a bit
-	//ent->client->ps.pm_time = 300;
-	//ent->client->ps.pm_flags |= PMF_TIME_KNOCKBACK;
-	//add viewkick
-//	if ( ent->s.number < MAX_CLIENTS//player only
-//		&& !cg.renderingThirdPerson )//gives an advantage to being in 3rd person, but would look silly otherwise
-//	{//kick the view back
-//		cg.kick_angles[PITCH] = Q_flrand( -10, -15 );
-//		cg.kick_time = level.time;
-//	}
-	//mm..yeah..this needs some reworking for mp
-
-	VectorCopy( muzzle, start );
-	WP_TraceSetStart( ent, start, vec3_origin, vec3_origin );//make sure our start point isn't on the other side of a wall
-
-	missile = CreateMissile( start, forward, vel, 10000, ent, qfalse );
-
-	missile->classname = "conc_proj";
-	missile->s.weapon = WP_CONCUSSION;	
-	missile->s.eFlags |= EF_WP_OPTION_3;
-
-
-	missile->mass = 10;
-
-	// Make it easier to hit things
-	VectorSet( missile->r.maxs, ROCKET_SIZE, ROCKET_SIZE, ROCKET_SIZE );
-	VectorScale( missile->r.maxs, -1, missile->r.mins );
-
-	missile->damage = damage;
-	missile->dflags = DAMAGE_EXTRA_KNOCKBACK;
-
-	missile->methodOfDeath = MOD_CONC;
-	missile->splashMethodOfDeath = MOD_CONC;
-
-	missile->clipmask = MASK_SHOT | CONTENTS_LIGHTSABER;
-	missile->splashDamage = CONC_SPLASH_DAMAGE;
-	missile->splashRadius = CONC_SPLASH_RADIUS;
-
-	// we don't want it to ever bounce
-	missile->bounceCount = 0;
-
-}
-//----------------------------------------------
-static void WP_FireConcussion3( gentity_t *ent, qboolean altFire )
-//---------------------------------------------------------
+/* Pulse Cannon: a travelling primary pulse and a genuine alternate beam.
+ * Both modes retain the option-3 sound, muzzle and impact registrations. */
+static void WP_FireConcussion3Alt(gentity_t *ent)
 {
-	if(altFire)
+	vec3_t start, end, shotMins = {-1.0f, -1.0f, -1.0f};
+	vec3_t shotMaxs = {1.0f, 1.0f, 1.0f};
+	trace_t tr;
+	gentity_t *target, *tent;
+	int damage = CONC_ALT_DAMAGE / 6;
+	qboolean renderImpact;
+
+	if (ent->client->skillLevel[SK_CONCUSSION] == FORCE_LEVEL_3)
+		damage *= 2;
+	VectorCopy(muzzle, start);
+	WP_TraceSetStart(ent, start, vec3_origin, vec3_origin);
+	VectorMA(start, 8192.0f, forward, end);
+	if (d_projectileGhoul2Collision.integer)
+		trap_G2Trace(&tr, start, shotMins, shotMaxs, end, ent->s.number,
+			MASK_SHOT, G2TRFLAG_DOGHOULTRACE | G2TRFLAG_GETSURFINDEX |
+			G2TRFLAG_HITCORPSES, g_g2TraceLod.integer);
+	else
+		trap_Trace(&tr, start, shotMins, shotMaxs, end, ent->s.number, MASK_SHOT);
+
+	target = &g_entities[tr.entityNum];
+	if (d_projectileGhoul2Collision.integer && target->inuse &&
+		target->client && target->ghoul2)
+	{
+		target->client->g2LastSurfaceHit = tr.surfaceFlags;
+		target->client->g2LastSurfaceTime = level.time;
+		target->client->g2LastSurfaceModel = G2MODEL_PLAYER;
+		tr.surfaceFlags = 0;
+	}
+	renderImpact = tr.fraction < 1.0f && !(tr.surfaceFlags & SURF_NOIMPACT);
+	if (renderImpact && target->inuse && target->takedamage && target != ent)
+	{
+		if (OBP_SaberCanBlock(target, ent, qfalse, tr.endpos, -1, -1))
+		{
+			gentity_t *block = G_TempEntity(tr.endpos, EV_SABER_BLOCK);
+			VectorCopy(tr.plane.normal, block->s.angles);
+			G_DodgeDrain(target, ent, OBP_SaberBlockCost(target, ent, tr.endpos));
+			renderImpact = qfalse;
+		}
+		else if (!G_DoDodge(target, ent, tr.endpos, -1, &damage, MOD_CONC_ALT))
+		{
+			if (LogAccuracyHit(target, ent))
+				ent->client->accuracy_hits++;
+			G_Damage(target, ent, ent, forward, tr.endpos, damage,
+				DAMAGE_EXTRA_KNOCKBACK, MOD_CONC_ALT);
+		}
+	}
+
+	/* One event contains the actual trace endpoint and muzzle.  The client
+	 * selects the Pulse beam by option flag, without the Stouker ring trail. */
+	tent = G_TempEntity(tr.endpos, EV_CONC_ALT_IMPACT);
+	tent->s.weapon = WP_CONCUSSION;
+	tent->s.eFlags2 = EF2_WP_OPTION_3;
+	tent->s.eFlags |= EF_ALT_FIRING;
+	tent->s.owner = ent->s.number;
+	tent->s.eventParm = DirToByte(tr.plane.normal);
+	tent->s.generic1 = renderImpact;
+	tent->s.otherEntityNum = (target->inuse && target->client) ?
+		target->s.number : ENTITYNUM_NONE;
+	VectorCopy(start, tent->s.origin2);
+	VectorSubtract(tr.endpos, start, tent->s.angles);
+	VectorCopy(forward, tent->s.angles2);
+}
+
+static void WP_FireConcussion3Main(gentity_t *ent)
+{
+	vec3_t start;
+	int damage = CONC_DAMAGE / 6;
+	gentity_t *missile;
+
+	if (ent->client->skillLevel[SK_CONCUSSION] == FORCE_LEVEL_3)
+		damage *= 2;
+	VectorCopy(muzzle, start);
+	WP_TraceSetStart(ent, start, vec3_origin, vec3_origin);
+	missile = CreateMissile(start, forward, 2600.0f, 10000, ent, qfalse);
+	missile->classname = "conc_proj";
+	missile->s.weapon = WP_CONCUSSION;
+	missile->s.eFlags2 |= EF2_WP_OPTION_3;
+	missile->mass = 10;
+	VectorSet(missile->r.maxs, ROCKET_SIZE, ROCKET_SIZE, ROCKET_SIZE);
+	VectorScale(missile->r.maxs, -1, missile->r.mins);
+	missile->damage = damage;
+	missile->dflags = DAMAGE_EXTRA_KNOCKBACK;
+	missile->methodOfDeath = MOD_CONC;
+	missile->splashMethodOfDeath = MOD_CONC;
+	missile->clipmask = MASK_SHOT | CONTENTS_LIGHTSABER;
+	missile->splashDamage = 25;
+	missile->splashRadius = 128.0f;
+	missile->bounceCount = 0;
+}
+
+static void WP_FireConcussion3(gentity_t *ent, qboolean altFire)
+{
+	if (altFire)
 		WP_FireConcussion3Alt(ent);
 	else
 		WP_FireConcussion3Main(ent);
 }
 
-
-/*
-======================================================================
-
-CONCUSSION4
-
-======================================================================
-*/
-//#pragma warning(disable : 4701) //local variable may be used without having been initialized
-static void WP_FireConcussion4Alt( gentity_t *ent )
-{//a fast rocket-like projectile
-	vec3_t	start;
-	int		damage	= CONC_ALT_DAMAGE*4/3;
-	float	vel = CONC_VELOCITY;
-	gentity_t *missile;
-if(ent->client->skillLevel[SK_CONCUSSION] == FORCE_LEVEL_3)
+/* Geonosian Sonic: one forward pressure wave per trigger event.  It can
+ * affect several exposed targets, but never damages behind the muzzle or
+ * through solid cover.  No missile is created and there is no bolt trail.
+ * Primary is longer/narrower; secondary is shorter, wider and more powerful.
+ * The matching 2000/3000 ms cooldowns keep near-target damage/time equal. */
+static void WP_FireGeonosianShockwave(gentity_t *ent, qboolean altFire)
 {
-	damage *= 2.0;
+	int *entityList, count, i, axis;
+	int damage = altFire ? CONC_DAMAGE : CONC_DAMAGE * 2 / 3;
+	float range = altFire ? 768.0f : 1200.0f;
+	float width = altFire ? 160.0f : 96.0f;
+	vec3_t start, end, mins, maxs;
+	qboolean hitClient = qfalse;
+	gentity_t *tent;
+
+	if (ent->client->skillLevel[SK_CONCUSSION] == FORCE_LEVEL_3)
+		damage *= 2;
+	VectorCopy(muzzle, start);
+	WP_TraceSetStart(ent, start, vec3_origin, vec3_origin);
+	VectorMA(start, range, forward, end);
+	for (axis = 0; axis < 3; axis++)
+	{
+		mins[axis] = (start[axis] < end[axis] ? start[axis] : end[axis]) - width;
+		maxs[axis] = (start[axis] > end[axis] ? start[axis] : end[axis]) + width;
+	}
+	/* Keep the 8192-entry query off the Windows stack.  This temporary block
+	 * is released on the only exit path below, before publishing the event. */
+	entityList = (int *)BG_TempAlloc(sizeof(int) * MAX_GENTITIES);
+	count = trap_EntitiesInBox(mins, maxs, entityList, MAX_GENTITIES);
+	for (i = 0; i < count; i++)
+	{
+		gentity_t *target = &g_entities[entityList[i]];
+		vec3_t center, offset, bounds;
+		float along, lateralSquared, waveRadius, targetRadius;
+		int points;
+
+		if (target == ent || !target->inuse || !target->takedamage ||
+			G_IsSpecialCharacterPilot(target))
+			continue;
+		VectorAdd(target->r.absmin, target->r.absmax, center);
+		VectorScale(center, 0.5f, center);
+		VectorSubtract(center, start, offset);
+		along = DotProduct(offset, forward);
+		if (along < 0.0f || along > range)
+			continue;
+		VectorSubtract(target->r.absmax, target->r.absmin, bounds);
+		targetRadius = 0.5f * VectorLength(bounds);
+		waveRadius = 8.0f + (width - 8.0f) * along / range + targetRadius;
+		lateralSquared = VectorLengthSquared(offset) - along * along;
+		if (lateralSquared > waveRadius * waveRadius || !CanDamage(target, start))
+			continue;
+		points = (int)(damage * (1.0f - 0.5f * along / range));
+		if (G_DoDodge(target, ent, center, -1, &points, MOD_SONIC))
+			continue;
+		if (LogAccuracyHit(target, ent))
+			hitClient = qtrue;
+		G_Damage(target, ent, ent, forward, center, points,
+			DAMAGE_EXTRA_KNOCKBACK | DAMAGE_RADIUS, MOD_SONIC);
+	}
+	BG_TempFree(sizeof(int) * MAX_GENTITIES);
+	if (hitClient)
+		ent->client->accuracy_hits++;
+
+	/* Use the existing event number, with an explicit option-4 client path.
+	 * The effect receives the forward vector directly, not Euler angles. */
+	tent = G_TempEntity(start, EV_CONC_ALT_IMPACT);
+	tent->s.weapon = WP_CONCUSSION;
+	tent->s.eFlags2 = EF2_WP_OPTION_4;
+	if (altFire)
+		tent->s.eFlags |= EF_ALT_FIRING;
+	tent->s.owner = ent->s.number;
+	VectorCopy(start, tent->s.origin2);
+	VectorCopy(forward, tent->s.angles2);
 }
-	//hold us still for a bit
-	//ent->client->ps.pm_time = 300;
-	//ent->client->ps.pm_flags |= PMF_TIME_KNOCKBACK;
-	//add viewkick
-//	if ( ent->s.number < MAX_CLIENTS//player only
-//		&& !cg.renderingThirdPerson )//gives an advantage to being in 3rd person, but would look silly otherwise
-//	{//kick the view back
-//		cg.kick_angles[PITCH] = Q_flrand( -10, -15 );
-//		cg.kick_time = level.time;
-//	}
-	//mm..yeah..this needs some reworking for mp
 
-	VectorCopy( muzzle, start );
-	WP_TraceSetStart( ent, start, vec3_origin, vec3_origin );//make sure our start point isn't on the other side of a wall
-
-	missile = CreateMissile( start, forward, vel, 10000, ent, qfalse );
-
-	missile->classname = "conc_proj";
-	missile->s.weapon = WP_CONCUSSION;
-	missile->s.eFlags |= EF_WP_OPTION_4;	
-	missile->mass = 10;
-
-	// Make it easier to hit things
-	VectorSet( missile->r.maxs, ROCKET_SIZE, ROCKET_SIZE, ROCKET_SIZE );
-	VectorScale( missile->r.maxs, -1, missile->r.mins );
-
-	missile->damage = damage;
-	missile->dflags = DAMAGE_EXTRA_KNOCKBACK;
-
-	missile->methodOfDeath = MOD_SONIC;
-	missile->splashMethodOfDeath = MOD_SONIC;
-
-	missile->clipmask = MASK_SHOT | CONTENTS_LIGHTSABER;
-	missile->splashDamage = CONC_SPLASH_DAMAGE;
-	missile->splashRadius = CONC_SPLASH_RADIUS;
-
-	// we don't want it to ever bounce
-	missile->bounceCount = 0;
-
-}
-//#pragma warning(default : 4701) //local variable may be used without having been initialized
-
-static void WP_FireConcussion4Main( gentity_t *ent )
-{//a fast rocket-like projectile
-	vec3_t	start;
-	int		damage	= CONC_DAMAGE*2/3;
-	float	vel = CONC_VELOCITY;
-	gentity_t *missile;
-if(ent->client->skillLevel[SK_CONCUSSION] == FORCE_LEVEL_3)
+static void WP_FireConcussion4Alt(gentity_t *ent)
 {
-	damage *= 2.0;
+	WP_FireGeonosianShockwave(ent, qtrue);
 }
-	//hold us still for a bit
-	//ent->client->ps.pm_time = 300;
-	//ent->client->ps.pm_flags |= PMF_TIME_KNOCKBACK;
-	//add viewkick
-//	if ( ent->s.number < MAX_CLIENTS//player only
-//		&& !cg.renderingThirdPerson )//gives an advantage to being in 3rd person, but would look silly otherwise
-//	{//kick the view back
-//		cg.kick_angles[PITCH] = Q_flrand( -10, -15 );
-//		cg.kick_time = level.time;
-//	}
-	//mm..yeah..this needs some reworking for mp
 
-	VectorCopy( muzzle, start );
-	WP_TraceSetStart( ent, start, vec3_origin, vec3_origin );//make sure our start point isn't on the other side of a wall
-
-	missile = CreateMissile( start, forward, vel, 10000, ent, qfalse );
-
-	missile->classname = "conc_proj";
-	missile->s.weapon = WP_CONCUSSION;
-	missile->s.eFlags |= EF_WP_OPTION_4;	
-	missile->mass = 10;
-
-	// Make it easier to hit things
-	VectorSet( missile->r.maxs, ROCKET_SIZE, ROCKET_SIZE, ROCKET_SIZE );
-	VectorScale( missile->r.maxs, -1, missile->r.mins );
-
-	missile->damage = damage;
-	missile->dflags = DAMAGE_EXTRA_KNOCKBACK;
-
-	missile->methodOfDeath = MOD_SONIC;
-	missile->splashMethodOfDeath = MOD_SONIC;
-
-	missile->clipmask = MASK_SHOT | CONTENTS_LIGHTSABER;
-	missile->splashDamage = CONC_SPLASH_DAMAGE;
-	missile->splashRadius = CONC_SPLASH_RADIUS;
-
-	// we don't want it to ever bounce
-	missile->bounceCount = 0;
-
-}
-//----------------------------------------------
-static void WP_FireConcussion4( gentity_t *ent, qboolean altFire )
-//---------------------------------------------------------
+static void WP_FireConcussion4Main(gentity_t *ent)
 {
-	if(altFire)
+	WP_FireGeonosianShockwave(ent, qfalse);
+}
+
+static void WP_FireConcussion4(gentity_t *ent, qboolean altFire)
+{
+	if (altFire)
 		WP_FireConcussion4Alt(ent);
 	else
 		WP_FireConcussion4Main(ent);
@@ -14577,7 +14032,7 @@ static void WP_FireBryarOld2Main(gentity_t*ent)
 
 	missile->classname = "bryar_proj";
 	missile->s.weapon = WP_BRYAR_OLD;
-	missile->s.eFlags |= EF_WP_OPTION_2;
+	missile->s.eFlags2 |= EF2_WP_OPTION_2;
 
 	//[DualPistols]
 	/*
@@ -14632,7 +14087,7 @@ static void WP_FireBryarOld2Alt(gentity_t*ent)
 
 	missile->classname = "bryar_proj";
 	missile->s.weapon = WP_BRYAR_OLD;
-	missile->s.eFlags |= EF_WP_OPTION_2;
+	missile->s.eFlags2 |= EF2_WP_OPTION_2;
 
 	missile->damage = damage;
 	missile->dflags = DAMAGE_DEATH_KNOCKBACK;
@@ -14686,7 +14141,7 @@ static void WP_FireBryarOld3Main(gentity_t*ent)
 	missile->classname = "bryar_proj";
 	
 	missile->s.weapon = WP_BRYAR_OLD;
-	missile->s.eFlags |= EF_WP_OPTION_3;
+	missile->s.eFlags2 |= EF2_WP_OPTION_3;
 
 	//[DualPistols]
 	/*
@@ -14747,7 +14202,7 @@ static void WP_FireBryarOld3Alt(gentity_t*ent)
 	missile->classname = "bryar_proj";
 
 	missile->s.weapon = WP_BRYAR_OLD;
-	missile->s.eFlags |= EF_WP_OPTION_3;
+	missile->s.eFlags2 |= EF2_WP_OPTION_3;
 
 	//[DualPistols]
 	/*
@@ -14830,7 +14285,7 @@ static void WP_FireBryarOld4Main(gentity_t*ent)
 
 	missile->classname = "bryar_proj";
 	missile->s.weapon = WP_BRYAR_OLD;
-	missile->s.eFlags |= EF_WP_OPTION_4;
+	missile->s.eFlags2 |= EF2_WP_OPTION_4;
 	
 	//[DualPistols]
 	/*
@@ -14885,7 +14340,7 @@ static void WP_FireBryarOld4Alt(gentity_t*ent)
 
 	missile->classname = "bryar_proj";
 	missile->s.weapon = WP_BRYAR_OLD;
-	missile->s.eFlags |= EF_WP_OPTION_4;
+	missile->s.eFlags2 |= EF2_WP_OPTION_4;
 
 	missile->damage = damage;
 	missile->dflags = DAMAGE_DEATH_KNOCKBACK;
@@ -14939,8 +14394,7 @@ static void WP_FireBryarOld5Main(gentity_t*ent)
 
 	missile->classname = "bryar_proj";
 	missile->s.weapon = WP_BRYAR_OLD;
-	missile->s.eFlags |= EF_WP_OPTION_2;
-	missile->s.eFlags |= EF_WP_OPTION_3;
+	missile->s.eFlags2 |= EF2_WP_OPTION_5;
 	//[DualPistols]
 	/*
 	if((ent->client->ps.eFlags & EF_DUAL_WEAPONS))
@@ -15032,7 +14486,7 @@ BRYAR OLD6
 
 static void WP_FireBryarOld6Main(gentity_t*ent)
 {
-	int damage = BRYAR_OLD_DAMAGE*13/40;
+	int damage = BRYAR_OLD_DAMAGE*11/40; /* 26 at 260 ms -> 22 at 220 ms. */
 	gentity_t	*missile;
 
 	if((ent->client->ps.eFlags & EF_DUAL_WEAPONS))
@@ -15058,8 +14512,7 @@ static void WP_FireBryarOld6Main(gentity_t*ent)
 
 	missile->classname = "bryar_proj";
 	missile->s.weapon = WP_BRYAR_OLD;
-	missile->s.eFlags |= EF_WP_OPTION_2;
-	missile->s.eFlags |= EF_WP_OPTION_4;
+	missile->s.eFlags2 |= EF2_WP_OPTION_6;
 	//[DualPistols]
 	/*
 	if((ent->client->ps.eFlags & EF_DUAL_WEAPONS))
@@ -15094,7 +14547,7 @@ static void WP_FireBryarOld6Main(gentity_t*ent)
 
 static void WP_FireBryarOld6Alt(gentity_t*ent)
 {
-	int damage = BRYAR_OLD_DAMAGE*45/8;
+	int damage = BRYAR_OLD_DAMAGE*45/16 /* 225 direct, 1500 ms */;
 	gentity_t *missile;
 
 	/*
@@ -15138,7 +14591,7 @@ static void WP_FireBryarOld6Alt(gentity_t*ent)
 	missile->r.contents = MASK_SHOT;
 	missile->die = RocketDie;
 
-	missile->splashDamage = ROCKET_SPLASH_DAMAGE;
+	missile->splashDamage = ROCKET_SPLASH_DAMAGE / 2; /* 75; preserve splash rate */
 	missile->splashRadius = ROCKET_SPLASH_RADIUS;
 	missile->bounceCount = 0;
 }
@@ -15529,34 +14982,151 @@ void Weapon_GrapplingHook_Fire (gentity_t *ent)
 		ent->client->fireHeld = qtrue;
 }
 
+/*
+=================
+Weapon_IsGrappleHookEntity
+
+A gclient_t::hook is a raw pointer into g_entities.  If a hook has already
+been freed, that slot may later be reused by an unrelated entity while the
+client still holds the stale pointer.  Never free a reused slot just because
+a client hook pointer happens to reference it.
+=================
+*/
+static qboolean Weapon_IsGrappleHookEntity( const gentity_t *ent )
+{
+	return ( ent && ent->inuse && ent->classname &&
+		!Q_stricmp( ent->classname, "hook" ) ) ? qtrue : qfalse;
+}
+
+/*
+=================
+Weapon_HookOwner
+
+Normally parent is the owner.  The fallback search is intentionally only
+used for broken/orphaned hook state so disconnect/death/indirect missile
+cleanup cannot turn into a NULL parent dereference.  It also covers bots and
+NPCs because any gentity with a live gclient_t backlink can own a hook.
+=================
+*/
+static gentity_t *Weapon_HookOwner( gentity_t *ent )
+{
+	int i;
+
+	if ( !ent )
+	{
+		return NULL;
+	}
+
+	if ( ent->parent && ent->parent->client && ent->parent->client->hook == ent )
+	{
+		return ent->parent;
+	}
+
+	if ( ent->r.ownerNum >= 0 && ent->r.ownerNum < level.num_entities )
+	{
+		gentity_t *owner = &g_entities[ent->r.ownerNum];
+		if ( owner->client && owner->client->hook == ent )
+		{
+			return owner;
+		}
+	}
+
+	if ( ent->s.otherEntityNum >= 0 && ent->s.otherEntityNum < level.num_entities )
+	{
+		gentity_t *owner = &g_entities[ent->s.otherEntityNum];
+		if ( owner->client && owner->client->hook == ent )
+		{
+			return owner;
+		}
+	}
+
+	/* A freed hook is memset to zero, so parent/ownerNum/otherEntityNum may
+	 * all be gone.  Recover the owner from the one authoritative backlink. */
+	for ( i = 0; i < level.num_entities; ++i )
+	{
+		gentity_t *owner = &g_entities[i];
+		if ( owner->client && owner->client->hook == ent )
+		{
+			return owner;
+		}
+	}
+
+	return NULL;
+}
+
 void Weapon_HookFree (gentity_t *ent)
 {
-	ent->parent->client->fireHeld = qfalse;
-	ent->parent->client->hookhasbeenfired = qfalse;
-	ent->parent->client->hook = NULL;
-	ent->parent->client->ps.pm_flags &= ~PMF_GRAPPLE_PULL;
+	gentity_t *owner;
+	qboolean isHookEntity;
 
-	// Also reset beam endpoint to avoid any stale grapple trail on clients
-	VectorCopy( ent->parent->client->ps.origin, ent->parent->client->ps.lastHitLoc );
-	G_FreeEntity( ent );
+	if ( !ent )
+	{
+		return;
+	}
+
+	/* Resolve the owner before touching parent.  This is the crash fix for
+	 * orphaned/freed hook entities whose parent has already been cleared. */
+	owner = Weapon_HookOwner( ent );
+	isHookEntity = Weapon_IsGrappleHookEntity( ent );
+
+	if ( owner && owner->client )
+	{
+		/* The helper only returns an owner whose authoritative client backlink
+		 * still points at this hook, so a late cleanup cannot tear down a newer
+		 * hook owned by the same player/bot/NPC. */
+		owner->client->fireHeld = qfalse;
+		owner->client->hookhasbeenfired = qfalse;
+		owner->client->hook = NULL;
+		owner->client->ps.pm_flags &= ~PMF_GRAPPLE_PULL;
+		VectorCopy( owner->client->ps.origin, owner->client->ps.lastHitLoc );
+	}
+
+	/* If the raw hook pointer now references a reused entity slot, clearing
+	 * the stale client backlink is enough; never free the unrelated entity. */
+	if ( isHookEntity )
+	{
+		G_FreeEntity( ent );
+	}
 }
 
 void Weapon_HookThink (gentity_t *ent)
 {
-		if (ent->enemy) {
-			vec3_t v, oldorigin;
+	gentity_t *owner;
 
-			VectorCopy(ent->r.currentOrigin, oldorigin);
-			v[0] = ent->enemy->r.currentOrigin[0] + (ent->enemy->r.mins[0] + ent->enemy->r.maxs[0]) * 0.5;
-			v[1] = ent->enemy->r.currentOrigin[1] + (ent->enemy->r.mins[1] + ent->enemy->r.maxs[1]) * 0.5;
-			v[2] = ent->enemy->r.currentOrigin[2] + (ent->enemy->r.mins[2] + ent->enemy->r.maxs[2]) * 0.5;
-			SnapVectorTowards( v, oldorigin );	// save net bandwidth
+	if ( !Weapon_IsGrappleHookEntity( ent ) )
+	{
+		return;
+	}
 
-			G_SetOrigin( ent, v );
-			ent->nextthink = level.time + 50; //lmo continue to think if attached to an enemy!
-		}
+	owner = Weapon_HookOwner( ent );
+	if ( !owner || !owner->client || !owner->inuse || owner->client->hook != ent )
+	{
+		/* Owner disappeared or no longer owns this hook.  Weapon_HookFree is
+		 * orphan-safe and will only free the entity if it is still a hook. */
+		Weapon_HookFree( ent );
+		return;
+	}
 
-		VectorCopy( ent->r.currentOrigin, ent->parent->client->ps.lastHitLoc);
+	if ( ent->enemy && ent->enemy->inuse )
+	{
+		vec3_t v, oldorigin;
+
+		VectorCopy(ent->r.currentOrigin, oldorigin);
+		v[0] = ent->enemy->r.currentOrigin[0] + (ent->enemy->r.mins[0] + ent->enemy->r.maxs[0]) * 0.5;
+		v[1] = ent->enemy->r.currentOrigin[1] + (ent->enemy->r.mins[1] + ent->enemy->r.maxs[1]) * 0.5;
+		v[2] = ent->enemy->r.currentOrigin[2] + (ent->enemy->r.mins[2] + ent->enemy->r.maxs[2]) * 0.5;
+		SnapVectorTowards( v, oldorigin );	// save net bandwidth
+
+		G_SetOrigin( ent, v );
+		ent->nextthink = level.time + 50; //lmo continue to think if attached to an enemy!
+	}
+	else if ( ent->enemy )
+	{
+		/* Attached entity was removed; keep the hook at its last valid point. */
+		ent->enemy = NULL;
+	}
+
+	VectorCopy( ent->r.currentOrigin, owner->client->ps.lastHitLoc );
 }
 
 ////////////////////////////////////////////////////////////////////////////
@@ -15782,11 +15352,29 @@ gentity_t *WP_FireVehicleWeapon( gentity_t *ent, vec3_t start, vec3_t dir, vehWe
 		VectorScale( maxs, -1, mins );
 
 		//make sure our start point isn't on the other side of a wall
-		WP_TraceSetStart( ent, start, mins, maxs );
+		/* A CLASS_ATST NPC supplies an already checked physical gun bolt.
+		 * Tracing back from its feet can move a head-mounted gun down to a
+		 * low wall. Its dedicated adapter checks the projectile bounds from
+		 * the actual muzzle instead. Drivable vehicles keep their own path. */
+		if ( !ent->client || ent->client->NPC_class != CLASS_ATST || ent->m_pVehicle )
+		{
+			WP_TraceSetStart( ent, start, mins, maxs );
+		}
 		
 		//FIXME: CUSTOM MODEL?
 		//QUERY: alt_fire true or not?  Does it matter?
-		missile = CreateMissile( start, dir, vehWeapon->fSpeed, 10000, ent, qfalse );
+		/* OBP R107: the Hutt Medium Bomber drops its bombs vertically.
+         * Leave all other vehicle projectile launch vectors untouched. */
+        {
+            vec3_t launchDir;
+            VectorCopy( dir, launchDir );
+            if ( vehWeapon->name &&
+                 !Q_stricmp( vehWeapon->name, "hutt_medium_bomber_bomb" ) )
+            {
+                VectorSet( launchDir, 0.0f, 0.0f, -1.0f );
+            }
+            missile = CreateMissile( start, launchDir, vehWeapon->fSpeed, 10000, ent, qfalse );
+        }
 		if ( !missile )
 		{
 			return NULL;
@@ -15832,7 +15420,22 @@ gentity_t *WP_FireVehicleWeapon( gentity_t *ent, vec3_t start, vec3_t dir, vehWe
 		//some slightly different stuff for things with bboxes
 		if ( vehWeapon->fWidth || vehWeapon->fHeight )
 		{//we assume it's a rocket-like thing
-			missile->s.weapon = WP_ROCKET_LAUNCHER;//does this really matter?
+			/*
+			 * Open Battlefront Project R115: the AT-AA flak battery is
+			 * concussion/flak ordnance, not a Merr-Sonn rocket.  Preserve
+			 * the stock vehicle-projectile classification for every other
+			 * vehicle and change only the two AT-AA flak definitions.
+			 */
+			if ( vehWeapon->name
+				&& ( !Q_stricmp( vehWeapon->name, "ataa_flak_unguided" )
+					 || !Q_stricmp( vehWeapon->name, "ataa_flak_guided" ) ) )
+			{
+				missile->s.weapon = WP_CONCUSSION;
+			}
+			else
+			{
+				missile->s.weapon = WP_ROCKET_LAUNCHER;
+			}
 			missile->methodOfDeath = MOD_VEHICLE;//MOD_ROCKET;
 			missile->splashMethodOfDeath = MOD_VEHICLE;//MOD_ROCKET;// ?SPLASH;
 
@@ -15884,6 +15487,17 @@ gentity_t *WP_FireVehicleWeapon( gentity_t *ent, vec3_t start, vec3_t dir, vehWe
 			missile->r.ownerNum = ent->s.number;
 		}
 
+		/*
+		 * Articulated vehicle turrets on large hulls can have their physical
+		 * muzzle inside the vehicle collision bounds.  Preserve the pilot as
+		 * damage owner, but let the projectile pass through its firing vehicle.
+		 * Generic for all turret weapons; no vehicle-name special case.
+		 */
+		if ( isTurretWeap && ent->m_pVehicle )
+		{
+			missile->passThroughNum = ent->s.number + 1;
+		}
+
 		//set veh as cgame side owner for purpose of fx overrides
 		missile->s.owner = ent->s.number;
 		if ( alt_fire )
@@ -15892,7 +15506,15 @@ gentity_t *WP_FireVehicleWeapon( gentity_t *ent, vec3_t start, vec3_t dir, vehWe
 		}
 		if ( isTurretWeap )
 		{//look for the turret weapon info on cgame side, not vehicle weapon info
-			missile->s.weapon = WP_TURRET;
+			/* R115: keep AT-AA flak identified as WP_CONCUSSION even though it
+			 * leaves an articulated vehicle turret.  otherEntityNum2 still
+			 * selects the custom vehicle shot/impact FX on cgame. */
+			if ( !vehWeapon->name
+				|| ( Q_stricmp( vehWeapon->name, "ataa_flak_unguided" )
+					 && Q_stricmp( vehWeapon->name, "ataa_flak_guided" ) ) )
+			{
+				missile->s.weapon = WP_TURRET;
+			}
 		}
 		if ( vehWeapon->iLifeTime )
 		{//expire after a time
@@ -16006,6 +15628,111 @@ gentity_t *WP_FireVehicleWeapon( gentity_t *ent, vec3_t start, vec3_t dir, vehWe
 	return missile;
 }
 
+/* Transform the SP walker's built-in guns into the same .vwp definitions
+ * used by its OBP vehicle counterpart. Numeric vehicle IDs are map-local:
+ * resolve the name each time instead of keeping a stale ID across loads. */
+extern int VEH_VehWeaponIndexForName( const char *vehWeaponName );
+
+void WP_PrecacheATSTVehicleWeapons( void )
+{
+	VEH_VehWeaponIndexForName( "atst_laser" );
+	VEH_VehWeaponIndexForName( "atst_rocket" );
+}
+
+static vehWeaponInfo_t *WP_ATSTVehicleWeaponInfo( int muzzleNum )
+{
+	const char *name;
+	int index;
+
+	if ( muzzleNum < 0 || muzzleNum > 3 )
+	{
+		return NULL;
+	}
+	name = muzzleNum == 3 ? "atst_rocket" : "atst_laser";
+	for ( index = VEH_WEAPON_BASE + 1;
+		index < numVehicleWeapons && index < MAX_VEH_WEAPONS; ++index )
+	{
+		if ( g_vehWeaponInfo[index].name && !Q_stricmp( g_vehWeaponInfo[index].name, name ) )
+		{
+			return &g_vehWeaponInfo[index];
+		}
+	}
+	return NULL;
+}
+
+qboolean WP_FireATSTVehicleWeapon( gentity_t *ent, const vec3_t start,
+	const vec3_t target, int muzzleNum )
+{
+	vehWeaponInfo_t *weapon;
+	gentity_t *missile;
+	trace_t trace;
+	vec3_t origin, direction, mins, maxs;
+	float distance;
+	int i, clipmask;
+
+	if ( !ent || !ent->inuse || !ent->client || ent->health <= 0 ||
+		ent->client->NPC_class != CLASS_ATST || ent->m_pVehicle || !start || !target )
+	{
+		return qfalse;
+	}
+	weapon = WP_ATSTVehicleWeaponInfo( muzzleNum );
+	if ( !weapon || !weapon->bIsProjectile ||
+		!(weapon->fSpeed > 0.0f && weapon->fSpeed <= FLT_MAX) ||
+		!(weapon->fWidth >= 0.0f && weapon->fWidth <= FLT_MAX) ||
+		!(weapon->fHeight >= 0.0f && weapon->fHeight <= FLT_MAX) )
+	{
+		return qfalse;
+	}
+	for ( i = 0; i < 3; ++i )
+	{
+		if ( !(start[i] >= -FLT_MAX && start[i] <= FLT_MAX) ||
+			!(target[i] >= -FLT_MAX && target[i] <= FLT_MAX) )
+		{
+			return qfalse;
+		}
+	}
+	VectorCopy( start, origin );
+	VectorSubtract( target, origin, direction );
+	distance = VectorNormalize( direction );
+	if ( !(distance > 0.001f && distance <= FLT_MAX) )
+	{
+		return qfalse;
+	}
+
+	/* Eye visibility is insufficient: a side gun may still be behind a wall.
+	 * Use the real vehicle projectile dimensions, including the laser width. */
+	VectorSet( maxs, weapon->fWidth * 0.5f, weapon->fWidth * 0.5f, weapon->fHeight * 0.5f );
+	VectorScale( maxs, -1.0f, mins );
+	clipmask = MASK_SHOT;
+	if ( weapon->bSaberBlockable )
+	{
+		clipmask |= CONTENTS_LIGHTSABER;
+	}
+	trap_Trace( &trace, origin, mins, maxs, target, ent->s.number, clipmask );
+	if ( trace.startsolid || trace.allsolid )
+	{
+		return qfalse;
+	}
+	if ( trace.fraction < 1.0f &&
+		(!ent->enemy || trace.entityNum != ent->enemy->s.number) &&
+		(trace.entityNum < 0 || trace.entityNum >= ENTITYNUM_WORLD ||
+			!G_ValidEnemy( ent, &g_entities[trace.entityNum] )) )
+	{
+		return qfalse;
+	}
+
+	missile = WP_FireVehicleWeapon( ent, origin, direction, weapon, muzzleNum == 3, qfalse );
+	if ( !missile )
+	{
+		return qfalse;
+	}
+	/* The NPC has no Vehicle_t. Carry the exact barrel and registered weapon
+	 * on the ordinary vehicle event so cgame can play its .vwp muzzle FX. */
+	missile->s.trickedentindex[0] = 1 << muzzleNum;
+	G_AddEvent( missile, EV_VEH_FIRE, 0 );
+	return qtrue;
+}
+
 //custom routine to not waste tempents horribly -rww
 void G_VehMuzzleFireFX( gentity_t *ent, gentity_t *broadcaster, int muzzlesFired )
 {
@@ -16031,7 +15758,7 @@ void G_VehMuzzleFireFX( gentity_t *ent, gentity_t *broadcaster, int muzzlesFired
 
 	//this is the bitfield of all muzzles fired this time
 	//NOTE: just need MAX_VEHICLE_MUZZLES bits for this... should be cool since it's currently 12 and we're sending it in 16 bits
-	b->s.trickedentindex = muzzlesFired;
+	b->s.trickedentindex[0] = muzzlesFired;
 
 	if ( broadcaster )
 	{ //add the event
@@ -16119,6 +15846,7 @@ void G_EstimateCamPos( vec3_t viewAngles, vec3_t cameraFocusLoc, float viewheigh
 
 void WP_GetVehicleCamPos( gentity_t *ent, gentity_t *pilot, vec3_t camPos )
 {
+	vec3_t cameraViewAngles;
 	float thirdPersonHorzOffset = ent->m_pVehicle->m_pVehicleInfo->cameraHorzOffset;
 	float thirdPersonRange = ent->m_pVehicle->m_pVehicleInfo->cameraRange;
 	float pitchOffset = ent->m_pVehicle->m_pVehicleInfo->cameraPitchOffset;
@@ -16166,9 +15894,52 @@ void WP_GetVehicleCamPos( gentity_t *ent, gentity_t *pilot, vec3_t camPos )
 		}
 	}
 
+	/*
+	 * Open Battlefront Project R123:
+	 *
+	 * For the MTT, the visible reticle and articulated chin cannons are driven
+	 * from the pilot's raw command-space yaw/pitch.  R122 asked this helper for
+	 * the third-person camera origin, but this function reconstructed that camera
+	 * from ent->client->ps.viewangles (the VEHICLE entity's view), which can stay
+	 * near the hull orientation.  The resulting camera ray therefore aimed at a
+	 * different world point than the screen crosshair.
+	 *
+	 * Reconstruct the MTT camera from the exact same command-space angles used by
+	 * VEH_TurretAimShotAtPilotCrosshair / VEH_TurretObeyPilotControl.  Other
+	 * vehicles keep the original camera-view source unchanged.
+	 */
+	/*
+	 * R128: pilot-controlled articulated turrets use the same pilot view
+	 * direction as the client camera/reticle, not the hull entity view.
+	 * This is generic for negative-passenger pilot turrets (T1-B,
+	 * Arrow-23 and similarly configured vehicles). Ordinary vehicles
+	 * retain the existing camera behavior.
+	 */
+	VectorCopy( ent->client->ps.viewangles, cameraViewAngles );
+	if ( ent->m_pVehicle
+		&& ent->m_pVehicle->m_pVehicleInfo
+		&& pilot && pilot->client )
+	{
+		turretStats_t *pilotTurret = &ent->m_pVehicle->m_pVehicleInfo->turret[0];
+		if ( !Q_stricmp( ent->m_pVehicle->m_pVehicleInfo->name, "mtt" ) )
+		{
+			/* Preserve the MTT's established raw-command camera path. */
+			cameraViewAngles[YAW] = SHORT2ANGLE( ent->m_pVehicle->m_ucmd.angles[YAW]
+				+ pilot->client->ps.delta_angles[YAW] );
+			cameraViewAngles[PITCH] = SHORT2ANGLE( ent->m_pVehicle->m_ucmd.angles[PITCH]
+				+ pilot->client->ps.delta_angles[PITCH] );
+			cameraViewAngles[ROLL] = 0.0f;
+		}
+		else if ( ent->m_pVehicle->m_pVehicleInfo->type == VH_FLOATER
+			|| (pilotTurret->iAmmoMax && pilotTurret->passengerNum < 0) )
+		{
+			VectorCopy( pilot->client->ps.viewangles, cameraViewAngles );
+		}
+	}
+
 	//Control Scheme 3 Method:
-	G_EstimateCamPos( ent->client->ps.viewangles, pilot->client->ps.origin, pilot->client->ps.viewheight, thirdPersonRange, 
-		thirdPersonHorzOffset, vertOffset, pitchOffset, 
+	G_EstimateCamPos( cameraViewAngles, pilot->client->ps.origin, pilot->client->ps.viewheight, thirdPersonRange,
+		thirdPersonHorzOffset, vertOffset, pitchOffset,
 		pilot->s.number, camPos );
 	/*
 	//Control Scheme 2 Method:
@@ -16212,24 +15983,109 @@ extern float g_cullDistance;
 extern int BG_VehTraceFromCamPos( trace_t *camTrace, bgEntity_t *bgEnt, const vec3_t entOrg, const vec3_t shotStart, const vec3_t end, vec3_t newEnd, vec3_t shotDir, float bestDist );
 qboolean WP_VehCheckTraceFromCamPos( gentity_t *ent, const vec3_t shotStart, vec3_t shotDir )
 {
+	turretStats_t *pilotTurret = NULL;
+	qboolean pilotTurretCrosshair = qfalse;
+	int vehicleType;
+
 	//FIXME: only if dynamicCrosshair and dynamicCrosshairPrecision is on!
-	if ( !ent 
-		|| !ent->m_pVehicle 
-		|| !ent->m_pVehicle->m_pVehicleInfo 
+	if ( !ent
+		|| !ent->m_pVehicle
+		|| !ent->m_pVehicle->m_pVehicleInfo
 		|| !ent->m_pVehicle->m_pPilot//not being driven
 		|| !((gentity_t*)ent->m_pVehicle->m_pPilot)->client//not being driven by a client...?!!!
 		|| (ent->m_pVehicle->m_pPilot->s.number >= MAX_CLIENTS) )//being driven, but not by a real client, no need to worry about crosshair
 	{
 		return qfalse;
 	}
-	if ( (ent->m_pVehicle->m_pVehicleInfo->type == VH_FIGHTER && g_cullDistance > MAX_XHAIR_DIST_ACCURACY )
-		|| ent->m_pVehicle->m_pVehicleInfo->type == VH_WALKER)
+
+	vehicleType = ent->m_pVehicle->m_pVehicleInfo->type;
+	pilotTurret = &ent->m_pVehicle->m_pVehicleInfo->turret[0];
+	pilotTurretCrosshair = ( pilotTurret->iAmmoMax && pilotTurret->passengerNum < 0 );
+
+	/*
+	 * Open Battlefront Project R127: R110 already made T3-B walker rockets
+	 * converge on the articulated pilot-turret crosshair.  T1-B uses the same
+	 * pilot-turret architecture but is VH_SPEEDER, so it previously fell out
+	 * of this function and its rockets followed the hull instead.  Admit ONLY
+	 * speeders with a negative-passenger pilot turret; ordinary speeders retain
+	 * the stock behavior.
+	 */
+	if ( (vehicleType == VH_FIGHTER && g_cullDistance > MAX_XHAIR_DIST_ACCURACY)
+		|| vehicleType == VH_WALKER || vehicleType == VH_FLOATER
+		|| (vehicleType == VH_SPEEDER && pilotTurretCrosshair) )
 	{
-		//FIRST: simulate the normal crosshair trace from the center of the veh straight forward
+		//FIRST: simulate the normal crosshair trace from the vehicle/turret.
 		trace_t trace;
 		vec3_t	dir, start, end;
-		if ( ent->m_pVehicle->m_pVehicleInfo->type == VH_WALKER )
-		{//for some reason, the walker always draws the crosshair out from from the first muzzle point
+
+		if ( vehicleType == VH_FLOATER )
+		{
+			gentity_t *pilot = (gentity_t *)ent->m_pVehicle->m_pPilot;
+			WP_GetVehicleCamPos( ent, pilot, start );
+			AngleVectors( pilot->client->ps.viewangles, dir, NULL, NULL );
+		}
+		else if ( (vehicleType == VH_WALKER || vehicleType == VH_SPEEDER) && pilotTurretCrosshair )
+		{
+			/*
+			 * R110/R127: reproduce the cgame crosshair ray from the articulated
+			 * turret muzzles.  Fixed rocket hardpoints then converge from their
+			 * own physical positions onto the point actually under the crosshair.
+			 */
+			/* R83: client draws the pilot-articulated reticle in camera
+			 * space.  The older averaged-muzzle ray diverges when the hull
+			 * rotates, especially with long-bodied tanks and offset rockets.
+			 * Keep MTT's previously validated raw-command fallback. */
+			if ( ent->m_pVehicle->m_pVehicleInfo->name
+				&& Q_stricmp( ent->m_pVehicle->m_pVehicleInfo->name, "mtt" )
+				&& ent->m_pVehicle->m_pPilot
+				&& ((gentity_t *)ent->m_pVehicle->m_pPilot)->client )
+			{
+				gentity_t *pilot = (gentity_t *)ent->m_pVehicle->m_pPilot;
+				WP_GetVehicleCamPos( ent, pilot, start );
+				AngleVectors( pilot->client->ps.viewangles, dir, NULL, NULL );
+			}
+			else
+			{
+			vec3_t avgPos = { 0.0f, 0.0f, 0.0f };
+			vec3_t avgDir = { 0.0f, 0.0f, 0.0f };
+			int i, muzzle, numMuzzles = 0;
+
+			for ( i = 0; i < MAX_VEHICLE_TURRET_MUZZLES; i++ )
+			{
+				muzzle = pilotTurret->iMuzzle[i] - 1;
+				if ( muzzle < 0 || muzzle >= MAX_VEHICLE_MUZZLES )
+				{
+					continue;
+				}
+
+				/* Turret bones may have moved this frame: force a fresh bolt matrix. */
+				ent->m_pVehicle->m_iMuzzleTime[muzzle] = 0;
+				WP_CalcVehMuzzle( ent, muzzle );
+				VectorAdd( avgPos, ent->m_pVehicle->m_vMuzzlePos[muzzle], avgPos );
+				VectorAdd( avgDir, ent->m_pVehicle->m_vMuzzleDir[muzzle], avgDir );
+				numMuzzles++;
+			}
+
+			if ( numMuzzles > 0 )
+			{
+				VectorScale( avgPos, 1.0f / (float)numMuzzles, start );
+				VectorScale( avgDir, 1.0f / (float)numMuzzles, dir );
+				if ( VectorNormalize( dir ) <= 0.0f )
+				{
+					AngleVectors( ent->client->ps.viewangles, dir, NULL, NULL );
+				}
+			}
+			else
+			{
+				AngleVectors( ent->client->ps.viewangles, dir, NULL, NULL );
+				VectorCopy( ent->r.currentOrigin, start );
+				start[2] += ent->m_pVehicle->m_pVehicleInfo->height-DEFAULT_MINS_2-48;
+			}
+			} /* MTT's original muzzle-space aim */
+		}
+		else if ( vehicleType == VH_WALKER )
+		{
+			// Stock walker crosshair/firing correction.
 			AngleVectors( ent->client->ps.viewangles, dir, NULL, NULL );
 			VectorCopy( ent->r.currentOrigin, start );
 			start[2] += ent->m_pVehicle->m_pVehicleInfo->height-DEFAULT_MINS_2-48;
@@ -16237,29 +16093,28 @@ qboolean WP_VehCheckTraceFromCamPos( gentity_t *ent, const vec3_t shotStart, vec
 		else
 		{
 			vec3_t ang;
-			if (ent->m_pVehicle->m_pVehicleInfo->type == VH_SPEEDER)
-			{
-				VectorSet(ang, 0.0f, ent->m_pVehicle->m_vOrientation[1], 0.0f);
-			}
-			else
-			{
-				VectorCopy(ent->m_pVehicle->m_vOrientation, ang);
-			}
+			VectorCopy(ent->m_pVehicle->m_vOrientation, ang);
 			AngleVectors( ang, dir, NULL, NULL );
 			VectorCopy( ent->r.currentOrigin, start );
 		}
+
 		VectorMA( start, g_cullDistance, dir, end );
 		trap_Trace( &trace, start, vec3_origin, vec3_origin, end, 
 			ent->s.number, CONTENTS_SOLID|CONTENTS_BODY );
 
-		if ( ent->m_pVehicle->m_pVehicleInfo->type == VH_WALKER )
-		{//just use the result of that one trace since walkers don't do the extra trace
+		if ( vehicleType == VH_WALKER || vehicleType == VH_SPEEDER || vehicleType == VH_FLOATER )
+		{
+			/*
+			 * Pilot-turret ground vehicles use this exact articulated ray as
+			 * their crosshair.  Converge each rocket hardpoint directly on it.
+			 */
 			VectorSubtract( trace.endpos, shotStart, shotDir );
 			VectorNormalize( shotDir );
 			return qtrue;
 		}
 		else
-		{//NOW do the trace from the camPos and compare with above trace
+		{
+			//NOW do the trace from the camPos and compare with above trace
 			trace_t	extraTrace;
 			vec3_t	newEnd;
 			int camTraceEntNum = BG_VehTraceFromCamPos( &extraTrace, (bgEntity_t *)ent, ent->r.currentOrigin, shotStart, end, newEnd, shotDir, (trace.fraction*g_cullDistance) );
@@ -16274,6 +16129,48 @@ qboolean WP_VehCheckTraceFromCamPos( gentity_t *ent, const vec3_t shotStart, vec
 }
 
 //---------------------------------------------------------
+extern qboolean VEH_R86FireTopTurretWeaponEvent( Vehicle_t *pVeh,
+                                                    gentity_t *parent, qboolean altFire );
+
+/* R124: the supplied dwarf-spider mesh has one real cannon (*muzzle1).
+ * Its configured heavy secondary is a second firing mode of that cannon,
+ * but the one-ID-per-muzzle table cannot express that relationship. */
+static int OBP_VehicleMuzzleWeaponIndex( const Vehicle_t *v, int slot )
+{
+    int i, id = v->m_pVehicleInfo->weapon[slot].ID;
+    if ( slot != 1 || !v->m_pVehicleInfo->name ||
+         Q_stricmp(v->m_pVehicleInfo->name, "dwarfspider") ) return id;
+    /* A newer explicit secondary hardpoint mapping always takes precedence. */
+    for ( i=0; i<MAX_VEHICLE_MUZZLES; i++ )
+        if ( v->m_pVehicleInfo->weapMuzzle[i] == id ) return id;
+    if ( id <= VEH_WEAPON_NONE || id >= numVehicleWeapons || id >= MAX_VEH_WEAPONS ||
+         !g_vehWeaponInfo[id].name || Q_stricmp(g_vehWeaponInfo[id].name, "dwarfspider_heavy") ) return id;
+    return v->m_pVehicleInfo->weapon[0].ID;
+}
+
+/* R124 opt-in firing diagnostics: 1 = per-slot hardpoint/state report,
+ * 2 = also one record for each spawned projectile. Disabled by default. */
+static void OBP_VehicleFireDiagnostics( gentity_t *ent, qboolean altFire )
+{
+    static int nextReport[MAX_GENTITIES][2];
+    Vehicle_t *v = ent->m_pVehicle;
+    int slot = altFire ? 1 : 0, i, id, muzzleId;
+    if ( !v || !v->m_pVehicleInfo || trap_Cvar_VariableIntegerValue( "obp_vehicleDebug" ) <= 0 ) return;
+    if ( nextReport[ent->s.number][slot] > level.time &&
+         nextReport[ent->s.number][slot] <= level.time + 1000 ) return;
+    nextReport[ent->s.number][slot] = level.time + 1000;
+    id = v->m_pVehicleInfo->weapon[slot].ID;
+    muzzleId = OBP_VehicleMuzzleWeaponIndex( v, slot );
+    Com_Printf( "OBP_FIRE ent=%d vehicle=%s slot=%d id=%d ammo=%d wings=%u transition=%d mode=%d removed=%d\n",
+        ent->s.number, v->m_pVehicleInfo->name, slot+1, id,
+        v->weaponStatus[slot].ammo, (unsigned)v->m_ulFlags,
+        v->bTransAnimFlag, v->eCurrentMode, v->m_iRemovedSurfaces );
+    for ( i=0; i<MAX_VEHICLE_MUZZLES; i++ )
+        if ( v->m_pVehicleInfo->weapMuzzle[i] == muzzleId && id > VEH_WEAPON_NONE )
+            Com_Printf( "OBP_MUZZLE ent=%d slot=%d muzzle=%d bolt=%d wait=%d now=%d\n",
+                ent->s.number, slot+1, i+1, v->m_iMuzzleTag[i], v->m_iMuzzleWait[i], level.time );
+}
+
 void FireVehicleWeapon( gentity_t *ent, qboolean alt_fire ) 
 //---------------------------------------------------------
 {
@@ -16286,6 +16183,8 @@ void FireVehicleWeapon( gentity_t *ent, qboolean alt_fire )
 	//ROP VEHICLE_IMP START
 	int nStopPrimary;
 	int	nStopAlt;
+
+	OBP_VehicleFireDiagnostics( ent, alt_fire );
 
 	if ( !pVeh )
 	{
@@ -16332,9 +16231,12 @@ void FireVehicleWeapon( gentity_t *ent, qboolean alt_fire )
 
 	// If this is not the alternate fire, fire a normal blaster shot...
 	if ( pVeh->m_pVehicleInfo &&
-		(pVeh->m_pVehicleInfo->type != VH_FIGHTER || (pVeh->m_ulFlags&VEH_WINGSOPEN)) ) // NOTE: Wings open also denotes that it has already launched.
+		(pVeh->m_pVehicleInfo->type != VH_FIGHTER
+		 || (pVeh->m_ulFlags & VEH_WINGSOPEN)
+		 || (ent->client && ent->client->ps.groundEntityNum == ENTITYNUM_NONE
+			 && ent->client->ps.speed > 30)) ) // NOTE: Wings open also denotes that it has already launched.
 	{//fighters can only fire when wings are open
-		int	weaponNum = 0, vehWeaponIndex = VEH_WEAPON_NONE;
+		int	weaponNum = 0, vehWeaponIndex = VEH_WEAPON_NONE, muzzleWeaponIndex = VEH_WEAPON_NONE;
 		int	delay = 1000;
 		qboolean aimCorrect = qfalse;
 		qboolean linkedFiring = qfalse;
@@ -16348,7 +16250,44 @@ void FireVehicleWeapon( gentity_t *ent, qboolean alt_fire )
 			weaponNum = 1;
 		}
 
+        /* Skipray pilot lasers are the existing dorsal gunner battery.
+         * The gunner has exclusive control while occupying that seat. */
+        if ( alt_fire && pVeh->m_pVehicleInfo->name &&
+             !Q_stricmp( pVeh->m_pVehicleInfo->name, "skipray" ) &&
+             pVeh->m_ppPassengers[0] ) return;
+
 		vehWeaponIndex = pVeh->m_pVehicleInfo->weapon[weaponNum].ID;
+		muzzleWeaponIndex = OBP_VehicleMuzzleWeaponIndex( pVeh, weaponNum );
+
+        /* R86: do not silently swallow the top guns' FireWeapon event.
+         * Unaffected vehicles retain their original path and timing. */
+        if ( VEH_R86FireTopTurretWeaponEvent( pVeh, ent, alt_fire ) )
+        {
+            return;
+        }
+
+
+
+		/*
+		 * Open Battlefront Project R111: pilot-controlled articulated turrets
+		 * fire through VEH_PilotTurretFireVolley().  Suppress the stock hull
+		 * weapon path for the same weapon so linked side guns/rear launchers are
+		 * not fired a second time.  Vehicles without a negative-passenger turret
+		 * are unchanged.
+		 */
+		if ( pVeh->m_pVehicleInfo )
+		{
+			int pilotTurretNum;
+			for ( pilotTurretNum = 0; pilotTurretNum < MAX_VEHICLE_TURRETS; pilotTurretNum++ )
+			{
+				turretStats_t *pilotTurret = &pVeh->m_pVehicleInfo->turret[pilotTurretNum];
+				if ( pilotTurret->iAmmoMax && pilotTurret->passengerNum < 0
+					&& pilotTurret->iWeapon == vehWeaponIndex )
+				{
+					return;
+				}
+			}
+		}
 
 		if ( pVeh->weaponStatus[weaponNum].ammo <= 0 )
 		{//no ammo for this weapon
@@ -16358,7 +16297,7 @@ void FireVehicleWeapon( gentity_t *ent, qboolean alt_fire )
 				//but only if one of the vehicle muzzles is actually ready to fire this weapon
 				for ( i = 0; i < MAX_VEHICLE_MUZZLES; i++ )
 				{
-					if ( pVeh->m_pVehicleInfo->weapMuzzle[i] != vehWeaponIndex )
+					if ( pVeh->m_pVehicleInfo->weapMuzzle[i] != muzzleWeaponIndex )
 					{//this muzzle doesn't match the weapon we're trying to use
 						continue;
 					}
@@ -16400,15 +16339,24 @@ void FireVehicleWeapon( gentity_t *ent, qboolean alt_fire )
 			//find out how many we've got for this weapon
 			for ( i = 0; i < MAX_VEHICLE_MUZZLES; i++ )
 			{
-				if ( pVeh->m_pVehicleInfo->weapMuzzle[i] != vehWeaponIndex )
+				if ( pVeh->m_pVehicleInfo->weapMuzzle[i] != muzzleWeaponIndex )
 				{//this muzzle doesn't match the weapon we're trying to use
 					continue;
 				}
-				if ( pVeh->m_iMuzzleTag[i] != -1 && pVeh->m_iMuzzleWait[i] < level.time )
+				/* R121: do not count configured muzzles that Ghoul2 did not register.
+				 * They can otherwise block an always-linked battery indefinitely. */
+				if ( pVeh->m_iMuzzleTag[i] == -1 )
+				{
+					continue;
+				}
+				if ( pVeh->m_iMuzzleWait[i] < level.time )
 				{
 					numMuzzlesReady++;
 				}
-				if ( pVeh->m_pVehicleInfo->weapMuzzle[pVeh->weaponStatus[weaponNum].nextMuzzle] != vehWeaponIndex )
+				if ( pVeh->weaponStatus[weaponNum].nextMuzzle < 0
+					|| pVeh->weaponStatus[weaponNum].nextMuzzle >= MAX_VEHICLE_MUZZLES
+					|| pVeh->m_pVehicleInfo->weapMuzzle[pVeh->weaponStatus[weaponNum].nextMuzzle] != muzzleWeaponIndex
+					|| pVeh->m_iMuzzleTag[pVeh->weaponStatus[weaponNum].nextMuzzle] == -1 )
 				{//Our designated next muzzle for this weapon isn't valid for this weapon (happens when ships fire for the first time)
 					//set the next to this one
 					pVeh->weaponStatus[weaponNum].nextMuzzle = i;
@@ -16445,7 +16393,7 @@ void FireVehicleWeapon( gentity_t *ent, qboolean alt_fire )
 
 			for ( i = 0; i < MAX_VEHICLE_MUZZLES; i++ )
 			{
-				if ( pVeh->m_pVehicleInfo->weapMuzzle[i] != vehWeaponIndex )
+				if ( pVeh->m_pVehicleInfo->weapMuzzle[i] != muzzleWeaponIndex )
 				{//this muzzle doesn't match the weapon we're trying to use
 					continue;
 				}
@@ -16496,6 +16444,8 @@ void FireVehicleWeapon( gentity_t *ent, qboolean alt_fire )
 								VectorCopy(pVeh->m_vOrientation, ang);
 							}
 							AngleVectors( ang, fixedDir, NULL, NULL );
+							/* A clear aim trace still needs a forward launch direction. */
+							VectorCopy( fixedDir, dir );
 							VectorMA( ent->r.currentOrigin, 32768, fixedDir, end );
 							//VectorMA( ent->r.currentOrigin, 8192, dir, end );
 							trap_Trace( &trace, ent->r.currentOrigin, vec3_origin, vec3_origin, end, ent->s.number, MASK_SHOT );
@@ -16512,6 +16462,10 @@ void FireVehicleWeapon( gentity_t *ent, qboolean alt_fire )
 						muzzlesFired |= (1<<i);
 												
 						missile = WP_FireVehicleWeapon( ent, start, dir, vehWeapon, alt_fire, qfalse );
+                        if ( missile && trap_Cvar_VariableIntegerValue( "obp_vehicleDebug" ) > 1 )
+                            Com_Printf( "OBP_SHOT vehicle=%d slot=%d muzzle=%d weapon=%s id=%d projectile=%d origin=%.1f,%.1f,%.1f\n",
+                                ent->s.number, weaponNum+1, i+1, vehWeapon->name,
+                                vehWeaponIndex, missile->s.number, start[0], start[1], start[2] );
 						if ( vehWeapon->fHoming )
 						{//clear the rocket lock entity *after* all muzzles have fired
 							clearRocketLockEntity = qtrue;
@@ -16538,7 +16492,8 @@ void FireVehicleWeapon( gentity_t *ent, qboolean alt_fire )
 							{//WTF?  Wrapped without finding another valid one!
 								break;
 							}
-							if ( pVeh->m_pVehicleInfo->weapMuzzle[nextMuzzle] == vehWeaponIndex )
+							if ( pVeh->m_pVehicleInfo->weapMuzzle[nextMuzzle] == muzzleWeaponIndex
+								&& pVeh->m_iMuzzleTag[nextMuzzle] != -1 )
 							{//this is the next muzzle for this weapon
 								pVeh->weaponStatus[weaponNum].nextMuzzle = nextMuzzle;
 								break;
@@ -16575,7 +16530,7 @@ void FireVehicleWeapon( gentity_t *ent, qboolean alt_fire )
 			{//we linked muzzles so we need to apply the cumulative delay now, to each of the linked muzzles
 				for ( i = 0; i < MAX_VEHICLE_MUZZLES; i++ )
 				{
-					if ( pVeh->m_pVehicleInfo->weapMuzzle[i] != vehWeaponIndex )
+					if ( pVeh->m_pVehicleInfo->weapMuzzle[i] != muzzleWeaponIndex )
 					{//this muzzle doesn't match the weapon we're trying to use
 						continue;
 					}
@@ -16811,7 +16766,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 
 		case WP_BRYAR_PISTOL:
 			//[WeaponSys]
-			if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 			{	
 				if ( altFire )
 				{
@@ -16822,7 +16777,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireBryarPistol6( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 			{	
 				if ( altFire )
 				{
@@ -16833,7 +16788,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireBryarPistol5( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 			{	
 				if ( altFire )
 				{
@@ -16844,7 +16799,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireBryarPistol4( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 			{	
 				if ( altFire )
 				{
@@ -16855,7 +16810,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireBryarPistol3( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 			{	
 				if ( altFire )
 				{
@@ -16881,7 +16836,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 
 		case WP_CONCUSSION:
 						//[/WeaponSys]
-			if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 			{	
 				if ( altFire )
 				{
@@ -16892,7 +16847,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireConcussion6( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 			{	
 				if ( altFire )
 				{
@@ -16903,7 +16858,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireConcussion5( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 			{	
 				if ( altFire )
 				{
@@ -16914,7 +16869,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireConcussion4( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 			{	
 				if ( altFire )
 				{
@@ -16925,7 +16880,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireConcussion3( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 			{	
 				if ( altFire )
 				{
@@ -16951,7 +16906,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 
 		case WP_BRYAR_OLD:
 			//[WeaponSys]
-			if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 			{	
 				if ( altFire )
 				{
@@ -16962,7 +16917,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireBryarOld6( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 			{	
 				if ( altFire )
 				{
@@ -16973,7 +16928,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireBryarOld5( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 			{	
 				if ( altFire )
 				{
@@ -16984,7 +16939,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireBryarOld4( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 			{	
 				if ( altFire )
 				{
@@ -16995,7 +16950,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireBryarOld3( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 			{	
 				if ( altFire )
 				{
@@ -17023,7 +16978,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 		case WP_BLASTER:
 			//[/WeaponSys]
 
-			if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 			{	
 				if ( altFire )
 				{
@@ -17034,22 +16989,15 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireBlaster6( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 			{	
 				WP_FireBlaster5( ent, altFire );
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_4)
-			{	
-				if ( altFire )
-				{
-					WP_FireBlaster4( ent, qfalse );
-				}
-				else
-				{
-					WP_FireBlaster4( ent, qfalse );
-				}
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
+			{
+				WP_FireBlaster4( ent, altFire );
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 			{	
 				if ( altFire )
 				{
@@ -17060,7 +17008,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireBlaster3( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 			{	
 				WP_FireBlaster2( ent, altFire );
 			}
@@ -17082,7 +17030,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 			alert = 50;
 			//[/CoOp]
 			//[WeaponSys]
-			if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 			{	
 				if ( altFire )
 				{
@@ -17093,7 +17041,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireDisruptor6( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 			{	
 				if ( altFire )
 				{
@@ -17104,7 +17052,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireDisruptor5( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 			{	
 				if ( altFire )
 				{
@@ -17115,7 +17063,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireDisruptor4( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 			{	
 				if ( altFire )
 				{
@@ -17126,7 +17074,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireDisruptor3( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 			{	
 				if ( altFire )
 				{
@@ -17153,7 +17101,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 		case WP_BOWCASTER:
 			//[/WeaponSys]
 
-			if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 			{	
 				if ( altFire )
 				{
@@ -17164,7 +17112,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireBowcaster6( ent, altFire );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 			{	
 				if ( altFire )
 				{
@@ -17175,7 +17123,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireBowcaster5( ent, altFire );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 			{	
 				if ( altFire )
 				{
@@ -17186,7 +17134,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireBowcaster4( ent, altFire );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 			{	
 				if ( altFire )
 				{
@@ -17197,7 +17145,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireBowcaster3( ent, altFire );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 			{	
 				if ( altFire )
 				{
@@ -17224,7 +17172,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 		case WP_REPEATER:
 						//[/WeaponSys]
 
-			if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 			{	
 				if ( altFire )
 				{
@@ -17235,7 +17183,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireRepeater6( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 			{	
 				if ( altFire )
 				{
@@ -17246,7 +17194,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireRepeater5( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 			{	
 				if ( altFire )
 				{
@@ -17257,7 +17205,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireRepeater4( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 			{	
 				if ( altFire )
 				{
@@ -17268,7 +17216,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireRepeater3( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 			{	
 				if ( altFire )
 				{
@@ -17294,7 +17242,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 
 		case WP_DEMP2:
 						//[WeaponSys]
-			if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 			{	
 				if ( altFire )
 				{
@@ -17305,7 +17253,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireDEMP26( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 			{	
 				if ( altFire )
 				{
@@ -17316,7 +17264,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireDEMP25( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 			{	
 				if ( altFire )
 				{
@@ -17327,7 +17275,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireDEMP24( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 			{	
 				if ( altFire )
 				{
@@ -17338,7 +17286,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireDEMP23( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 			{	
 				if ( altFire )
 				{
@@ -17365,7 +17313,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 		case WP_FLECHETTE:
 			//[/WeaponSys]
 
-			if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 			{	
 				if ( altFire )
 				{
@@ -17376,7 +17324,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireFlechette6( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 			{	
 				if ( altFire )
 				{
@@ -17387,7 +17335,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireFlechette5( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 			{	
 				if ( altFire )
 				{
@@ -17398,7 +17346,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireFlechette4( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 			{	
 				if ( altFire )
 				{
@@ -17409,7 +17357,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireFlechette3( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 			{	
 				if ( altFire )
 				{
@@ -17435,7 +17383,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 
 		case WP_ROCKET_LAUNCHER:
 			//[/WeaponSys]
-			if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 			{	
 				if ( altFire )
 				{
@@ -17446,7 +17394,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireRocket6( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 			{	
 				if ( altFire )
 				{
@@ -17457,7 +17405,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireRocket5( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 			{	
 				if ( altFire )
 				{
@@ -17468,7 +17416,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireRocket4( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 			{	
 				if ( altFire )
 				{
@@ -17479,7 +17427,7 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 					WP_FireRocket3( ent, qfalse );
 				}
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 			{	
 				if ( altFire )
 				{
@@ -17505,27 +17453,27 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 
 		case WP_THERMAL:
 			//[WeaponSys]
-			if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 			{	
 			WP_FireThermalDetonator6( ent, altFire );
 			//[/WeaponSys]
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 			{	
 			WP_FireThermalDetonator5( ent, altFire );
 			//[/WeaponSys]
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 			{	
 			WP_FireThermalDetonator4( ent, altFire );
 			//[/WeaponSys]
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 			{	
 			WP_FireThermalDetonator3( ent, altFire );
 			//[/WeaponSys]
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 			{	
 			WP_FireThermalDetonator2( ent, altFire );
 			//[/WeaponSys]
@@ -17541,27 +17489,27 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 			//[CoOp]
 			alert = 0;
 			//[/CoOp]
-			if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 			{	
 			WP_PlaceLaserTrap6( ent, altFire );
 			//[/WeaponSys]
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 			{	
 			WP_PlaceLaserTrap5( ent, altFire );
 			//[/WeaponSys]
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 			{	
 			WP_PlaceLaserTrap4( ent, altFire );
 			//[/WeaponSys]
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 			{	
 			WP_PlaceLaserTrap3( ent, altFire );
 			//[/WeaponSys]
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 			{	
 			WP_PlaceLaserTrap2( ent, altFire );
 			//[/WeaponSys]
@@ -17577,27 +17525,27 @@ void FireWeapon( gentity_t *ent, qboolean altFire )
 			//[CoOp]
 			alert = 0;
 			//[/CoOp]
-			if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 			{	
 			WP_DropDetPack6( ent, altFire );
 			//[/WeaponSys]
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 			{	
 			WP_DropDetPack5( ent, altFire );
 			//[/WeaponSys]
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 			{	
 			WP_DropDetPack4( ent, altFire );
 			//[/WeaponSys]
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 			{	
 			WP_DropDetPack3( ent, altFire );
 			//[/WeaponSys]
 			}
-			else if(ent && ent->client && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent && ent->client && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 			{	
 			WP_DropDetPack2( ent, altFire );
 			//[/WeaponSys]
@@ -17704,6 +17652,11 @@ static void WP_FireEmplaced( gentity_t *ent, qboolean altFire )
 
 
 #define EMPLACED_CANRESPAWN 1
+/* The same map bits have different meanings in the original campaign. */
+#define EMPLACED_SP_INACTIVE 1
+#define EMPLACED_SP_FACING 2
+#define EMPLACED_SP_VULNERABLE 4
+#define EMPLACED_SP_PLAYERUSE 8
 
 //----------------------------------------------------------
 
@@ -17790,7 +17743,7 @@ static void G_ClearGrappleStateForPlayer( gentity_t *player )
             continue;
         }
 
-        // Weapon_HookFree assumes parent->client is valid; for orphans, free directly.
+        // Weapon_HookFree is now orphan-safe; direct free remains acceptable for a truly ownerless hook.
         if ( e->parent && e->parent->client )
         {
             Weapon_HookFree( e );
@@ -17819,8 +17772,9 @@ void emplaced_gun_use( gentity_t *self, gentity_t *other, trace_t *trace )
 	vec3_t anglesToOwner;
 	vec3_t vLen;
 	float ownLen;
+	const qboolean campaign = BG_IsCooperativeGametype(g_gametype.integer);
 
-	if ( self->health <= 0 )
+	if ( !self || !self->inuse || self->health <= 0 || (self->flags & FL_INACTIVE) )
 	{ //gun is destroyed
 		return;
 	}
@@ -17830,10 +17784,13 @@ void emplaced_gun_use( gentity_t *self, gentity_t *other, trace_t *trace )
 		return;
 	}
 
-	if (!activator->client)
+	if (!activator || !activator->inuse || !activator->client || activator->health <= 0)
 	{
 		return;
 	}
+	if (campaign && (activator->client->ps.emplacedIndex || activator->client->ps.m_iVehicleNum ||
+		(activator->s.number < level.maxclients &&
+		 (activator->client->pers.connected != CON_CONNECTED || activator->client->sess.sessionTeam == TEAM_SPECTATOR)))) return;
 
 	
 	// Clear any stale grapple state/entities before attempting to mount.
@@ -17885,7 +17842,8 @@ if (activator->client->ps.emplacedTime > level.time)
 	dot = DotProduct( fwd1, fwd2 );
 
 	// Must be reasonably facing the way the gun points ( 110 degrees or so ), otherwise we don't allow to use it.
-	if ( dot < -0.2f )
+	if ((!campaign && dot < -0.2f) || (campaign && (self->spawnflags & EMPLACED_SP_FACING) &&
+		dot < (self->classname && !Q_stricmp(self->classname, "emplaced_eweb") ? 0.75f : 0.0f)))
 	{
 		goto tryHeal;
 	}
@@ -17896,7 +17854,7 @@ if (activator->client->ps.emplacedTime > level.time)
 	dot = DotProduct( fwd1, fwd2 );
 
 	//check the positioning in relation to the gun as well
-	if ( dot < 0.6f )
+	if ( !campaign && dot < 0.6f )
 	{
 		goto tryHeal;
 	}
@@ -17921,9 +17879,28 @@ if (activator->client->ps.emplacedTime > level.time)
 	//user's new owner becomes the gun ent
 	activator->r.ownerNum = self->s.number;
 	self->activator = activator;
+	self->genericValue6 = activator->s.userInt2; /* occupant lifetime, also saved */
 
 	VectorSubtract(self->r.currentOrigin, activator->client->ps.origin, anglesToOwner);
 	vectoangles(anglesToOwner, anglesToOwner);
+	if (campaign && (!(self->spawnflags & EMPLACED_SP_PLAYERUSE) ||
+		(activator->s.number < level.maxclients && !activator->NPC && !(activator->r.svFlags & SVF_BOT))))
+	{
+		const int generation = self->s.userInt2, occupantGeneration = activator->s.userInt2;
+		gclient_t *occupant = activator->client;
+		G_ActivateBehavior(self, BSET_USE);
+		/* An authored use script may remove the gun. Do not leave a player
+		 * attached to a retired slot, or touch a replacement occupant. */
+		if ((!self->inuse || self->s.userInt2 != generation) && activator->inuse &&
+			activator->client == occupant && activator->s.userInt2 == occupantGeneration &&
+			occupant->ps.emplacedIndex == self->s.number)
+		{
+			occupant->ps.emplacedIndex = 0;
+			occupant->ps.weapon = oldWeapon;
+			occupant->ps.stats[STAT_WEAPONS] &= ~(1 << WP_EMPLACED_GUN);
+			activator->r.ownerNum = ENTITYNUM_NONE;
+		}
+	}
 	return;
 
 tryHeal: //well, not in the right dir, try healing it instead...
@@ -17932,13 +17909,13 @@ tryHeal: //well, not in the right dir, try healing it instead...
 
 void emplaced_gun_realuse( gentity_t *self, gentity_t *other, gentity_t *activator )
 {
-	emplaced_gun_use(self, other, NULL);
+	emplaced_gun_use(self, activator ? activator : other, NULL);
 }
 
 //----------------------------------------------------------
 void emplaced_gun_pain( gentity_t *self, gentity_t *attacker, int damage )
 {
-	self->s.health = self->health;
+	G_ScaleNetHealth(self);
 
 	if ( self->health <= 0 )
 	{
@@ -17946,6 +17923,12 @@ void emplaced_gun_pain( gentity_t *self, gentity_t *attacker, int damage )
 	}
 	else
 	{
+		if (BG_IsCooperativeGametype(g_gametype.integer) && self->paintarget)
+		{
+			const int generation = self->s.userInt2;
+			G_UseTargets2(self, self->activator, self->paintarget);
+			if (!self->inuse || self->s.userInt2 != generation) return;
+		}
 		//if we have a pain behavior set then use it I guess
 		G_ActivateBehavior( self, BSET_PAIN );
 	}
@@ -17959,15 +17942,16 @@ void emplaced_gun_update(gentity_t *self)
 	vec3_t	smokeOrg, puffAngle;
 	int oldWeap;
 	float ownLen = 0;
+	const qboolean campaign = BG_IsCooperativeGametype(g_gametype.integer);
 
-	if (self->health < 1 && !self->genericValue5)
+	if (!campaign && self->health < 1 && !self->genericValue5)
 	{ //we are dead, set our respawn delay if we have one
 		if (self->spawnflags & EMPLACED_CANRESPAWN)
 		{
 			self->genericValue5 = level.time + 4000 + self->count;
 		}
 	}
-	else if (self->health < 1 && self->genericValue5 < level.time)
+	else if (!campaign && self->health < 1 && self->genericValue5 < level.time)
 	{ //we are dead, see if it's time to respawn
 		self->s.time = 0;
 		self->genericValue4 = 0;
@@ -17979,6 +17963,8 @@ void emplaced_gun_update(gentity_t *self)
 	if (self->genericValue4 && self->genericValue4 < 2 && self->s.time < level.time)
 	{ //we have finished our warning (red flashing) effect, it's time to finish dying
 		vec3_t explOrg;
+		const int generation = self->s.userInt2;
+		gentity_t *attacker = self->lastEnemy;
 
 		VectorSet( puffAngle, 0, 0, 1 );
 
@@ -17989,12 +17975,24 @@ void emplaced_gun_update(gentity_t *self)
 		G_PlayEffect(EFFECT_EXPLOSION_DETPACK, explOrg, puffAngle);
 
 		self->genericValue3 = level.time + Q_irand(2500, 3500);
+		self->s.time = -1;
+		self->genericValue4 = 2;
+		if (campaign)
+		{
+			if (!attacker || !attacker->inuse || attacker->s.userInt2 != self->genericValue7)
+				attacker = &g_entities[ENTITYNUM_WORLD];
+			self->pain = NULL;
+			G_UseTargets(self, attacker);
+			if (!self->inuse || self->s.userInt2 != generation) return;
+		}
 
 		G_RadiusDamage(self->r.currentOrigin, self, self->splashDamage, self->splashRadius, self, NULL, MOD_UNKNOWN);
-
-		self->s.time = -1;
-
-		self->genericValue4 = 2;
+		if (!self->inuse || self->s.userInt2 != generation) return;
+		if (campaign)
+		{
+			G_ActivateBehavior(self, BSET_DEATH);
+			if (!self->inuse || self->s.userInt2 != generation) return;
+		}
 	}
 
 	if (self->genericValue3 > level.time)
@@ -18011,6 +18009,16 @@ void emplaced_gun_update(gentity_t *self)
 		}
 	}
 
+	if (self->activator && (!self->activator->inuse || !self->activator->client ||
+		(self->genericValue6 && self->activator->s.userInt2 != self->genericValue6)))
+	{
+		/* Never modify a respawned client or a reused NPC slot. */
+		self->activator = NULL;
+		self->genericValue6 = 0;
+		self->s.weapon = WP_EMPLACED_GUN;
+		self->s.activeForcePass = 0;
+		self->s.emplacedOwner = ENTITYNUM_NONE;
+	}
 	if (self->activator && self->activator->client && self->activator->inuse)
 	{ //handle updating current user
 		vec3_t vLen;
@@ -18037,7 +18045,9 @@ void emplaced_gun_update(gentity_t *self)
 	}
 
 	if ((self->activator && self->activator->client) &&
-		(!self->activator->inuse || self->activator->client->ps.emplacedIndex != self->s.number || self->genericValue4 || ownLen > 64))
+		(!self->activator->inuse || self->activator->health <= 0 ||
+		 self->activator->client->ps.emplacedIndex != self->s.number || self->genericValue4 || ownLen > 64 ||
+		 (self->flags & FL_INACTIVE)))
 	{ //get the user off of me then
 		self->activator->client->ps.stats[STAT_WEAPONS] &= ~(1<<WP_EMPLACED_GUN);
 		//[CoOp]
@@ -18056,6 +18066,8 @@ void emplaced_gun_update(gentity_t *self)
 			G_ClearGrappleStateForPlayer( self->activator );
 			self->activator->client->hookDebounceTime = level.time + 200;
 		self->activator = NULL;
+		self->genericValue6 = 0;
+		self->s.emplacedOwner = ENTITYNUM_NONE;
 
 		self->s.activeForcePass = 0;
 	}
@@ -18087,11 +18099,21 @@ void emplaced_gun_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacke
 	self->s.time = level.time + 3000;
 
 	self->genericValue5 = 0;
+	if (BG_IsCooperativeGametype(g_gametype.integer))
+	{
+		self->takedamage = qfalse;
+		self->lastEnemy = attacker;
+		self->genericValue7 = attacker ? attacker->s.userInt2 : 0;
+		G_ScaleNetHealth(self);
+	}
 }
 
 void SP_emplaced_gun( gentity_t *ent )
 {
 	const char *name = "models/map_objects/mp/turret_chair.glm";
+	const qboolean campaign = BG_IsCooperativeGametype(g_gametype.integer);
+	const qboolean eweb = ent->classname && !Q_stricmp(ent->classname, "emplaced_eweb");
+	const int authoredFlags = ent->spawnflags;
 	vec3_t down;
 	trace_t tr;
 
@@ -18119,11 +18141,20 @@ void SP_emplaced_gun( gentity_t *ent )
 
 	ent->spawnflags |= 4; // deadsolid
 
-	ent->health = EMPLACED_GUN_HEALTH;
-
-	if (ent->spawnflags & EMPLACED_CANRESPAWN)
+	if (campaign)
+	{
+		G_SpawnInt("health", "250", &ent->health);
+		if (authoredFlags & EMPLACED_SP_INACTIVE) ent->flags |= FL_INACTIVE;
+		if (eweb ? (authoredFlags & EMPLACED_SP_VULNERABLE) : !(authoredFlags & EMPLACED_SP_VULNERABLE))
+			ent->flags |= FL_GODMODE;
+	}
+	else
+	{
+		ent->health = EMPLACED_GUN_HEALTH;
+		if (ent->spawnflags & EMPLACED_CANRESPAWN)
 	{ //make it somewhat easier to kill if it can respawn
 		ent->health *= 0.4;
+	}
 	}
 
 	ent->maxHealth = ent->health;
@@ -18136,11 +18167,17 @@ void SP_emplaced_gun( gentity_t *ent )
 	ent->die = emplaced_gun_die;
 
 	// being caught in this thing when it blows would be really bad.
-	ent->splashDamage = 80;
-	ent->splashRadius = 128;
+	if (campaign)
+	{
+		G_SpawnInt("splashDamage", eweb ? "40" : "80", &ent->splashDamage);
+		G_SpawnInt("splashRadius", eweb ? "100" : "128", &ent->splashRadius);
+		G_SpawnFloat("delay", "200", &ent->random);
+		G_SpawnFloat("wait", "800", &ent->wait);
+	}
+	else { ent->splashDamage = 80; ent->splashRadius = 128; }
 
 	// amount of ammo that this little poochie has
-	G_SpawnInt( "count", "600", &ent->count );
+	G_SpawnInt( "count", campaign ? "999" : "600", &ent->count );
 
 	G_SpawnFloat( "constraint", "60", &ent->s.origin2[0] );
 
@@ -18200,4 +18237,97 @@ void SP_emplaced_eweb( gentity_t *ent )
 }
 //[/CoOp]
 
+/* AI quick throws use the same native projectile constructors as equipped
+ * weapons. They do not switch inventory, borrow the current gun's option bits,
+ * hold a fake charge button, or require the saber/Ghoul2 update path. */
+qboolean G_AIThrowExplosive( gentity_t *self, int weapon, const vec3_t start, const vec3_t velocity )
+{
+	gentity_t *projectile = NULL;
+	gclient_t *launchClient;
+	vec3_t savedForward, savedRight, savedUp, savedMuzzle, direction, position;
+	int skill, optionA, optionB, variant = 1, generation, chargeTime, ammo;
+	float speed;
+	if ( !self || !self->inuse || !self->client || self->health <= 0 || self->client->ps.weaponTime > 0 ) return qfalse;
+	switch ( weapon ) {
+	case WP_THERMAL: skill = SK_THERMAL; optionA = SK_THERMALA; optionB = SK_THERMALB; break;
+	case WP_TRIP_MINE: skill = SK_TRIPMINE; optionA = SK_TRIPMINEA; optionB = SK_TRIPMINEB; break;
+	case WP_DET_PACK: skill = SK_DETPACK; optionA = SK_DETPACKA; optionB = SK_DETPACKB; break;
+	default: return qfalse;
+	}
+	ammo = weaponData[weapon].ammoIndex;
+	if ( self->client->skillLevel[skill] < FORCE_LEVEL_1 ||
+		!(self->client->ps.stats[STAT_WEAPONS] & (1 << weapon)) || self->client->ps.ammo[ammo] <= 0 ) return qfalse;
+	if ( self->client->skillLevel[optionA] == FORCE_LEVEL_2 ) variant = 2;
+	else if ( self->client->skillLevel[optionA] == FORCE_LEVEL_3 ) variant = 3;
+	else if ( self->client->skillLevel[optionB] >= FORCE_LEVEL_1 && self->client->skillLevel[optionB] <= FORCE_LEVEL_3 )
+		variant = 3 + self->client->skillLevel[optionB];
+	VectorCopy(velocity, direction);
+	if ( weapon == WP_THERMAL ) direction[2] -= 120;
+	speed = VectorNormalize(direction);
+	if ( speed < 1 || speed > (weapon == WP_THERMAL ? TD_VELOCITY : (weapon == WP_TRIP_MINE ? 512.0f : 300.0f)) + 0.1f ) return qfalse;
+	generation = self->s.userInt2; launchClient = self->client;
+	chargeTime = self->client->ps.weaponChargeTime;
+	VectorCopy(forward, savedForward); VectorCopy(vright, savedRight);
+	VectorCopy(up, savedUp); VectorCopy(muzzle, savedMuzzle);
+	VectorCopy(start, position); VectorCopy(start, muzzle); VectorCopy(direction, forward);
+	if ( weapon == WP_THERMAL ) {
+		self->client->ps.weaponChargeTime = level.time - (int)speed;
+		switch ( variant ) {
+		case 6: projectile = WP_FireThermalDetonator6(self, qfalse); break;
+		case 5: projectile = WP_FireThermalDetonator5(self, qfalse); break;
+		case 4: projectile = WP_FireThermalDetonator4(self, qfalse); break;
+		case 3: projectile = WP_FireThermalDetonator3(self, qfalse); break;
+		case 2: projectile = WP_FireThermalDetonator2(self, qfalse); break;
+		default: projectile = WP_FireThermalDetonator(self, qfalse); break;
+		}
+	} else if ( weapon == WP_TRIP_MINE ) {
+		projectile = G_Spawn();
+		if ( self->inuse && self->s.userInt2 == generation && self->client == launchClient ) {
+			switch ( variant ) {
+			case 6: CreateLaserTrap6(projectile, position, self); break;
+			case 5: CreateLaserTrap5(projectile, position, self); break;
+			case 4: CreateLaserTrap4(projectile, position, self); break;
+			case 3: CreateLaserTrap3(projectile, position, self); break;
+			case 2: CreateLaserTrap2(projectile, position, self); break;
+			default: CreateLaserTrap(projectile, position, self); break;
+			}
+			projectile->setTime = level.time;
+			projectile->count = 0;
+			VectorCopy(velocity, projectile->s.pos.trDelta);
+			G_AIConfigureDeployable(projectile, self);
+			trap_LinkEntity(projectile);
+		} else { G_FreeEntity(projectile); projectile = NULL; }
+	} else {
+		switch ( variant ) {
+		case 6: projectile = drop_charge6(self, position, direction); break;
+		case 5: projectile = drop_charge5(self, position, direction); break;
+		case 4: projectile = drop_charge4(self, position, direction); break;
+		case 3: projectile = drop_charge3(self, position, direction); break;
+		case 2: projectile = drop_charge2(self, position, direction); break;
+		default: projectile = drop_charge(self, position, direction); break;
+		}
+		if ( projectile && self->inuse && self->s.userInt2 == generation && self->client == launchClient ) {
+			VectorCopy(velocity, projectile->s.pos.trDelta);
+			G_AIConfigureDeployable(projectile, self);
+			self->client->ps.hasDetPackPlanted = qtrue;
+		}
+	}
+	VectorCopy(savedForward, forward); VectorCopy(savedRight, vright);
+	VectorCopy(savedUp, up); VectorCopy(savedMuzzle, muzzle);
+	if ( !self->inuse || self->s.userInt2 != generation || self->client != launchClient ) return qfalse;
+	self->client->ps.weaponChargeTime = chargeTime;
+	if ( !projectile || !projectile->inuse ) return qfalse;
+	self->client->ps.ammo[ammo]--;
+	self->client->ps.weaponTime = weaponData[weapon].fireTime;
+	if ( self->client->ps.weaponTime < 500 ) self->client->ps.weaponTime = 500;
+	G_SetAnim(self, NULL, SETANIM_TORSO, BOTH_MELEE1, SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD, 0);
+	return qtrue;
+}
 
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_weapon
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_weapon
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

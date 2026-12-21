@@ -1087,6 +1087,25 @@ NPC_GetMoveDirectionAltRoute
 */
 extern int	NAVNEW_MoveToGoal( gentity_t *self, navInfo_t *info );
 extern qboolean NAVNEW_AvoidCollision( gentity_t *self, gentity_t *goal, navInfo_t *info, qboolean setBlockedInfo, int blockedMovesLimit );
+extern qboolean NPC_SquadWaypointDirection(gentity_t *self, vec3_t direction, float *distance, qboolean nativeFailed);
+extern void NPC_SquadWaypointNativeStep(gentity_t *self, int waypoint);
+extern qboolean NPC_SquadWaypointRecovery(gentity_t *self, vec3_t direction, float *distance);
+
+// 0 retains normal navigation; 1 is temporary solid traffic; 2 supplies a
+// physically checked route command. The owner remains the real goal entity.
+static int NPC_SquadWaypointMove(navInfo_t *info, qboolean nativeFailed)
+{
+	vec3_t direction;
+	float distance;
+	if (!NPC_SquadWaypointDirection(NPC, direction, &distance, nativeFailed))
+		return 0;
+	VectorCopy(direction, info->direction);
+	VectorCopy(direction, info->pathDirection);
+	info->distance = distance;
+	info->flags |= NIF_MACRO_NAV;
+	return NAVNEW_AvoidCollision(NPC, NPCInfo->goalEntity, info, qtrue, 30) ? 2 : 1;
+}
+
 qboolean NPC_GetMoveDirectionAltRoute( vec3_t out, float *distance, qboolean tryStraight )
 {
 	vec3_t		angles;
@@ -1113,12 +1132,33 @@ qboolean NPC_GetMoveDirectionAltRoute( vec3_t out, float *distance, qboolean try
 		return qtrue;
 	}
 
+	// An empty native graph also leaves straight, visually open gaps without
+	// a route. Owned squads can use a supported authored bot trail in that
+	// case, before the final ledge guard repeatedly cancels the same command.
+	int squadRoute = NPC_SquadWaypointMove(&frameNavInfo, qfalse);
+	if (squadRoute) {
+		VectorCopy(frameNavInfo.direction, out);
+		*distance = frameNavInfo.distance;
+		return squadRoute == 2;
+	}
+
 	//Attempt a straight move to goal
 	if ( !tryStraight || NPC_ClearPathToGoal( frameNavInfo.direction, NPCInfo->goalEntity ) == qfalse )
 	{//blocked
 		//Can't get straight to goal, use macro nav
-		if ( NAVNEW_MoveToGoal( NPC, &frameNavInfo ) == WAYPOINT_NONE )
+		const int nativeWaypoint = NAVNEW_MoveToGoal(NPC, &frameNavInfo);
+		NPC_SquadWaypointNativeStep(NPC, nativeWaypoint);
+		if (nativeWaypoint == WAYPOINT_NONE)
 		{
+			squadRoute = NPC_SquadWaypointMove(&frameNavInfo, qtrue);
+			if (squadRoute) {
+				VectorCopy(frameNavInfo.direction, out);
+				*distance = frameNavInfo.distance;
+				return squadRoute == 2;
+			}
+			// A failed graph approach must still reach checked local recovery.
+			if (ucmd.upmove <= 0 && NPC_SquadWaypointRecovery(NPC, out, distance))
+				return qtrue;
 			//Can't reach goal, just face
 			vectoangles( frameNavInfo.direction, angles );
 			NPCInfo->desiredYaw	= AngleNormalize360( angles[YAW] );		
@@ -1129,8 +1169,10 @@ qboolean NPC_GetMoveDirectionAltRoute( vec3_t out, float *distance, qboolean try
 		//else we are on our way
 		frameNavInfo.flags |= NIF_MACRO_NAV;
 	}
-	else
-	{//we have no architectural problems, see if there are ents inthe way and try to go around them
+	else if (!(BG_IsCooperativeGametype(g_gametype.integer) && NPC->clipmask &&
+		!(NPC->clipmask & CONTENTS_BODY)))
+	{// A clear architectural path is sufficient for an authored non-solid actor.
+	 // Solid NPCs still use normal dynamic avoidance.
 		//not blocked
 		if ( d_altRoutes.integer )
 		{//try macro nav
@@ -1138,9 +1180,24 @@ qboolean NPC_GetMoveDirectionAltRoute( vec3_t out, float *distance, qboolean try
 			memcpy( &tempInfo, &frameNavInfo, sizeof( tempInfo ) );
 			if ( NAVNEW_AvoidCollision( NPC, NPCInfo->goalEntity, &tempInfo, qtrue, 5 ) == qfalse )
 			{//revert to macro nav
+				if (tempInfo.blocker && tempInfo.blocker->client && tempInfo.blocker->health > 0) {
+					NPC_SquadWaypointNativeStep(NPC, WAYPOINT_NONE);
+					return qfalse;
+				}
 				//Can't get straight to goal, dump tempInfo and use macro nav
-				if ( NAVNEW_MoveToGoal( NPC, &frameNavInfo ) == WAYPOINT_NONE )
+				const int nativeWaypoint = NAVNEW_MoveToGoal(NPC, &frameNavInfo);
+				NPC_SquadWaypointNativeStep(NPC, nativeWaypoint);
+				if (nativeWaypoint == WAYPOINT_NONE)
 				{
+					squadRoute = NPC_SquadWaypointMove(&frameNavInfo, qtrue);
+					if (squadRoute) {
+						VectorCopy(frameNavInfo.direction, out);
+						*distance = frameNavInfo.distance;
+						return squadRoute == 2;
+					}
+					// A failed graph approach must still reach checked local recovery.
+					if (ucmd.upmove <= 0 && NPC_SquadWaypointRecovery(NPC, out, distance))
+						return qtrue;
 					//Can't reach goal, just face
 					vectoangles( frameNavInfo.direction, angles );
 					NPCInfo->desiredYaw	= AngleNormalize360( angles[YAW] );		
@@ -1160,10 +1217,14 @@ qboolean NPC_GetMoveDirectionAltRoute( vec3_t out, float *distance, qboolean try
 		{//OR: just give up
 			if ( NAVNEW_AvoidCollision( NPC, NPCInfo->goalEntity, &frameNavInfo, qtrue, 30 ) == qfalse )
 			{//give up
+				NPC_SquadWaypointNativeStep(NPC, WAYPOINT_NONE);
 				return qfalse;
 			}
 		}
 	}
+
+	if (!(frameNavInfo.flags & NIF_MACRO_NAV))
+		NPC_SquadWaypointNativeStep(NPC, WAYPOINT_NONE);
 
 	//Setup the return values
 	VectorCopy( frameNavInfo.direction, out );
@@ -1174,50 +1235,17 @@ qboolean NPC_GetMoveDirectionAltRoute( vec3_t out, float *distance, qboolean try
 
 void G_UcmdMoveForDir( gentity_t *self, usercmd_t *cmd, vec3_t dir )
 {
-	vec3_t	forward, right;
-	float	fDot, rDot;
+	vec3_t forward, right, yawAngles = {0, 0, 0};
+	float fDot, rDot;
 
-	AngleVectors( self->r.currentAngles, forward, right, NULL );
-
-	dir[2] = 0;
-	VectorNormalize( dir );
-	//NPCs cheat and store this directly because converting movement into a ucmd loses precision
-	VectorCopy( dir, self->client->ps.moveDir );
-
-	fDot = DotProduct( forward, dir ) * 127.0f;
-	rDot = DotProduct( right, dir ) * 127.0f;
-	//Must clamp this because DotProduct is not guaranteed to return a number within -1 to 1, and that would be bad when we're shoving this into a signed byte
-	if ( fDot > 127.0f )
-	{
-		fDot = 127.0f;
-	}
-	if ( fDot < -127.0f )
-	{
-		fDot = -127.0f;
-	}
-	if ( rDot > 127.0f )
-	{
-		rDot = 127.0f;
-	}
-	if ( rDot < -127.0f )
-	{
-		rDot = -127.0f;
-	}
-	cmd->forwardmove = floor(fDot);
-	cmd->rightmove = floor(rDot);
-
-	/*
-	vec3_t	wishvel;
-	for ( int i = 0 ; i < 3 ; i++ ) 
-	{
-		wishvel[i] = forward[i]*cmd->forwardmove + right[i]*cmd->rightmove;
-	}
-	VectorNormalize( wishvel );
-	if ( !VectorCompare( wishvel, dir ) )
-	{
-		Com_Printf( "PRECISION LOSS: %s != %s\n", vtos(wishvel), vtos(dir) );
-	}
-	*/
+	yawAngles[YAW] = self->r.currentAngles[YAW];
+	AngleVectors(yawAngles, forward, right, NULL);
+	VectorSet(self->client->ps.moveDir, dir[0], dir[1], 0);
+	VectorNormalize(self->client->ps.moveDir);
+	fDot = DotProduct(forward, self->client->ps.moveDir) * 127.0f;
+	rDot = DotProduct(right, self->client->ps.moveDir) * 127.0f;
+	cmd->forwardmove = ClampChar((int)roundf(fDot));
+	cmd->rightmove = ClampChar((int)roundf(rDot));
 }
 
 /*
@@ -1276,6 +1304,16 @@ if ( NPC->watertype & CONTENTS_LADDER )
 		return qtrue;
 	}
 
+    /* R26: report an actual move-to-goal request before navigation can
+     * return zero. The final physical watchdog checks eligibility, intent
+     * freshness and displacement separately from the graph result. */
+    if (NPCInfo->goalEntity && NPCInfo->goalEntity->inuse) {
+        vec3_t wanted;
+        VectorSubtract(NPCInfo->goalEntity->r.currentOrigin, NPC->client->ps.origin, wanted);
+        wanted[2] = 0;
+        if (VectorLengthSquared(wanted) > 16.0f * 16.0f)
+            G_AIGroundRecoveryIntent(NPC, wanted);
+    }
 	//FIXME: if can't get to goal & goal is a target (enemy), try to find a waypoint that has line of sight to target, at least?
 	//Get our movement direction
 #if 1
@@ -1285,6 +1323,11 @@ if ( NPC->watertype & CONTENTS_LADDER )
 #endif
 		return qfalse;
 
+	if (VectorCompare(dir, vec3_origin)) {
+		ucmd.forwardmove = ucmd.rightmove = 0;
+		VectorClear(NPC->client->ps.moveDir);
+		return qfalse;
+	}
 	NPCInfo->distToGoal		= distance;
 
 	//Convert the move to angles
@@ -1372,9 +1415,20 @@ NPC_ApplyRoff
 void NPC_ApplyRoff(void)
 {
 	BG_PlayerStateToEntityState( &NPC->client->ps, &NPC->s, qfalse );
+	// ROFF drives NPCs through a playerState, but must not turn them into
+	// real players in the network entity stream or disable NPC thinking.
+	NPC->s.eType = ET_NPC;
 	//VectorCopy ( NPC->r.currentOrigin, NPC->lastOrigin );
 	//rwwFIXMEFIXME: Any significance to this?
 
 	// use the precise origin for linking
 	trap_LinkEntity(NPC);
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_move
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_move
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

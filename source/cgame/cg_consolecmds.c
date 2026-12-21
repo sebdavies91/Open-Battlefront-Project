@@ -64,6 +64,7 @@ static void CG_Viewpos_f (void) {
 
 
 static void CG_ScoresDown_f( void ) {
+	if (!cg.showScores) cg.scoreboardPage = 0;
 
 	CG_BuildSpectatorString();
 	if ( cg.scoresRequestTime + 2000 < cg.time ) {
@@ -96,6 +97,7 @@ extern menuDef_t *menuScoreboard;
 void Menu_Reset();			// FIXME: add to right include file
 
 static void CG_scrollScoresDown_f( void) {
+	if (cg.scoreBoardShowing) cg.scoreboardPage++;
 	if (menuScoreboard && cg.scoreBoardShowing) {
 		Menu_ScrollFeeder(menuScoreboard, FEEDER_SCOREBOARD, qtrue);
 		Menu_ScrollFeeder(menuScoreboard, FEEDER_REDTEAM_LIST, qtrue);
@@ -105,6 +107,7 @@ static void CG_scrollScoresDown_f( void) {
 
 
 static void CG_scrollScoresUp_f( void) {
+	if (cg.scoreBoardShowing) cg.scoreboardPage--;
 	if (menuScoreboard && cg.scoreBoardShowing) {
 		Menu_ScrollFeeder(menuScoreboard, FEEDER_SCOREBOARD, qfalse);
 		Menu_ScrollFeeder(menuScoreboard, FEEDER_REDTEAM_LIST, qfalse);
@@ -224,12 +227,6 @@ static void CG_SiegeCvarUpdate_f(void)
 
 	team = cg.predictedPlayerState.persistant[PERS_TEAM];
 
-	if (team != SIEGETEAM_TEAM1 &&
-		team != SIEGETEAM_TEAM2)
-	{ //cannot be displayed if not on a valid team
-		return;
-	}
-
 	CG_SiegeBriefingDisplay(team, 1);
 }
 static void CG_SiegeCompleteCvarUpdate_f(void)
@@ -268,6 +265,9 @@ extern void siegecvarlist(void);
 //[/SIEGECVARFIX]
 
 static consoleCommand_t	commands[] = {
+	{ "skipcinematic", CG_CampaignSkip_f },
+	{ "objectives", CG_CampaignObjectives_f },
+	{ "objectivesNext", CG_CampaignObjectivesNext_f },
 	{ "testgun", CG_TestGun_f },
 	{ "testmodel", CG_TestModel_f },
 	{ "nextframe", CG_TestModelNextFrame_f },

@@ -1,0 +1,159 @@
+// OBPS Singleplayer: choose one GT_SINGLEPLAYER-compatible map and begin.
+// Only UI scripts implemented in ui_main.c are used; requires rebuilt UI module.
+{
+    menuDef {
+        name "newgame_sp"
+        fullScreen MENU_TRUE
+        rect 0 0 640 480
+        visible MENU_TRUE
+        focusColor 1 1 1 1
+        descX 320
+        descY 421
+        descScale 0.75
+        descColor 1 1 1 1
+        descAlignment ITEM_ALIGN_CENTER
+        onOpen { hide obp_word_hover ; uiScript loadSingleplayerMaps ; }
+        onESC { close newgame_sp ; open singleplayerMenu ; }
+		// Same framing as the existing Play/Multiplayer menu.
+        itemDef { name really_background style WINDOW_STYLE_FILLED rect 156 154 320 240 backcolor 0 0 0 1 visible 1 decoration }
+        itemDef { name background style WINDOW_STYLE_FILLED rect 0 0 640 480 backcolor 0 0 0 1 visible 1 decoration }
+        itemDef { name background_text style WINDOW_STYLE_FILLED rect 0 0 160 480 backcolor 0 0 0 1 visible 1 decoration }
+        itemDef { name background_text_b style WINDOW_STYLE_FILLED rect 480 0 160 480 backcolor 0 0 0 1 visible 1 decoration }
+        itemDef { name bgpic style WINDOW_STYLE_SHADER rect 0 127 640 314 background "obp/menu/dagobah" forecolor 1 1 1 1 visible 1 decoration }
+        itemDef { name mainbackground style WINDOW_STYLE_FILLED rect 0 127 640 314 backcolor 0 0 0 0.84 visible 1 decoration }
+        itemDef { name lowbar style WINDOW_STYLE_SHADER rect 0 428 640 18 background "obp/menu/lowbar" forecolor 1 1 1 1 visible 1 decoration }
+        itemDef { name topbar style WINDOW_STYLE_SHADER rect 0 85 640 18 background "obp/menu/topbar" forecolor 1 1 1 1 visible 1 decoration }
+        itemDef { name topbar2 style WINDOW_STYLE_SHADER rect 0 114 640 18 background "obp/menu/topbar" forecolor 1 1 1 1 visible 1 decoration }
+        itemDef { name obplogo style WINDOW_STYLE_SHADER rect 220 0 200 90 background "obp/menu/obplogo" forecolor 1 1 1 1 visible 1 decoration }
+
+
+        // Top navigation: exactly the options of the preceding menu.
+
+        itemDef {
+            name nav_newgame
+            group toprow
+            type ITEM_TYPE_BUTTON
+            style WINDOW_STYLE_EMPTY
+            rect 4 100 124 24
+            text "@OBP_UI_NEW_GAME_28F9044138"
+            descText "@OBP_DESC_SELECT_A_SINGLEPLAYER_MAP_8D6F3E0ACD"
+            font 4
+            textscale 1.0
+            textalign ITEM_ALIGN_CENTER
+            textalignx 62
+            textaligny 0
+            textstyle ITEM_TEXTSTYLE_NORMAL
+            backcolor 0 0 0 0
+            forecolor 0.8 0.8 0.8 1
+            visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show nav_hover_newgame ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; close newgame_sp ; open newgame_sp ; }
+        }
+        itemDef {
+            name nav_hover_newgame
+            group obp_word_hover
+            type ITEM_TYPE_TEXT
+            style WINDOW_STYLE_EMPTY
+            rect 4 100 124 24
+            text "@OBP_UI_NEW_GAME_28F9044138"
+            font 4
+            textscale 1.0
+            textalign ITEM_ALIGN_CENTER
+            textalignx 62
+            textaligny 0
+            textstyle ITEM_TEXTSTYLE_BLINK
+            forecolor 1 1 1 1
+            visible 0
+            decoration
+        }
+
+        itemDef {
+            name nav_loadgame text "@OBP_UI_LOAD_GAME_DC415DBD4B"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 512 100 124 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 62 textaligny 0
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show nav_loadgame_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript openLoadGame ; }
+        }
+        itemDef {
+            name nav_loadgame_hover group obp_word_hover text "@OBP_UI_LOAD_GAME_DC415DBD4B"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 512 100 124 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 62 textaligny 0
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+
+        }
+
+        itemDef { name map_heading type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 55 130 240 20 text "@OBP_UI_MAP_BE176B0015" font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 0 textaligny 0 forecolor 1 1 1 1 visible 1 decoration }
+        itemDef {
+            name maplist
+            group grpsettings
+            rect 55 150 265 262
+            type ITEM_TYPE_LISTBOX
+            style WINDOW_STYLE_FILLED
+            elementwidth 120
+            elementheight 20
+            font 4
+            textscale 1.0
+            elementtype LISTBOX_TEXT
+            feeder FEEDER_MAPS
+            textstyle 6
+            textalign 3
+            textaligny 2
+            border 1
+            bordercolor 0.4 0.4 0.4 1
+            forecolor 1 1 1 1
+            backcolor 0 0 0 5
+            outlinecolor 0.38 0.41 0.46 .5
+            descText "@OBP_DESC_SELECT_A_SINGLEPLAYER_COMPATIBLE_MAP_C6A8A12F3F"
+            visible 1
+            columns 1 2 196 172
+            mouseEnter { play "sound/interface/button2.wav" }
+        }
+        itemDef { name mappreview group grpsettings style 0 ownerdraw UI_MAPCINEMATIC rect 320 150 265 262 border 1 bordercolor .4 .4 .4 1 visible 1 }
+        itemDef { name mappreview_frame group grpsettings style WINDOW_STYLE_FILLED rect 320 150 265 262 border 1 bordercolor .4 .4 .4 1 backcolor 0 0 0 0 forecolor 1 1 1 1 visible 1 decoration }
+
+        itemDef {
+            name exitgamebutton
+            group exit
+            text "@OBP_UI_BACK_76900F1BFD"
+            type ITEM_TYPE_BUTTON
+            style WINDOW_STYLE_EMPTY
+            rect 4 449 124 28
+            font 4
+            textscale 1.0
+            textalign ITEM_ALIGN_CENTER
+            textalignx 62
+            textaligny 0
+            textstyle 3
+            forecolor 0.8 0.8 0.8 1
+            visible 1
+            mouseEnter { play "sound/interface/button2.wav" }
+            action { play "sound/interface/button1.mp3" ; close newgame_sp ; open singleplayerMenu ; }
+        }
+
+        itemDef {
+            name begin_button
+            text "@OBP_UI_BEGIN_GAME_D2EFF651C5"
+            descText "@OBP_DESC_START_THE_SELECTED_MAP_IN_SINGLEPLAYER_MODE_3C17A057CA"
+            type ITEM_TYPE_BUTTON
+            style WINDOW_STYLE_EMPTY
+            rect 512 449 124 28
+            font 4
+            textscale 1.0
+            textalign ITEM_ALIGN_CENTER
+            textalignx 62
+            textaligny 0
+            textstyle 3
+            forecolor 0.8 0.8 0.8 1
+            visible 1
+            mouseEnter { play "sound/interface/button2.wav" }
+            action {
+                play "sound/interface/button1.mp3" ;
+                uiScript StartSingleplayerGame ;
+            }
+        }
+    }
+}

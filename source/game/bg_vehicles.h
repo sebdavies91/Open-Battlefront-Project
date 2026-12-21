@@ -14,6 +14,7 @@ typedef enum
 	VH_SPEEDER,		//something you ride on that hovers, like a speeder or swoop
 	VH_ANIMAL,		//animal you ride on top of that walks, like a tauntaun
 	VH_FLIER,		//animal you ride on top of that flies, like a giant mynoc?
+	VH_FLOATER,		// powered free hover with independent horizontal and vertical thrust
 	VH_NUM_VEHICLES
 } vehicleType_t;
 
@@ -86,7 +87,7 @@ typedef struct
 #define	VWFOFS(x) offsetof(vehWeaponInfo_t, x)
 
 //[MOREVEHICLES]
-#define MAX_VEH_WEAPONS	64
+#define MAX_VEH_WEAPONS	512	// OBP R80: 511 usable global vehicle weapon IDs (index 0 reserved)
 //#define MAX_VEH_WEAPONS	16	//sigh... no more than 16 different vehicle weapons
 //[/MOREVEHICLES]
 
@@ -405,12 +406,17 @@ typedef struct
 
 //[MOREVEHICLES]
 //#define MAX_VEHICLES	16	//sigh... no more than 64 individual vehicles
-#define MAX_VEHICLES	64
+#define MAX_VEHICLES	256
 //[/MOREVEHICLES]
 #define VEHICLE_BASE	0
 #define VEHICLE_NONE	-1
 
 extern vehicleInfo_t g_vehicleInfo[MAX_VEHICLES];
+
+void G_SetFloaterVehicleFunctions( vehicleInfo_t *info );
+qboolean BG_VehicleOwnsWeapons( vehicleType_t type );
+void G_CreateFloaterNPC( Vehicle_t **vehicle, int vehicleIndex );
+int BG_VehicleMuzzleBolt( void *ghoul2, vehicleType_t type, int muzzle );
 extern int	numVehicles;
 
 #define VEH_DEFAULT_SPEED_MAX		800.0f
@@ -584,6 +590,13 @@ struct Vehicle_s
 
 	// The user commands structure.
 	usercmd_t m_ucmd;
+
+	// Open Battlefront Project R107: raw mouse-pitch tracking for pilot-controlled
+	// articulated turrets.  This is local Vehicle_t state only; it is not networked.
+	int m_iPilotTurretPrevPitchCmd;
+	int m_iPilotTurretPitchPilotNum;
+	float m_fPilotTurretDesiredPitch;
+	qboolean m_bPilotTurretPitchCmdValid;
 
 	// The direction an entity will eject from the vehicle towards.
 	int m_EjectDir;

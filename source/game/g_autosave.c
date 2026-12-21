@@ -293,3 +293,10 @@ void Delete_Autosaves(gentity_t* ent)
 //[/CoOpEditor]
 //[/CoOp]
 
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_autosave
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_autosave
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

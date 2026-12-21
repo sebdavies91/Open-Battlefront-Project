@@ -13,18 +13,19 @@
 		fullscreen					0
 //		outOfBoundsClick										// keep disabled, like ingame_player2
 		rect						125 45 515 400
-		focusColor			0.82 0.84 0.88 1
+		focusColor			1 1 1 1
 		style						1
 		border						1
 		descX						320
 		descY					421
-		descScale					1
-		descColor			0.82 0.84 0.88 1
+		descScale					0.75
+		descColor			1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER		
 
 		onOpen
 		{
-			uiScript				setsaberboxesandhilts
+				hide obp_word_hover ;
+				uiScript				setsaberboxesandhilts
 			setcvar 				ui_saber_color	 "rgb"
 			setcvar 				ui_saber2_color	 "rgb"
 			uiScript  			"saber_hilt"
@@ -33,14 +34,15 @@
 			uiScript  			"saber2_color"
 			uiScript				getsaberhiltinfo
 			hide					highlights
-		}
+			}
 		onClose
 		{
-			uiScript 			"updatesabercvars"
+				hide obp_word_hover ;
+				uiScript 			"updatesabercvars"
 			uiScript  			"saber_color"
 			uiScript  			"saber2_color"
 			hide					highlights
-		}
+			}
 
 		// Opaque right-side content backdrop, matching the custom character overlay philosophy.
 		itemDef
@@ -49,7 +51,7 @@
 			style				WINDOW_STYLE_FILLED
 			rect				3 8 510 390
 			backcolor			0.1 0.1 0.1 0.95
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				0
 			visible				1
 			decoration
@@ -59,16 +61,16 @@
 		{
 			name 				sabertitle
 			style				WINDOW_STYLE_FILLED
-			text				"Choose Your RGB Color"
+			text				"@OBP_UI_CHOOSE_YOUR_RGB_COLOR_00DC22C959"
 			rect				3 6 508 21
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			254
 			textaligny			-2
 			outlinecolor		.5 .5 .5 .5
 			backcolor			0.1 0.1 0.1 0.5
-			font				3
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.25
+			forecolor			1 1 1 1
 			border				0
 			bordercolor 		0 0 0 0
 			visible				1
@@ -78,15 +80,15 @@
 		itemDef
 		{
 			name				rgb_title
-			text				"RGB Saber Colors"
+			text				"@OBP_UI_RGB_SABER_COLORS_C96BB8F3A7"
 			style				WINDOW_STYLE_EMPTY
 			rect				20 43 300 20
-			font				3
-			textscale			0.75
+			font				4
+			textscale			1.25
 			textalign			ITEM_ALIGN_LEFT
 			textalignx			0
 			textaligny			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -94,31 +96,41 @@
 		// LIGHTSABER return button, same visual placement as CHARACTER in ingame_player2.
 		itemDef
 		{
+			textaligny 0
+
+			textalignx 65
+
 			name				lightsaberreturn
-			text				"LIGHTSABER"
-			descText			"Return to lightsaber selection"
+			text				"@OBP_UI_LIGHTSABER_987A817DE9"
+			descText			"@OBP_DESC_RETURN_TO_LIGHTSABER_SELECTION_7D5B807F62"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				435 342 160 15
-			font				2
-			textscale			0.8
-			textalign			ITEM_ALIGN_RIGHT
+			rect				370 342 130 18
+			font				4
+			textscale			1.0
+			textalign			ITEM_ALIGN_CENTER
 			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	435 342 160 15 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_3 ;
 			}
 
 			mouseExit
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ;
 				
 				close				ingame_saber2 ;
@@ -129,15 +141,15 @@ action
 		itemDef
 		{
 			name				rgb_saber1_title
-			text				"SABER 1"
+			text				"@OBP_UI_SABER_1_06460B1DD8"
 			style				WINDOW_STYLE_EMPTY
 			rect				20 180 180 20
-			font				3
-			textscale			0.7
+			font				4
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			90
 			textaligny			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -146,30 +158,41 @@ action
 		{
 			name				red_bar1
 			type				ITEM_TYPE_INTSLIDER
-			text				"Sab1 R"
+			text				"@OBP_UI_SAB1_R_2411EC0CE2"
 			cvarint				"ui_sab1_r" 255 1 255
 			rect				20 75 140 30
 	   		textalign			ITEM_ALIGN_LEFT
 			textalignx			0
 			textaligny			-4
-			font 				2
-			textscale 			0.7
-			forecolor			0.82 0.84 0.88 1
+			font 				4
+			textscale 			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			descText			"@OBP_MENUS_RGBSABERS_SETUP_SLIDER_RED1"
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_5 ;
 			}
 
 			action {  }
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 
 		itemDef 
 		{
 			type 				ITEM_TYPE_EDITFIELD
 			style 				0
-			text 				"R:"
+			text 				"@OBP_UI_R_12F1D3FF20"
 			cvar 				"ui_sab1_r"
 			maxchars 			3
 			maxPaintChars 		3 
@@ -177,45 +200,72 @@ action
 			textalign			ITEM_ALIGN_LEFT		
 			textalignx 			0
 			textaligny 			-4
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			outlinecolor 		0.38 0.41 0.46 .5
 			backcolor 			0 0 0 0
 			border 				1
 			bordercolor 		0 0 0 0
 			descText			"@OBP_MENUS_RGBSABERS_SETUP_RED1_DESC"
 			visible 			1 
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_6 ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 
 		itemDef 
 		{
 			name				green_bar1
 			type				ITEM_TYPE_INTSLIDER
-			text				"Sab1 G"
+			text				"@OBP_UI_SAB1_G_258A56922D"
 			cvarint				"ui_sab1_g" 255 1 255
 			rect				20 110 140 30
 	   		textalign			ITEM_ALIGN_LEFT
 			textalignx			0
 			textaligny			-4
-			font 				2
-			textscale 			0.7
-			forecolor			0.82 0.84 0.88 1
+			font 				4
+			textscale 			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			descText			"@OBP_MENUS_RGBSABERS_SETUP_SLIDER_GREEN1"
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_7 ;
 			}
 
 			action {  }
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 
 		itemDef 
 		{
 			type 				ITEM_TYPE_EDITFIELD
 			style 				0
-			text 				"G:"
+			text 				"@OBP_UI_G_8709F044C2"
 			cvar 				"ui_sab1_g"
 			maxchars 			3
 			maxPaintChars 		3 
@@ -223,45 +273,72 @@ action
 			textalign			ITEM_ALIGN_LEFT		
 			textalignx 			0
 			textaligny 			-4
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			outlinecolor 		0.38 0.41 0.46 .5
 			backcolor 			0 0 0 0
 			border 				1
 			bordercolor 		0 0 0 0
 			descText			"@OBP_MENUS_RGBSABERS_SETUP_GREEN1_DESC"
 			visible 			1 
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_8 ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 
 		itemDef 
 		{
 			name				blue_bar1
 			type				ITEM_TYPE_INTSLIDER
-			text				"Sab1 B"
+			text				"@OBP_UI_SAB1_B_0076B92264"
 			cvarint				"ui_sab1_b" 255 1 255
 			rect				20 145 140 30
 	   		textalign			ITEM_ALIGN_LEFT
 			textalignx			0
 			textaligny			-4
-			font 				2
-			textscale 			0.7
-			forecolor			0.82 0.84 0.88 1
+			font 				4
+			textscale 			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			descText			"@OBP_MENUS_RGBSABERS_SETUP_SLIDER_BLUE1"
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_9 ;
 			}
 
 			action {  }
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 
 		itemDef 
 		{
 			type 				ITEM_TYPE_EDITFIELD
 			style 				0
-			text 				"B:"
+			text 				"@OBP_UI_B_4B9FE0D5D7"
 			cvar 				"ui_sab1_b"
 			maxchars 			3
 			maxPaintChars 		3 
@@ -269,30 +346,46 @@ action
 			textalign			ITEM_ALIGN_LEFT		
 			textalignx 			0
 			textaligny 			-4
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			outlinecolor 		0.38 0.41 0.46 .5
 			backcolor 			0 0 0 0
 			border 				1
 			bordercolor 		0 0 0 0
 			descText			"@OBP_MENUS_RGBSABERS_SETUP_BLUE1_DESC"
 			visible 			1 
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_10 ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 
 		//------------------------------- SABER 2 RGB CONTROLS
 		itemDef
 		{
 			name				rgb_saber2_title
-			text				"SABER 2"
+			text				"@OBP_UI_SABER_2_4AF9A7AB73"
 			style				WINDOW_STYLE_EMPTY
 			rect				300 180 180 20
-			font				3
-			textscale			0.7
+			font				4
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			90
 			textaligny			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			cvarTest			ui_saber_type
 			hideCvar			{ "single"; "staff" }
@@ -303,32 +396,43 @@ action
 		{
 			name				red_bar2
 			type				ITEM_TYPE_INTSLIDER
-			text				"Sab2 R"
+			text				"@OBP_UI_SAB2_R_E3A8E131FD"
 			cvarint				"ui_sab2_r" 255 1 255
 			rect				300 75 140 30
 	   		textalign			ITEM_ALIGN_LEFT
 			textalignx			0
 			textaligny			-4
-			font 				2
-			textscale 			0.7
-			forecolor			0.82 0.84 0.88 1
+			font 				4
+			textscale 			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			cvarTest			ui_saber_type
 			hideCvar			{ "single"; "staff" }
 			descText			"@OBP_MENUS_RGBSABERS_SETUP_SLIDER_RED2"
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_12 ;
 			}
 
 			action {  }
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 
 		itemDef 
 		{
 			type 				ITEM_TYPE_EDITFIELD
 			style 				0
-			text 				"R:"
+			text 				"@OBP_UI_R_12F1D3FF20"
 			cvar 				"ui_sab2_r"
 			maxchars 			3
 			maxPaintChars 		3 
@@ -336,9 +440,9 @@ action
 			textalign			ITEM_ALIGN_LEFT		
 			textalignx 			0
 			textaligny 			-4
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			outlinecolor 		0.38 0.41 0.46 .5
 			backcolor 			0 0 0 0
 			border 				1
@@ -347,38 +451,65 @@ action
 			cvarTest			ui_saber_type
 			hideCvar			{ "single"; "staff" }
 			visible 			1 
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_13 ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 
 		itemDef 
 		{
 			name				green_bar2
 			type				ITEM_TYPE_INTSLIDER
-			text				"Sab2 G"
+			text				"@OBP_UI_SAB2_G_1E3F9287E0"
 			cvarint				"ui_sab2_g" 255 1 255
 			rect				300 110 140 30
 	   		textalign			ITEM_ALIGN_LEFT
 			textalignx			0
 			textaligny			-4
-			font 				2
-			textscale 			0.7
-			forecolor			0.82 0.84 0.88 1
+			font 				4
+			textscale 			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			cvarTest			ui_saber_type
 			hideCvar			{ "single"; "staff" }
 			descText			"@OBP_MENUS_RGBSABERS_SETUP_SLIDER_GREEN2"
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_14 ;
 			}
 
 			action {  }
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 
 		itemDef 
 		{
 			type 				ITEM_TYPE_EDITFIELD
 			style 				0
-			text 				"G:"
+			text 				"@OBP_UI_G_8709F044C2"
 			cvar 				"ui_sab2_g"
 			maxchars 			3
 			maxPaintChars 		3 
@@ -386,9 +517,9 @@ action
 			textalign			ITEM_ALIGN_LEFT		
 			textalignx 			0
 			textaligny 			-4
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			outlinecolor 		0.38 0.41 0.46 .5
 			backcolor 			0 0 0 0
 			border 				1
@@ -397,38 +528,65 @@ action
 			cvarTest			ui_saber_type
 			hideCvar			{ "single"; "staff" }
 			visible 			1 
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_15 ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 
 		itemDef 
 		{
 			name				blue_bar2
 			type				ITEM_TYPE_INTSLIDER
-			text				"Sab2 B"
+			text				"@OBP_UI_SAB2_B_8DEFDD9AD7"
 			cvarint				"ui_sab2_b" 255 1 255
 			rect				300 145 140 30
 	   		textalign			ITEM_ALIGN_LEFT
 			textalignx			0
 			textaligny			-4
-			font 				2
-			textscale 			0.7
-			forecolor			0.82 0.84 0.88 1
+			font 				4
+			textscale 			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			cvarTest			ui_saber_type
 			hideCvar			{ "single"; "staff" }
 			descText			"@OBP_MENUS_RGBSABERS_SETUP_SLIDER_BLUE2"
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_16 ;
 			}
 
 			action {  }
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 
 		itemDef 
 		{
 			type 				ITEM_TYPE_EDITFIELD
 			style 				0
-			text 				"B:"
+			text 				"@OBP_UI_B_4B9FE0D5D7"
 			cvar 				"ui_sab2_b"
 			maxchars 			3
 			maxPaintChars 		3 
@@ -436,9 +594,9 @@ action
 			textalign			ITEM_ALIGN_LEFT		
 			textalignx 			0
 			textaligny 			-4
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			outlinecolor 		0.38 0.41 0.46 .5
 			backcolor 			0 0 0 0
 			border 				1
@@ -447,6 +605,22 @@ action
 			cvarTest			ui_saber_type
 			hideCvar			{ "single"; "staff" }
 			visible 			1 
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_17 ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 
 		// Saber preview models, adapted from the non-ingame saber2 RGB page.
@@ -490,16 +664,276 @@ action
 	
 
 		// Shared hover glow for text buttons that use dynamic setitemrect.
+		
+
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
 		itemDef
 		{
-			name				button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				0 0 0 0
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
+			textaligny 0
+
+			textalignx 65
+
+			name obp_word_3
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 370 342 130 18
+			text "@OBP_UI_LIGHTSABER_987A817DE9"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
 			decoration
 		}
-}
+		itemDef
+		{
+			name obp_word_5
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 20 75 140 30
+			text "@OBP_UI_SAB1_R_2411EC0CE2"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny -4
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+		name obp_word_6
+		group obp_word_hover
+		type ITEM_TYPE_EDITFIELD
+		style WINDOW_STYLE_EMPTY
+		rect 170 75 30 20
+		text "@OBP_UI_R_12F1D3FF20"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_LEFT
+		textalignx 0
+		textaligny -4
+		maxpaintchars 3
+		maxchars 3
+		cvar "ui_sab1_r"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			name obp_word_7
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 20 110 140 30
+			text "@OBP_UI_SAB1_G_258A56922D"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny -4
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+		name obp_word_8
+		group obp_word_hover
+		type ITEM_TYPE_EDITFIELD
+		style WINDOW_STYLE_EMPTY
+		rect 170 110 30 20
+		text "@OBP_UI_G_8709F044C2"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_LEFT
+		textalignx 0
+		textaligny -4
+		maxpaintchars 3
+		maxchars 3
+		cvar "ui_sab1_g"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			name obp_word_9
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 20 145 140 30
+			text "@OBP_UI_SAB1_B_0076B92264"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny -4
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+		name obp_word_10
+		group obp_word_hover
+		type ITEM_TYPE_EDITFIELD
+		style WINDOW_STYLE_EMPTY
+		rect 170 145 30 20
+		text "@OBP_UI_B_4B9FE0D5D7"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_LEFT
+		textalignx 0
+		textaligny -4
+		maxpaintchars 3
+		maxchars 3
+		cvar "ui_sab1_b"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			name obp_word_12
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 300 75 140 30
+			text "@OBP_UI_SAB2_R_E3A8E131FD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny -4
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+		name obp_word_13
+		group obp_word_hover
+		type ITEM_TYPE_EDITFIELD
+		style WINDOW_STYLE_EMPTY
+		rect 450 75 30 20
+		text "@OBP_UI_R_12F1D3FF20"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_LEFT
+		textalignx 0
+		textaligny -4
+		maxpaintchars 3
+		maxchars 3
+		cvar "ui_sab2_r"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			name obp_word_14
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 300 110 140 30
+			text "@OBP_UI_SAB2_G_1E3F9287E0"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny -4
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+		name obp_word_15
+		group obp_word_hover
+		type ITEM_TYPE_EDITFIELD
+		style WINDOW_STYLE_EMPTY
+		rect 450 110 30 20
+		text "@OBP_UI_G_8709F044C2"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_LEFT
+		textalignx 0
+		textaligny -4
+		maxpaintchars 3
+		maxchars 3
+		cvar "ui_sab2_g"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			name obp_word_16
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 300 145 140 30
+			text "@OBP_UI_SAB2_B_8DEFDD9AD7"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny -4
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+		name obp_word_17
+		group obp_word_hover
+		type ITEM_TYPE_EDITFIELD
+		style WINDOW_STYLE_EMPTY
+		rect 450 145 30 20
+		text "@OBP_UI_B_4B9FE0D5D7"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_LEFT
+		textalignx 0
+		textaligny -4
+		maxpaintchars 3
+		maxchars 3
+		cvar "ui_sab2_b"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+	}
 }

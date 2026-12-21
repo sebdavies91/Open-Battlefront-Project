@@ -97,6 +97,8 @@ void	trap_FS_Write( const void *buffer, int len, fileHandle_t f ) {
 
 void	trap_FS_FCloseFile( fileHandle_t f ) {
 	syscall( CG_FS_FCLOSEFILE, f );
+	/* Refresh only after the open asset handle is closed. */
+	CG_LoadingAssetRefresh();
 }
 
 int trap_FS_GetFileList(  const char *path, const char *extension, char *listbuf, int bufsize ) {
@@ -125,6 +127,7 @@ void	trap_UpdateScreen( void ) {
 
 void	trap_CM_LoadMap( const char *mapname, qboolean SubBSP ) {
 	syscall( CG_CM_LOADMAP, mapname, SubBSP );
+	CG_LoadingAssetRefresh();
 }
 
 int		trap_CM_NumInlineModels( void ) {
@@ -268,11 +271,14 @@ void trap_S_ShutUp(qboolean shutUpFactor)
 }
 
 sfxHandle_t	trap_S_RegisterSound( const char *sample ) {
-	return syscall( CG_S_REGISTERSOUND, sample );
+	sfxHandle_t result = syscall( CG_S_REGISTERSOUND, sample );
+	CG_LoadingAssetRefresh();
+	return result;
 }
 
 void	trap_S_StartBackgroundTrack( const char *intro, const char *loop, qboolean bReturnWithoutStarting  ) {
 	syscall( CG_S_STARTBACKGROUNDTRACK, intro, loop, bReturnWithoutStarting  );
+	CG_LoadingAssetRefresh();
 }
 
 void trap_S_UpdateAmbientSet( const char *name, vec3_t origin )
@@ -283,6 +289,7 @@ void trap_S_UpdateAmbientSet( const char *name, vec3_t origin )
 void trap_AS_ParseSets( void )
 {
 	syscall(CG_AS_PARSESETS);
+	CG_LoadingAssetRefresh();
 }
 
 void trap_AS_AddPrecacheEntry( const char *name )
@@ -302,27 +309,42 @@ sfxHandle_t trap_AS_GetBModelSound( const char *name, int stage )
 
 void	trap_R_LoadWorldMap( const char *mapname ) {
 	syscall( CG_R_LOADWORLDMAP, mapname );
+	CG_LoadingAssetRefresh();
 }
 
 qhandle_t trap_R_RegisterModel( const char *name ) {
-	return syscall( CG_R_REGISTERMODEL, name );
+	qhandle_t result = syscall( CG_R_REGISTERMODEL, name );
+	CG_LoadingAssetRefresh();
+	return result;
 }
 
 qhandle_t trap_R_RegisterSkin( const char *name ) {
-	return syscall( CG_R_REGISTERSKIN, name );
+	qhandle_t result = syscall( CG_R_REGISTERSKIN, name );
+	CG_LoadingAssetRefresh();
+	return result;
 }
 
 qhandle_t trap_R_RegisterShader( const char *name ) {
-	return syscall( CG_R_REGISTERSHADER, name );
+	qhandle_t result = syscall( CG_R_REGISTERSHADER, name );
+	CG_LoadingAssetRefresh();
+	return result;
 }
 
 qhandle_t trap_R_RegisterShaderNoMip( const char *name ) {
-	return syscall( CG_R_REGISTERSHADERNOMIP, name );
+	qhandle_t result = syscall( CG_R_REGISTERSHADERNOMIP, name );
+	CG_LoadingAssetRefresh();
+	return result;
+}
+
+qboolean trap_R_GetShaderImageBounds( qhandle_t shader, float *bounds ) {
+	return (qboolean)syscall( CG_R_GETSHADERIMAGEBOUNDS, shader, bounds );
 }
 
 qhandle_t trap_R_RegisterFont( const char *fontName )
 {
-	return syscall( CG_R_REGISTERFONT, fontName);
+	qhandle_t result = syscall( CG_R_REGISTERFONT, fontName);
+	CG_LoadingAssetRefresh();
+	return result;
 }
 
 int	trap_R_Font_StrLenPixels(const char *text, const int iFontIndex, const float scale)
@@ -711,7 +733,9 @@ qboolean trap_R_inPVS( const vec3_t p1, const vec3_t p2, byte *mask ) {
 
 int	trap_FX_RegisterEffect(const char *file)
 {
-	return syscall( CG_FX_REGISTER_EFFECT, file);
+	int result = syscall( CG_FX_REGISTER_EFFECT, file);
+	CG_LoadingAssetRefresh();
+	return result;
 }
 
 void trap_FX_PlayEffect( const char *file, vec3_t org, vec3_t fwd, int vol, int rad )
@@ -903,7 +927,9 @@ qboolean trap_G2API_GetBoltMatrix_NoRecNoRot(void *ghoul2, const int modelIndex,
 int trap_G2API_InitGhoul2Model(void **ghoul2Ptr, const char *fileName, int modelIndex, qhandle_t customSkin,
 						  qhandle_t customShader, int modelFlags, int lodBias)
 {
-	return syscall(CG_G2_INITGHOUL2MODEL, ghoul2Ptr, fileName, modelIndex, customSkin, customShader, modelFlags, lodBias);
+	int result = syscall(CG_G2_INITGHOUL2MODEL, ghoul2Ptr, fileName, modelIndex, customSkin, customShader, modelFlags, lodBias);
+	CG_LoadingAssetRefresh();
+	return result;
 }
 
 qboolean trap_G2API_SetSkin(void *ghoul2, int modelIndex, qhandle_t customSkin, qhandle_t renderSkin)
@@ -1282,3 +1308,8 @@ void trap_WE_AddWeatherZone( const vec3_t mins, const vec3_t maxs )
 /*
 Ghoul2 Insert End
 */
+
+qboolean trap_FX_PlayBeamEffectID(int id, const vec3_t start, const vec3_t end)
+{
+    return (qboolean)syscall(CG_FX_PLAY_BEAM_EFFECT_ID_OBP, id, start, end);
+}

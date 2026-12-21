@@ -184,3 +184,11 @@ void NPC_BehaviorSet_Tusken( int bState )
 		break;
 	}
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_AI_Tusken
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_AI_Tusken
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

@@ -8,19 +8,20 @@
 		fullScreen				0
 		outOfBoundsClick							// this closes the window if it gets a click out of the rectangle
 		rect					0 45 640 440
-		focusColor				0 0.4 0.8 1
+		focusColor			1 1 1 1
 		style					1
 		border					1
-        descX						380
-		descY						400
-		descScale					1
-		descColor				1 1 1 1					// Focus color for text and items
+        descX						320
+		descY					421
+		descScale					0.75
+		descColor			1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER	
 		onOpen 
-		{ 
-			show				grpMenu ; 
-			hide				grpConfirm 
-		}
+		{
+				hide obp_word_hover ;
+				show				grpMenu ; 
+			hide				grpConfirm
+			}
 
 	// Overall window backdrop
 		itemDef 
@@ -28,9 +29,9 @@
 			name				background_pic
 			group				none
 			style				WINDOW_STYLE_FILLED
-			rect				0 0 640 440
+			rect				0 3 639 437
 			border				1
-			bordercolor			0 0 0 1
+			bordercolor			.33 .33 .33 1
 			backcolor			0.1 0.1 0.1 0.5
 			forecolor			1 1 1 1
 			visible				1
@@ -41,18 +42,18 @@
 		{
 			name				playerconfigtitle
 			style				WINDOW_STYLE_FILLED
-			text				"Exit"
-			rect				0 0 640 25
+			text				"@OBP_UI_EXIT_D17D84A604"
+			rect				3 6 633 21
 			textalign			ITEM_ALIGN_CENTER		
-			textalignx			255
-			textaligny			2
-			outlinecolor		1 .5 .5 .5
-			backcolor			0 0 0 1
-			font				3
-			textscale			0.9
+			textalignx			316
+			textaligny			-2
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0.1 0.1 0.1 0.5
+			font				4
+			textscale			1.25
 			forecolor			1 1 1 1
 			border				0
-			bordercolor			0 0 0 0
+			bordercolor			.33 .33 .33 1
 			visible				1 
 		}
 
@@ -72,14 +73,16 @@
 	
 		itemDef 
 		{
+			bordersize 1
+
 			name				setup_background2
 			group				none
 			style				WINDOW_STYLE_FILLED
-			rect				195 45 360 330
-			backcolor			0 0 0 .6
+			rect				134 45 478 330
+			backcolor			0.1 0.1 0.1 0.5
 			forecolor			1 1 1 1
 			border				1
-			bordercolor			0 0 0 1
+			bordercolor			.33 .33 .33 1
 			visible				1
 			decoration
 		}
@@ -94,30 +97,43 @@
 		itemDef 
 		{
 			name				leave
-			text				@MENUS_MAIN_MENU
+			text				"@OBP_UI_MAIN_MENU_35F9896E94"
+			descText			@MENUS_MAIN_MENU
 			group				grpMenu
 			style				2	
 			type				1
-			rect				295 75 152 30
+			rect				297 75 152 30
 			textalign			ITEM_ALIGN_CENTER	
 			textalignx			76 
 			textaligny			0
-			font				2
-			textscale			0.7
+			font				4
+			textscale			1.0
 			forecolor			0.8 0.8 0.8 1
 			visible				1 
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_3 ;
+			}
+
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
 				hide			grpMenu ; 
 				hide			buttons ;
-				show			leaveConfirm 
+				show			leaveConfirm
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
-			{ 
+			{
+				hide obp_word_hover ;
 			}
 		}
 
@@ -125,15 +141,16 @@
 		{
 			name				leave
 			group				grpMenu
-			text				@MENUS_RESTART_MATCH
+			text				"@OBP_UI_RESTART_MATCH_D327091E1E"
+			descText			@MENUS_RESTART_MATCH
 			style				2	
 			type				1
-			rect				295 105 152 30
+			rect				297 105 152 30
 			textalign			ITEM_ALIGN_CENTER	
 			textalignx			76 
 			textaligny			0
-			font				2
-			textscale			0.7
+			font				4
+			textscale			1.0
 			forecolor			0.8 0.8 0.8 1
 			cvarTest			"cl_currentServerAddress"
 			enableCvar 
@@ -141,18 +158,30 @@
 				"Localhost"
 			}
 			visible				1 
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_4 ;
+			}
+
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
 				hide			grpMenu ; 
 				hide			buttons ;
-				show			restartConfirm 
+				show			restartConfirm
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
-			{ 
+			{
+				hide obp_word_hover ;
 			}
 		}
 
@@ -161,28 +190,41 @@
 			name				leave
 			group				grpMenu
 			type				1
-			text				@MENUS_QUIT_PROGRAM
+			text				"@OBP_UI_QUIT_PROGRAM_32177EA0C2"
+			descText			@MENUS_QUIT_PROGRAM
 			style				2	
-			rect				295 135 152 30
+			rect				297 135 152 30
 			textalign			ITEM_ALIGN_CENTER	
 			textalignx			76
 			textaligny			0
-			font				2
-			textscale			0.7
+			font				4
+			textscale			1.0
 			forecolor			0.8 0.8 0.8 1
 			visible				1 
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_5 ;
+			}
+
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
 				hide 			grpMenu ; 
 				hide			buttons ;
-				show 			quitConfirm 
+				show 			quitConfirm
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
-			{ 
+			{
+				hide obp_word_hover ;
 			}
 		}
 
@@ -194,15 +236,15 @@
 		itemDef 
 		{
 			name				leaveConfirm
-			text				@MENUS_GO_TO_MAIN_MENU
+			text				"@OBP_UI_GO_TO_MAIN_MENU_D50D9C3243"
 			group				grpConfirm
 			style				2	
-			rect				295 75 152 30
+			rect				297 75 152 30
 			textalign			ITEM_ALIGN_CENTER	
 			textalignx			76 
 			textaligny			0
-			font				2
-			textscale			1
+			font				4
+			textscale			1.0
 			forecolor			1 1 1 1
 			decoration
 			visible				1 
@@ -212,59 +254,82 @@
 		itemDef 
 		{
 			name				leaveConfirm
-			text				@MENUS_YES
+			text				"@OBP_UI_YES_85A39AB345"
+			descText			@MENUS_YES
 			group				grpConfirm
 			type				1
 			style				0
-			rect				295 105 152 30
+			rect				297 105 152 30
 			textalign			ITEM_ALIGN_CENTER	
 			textalignx			76 
 			textaligny			0
-			font				2
-			textscale			0.7
+			font				4
+			textscale			1.0
 			forecolor			0.8 0.8 0.8 1
 			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_7 ;
+			}
+
 			action 
 			{
-				play			"sound/interface/button1.wav" ;
+				play				"sound/interface/button1.mp3" ;
+				
 				uiScript		leave 
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
-			{ 
+			{
+				hide obp_word_hover ;
 			}
 		}
 
 		itemDef 
 		{
 			name				leaveConfirm
-			text				@MENUS_NO
+			text				"@OBP_UI_NO_1EA442A134"
+			descText			@MENUS_NO
 			group				grpConfirm
 			type				1
 			style				0
-			rect				295 135 152 30
+			rect				297 135 152 30
 			textalign			ITEM_ALIGN_CENTER	
 			textalignx			76 
 			textaligny			0
-			font				2
-			textscale			0.7
+			font				4
+			textscale			1.0
 			forecolor			0.8 0.8 0.8 1
 			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_8 ;
+			}
+
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
 				hide grpConfirm ; 
-				show grpMenu 
+				show grpMenu
 			}
-			mouseEnter 
-			{ 
-				show			button3
-			}
+			
 			mouseExit 
-			{ 
-				hide			button3
+			{
+				hide obp_word_hover ;
 			}
 		}
 
@@ -276,15 +341,15 @@
 		itemDef 
 		{
 			name				restartConfirm
-			text				@MENUS_MATCH
+			text				"@OBP_UI_RESTART_MATCH_5F623141E0"
 			group				grpConfirm
 			style				2	
-			rect				295 75 152 30
+			rect				297 75 152 30
 			textalign			ITEM_ALIGN_CENTER	
 			textalignx			76 
 			textaligny			0
-			font				2
-			textscale			1
+			font				4
+			textscale			1.0
 			forecolor			1 1 1 1
 			decoration
 			visible				1 
@@ -293,57 +358,83 @@
 		itemDef 
 		{
 			name				restartConfirm
-			text				@MENUS_YES
+			text				"@OBP_UI_YES_85A39AB345"
+			descText			@MENUS_YES
 			group				grpConfirm
 			type				1
-			rect				295 105 152 30
+			rect				297 105 152 30
 			textalign			ITEM_ALIGN_CENTER	
 			textalignx			76 
 			textaligny			0
-			font				2
-			textscale			0.7
+			font				4
+			textscale			1.0
 			forecolor			0.8 0.8 0.8 1
 			visible			1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_10 ;
+			}
+
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
 				exec			"map_restart" ; 
 				close			ingame_leave ; 
-				close			ingame 
+				close			ingame
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
-			{ 
+			{
+				hide obp_word_hover ;
 			}
 		}
 
 		itemDef 
 		{
 			name				restartConfirm
-			text				@MENUS_NO
+			text				"@OBP_UI_NO_1EA442A134"
+			descText			@MENUS_NO
 			group				grpConfirm
 			type				1
-			rect				295 135 152 30
+			rect				297 135 152 30
 			textalign			ITEM_ALIGN_CENTER	
 			textalignx			76 
 			textaligny			0
-			font				2
-			textscale			0.7
+			font				4
+			textscale			1.0
 			forecolor			0.8 0.8 0.8 1
 			visible			1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_11 ;
+			}
+
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
 				hide			grpConfirm ; 
-				show			grpMenu 
+				show			grpMenu
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
-			{ 
+			{
+				hide obp_word_hover ;
 			}
 		}
 
@@ -355,15 +446,15 @@
 		itemDef 
 		{
 			name				quitConfirm
-			text				@MENUS_PROGRAM
+			text				"@OBP_UI_QUIT_PROGRAM_E1E3020F5D"
 			group				grpConfirm
 			style				2	
-			rect				295 75 152 30
+			rect				297 75 152 30
 			textalign			ITEM_ALIGN_CENTER	
 			textalignx			76 
 			textaligny			0
-			font				2
-			textscale			1
+			font				4
+			textscale			1.0
 			forecolor			1 1 1 1
 			decoration
 			visible				1 
@@ -372,56 +463,251 @@
 		itemDef 
 		{
 			name				quitConfirm
-			text				@MENUS_YES
+			text				"@OBP_UI_YES_85A39AB345"
+			descText			@MENUS_YES
 			group				grpConfirm
 			type				1
-			rect				295 105 152 30
+			rect				297 105 152 30
 			textalign			ITEM_ALIGN_CENTER	
 			textalignx			76 
 			textaligny			0
-			font				2
-			textscale			0.7
+			font				4
+			textscale			1.0
 			forecolor			0.8 0.8 0.8 1
 			visible			1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_13 ;
+			}
+
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
 				uiScript		quit 
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
-			{ 
+			{
+				hide obp_word_hover ;
 			}
 		}
 
 		itemDef 
 		{
 			name				quitConfirm
-			text				@MENUS_NO
+			text				"@OBP_UI_NO_1EA442A134"
+			descText			@MENUS_NO
 			group				grpConfirm
 			type				1
-			rect				295 135 152 30
+			rect				297 135 152 30
 			textalign			ITEM_ALIGN_CENTER	
 			textalignx			76
 			textaligny			0
-			font				2
-			textscale			0.7
+			font				4
+			textscale			1.0
 			forecolor			0.8 0.8 0.8 1
 			visible			1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_14 ;
+			}
+
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
 				hide grpConfirm ; 
-				show grpMenu 
+				show grpMenu
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
-			{ 
+			{
+				hide obp_word_hover ;
 			}
+		}
+	
+
+		// Shared hover glow for text buttons that use dynamic setitemrect.
+		
+
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+			name obp_word_3
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 297 75 152 30
+			text "@OBP_UI_MAIN_MENU_35F9896E94"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 76
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_4
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 297 105 152 30
+			text "@OBP_UI_RESTART_MATCH_D327091E1E"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 76
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_5
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 297 135 152 30
+			text "@OBP_UI_QUIT_PROGRAM_32177EA0C2"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 76
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_7
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 297 105 152 30
+			text "@OBP_UI_YES_85A39AB345"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 76
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_8
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 297 135 152 30
+			text "@OBP_UI_NO_1EA442A134"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 76
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_10
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 297 105 152 30
+			text "@OBP_UI_YES_85A39AB345"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 76
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_11
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 297 135 152 30
+			text "@OBP_UI_NO_1EA442A134"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 76
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_13
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 297 105 152 30
+			text "@OBP_UI_YES_85A39AB345"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 76
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_14
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 297 135 152 30
+			text "@OBP_UI_NO_1EA442A134"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 76
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
 		}
 	}
 }

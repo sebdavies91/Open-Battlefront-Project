@@ -15,25 +15,27 @@
  		visible 				0
 		outOfBoundsClick	
 		rect					0 0 322 480
-		focusColor			0.82 0.84 0.88 1
+		focusColor			1 1 1 1
 		style					1
 		descX					320
 		descY					421
-		descScale				1
-		descColor			0.82 0.84 0.88 1
+		descScale				0.75
+		descColor			1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER
 		backColor				0.1 0.1 0.1 0.5
 		disablecolor				0.82 0.84 0.88 1
 		onClose 
-		{ 
-			hide				minidesc
+		{
+				hide obp_word_hover ;
+				hide				minidesc
 			hide				obj_longdesc
 			hide				objective_pic
-		}
+			}
 		
 		onOpen 
-		{ 
-			setcvar				currentObjButton "null"
+		{
+				hide obp_word_hover ;
+				setcvar				currentObjButton "null"
 
 			exec				"siegeCompleteCvarUpdate"
 			
@@ -56,17 +58,17 @@
 			// and reset colors
 			setitemcolor			team1_button backcolor   0.1 0.1 0.1 0.5 ;
 			setitemcolor			team2_button backcolor   0.1 0.1 0.1 0.5 ;
-			setitemcolor		team1name	forecolor 0.82 0.84 0.88 1 ;
-			setitemcolor		team2name	forecolor 0.82 0.84 0.88 1 ;
-			setitemcolor		team1_count	forecolor 0.82 0.84 0.88 1 ;
-			setitemcolor		team2_count	forecolor 0.82 0.84 0.88 1 ;
-			setitemcolor		siegeclassconfigtitle	forecolor 0.82 0.84 0.88 1 ;
+			setitemcolor		team1name	forecolor 1 1 1 1 ;
+			setitemcolor		team2name	forecolor 1 1 1 1 ;
+			setitemcolor		team1_count	forecolor 1 1 1 1 ;
+			setitemcolor		team2_count	forecolor 1 1 1 1 ;
+			setitemcolor		siegeclassconfigtitle	forecolor 1 1 1 1 ;
 			
 			// 
 			setitemcolor			team1obj_buttons bordercolor	.33 .33 .33 1 ;
 			setitemcolor			team2obj_buttons bordercolor	.33 .33 .33 1 ;
-			setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
-			setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+			setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
+			setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 
 			disable				team1obj_buttons	0
 			disable				team2obj_buttons	0
@@ -92,9 +94,9 @@
 			setitembackground	tm1_icon1	"*team1_objective1_mapicon"
 			
 			// Reset all buttons to their normal colors
-			setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+			setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 			setitemcolor		team1obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
-			setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+			setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 			setitemcolor		team2obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
 
 			setitemcolor		mapicons	bordercolor	.33 .33 .33 1 ;
@@ -105,15 +107,16 @@
 
 			// Set the map icon picture to the updated graphic
 			uiscript		setsiegeobjbuttons tm1_icon1   team1_objective1_mapicon   team1_objective1_litmapicon
-		}
+			}
 		
 		onESC 
-		{ 
-			hide				minidesc
+		{
+				hide obp_word_hover ;
+				hide				minidesc
 			hide				fulldesc	
 			hide				objective_pic			
 			close 				all;
-		}
+			}
 
 	//------------------------------------------------------------		
 	// Window backdrop
@@ -125,7 +128,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				0 0 640 480
 			background			"gfx/menus/menu_box_ingame"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 		}
@@ -136,14 +139,14 @@
 			name 				objectivetitle
 			style				WINDOW_STYLE_FILLED
 			backcolor			0.1 0.1 0.1 0.5
-			text 				@MENUS_MISSION_OBJECTIVES
+			text 				"@OBP_UI_MISSION_OBJECTIVES_4685636591"
 			rect				9 9 304 16
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			160
 			textaligny			-1
-			font				3
-			textscale			0.9
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.25
+			forecolor			1 1 1 1
 			visible 			1		
 			decoration
 		}
@@ -155,7 +158,7 @@
 			group				none
 			type 				ITEM_TYPE_TEXT
 			rect				5 5 310 370
-//			forecolor			0.82 0.84 0.88 .6
+//			forecolor			1 1 1 .6
 			visible				1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -174,9 +177,9 @@
 			rect				70 28 180 18
 			textalign			ITEM_ALIGN_CENTER	
 			textalignx			90
-			font				3
-			textscale			.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -190,7 +193,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				70 46 180 320
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -207,7 +210,7 @@
 			name				team1_symbol
 			style				WINDOW_STYLE_SHADER
 			rect				12 60 45 45
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1 
 			decoration
 		}
@@ -217,7 +220,7 @@
 			name				team2_symbol
 			style				WINDOW_STYLE_SHADER
 			rect				265 60 45 45
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1 
 			decoration
 		}
@@ -232,30 +235,36 @@
 			rect 				22 120 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_1
-			descText			"View objective 1 details"
-			font				2
-			textscale 			.8
+			text 				"1"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_1_DETAILS_C70D69B321"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border				1
 			bordercolor			.33 .33 .33 1
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	22 120 24 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_7 ;
 			} 
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			} 
 			action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 					
 				// Because open and close menu hide these
 				show			obj_minidesc
@@ -272,9 +281,9 @@
 				setitembackground	objective_pic	"*team1_objective1_gfx"
 				
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons 	backcolor 0.1 0.1 0.1 0.5 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons 	backcolor 0.1 0.1 0.1 0.5 ;
 				setitemcolor		team1obj_buttons 	bordercolor .33 .33 .33 1 ;
 				setitemcolor		team2obj_buttons 	bordercolor .33 .33 .33 1 ;
@@ -304,16 +313,16 @@
 			rect 				22 150 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_2
-			descText			"View objective 2 details"
-			font				2
-			textscale 			.8
+			text 				"2"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_2_DETAILS_BE4074ADDE"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -324,16 +333,22 @@
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	22 150 24 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_8 ;
 			} 
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			} 
 
 			action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 						
 				// Because open and close menu hide these
 				show			obj_minidesc
@@ -350,9 +365,9 @@
 				setitembackground	objective_pic	"*team1_objective2_gfx"
 							
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
 				setitemcolor		team1obj_buttons 	bordercolor .33 .33 .33 1 ;
 				setitemcolor		team2obj_buttons 	bordercolor .33 .33 .33 1 ;
@@ -369,7 +384,6 @@
 				// Reset old map icon to old background and enable old obj button
 				// Set new map icon to hilite background and disable new obj button
 				uiscript			setsiegeobjbuttons tm1_icon2   team1_objective2_mapicon   team1_objective2_litmapicon
-								
 			}
 		}
 		
@@ -380,16 +394,16 @@
 			rect 				22 180 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_3
-			descText			"View objective 3 details"
-			font				2
-			textscale 			.8
+			text 				"3"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_3_DETAILS_9AFB8606D5"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border			1
 			bordercolor			.33 .33 .33 1
@@ -400,15 +414,21 @@
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	22 180 24 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_9 ;
 			} 
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			} 
 			action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
@@ -425,9 +445,9 @@
 				setitembackground	objective_pic	"*team1_objective3_gfx"
 				
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
 				setitemcolor		team1obj_buttons 	bordercolor .33 .33 .33 1 ;
 				setitemcolor		team2obj_buttons 	bordercolor .33 .33 .33 1 ;
@@ -454,16 +474,16 @@
 			rect 				22 210 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_4
-			descText			"View objective 4 details"
-			font				2
-			textscale 			.8
+			text 				"4"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_4_DETAILS_002761A27C"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border			1
 			bordercolor			.33 .33 .33 1
@@ -474,15 +494,21 @@
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	22 210 24 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_10 ;
 			} 
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			} 
 			action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
@@ -499,9 +525,9 @@
 				setitembackground	objective_pic	"*team1_objective4_gfx"
 				
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
 				setitemcolor		team1obj_buttons 	bordercolor .33 .33 .33 1 ;
 				setitemcolor		team2obj_buttons 	bordercolor .33 .33 .33 1 ;
@@ -528,16 +554,16 @@
 			rect 				22 240 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_5
-			descText			"View objective 5 details"
-			font				2
-			textscale 			.8
+			text 				"5"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_5_DETAILS_2A3C4BB8F3"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border			1
 			bordercolor			.33 .33 .33 1
@@ -548,15 +574,21 @@
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	22 240 24 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_11 ;
 			} 
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			} 
 			action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
@@ -574,9 +606,9 @@
 				setitembackground	objective_pic	"*team1_objective5_gfx"
 				
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
 				setitemcolor		team1obj_buttons 	bordercolor .33 .33 .33 1 ;
 				setitemcolor		team2obj_buttons 	bordercolor .33 .33 .33 1 ;
@@ -603,16 +635,16 @@
 			rect 				22 270 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_6
-			descText			"View objective 6 details"
-			font				2
-			textscale 			.8
+			text 				"6"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_6_DETAILS_820EE9D061"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -623,15 +655,21 @@
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	22 270 24 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_12 ;
 			} 
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			} 
 			action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
@@ -648,9 +686,9 @@
 				setitembackground	objective_pic	"*team1_objective6_gfx"
 
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
 				setitemcolor		team1obj_buttons 	bordercolor .33 .33 .33 1 ;
 				setitemcolor		team2obj_buttons 	bordercolor .33 .33 .33 1 ;
@@ -677,16 +715,16 @@
 			rect 				22 300 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_7
-			descText			"View objective 7 details"
-			font				2
-			textscale 			.8
+			text 				"7"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_7_DETAILS_DEB6B35825"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -697,15 +735,21 @@
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	22 300 24 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_13 ;
 			} 
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			} 
 			action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
@@ -722,9 +766,9 @@
 				setitembackground	objective_pic	"*team1_objective7_gfx"
 								
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
 				setitemcolor		team1obj_buttons 	bordercolor .33 .33 .33 1 ;
 				setitemcolor		team2obj_buttons 	bordercolor .33 .33 .33 1 ;
@@ -751,16 +795,16 @@
 			rect 				22 330 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_8
-			descText			"View objective 8 details"
-			font				2
-			textscale 			.8
+			text 				"8"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_8_DETAILS_61A13E3F2E"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -771,15 +815,21 @@
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	22 330 24 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_14 ;
 			} 
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			} 
 			action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
@@ -796,9 +846,9 @@
 				setitembackground	objective_pic	"*team1_objective8_gfx"
 												
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
 				setitemcolor		team1obj_buttons 	bordercolor .33 .33 .33 1 ;
 				setitemcolor		team2obj_buttons 	bordercolor .33 .33 .33 1 ;
@@ -827,7 +877,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				22 120 24 24
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -847,7 +897,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				22 150 24 24
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -867,7 +917,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				22 180 24 24
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -887,7 +937,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				22 210 24 24
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -907,7 +957,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				22 240 24 24
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -927,7 +977,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				22 270 24 24
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -947,7 +997,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				22 300 24 24
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -967,7 +1017,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				22 330 24 24
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -991,30 +1041,36 @@
 			rect 				273 120 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_1
-			descText			"View objective 1 details"
-			font				2
-			textscale 			.8
+			text 				"1"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_1_DETAILS_C70D69B321"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border				1
 			bordercolor			.33 .33 .33 1
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	273 120 24 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_23 ;
 			} 
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			} 
 			action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
@@ -1031,9 +1087,9 @@
 				setitembackground	objective_pic	"*team2_objective1_gfx"
 				
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
 				setitemcolor		team1obj_buttons 	bordercolor .33 .33 .33 1 ;
 				setitemcolor		team2obj_buttons 	bordercolor .33 .33 .33 1 ;
@@ -1063,16 +1119,16 @@
 			rect 				273 150 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_2
-			descText			"View objective 2 details"
-			font				2
-			textscale 			.8
+			text 				"2"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_2_DETAILS_BE4074ADDE"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1083,15 +1139,21 @@
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	273 150 24 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_24 ;
 			} 
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			} 
 			action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
@@ -1108,9 +1170,9 @@
 				setitembackground	objective_pic	"*team2_objective2_gfx"
 								
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
 				setitemcolor		team1obj_buttons 	bordercolor .33 .33 .33 1 ;
 				setitemcolor		team2obj_buttons 	bordercolor .33 .33 .33 1 ;
@@ -1137,16 +1199,16 @@
 			rect 				273 180 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_3
-			descText			"View objective 3 details"
-			font				2
-			textscale 			.8
+			text 				"3"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_3_DETAILS_9AFB8606D5"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1157,15 +1219,21 @@
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	273 180 24 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_25 ;
 			} 
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			} 
 			action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
@@ -1182,9 +1250,9 @@
 				setitembackground	objective_pic	"*team2_objective3_gfx"
 								
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
 				setitemcolor		team1obj_buttons 	bordercolor .33 .33 .33 1 ;
 				setitemcolor		team2obj_buttons 	bordercolor .33 .33 .33 1 ;
@@ -1211,16 +1279,16 @@
 			rect 				273 210 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_4
-			descText			"View objective 4 details"
-			font				2
-			textscale 			.8
+			text 				"4"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_4_DETAILS_002761A27C"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1231,15 +1299,21 @@
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	273 210 24 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_26 ;
 			} 
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			} 
 			action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
@@ -1256,9 +1330,9 @@
 				setitembackground	objective_pic	"*team2_objective4_gfx"
 								
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
 				setitemcolor		team1obj_buttons 	bordercolor .33 .33 .33 1 ;
 				setitemcolor		team2obj_buttons 	bordercolor .33 .33 .33 1 ;
@@ -1285,16 +1359,16 @@
 			rect 				273 240 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_5
-			descText			"View objective 5 details"
-			font				2
-			textscale 			.8
+			text 				"5"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_5_DETAILS_2A3C4BB8F3"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1305,15 +1379,21 @@
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	273 240 24 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_27 ;
 			} 
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			} 
 			action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
@@ -1330,9 +1410,9 @@
 				setitembackground	objective_pic	"*team2_objective5_gfx"
 								
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
 				setitemcolor		team1obj_buttons 	bordercolor .33 .33 .33 1 ;
 				setitemcolor		team2obj_buttons 	bordercolor .33 .33 .33 1 ;
@@ -1359,16 +1439,16 @@
 			rect 				273 270 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_6
-			descText			"View objective 6 details"
-			font				2
-			textscale 			.8
+			text 				"6"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_6_DETAILS_820EE9D061"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1379,15 +1459,21 @@
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	273 270 24 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_28 ;
 			} 
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			} 
 			action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
@@ -1404,9 +1490,9 @@
 				setitembackground	objective_pic	"*team2_objective6_gfx"
 								
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
 				setitemcolor		team1obj_buttons 	bordercolor .33 .33 .33 1 ;
 				setitemcolor		team2obj_buttons 	bordercolor .33 .33 .33 1 ;
@@ -1433,16 +1519,16 @@
 			rect 				273 300 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_7
-			descText			"View objective 7 details"
-			font				2
-			textscale 			.8
+			text 				"7"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_7_DETAILS_DEB6B35825"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1453,15 +1539,21 @@
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	273 300 24 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_29 ;
 			} 
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			} 
 			action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
@@ -1478,9 +1570,9 @@
 				setitembackground	objective_pic	"*team2_objective7_gfx"
 								
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
 				setitemcolor		team1obj_buttons 	bordercolor .33 .33 .33 1 ;
 				setitemcolor		team2obj_buttons 	bordercolor .33 .33 .33 1 ;
@@ -1507,16 +1599,16 @@
 			rect 				273 330 24 24
 			type 				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			text 				@MENUS_8
-			descText			"View objective 8 details"
-			font				2
-			textscale 			.8
+			text 				"8"
+			descText			"@OBP_DESC_VIEW_OBJECTIVE_8_DETAILS_61A13E3F2E"
+			font				4
+			textscale 			1.0
 			textstyle 			0
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			12
 			textaligny 			-1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible 			1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1527,15 +1619,21 @@
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	273 330 24 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_30 ;
 			} 
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			} 
 			action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				// Because open and close menu hide these
 				show			obj_minidesc
@@ -1552,9 +1650,9 @@
 				setitembackground	objective_pic	"*team2_objective8_gfx"
 				
 				// Reset all buttons to their normal colors
-				setitemcolor		team1obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team1obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team1obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
-				setitemcolor		team2obj_buttons	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		team2obj_buttons	forecolor 1 1 1 1 ;
 				setitemcolor		team2obj_buttons backcolor 0.1 0.1 0.1 0.5 ;
 				setitemcolor		team1obj_buttons 	bordercolor .33 .33 .33 1 ;
 				setitemcolor		team2obj_buttons 	bordercolor .33 .33 .33 1 ;
@@ -1584,7 +1682,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				273 120 24 24
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1604,7 +1702,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				273 150 24 24
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1624,7 +1722,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				273 180 24 24
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1644,7 +1742,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				273 210 24 24
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1664,7 +1762,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				273 240 24 24
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1684,7 +1782,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				273 270 24 24
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1704,7 +1802,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				273 300 24 24
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1724,7 +1822,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rect				273 330 24 24
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			border				1
 			bordercolor			.33 .33 .33 1
@@ -1748,7 +1846,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			decoration
 			cvartest			"team1_objective1_inuse"
@@ -1764,7 +1862,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			decoration
 			cvartest			"team1_objective2_inuse"
@@ -1780,7 +1878,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			decoration
 			cvartest			"team1_objective3_inuse"
@@ -1796,7 +1894,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			decoration
 			cvartest			"team1_objective4_inuse"
@@ -1812,7 +1910,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			decoration
 			cvartest			"team1_objective5_inuse"
@@ -1828,7 +1926,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			decoration
 			cvartest			"team1_objective6_inuse"
@@ -1844,7 +1942,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			decoration
 			cvartest			"team1_objective7_inuse"
@@ -1860,7 +1958,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			decoration
 			cvartest			"team1_objective8_inuse"
@@ -1880,7 +1978,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			decoration
 			cvartest			"team2_objective1_inuse"
@@ -1896,7 +1994,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			decoration
 			cvartest			"team2_objective2_inuse"
@@ -1912,7 +2010,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			decoration
 			cvartest			"team2_objective3_inuse"
@@ -1929,7 +2027,7 @@
 			//rectcvar 			"siege_objective3_mappos"
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			decoration
 			cvartest			"team2_objective4_inuse"
@@ -1945,7 +2043,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			decoration
 			cvartest			"team2_objective5_inuse"
@@ -1961,7 +2059,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			decoration
 			cvartest			"team2_objective6_inuse"
@@ -1977,7 +2075,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			decoration
 			cvartest			"team2_objective7_inuse"
@@ -1993,7 +2091,7 @@
 			group				mapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			decoration
 			cvartest			"team2_objective8_inuse"
@@ -2012,7 +2110,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team1_objective1_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			background			"*team1_objective1_donemapicon"
 			visible 			1
@@ -2030,7 +2128,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team1_objective2_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			background			"*team1_objective2_donemapicon"
 			visible 			1
@@ -2048,7 +2146,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team1_objective3_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			background			"*team1_objective3_donemapicon"
 			visible 			1
@@ -2066,7 +2164,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team1_objective4_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			background			"*team1_objective4_donemapicon"
 			visible 			1
@@ -2084,7 +2182,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team1_objective5_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			background			"*team1_objective5_donemapicon"
 			visible 			1
@@ -2102,7 +2200,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team1_objective6_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			background			"*team1_objective6_donemapicon"
 			visible 			1
@@ -2121,7 +2219,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team1_objective7_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			background			"*team1_objective7_donemapicon"
 			visible 			1
@@ -2139,7 +2237,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team1_objective8_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			background			"*team1_objective8_donemapicon"
 			visible 			1
@@ -2160,7 +2258,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team2_objective1_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			background			"*team2_objective1_donemapicon"
 			visible 			1
@@ -2178,7 +2276,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team2_objective2_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			background			"*team2_objective2_donemapicon"
 			visible 			1
@@ -2196,7 +2294,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team2_objective3_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			background			"*team2_objective3_donemapicon"
 			visible 			1
@@ -2214,7 +2312,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team2_objective4_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			background			"*team2_objective4_donemapicon"
 			visible 			1
@@ -2232,7 +2330,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team2_objective5_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			background			"*team2_objective5_donemapicon"
 			visible 			1
@@ -2250,7 +2348,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team2_objective6_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			background			"*team2_objective6_donemapicon"
 			visible 			1
@@ -2268,7 +2366,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team2_objective7_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			background			"*team2_objective7_donemapicon"
 			visible 			1
@@ -2286,7 +2384,7 @@
 			group				none
 			style				WINDOW_STYLE_SHADER
 			rectcvar			team2_objective8_mappos
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			background			"*team2_objective8_donemapicon"
 			visible 			1
@@ -2307,12 +2405,12 @@
 			rect 				7 378 308 20
 			style 				WINDOW_STYLE_FILLED
 			backcolor			0.1 0.1 0.1 0.5
-			text 				@MENUS_PRIMARY_OBJECTIVES
-			font				2
-			textscale 			.7
+			text 				"@OBP_UI_PRIMARY_MISSION_OBJECTIVE_EF2C03786F"
+			font				4
+			textscale 			1.0
 			textalign 			ITEM_ALIGN_RIGHT
 			textalignx 			300
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 		}
@@ -2326,9 +2424,9 @@
 			rect 				16 403 270 76
 			type 				ITEM_TYPE_TEXT
 			font				4
-			textscale 			.8
+			textscale 			0.75
 			textalign 			ITEM_ALIGN_LEFT
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			autowrapped			
 			decoration
@@ -2344,7 +2442,7 @@
 			rect 				208 398 107 78
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			decoration
 		}
@@ -2358,13 +2456,13 @@
 			group				completed_text
 			rect				210 427 107 78			
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 			cvartest			"team1_objective1"
@@ -2381,13 +2479,13 @@
 			group				completed_text
 			rect				210 427 107 78			
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 			cvartest			"team1_objective2"
@@ -2404,13 +2502,13 @@
 			group				completed_text
 			rect				210 427 107 78			
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 			cvartest			"team1_objective3"
@@ -2427,13 +2525,13 @@
 			group				completed_text
 			rect				210 427 107 78			
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 			cvartest			"team1_objective4"
@@ -2450,13 +2548,13 @@
 			group				completed_text
 			rect				210 427 107 78			
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 			cvartest			"team1_objective5"
@@ -2473,13 +2571,13 @@
 			group				completed_text
 			rect				210 427 107 78			
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 			cvartest			"team1_objective6"
@@ -2496,13 +2594,13 @@
 			group				completed_text
 			rect				210 427 107 78			
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 			cvartest			"team1_objective7"
@@ -2518,13 +2616,13 @@
 			group				completed_text
 			rect				210 427 107 78			
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 			cvartest			"team1_objective8"
@@ -2540,13 +2638,13 @@
 			group				completed_text
 			rect				210 427 107 78			
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 			cvartest			"team2_objective1"
@@ -2562,13 +2660,13 @@
 			group				completed_text
 			rect				210 427 107 78			
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 			cvartest			"team2_objective2"
@@ -2585,13 +2683,13 @@
 			group				completed_text
 			rect				210 427 107 78			
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 			cvartest			"team2_objective3"
@@ -2608,13 +2706,13 @@
 			group				completed_text
 			rect				210 427 107 78			
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 			cvartest			"team2_objective4"
@@ -2631,13 +2729,13 @@
 			group				completed_text
 			rect				210 427 107 78			
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 			cvartest			"team2_objective5"
@@ -2654,13 +2752,13 @@
 			group				completed_text
 			rect				210 427 107 78			
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 			cvartest			"team2_objective6"
@@ -2677,13 +2775,13 @@
 			group				completed_text
 			rect				210 427 107 78			
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 			cvartest			"team2_objective7"
@@ -2699,13 +2797,13 @@
 			group				completed_text
 			rect				210 427 107 78			
 			type 				ITEM_TYPE_TEXT
-			text 				@MENUS_OBJECTIVE_COMPLETED
+			text 				"@OBP_UI_COMPLETED_CF3C58257D"
 			textalign 			ITEM_ALIGN_CENTER
-			font				2
-			textscale 			.7
+			font				4
+			textscale 			1.0
 			textalignx 			53
 			textaligny 			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 			cvartest			"team2_objective8"
@@ -2739,7 +2837,7 @@
 			group				largemapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				1
 			bordercolor			.33 .33 .33 1
 			visible 			0
@@ -2752,7 +2850,7 @@
 			group				largemapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				1
 			bordercolor			.33 .33 .33 1
 			visible 			0
@@ -2767,7 +2865,7 @@
 			background			"gfx/2d/select"
 			border				1
 			bordercolor			.33 .33 .33 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 		}
@@ -2779,7 +2877,7 @@
 			//rectcvar 			"siege_objective3_mappos"
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				1
 			bordercolor			.33 .33 .33 1
 			visible 			0
@@ -2792,7 +2890,7 @@
 			group				largemapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				1
 			bordercolor			.33 .33 .33 1
 			visible 			0
@@ -2805,7 +2903,7 @@
 			group				largemapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				1
 			bordercolor			.33 .33 .33 1
 			visible 			0
@@ -2818,7 +2916,7 @@
 			group				largemapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				1
 			bordercolor			.33 .33 .33 1
 			visible 			0
@@ -2831,7 +2929,7 @@
 			group				largemapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				1
 			bordercolor			.33 .33 .33 1
 			visible 			0
@@ -2847,7 +2945,7 @@
 			group				largemapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				1
 			bordercolor			.33 .33 .33 1
 			visible 			0
@@ -2860,7 +2958,7 @@
 			group				largemapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				1
 			bordercolor			.33 .33 .33 1
 			visible 			0
@@ -2875,7 +2973,7 @@
 			background			"gfx/2d/select"
 			border				1
 			bordercolor			.33 .33 .33 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			0
 			decoration
 		}
@@ -2887,7 +2985,7 @@
 			//rectcvar 			"siege_objective3_mappos"
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				1
 			bordercolor			.33 .33 .33 1
 			visible 			0
@@ -2900,7 +2998,7 @@
 			group				largemapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				1
 			bordercolor			.33 .33 .33 1
 			visible 			0
@@ -2913,7 +3011,7 @@
 			group				largemapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				1
 			bordercolor			.33 .33 .33 1
 			visible 			0
@@ -2926,7 +3024,7 @@
 			group				largemapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				1
 			bordercolor			.33 .33 .33 1
 			visible 			0
@@ -2939,7 +3037,7 @@
 			group				largemapicons
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/2d/select"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				1
 			bordercolor			.33 .33 .33 1
 			visible 			0
@@ -2951,50 +3049,358 @@
 	//-----------------------------------------------
 		itemDef 
 		{
+			font 4
+
 			name 				okay
-			text 				@MENUS_DONE
-			descText			"Close this menu"
+			text 				"@OBP_UI_DONE_11A6767D56"
+			descText			"@OBP_DESC_CLOSE_THIS_MENU_5864992A24"
 			type 				1
-			textscale 			.8
+			textscale 			1.0
 			group 				grpControlbutton
 			type 				ITEM_TYPE_BUTTON
 			rect 				105 456 150 26
 			textalign 			ITEM_ALIGN_CENTER
 			textalignx 			50
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			backcolor 			0.1 0.1 0.1 0.5
 			visible 			1
 			
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	105 456 150 26 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_107 ;
 			}
 
 			mouseExit
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
-				close			all	
+				close			all
 			}
 		}
 	
 
 		// Shared hover glow for text buttons that use dynamic setitemrect.
+		
+
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
 		itemDef
 		{
-			name				button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				0 0 0 0
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
+			name obp_word_7
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 22 120 24 24
+			text "1"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
 			decoration
 		}
-}
+		itemDef
+		{
+			name obp_word_8
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 22 150 24 24
+			text "2"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_9
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 22 180 24 24
+			text "3"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_10
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 22 210 24 24
+			text "4"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_11
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 22 240 24 24
+			text "5"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_12
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 22 270 24 24
+			text "6"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_13
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 22 300 24 24
+			text "7"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_14
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 22 330 24 24
+			text "8"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_23
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 273 120 24 24
+			text "1"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_24
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 273 150 24 24
+			text "2"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_25
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 273 180 24 24
+			text "3"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_26
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 273 210 24 24
+			text "4"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_27
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 273 240 24 24
+			text "5"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_28
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 273 270 24 24
+			text "6"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_29
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 273 300 24 24
+			text "7"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_30
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 273 330 24 24
+			text "8"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 12
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			font 4
+
+			name obp_word_107
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 105 456 150 26
+			text "@OBP_UI_DONE_11A6767D56"
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 50
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+	}
 }

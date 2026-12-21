@@ -1,11 +1,21 @@
-﻿// Copyright (C) 1999-2000 Id Software, Inc.
+// Copyright (C) 1999-2000 Id Software, Inc.
 //
 
+#include <float.h>
 #include "g_local.h"
+#include "../game/obp_localization.h"
+#include "b_local.h"
+#include "g_ICARUScb.h"
 #include "bg_saga.h"
+#include "../shared/obp_force_charge.h"
 
 extern void ForceShootBlinding(gentity_t *self);
+extern void ClearNPCGlobals(void);
 extern void ForceShootDestruction(gentity_t *self);
+static gentity_t *G_SpecialCharacterController(gentity_t *body);
+extern qboolean G_CrowdGroundCommand(gentity_t *self, vec3_t direction, float *maxSpeed, qboolean *duck);
+extern qboolean G_CrowdGroundKeepDuck(gentity_t *self);
+extern qboolean G_AILiftCommand(gentity_t *self, usercmd_t *cmd);
 
 
 // Track if a real client was held by a monster last frame so we can unstick them safely on release.
@@ -192,6 +202,14 @@ Check for lava / slime contents and drowning
 void P_WorldEffects( gentity_t *ent ) {
 	qboolean	envirosuit;
 	int			waterlevel;
+	gentity_t	*characterController;
+
+	if (G_IsSpecialCharacterPilot(ent))
+	{
+		/* The droid body performs the single physical water/lava/slime check. */
+		ent->client->airOutTime = level.time + 12000;
+		return;
+	}
 
 	if ( ent->client->noclip ) {
 		ent->client->airOutTime = level.time + 12000;	// don't need air
@@ -200,7 +218,8 @@ void P_WorldEffects( gentity_t *ent ) {
 
 	waterlevel = ent->waterlevel;
 
-	envirosuit = ent->client->ps.powerups[PW_BATTLESUIT] > level.time;
+	characterController = G_SpecialCharacterController(ent);
+	envirosuit = (characterController ? characterController : ent)->client->ps.powerups[PW_BATTLESUIT] > level.time;
 
 	//
 	// check for drowning
@@ -576,6 +595,33 @@ void G_SetClientSound( gentity_t *ent ) {
 
 //==============================================================
 
+extern void Touch_Multi(gentity_t *self, gentity_t *other, trace_t *trace);
+extern void Touch_Button(gentity_t *self, gentity_t *other, trace_t *trace);
+
+/* Only an owned special-character body borrows a client's interaction identity.
+ * Map vehicles and ordinary NPCs keep their existing trigger behavior. */
+static gentity_t *G_SpecialCharacterController(gentity_t *body)
+{
+	gentity_t *player;
+	if (!body || body->specialCharacterMaxShields <= 0 || !body->activator)
+	{
+		return NULL;
+	}
+	player = body->activator;
+	if (player->s.number >= 0 && player->s.number < MAX_CLIENTS &&
+		G_IsSpecialCharacterPilot(player) && player->client->SpecialCharacter == body)
+	{
+		return player;
+	}
+	return NULL;
+}
+
+static qboolean G_IsCharacterInteractionTrigger(const gentity_t *trigger)
+{
+	return trigger && (trigger->touch == Touch_DoorTrigger ||
+		trigger->touch == Touch_Multi || trigger->touch == Touch_Item);
+}
+
 /*
 ==============
 ClientImpacts
@@ -585,9 +631,38 @@ void ClientImpacts( gentity_t *ent, pmove_t *pm ) {
 	int		i, j;
 	trace_t	trace;
 	gentity_t	*other;
+	gentity_t	*characterController = G_SpecialCharacterController(ent);
+	int contactGeneration[MAXTOUCH];
+	qboolean rancor = ent->client && ent->client->NPC_class == CLASS_RANCOR;
+
+	/* Pmove supplies actual contacts. Rancors also need a lower-hull overlap
+	 * check for actors their authored movement mask lets them walk over. */
+	if ( rancor )
+	{
+		for ( i = 0; i < pm->numtouch && i < MAXTOUCH; ++i )
+		{
+			int n = pm->touchents[i];
+			contactGeneration[i] = (n >= 0 && n < ENTITYNUM_WORLD) ? g_entities[n].s.userInt2 : -1;
+		}
+		if ( !Rancor_ApplyStepDamage(ent, pm) )
+		{
+			return;
+		}
+		characterController = G_SpecialCharacterController(ent);
+	}
 
 	memset( &trace, 0, sizeof( trace ) );
 	for (i=0 ; i<pm->numtouch ; i++) {
+		if ( rancor )
+		{
+			int n;
+			if ( i >= MAXTOUCH ) break;
+			n = pm->touchents[i];
+			/* Destruction targets may replace a touched slot. The new entity
+			 * must not receive the retired entity's movement contact. */
+			if ( n < 0 || n >= ENTITYNUM_WORLD || !g_entities[n].inuse ||
+				contactGeneration[i] != g_entities[n].s.userInt2 ) continue;
+		}
 		for (j=0 ; j<i ; j++) {
 			if (pm->touchents[j] == pm->touchents[i] ) {
 				break;
@@ -606,7 +681,9 @@ void ClientImpacts( gentity_t *ent, pmove_t *pm ) {
 			continue;
 		}
 
-		other->touch( other, ent, &trace );
+		other->touch( other,
+			(characterController && other->touch == Touch_Button) ? characterController : ent,
+			&trace );
 	}
 
 }
@@ -621,23 +698,58 @@ Spectators will only interact with teleporters.
 */
 void	G_TouchTriggers( gentity_t *ent ) {
 	int			i, num;
-	int			touch[MAX_GENTITIES];
+	int			*touch;
+	const int	touchBytes = MAX_GENTITIES * (int)sizeof(*touch);
 	gentity_t	*hit;
 	trace_t		trace;
 	vec3_t		mins, maxs;
 	static vec3_t	range = { 40, 40, 52 };
+	gentity_t	*characterController;
+	gclient_t	*touchClient;
+	int			touchGeneration;
 
-	if ( !ent->client ) {
+	if ( !ent || !ent->inuse || !ent->client ) {
 		return;
 	}
+	touchClient = ent->client;
+	touchGeneration = ent->s.userInt2;
 
 	// dead clients don't activate triggers!
 	if ( ent->client->ps.stats[STAT_HEALTH] <= 0 ) {
 		return;
 	}
+	if (G_IsSpecialCharacterPilot(ent))
+	{
+		/* The actual body touches the world once. Its door/script/item
+		 * contacts below use this client's identity; physical triggers act
+		 * on that body, never separately on an invisible humanoid. */
+		return;
+	}
+	characterController = G_SpecialCharacterController(ent);
 
 	VectorSubtract( ent->client->ps.origin, range, mins );
 	VectorAdd( ent->client->ps.origin, range, maxs );
+	if (characterController)
+	{
+		/* Include the complete droid hull while retaining the normal nearby
+		 * item reach; a hidden humanoid rider must not define door contact. */
+		for (i = 0; i < 3; i++)
+		{
+			mins[i] = ent->client->ps.origin[i] +
+				(ent->r.mins[i] < -range[i] ? ent->r.mins[i] : -range[i]);
+			maxs[i] = ent->client->ps.origin[i] +
+				(ent->r.maxs[i] > range[i] ? ent->r.maxs[i] : range[i]);
+		}
+	}
+
+	/* Keep this full-capacity list off the call stack. The arena is LIFO,
+	 * so a trigger callback can recursively touch triggers without replacing
+	 * the caller's pending entity numbers. Release after all callbacks. */
+	touch = (int *)BG_TempAlloc(touchBytes);
+	if (!touch)
+	{
+		return; /* BG_TempAlloc has already reported the allocation failure. */
+	}
 
 	num = trap_EntitiesInBox( mins, maxs, touch, MAX_GENTITIES );
 
@@ -680,19 +792,37 @@ void	G_TouchTriggers( gentity_t *ent ) {
 		memset( &trace, 0, sizeof(trace) );
 
 		if ( hit->touch ) {
-			hit->touch (hit, ent, &trace);
+			hit->touch (hit,
+				(characterController && G_IsCharacterInteractionTrigger(hit)) ? characterController : ent,
+				&trace);
+			/* A hazard/death target or a script may retire the touching actor.
+			 * Stop before another callback or the jump-pad epilogue uses it. */
+			if (!ent->inuse || ent->client != touchClient || ent->s.userInt2 != touchGeneration)
+				goto actor_retired;
 		}
 
 		if ( ( ent->r.svFlags & SVF_BOT ) && ( ent->touch ) ) {
 			ent->touch( ent, hit, &trace );
+			if (!ent->inuse || ent->client != touchClient || ent->s.userInt2 != touchGeneration)
+				goto actor_retired;
 		}
+		/* Controller ownership can also change in a synchronous use script. */
+		characterController = G_SpecialCharacterController(ent);
+		if (touchClient->ps.stats[STAT_HEALTH] <= 0) break;
 	}
+
+	BG_TempFree(touchBytes);
 
 	// if we didn't touch a jump pad this pmove frame
 	if ( ent->client->ps.jumppad_frame != ent->client->ps.pmove_framecount ) {
 		ent->client->ps.jumppad_frame = 0;
 		ent->client->ps.jumppad_ent = 0;
 	}
+	return;
+
+actor_retired:
+	BG_TempFree(touchBytes);
+	if (NPC == ent) ClearNPCGlobals();
 }
 
 
@@ -708,11 +838,14 @@ void G_MoverTouchPushTriggers( gentity_t *ent, vec3_t oldOrg )
 {
 	int			i, num;
 	float		step, stepSize, dist;
-	int			touch[MAX_GENTITIES];
+	int			*touch;
+	const int	touchBytes = MAX_GENTITIES * (int)sizeof(*touch);
 	gentity_t	*hit;
 	trace_t		trace;
 	vec3_t		mins, maxs, dir, size, checkSpot;
 	const vec3_t	range = { 40, 40, 52 };
+	const int	generation = ent->s.userInt2;
+	void ( *const moverThink )( gentity_t * ) = ent->think;
 
 	// non-moving movers don't hit triggers!
 	if ( !VectorLengthSquared( ent->s.pos.trDelta ) ) 
@@ -729,6 +862,15 @@ void G_MoverTouchPushTriggers( gentity_t *ent, vec3_t oldOrg )
 
 	VectorSubtract( ent->r.currentOrigin, oldOrg, dir );
 	dist = VectorNormalize( dir );
+
+	/* Reuse one arena slice for every movement step, while allowing nested
+	 * trigger/mover callbacks to borrow separate slices below it. */
+	touch = (int *)BG_TempAlloc(touchBytes);
+	if (!touch)
+	{
+		return; /* BG_TempAlloc has already reported the allocation failure. */
+	}
+
 	for ( step = 0; step <= dist; step += stepSize )
 	{
 		VectorMA( ent->r.currentOrigin, step, dir, checkSpot );
@@ -771,9 +913,17 @@ void G_MoverTouchPushTriggers( gentity_t *ent, vec3_t oldOrg )
 			if ( hit->touch != NULL ) 
 			{
 				hit->touch(hit, ent, &trace);
+				/* Do not dispatch more old movement contacts after a callback
+				 * frees/reuses the mover or replaces its controlling think. */
+				if ( !ent->inuse || ent->s.userInt2 != generation || ent->think != moverThink )
+				{
+					BG_TempFree(touchBytes);
+					return;
+				}
 			}
 		}
 	}
+	BG_TempFree(touchBytes);
 }
 
 /*
@@ -824,7 +974,13 @@ void SpectatorThink( gentity_t *ent, usercmd_t *ucmd ) {
 
 		if (ent->client->tempSpectate < level.time)
 		{
+			const int touchGeneration = ent->s.userInt2;
 			G_TouchTriggers( ent );
+			if (!ent->inuse || ent->client != client || ent->s.userInt2 != touchGeneration)
+			{
+				if (NPC == ent) ClearNPCGlobals();
+				return;
+			}
 		}
 		trap_UnlinkEntity( ent );
 	}
@@ -876,7 +1032,7 @@ qboolean ClientInactivityTimer( gclient_t *client ) {
 		}
 		if ( level.time > client->inactivityTime - 10000 && !client->inactivityWarning ) {
 			client->inactivityWarning = qtrue;
-			trap_SendServerCommand( client - level.clients, "cp \"Ten seconds until inactivity drop!\n\"" );
+			trap_SendServerCommand( client - level.clients, "cp \"@@@OBP_EVENTS_TEN_SECONDS_UNTIL_INACTIVITY_DROP_1E83E92DE7\"" );
 		}
 	}
 	return qtrue;
@@ -1113,6 +1269,12 @@ void ClientEvents(gentity_t* ent, int oldEventSequence) {
 				return;
 			}
 			// Fire the weapon
+			/* The predicted event selects the actual muzzle; no independent
+			 * client/server alternating counters can drift after dropped events. */
+			if (client->ps.eventParms[i & (MAX_PS_EVENTS - 1)] == OBP_FIRE_RIGHT)
+				client->leftPistol = qfalse;
+			else if (client->ps.eventParms[i & (MAX_PS_EVENTS - 1)] == OBP_FIRE_LEFT)
+				client->leftPistol = qtrue;
 			FireWeapon(ent, qfalse);
 			ent->client->dangerTime = level.time;
 			G_ClearSpawnProtection(ent);
@@ -1127,6 +1289,12 @@ void ClientEvents(gentity_t* ent, int oldEventSequence) {
 			if (pm->ps->eFlags2 & EF2_NOALTFIRE) {
 				return; // Alt fire disabled
 			}
+			/* The predicted event selects the actual muzzle; no independent
+			 * client/server alternating counters can drift after dropped events. */
+			if (client->ps.eventParms[i & (MAX_PS_EVENTS - 1)] == OBP_FIRE_RIGHT)
+				client->leftPistol = qfalse;
+			else if (client->ps.eventParms[i & (MAX_PS_EVENTS - 1)] == OBP_FIRE_LEFT)
+				client->leftPistol = qtrue;
 			FireWeapon(ent, qtrue);
 			ent->client->dangerTime = level.time;
 			G_ClearSpawnProtection(ent);
@@ -1340,122 +1508,195 @@ void SendPendingPredictableEvents( playerState_t *ps ) {
 ==================
 G_UpdateClientBroadcasts
 
-Determines whether this client should be broadcast to any other clients.  
-A client is broadcast when another client is using force sight or is
+Determines whether this client should be broadcast to any other clients.
+A client is broadcast when another client is using force sight or when the
+Jedi Master is within the normal master visibility cone.
 ==================
 */
-#define MAX_JEDIMASTER_DISTANCE	2500
-#define MAX_JEDIMASTER_FOV		100
+#define MAX_JEDIMASTER_DISTANCE 2500
+#define MAX_JEDIMASTER_FOV      100
 
-#define MAX_SIGHT_DISTANCE		1500
-#define MAX_SIGHT_FOV			100
+#define MAX_SIGHT_DISTANCE      1500
+#define MAX_SIGHT_FOV           100
 
-static void G_UpdateForceSightBroadcasts ( gentity_t *self )
+/* OBP R89: the old path walked every connected client once for every actor just
+ * to discover whether somebody had Force Sight active.  At 64 clients that is
+ * an avoidable actors x clients scan even when nobody is using Sight.
+ *
+ * Build the small observer list once per server frame and rebuild it immediately
+ * if FP_SEE starts/stops during that same frame.  Positive visibility itself is
+ * never cached: distance/FOV are still evaluated live for every target/observer
+ * pair that can actually need the out-of-PVS broadcast bit. */
+static int obp_forceSightObserverTime = -1;
+static unsigned int obp_forceSightObserverGeneration = 1u;
+static unsigned int obp_forceSightObserverBuiltGeneration = 0u;
+static int obp_forceSightObserverCount = 0;
+static int obp_forceSightObservers[MAX_CLIENTS];
+
+void G_InvalidateForceSightBroadcastCache( void )
 {
-	int i;
-
-	// Any clients with force sight on should see this client
-	for ( i = 0; i < level.numConnectedClients; i ++ )
-	{
-		gentity_t *ent = &g_entities[level.sortedClients[i]];
-		float	  dist;
-		vec3_t	  angles;
-	
-		if ( ent == self )
-		{
-			continue;
-		}
-
-		// Not using force sight so we shouldnt broadcast to this one
-		if ( !(ent->client->ps.fd.forcePowersActive & (1<<FP_SEE) ) )
-		{
-			continue;
-		}
-
-		VectorSubtract( self->client->ps.origin, ent->client->ps.origin, angles );
-		dist = VectorLengthSquared ( angles );
-		vectoangles ( angles, angles );
-
-		// Too far away then just forget it
-		if ( dist > MAX_SIGHT_DISTANCE * MAX_SIGHT_DISTANCE )
-		{
-			continue;
-		}
-		
-		// If not within the field of view then forget it
-		if ( !InFieldOfVision ( ent->client->ps.viewangles, MAX_SIGHT_FOV, angles ) )
-		{
-			break;
-		}
-
-		// Turn on the broadcast bit for the master and since there is only one
-		// master we are done
-		self->r.broadcastClients[ent->s.clientNum/32] |= (1 << (ent->s.clientNum%32));
-	
-		break;
-	}
+    ++obp_forceSightObserverGeneration;
+    if ( !obp_forceSightObserverGeneration )
+    {
+        obp_forceSightObserverGeneration = 1u;
+        obp_forceSightObserverBuiltGeneration = 0u;
+    }
 }
 
-static void G_UpdateJediMasterBroadcasts ( gentity_t *self )
+static void G_BuildForceSightObserverList( void )
 {
-	int i;
+    int i;
 
-	// Not jedi master mode then nothing to do
-	if ( g_gametype.integer != GT_JEDIMASTER )
-	{
-		return;
-	}
+    if ( obp_forceSightObserverTime == level.time &&
+         obp_forceSightObserverBuiltGeneration == obp_forceSightObserverGeneration )
+    {
+        return;
+    }
 
-	// This client isnt the jedi master so it shouldnt broadcast
-	if ( !self->client->ps.isJediMaster )
-	{
-		return;
-	}
+    obp_forceSightObserverTime = level.time;
+    obp_forceSightObserverBuiltGeneration = obp_forceSightObserverGeneration;
+    obp_forceSightObserverCount = 0;
 
-	// Broadcast ourself to all clients within range
-	for ( i = 0; i < level.numConnectedClients; i ++ )
-	{
-		gentity_t *ent = &g_entities[level.sortedClients[i]];
-		float	  dist;
-		vec3_t	  angles;
+    for ( i = 0; i < level.numConnectedClients; ++i )
+    {
+        const int clientNum = level.sortedClients[i];
+        gentity_t *observer;
 
-		if ( ent == self )
-		{
-			continue;
-		}
+        if ( clientNum < 0 || clientNum >= MAX_CLIENTS )
+        {
+            continue;
+        }
 
-		VectorSubtract( self->client->ps.origin, ent->client->ps.origin, angles );
-		dist = VectorLengthSquared ( angles );
-		vectoangles ( angles, angles );
+        observer = &g_entities[clientNum];
+        if ( !observer->inuse || !observer->client ||
+             observer->client->pers.connected != CON_CONNECTED )
+        {
+            continue;
+        }
 
-		// Too far away then just forget it
-		if ( dist > MAX_JEDIMASTER_DISTANCE * MAX_JEDIMASTER_DISTANCE )
-		{
-			continue;
-		}
-		
-		// If not within the field of view then forget it
-		if ( !InFieldOfVision ( ent->client->ps.viewangles, MAX_JEDIMASTER_FOV, angles ) )
-		{
-			continue;
-		}
+        if ( !(observer->client->ps.fd.forcePowersActive & (1 << FP_SEE)) )
+        {
+            continue;
+        }
 
-		// Turn on the broadcast bit for the master and since there is only one
-		// master we are done
-		self->r.broadcastClients[ent->s.clientNum/32] |= (1 << (ent->s.clientNum%32));
-	}
+        obp_forceSightObservers[obp_forceSightObserverCount++] = clientNum;
+    }
 }
 
-void G_UpdateClientBroadcasts ( gentity_t *self )
+static void G_UpdateForceSightBroadcasts( gentity_t *self )
 {
-	// Clear all the broadcast bits for this client
-	memset ( self->r.broadcastClients, 0, sizeof ( self->r.broadcastClients ) );
+    int i;
 
-	// The jedi master is broadcast to everyone in range
-	G_UpdateJediMasterBroadcasts ( self );
+    G_BuildForceSightObserverList();
 
-	// Anyone with force sight on should see this client
-	G_UpdateForceSightBroadcasts ( self );
+    /* Common 64-actor case: no Sight users means no per-observer work at all. */
+    if ( !obp_forceSightObserverCount )
+    {
+        return;
+    }
+
+    for ( i = 0; i < obp_forceSightObserverCount; ++i )
+    {
+        const int clientNum = obp_forceSightObservers[i];
+        gentity_t *observer = &g_entities[clientNum];
+        float distSquared;
+        vec3_t delta;
+        vec3_t targetAngles;
+
+        if ( observer == self )
+        {
+            continue;
+        }
+
+        /* The list can be invalidated on Force Sight transitions; retain these
+         * cheap guards for disconnect/free transitions inside a frame too. */
+        if ( !observer->inuse || !observer->client ||
+             observer->client->pers.connected != CON_CONNECTED ||
+             !(observer->client->ps.fd.forcePowersActive & (1 << FP_SEE)) )
+        {
+            continue;
+        }
+
+        VectorSubtract( self->client->ps.origin, observer->client->ps.origin, delta );
+        distSquared = VectorLengthSquared( delta );
+
+        /* Reject range before vectoangles/FOV.  The compared values are both x^2. */
+        if ( distSquared > (float)(MAX_SIGHT_DISTANCE * MAX_SIGHT_DISTANCE) )
+        {
+            continue;
+        }
+
+        vectoangles( delta, targetAngles );
+        if ( !InFieldOfVision( observer->client->ps.viewangles, MAX_SIGHT_FOV, targetAngles ) )
+        {
+            continue;
+        }
+
+        /* OBP R89 correctness: do not break here.  Every connected Force Sight
+         * observer that passes the live range/FOV test needs its own recipient bit. */
+        self->r.broadcastClients[clientNum / 32] |= (1u << (clientNum % 32));
+    }
+}
+
+static void G_UpdateJediMasterBroadcasts( gentity_t *self )
+{
+    int i;
+
+    if ( g_gametype.integer != GT_JEDIMASTER || !self->client->ps.isJediMaster )
+    {
+        return;
+    }
+
+    /* There is only one Jedi Master, so this connected-client scan happens for
+     * one actor rather than for every actor. */
+    for ( i = 0; i < level.numConnectedClients; ++i )
+    {
+        const int clientNum = level.sortedClients[i];
+        gentity_t *observer;
+        float distSquared;
+        vec3_t delta;
+        vec3_t targetAngles;
+
+        if ( clientNum < 0 || clientNum >= MAX_CLIENTS )
+        {
+            continue;
+        }
+
+        observer = &g_entities[clientNum];
+        if ( observer == self || !observer->inuse || !observer->client ||
+             observer->client->pers.connected != CON_CONNECTED )
+        {
+            continue;
+        }
+
+        VectorSubtract( self->client->ps.origin, observer->client->ps.origin, delta );
+        distSquared = VectorLengthSquared( delta );
+        if ( distSquared > (float)(MAX_JEDIMASTER_DISTANCE * MAX_JEDIMASTER_DISTANCE) )
+        {
+            continue;
+        }
+
+        vectoangles( delta, targetAngles );
+        if ( !InFieldOfVision( observer->client->ps.viewangles, MAX_JEDIMASTER_FOV, targetAngles ) )
+        {
+            continue;
+        }
+
+        self->r.broadcastClients[clientNum / 32] |= (1u << (clientNum % 32));
+    }
+}
+
+void G_UpdateClientBroadcasts( gentity_t *self )
+{
+    if ( !self || !self->client )
+    {
+        return;
+    }
+
+    memset( self->r.broadcastClients, 0, sizeof(self->r.broadcastClients) );
+
+    G_UpdateJediMasterBroadcasts( self );
+    G_UpdateForceSightBroadcasts( self );
 }
 
 void G_AddPushVecToUcmd( gentity_t *self, usercmd_t *ucmd )
@@ -1472,6 +1713,52 @@ void G_AddPushVecToUcmd( gentity_t *self, usercmd_t *ucmd )
 	{//not being pushed
 		return;
 	}
+	// pushVec is a navigation shove written by NAVNEW_PushBlocker. Its
+	// grounded steering must not leak into a jetpack flight or an attached
+	// grapple pull through the generic addition below. Clear the stale shove,
+	// leaving the chosen command, speed and physical velocity untouched.
+	if ((self->NPC || (self->r.svFlags & SVF_BOT)) &&
+		(self->client->jetPackOn || self->client->ps.pm_type == PM_JETPACK ||
+		 (self->client->ps.eFlags & (EF_JETPACK_ACTIVE | EF_JETPACK_FLAMING)) ||
+		 (self->client->ps.pm_flags & PMF_GRAPPLE_PULL))) {
+		VectorClear(self->client->pushVec);
+		self->client->pushVecTime = 0;
+		return;
+	}
+	const qboolean navigationPush = (self->NPC || (self->r.svFlags & SVF_BOT)) &&
+		self->client->ps.pm_type == PM_NORMAL && self->client->ps.gravity > 0 &&
+		!self->m_pVehicle && !self->client->ps.m_iVehicleNum &&
+		!self->client->noclip && !self->client->jetPackOn &&
+		!self->client->ps.heldByClient && !self->client->ps.forceGripChangeMovetype &&
+		!(self->client->ps.pm_flags & (PMF_STUCK_TO_WALL | PMF_GRAPPLE_PULL)) &&
+		!(self->client->ps.eFlags & (EF_JETPACK_ACTIVE | EF_JETPACK_FLAMING)) &&
+		!(self->client->ps.eFlags2 & (EF2_FLYING | EF2_HELD_BY_MONSTER)) &&
+		!(self->NPC && ((self->NPC->aiFlags & NPCAI_CUSTOM_GRAVITY) ||
+			self->NPC->behaviorState == BS_CINEMATIC || self->NPC->tempBehavior == BS_CINEMATIC ||
+			(self->NPC->scriptFlags & SCF_FORCED_MARCH))) &&
+		!(self->r.svFlags & SVF_ICARUS_FREEZE) && self->next_roff_time <= level.time;
+	// This is an AI navigation nudge, not physical knockback. A later nudge
+	// must not redirect a jump after its takeoff/landing path was validated.
+	if (navigationPush && (ucmd->upmove > 0 ||
+		self->client->ps.groundEntityNum == ENTITYNUM_NONE)) {
+		VectorClear(self->client->pushVec);
+		self->client->pushVecTime = 0;
+		return;
+	}
+
+	// An accepted private ground segment owns navigation shoves. Physical
+	// velocity and the already composed command (including cliff braking)
+	// remain untouched; scripted input is still applied later.
+	if (navigationPush) {
+		vec3_t routeDirection;
+		float routeSpeed;
+		qboolean routeDuck;
+		if (G_CrowdGroundCommand(self, routeDirection, &routeSpeed, &routeDuck)) {
+			VectorClear(self->client->pushVec);
+			self->client->pushVecTime = 0;
+			return;
+		}
+	}
 
 	AngleVectors(self->client->ps.viewangles, forward, right, NULL);
 	VectorScale(forward, ucmd->forwardmove/127.0f * self->client->ps.speed, moveDir);
@@ -1479,13 +1766,44 @@ void G_AddPushVecToUcmd( gentity_t *self, usercmd_t *ucmd )
 	//moveDir is now our intended move velocity
 
 	VectorAdd(moveDir, self->client->pushVec, moveDir);
-	self->client->ps.speed = VectorNormalize(moveDir);
-	//moveDir is now our intended move velocity plus our push Vector
-
+	const float combinedSpeed = VectorNormalize(moveDir);
 	fMove = 127.0 * DotProduct(forward, moveDir);
 	rMove = 127.0 * DotProduct(right, moveDir);
-	ucmd->forwardmove = floor(fMove);//If in the same dir , will be positive
-	ucmd->rightmove = floor(rMove);//If in the same dir , will be positive
+	usercmd_t pushed = *ucmd;
+	pushed.forwardmove = floor(fMove);
+	pushed.rightmove = floor(rMove);
+	// Crowd shoves are added after a bot has composed and checked its command.
+	// Recheck their combined direction while ordinary AI is grounded, so a
+	// clear sideways shove cannot carry a walking bot/NPC off a bridge. Cancel
+	// only this navigation push; retain the original command, speed and physical
+	// velocity. Script input is applied separately after this function.
+	if (navigationPush) {
+		// Decode the command that Pmove will execute, including this frame's
+		// turn. ps.viewangles can still belong to the preceding input frame.
+		vec3_t angles = {0, SHORT2ANGLE(pushed.angles[YAW] + self->client->ps.delta_angles[YAW]), 0};
+		vec3_t commandForward, commandRight, direction;
+		AngleVectors(angles, commandForward, commandRight, NULL);
+		VectorScale(commandForward, pushed.forwardmove, direction);
+		VectorMA(direction, pushed.rightmove, commandRight, direction);
+		const float commandScale = fmaxf(abs(pushed.forwardmove), abs(pushed.rightmove)) / 127.0f;
+		const float horizontalSpeed = commandScale * fmaxf(combinedSpeed,
+			fmaxf(self->client->ps.speed, BG_CalculateClientSpeed(&self->client->ps,
+				&pushed, pushed.serverTime, self->client->ps.basespeed, qtrue)));
+		const float frameSeconds = fmaxf(0.001f, fminf(1.0f,
+			(ucmd->serverTime - self->client->ps.commandTime) * 0.001f));
+		const float reach = 16.0f + horizontalSpeed * (frameSeconds + 1.0f / 6.0f);
+		// Pmove may consume a late command in several substeps. If its push
+		// needs more than the bounded query, leave the original command alone.
+		if (horizontalSpeed > 0.0f &&
+			(reach > 192.0f || !G_CheckGroundPath(self, direction, reach, STEPSIZE * 2))) {
+			VectorClear(self->client->pushVec);
+			self->client->pushVecTime = 0;
+			return;
+		}
+	}
+	self->client->ps.speed = combinedSpeed;
+	//moveDir is now our intended move velocity plus our push Vector
+	*ucmd = pushed;
 
 	if ( self->client->pushVecTime < level.time )
 	{
@@ -2009,10 +2327,7 @@ void G_SetTauntAnim( gentity_t *ent, int taunt )
 	{ //in a vehicle like at-st
 		gentity_t *veh = &g_entities[ent->client->ps.m_iVehicleNum];
 
-		if ( veh->m_pVehicle && veh->m_pVehicle->m_pVehicleInfo->type == VH_WALKER )
-			return;
-
-		if ( veh->m_pVehicle && veh->m_pVehicle->m_pVehicleInfo->type == VH_FIGHTER )
+		if ( veh->m_pVehicle && BG_VehicleOwnsWeapons( veh->m_pVehicle->m_pVehicleInfo->type ) )
 			return;
 
 		if ( taunt == TAUNT_FLOURISH || taunt == TAUNT_GLOAT ) taunt = TAUNT_TAUNT;
@@ -2299,7 +2614,6 @@ static qboolean ClientCinematicThink( gclient_t *client, usercmd_t *ucmd );
 
 extern qboolean in_camera;
 extern qboolean player_locked;
-extern char cinematicSkipScript[1024];
 extern qboolean skippingCutscene;
 //[/CoOp]
 
@@ -2700,6 +3014,337 @@ extern void BG_AddFatigue( playerState_t * ps, int Fatigue);
 extern qboolean G_ValidSaberStyle(gentity_t *ent, int saberStyle);
 extern qboolean WP_SaberCanTurnOffSomeBlades( saberInfo_t *saber );
 //[/StanceSelection]
+static qboolean ClientCampaignSpectatorThink(gentity_t *ent)
+{
+	gclient_t *client;
+	usercmd_t *cmd;
+	pmove_t pm;
+	int buttons;
+	qboolean checkpoint = G_CampaignCheckpointProfilePending();
+	if (!BG_IsCooperativeGametype(g_gametype.integer)) return qfalse;
+	// Only player zero owns the private checkpoint/profile camera. Other
+	// entities, including every NPC, continue their ordinary simulation.
+	if (checkpoint && ent != &g_entities[0]) return qfalse;
+	if (!ent || !ent->client || ent->s.number < 0 || ent->s.number >= level.maxclients ||
+		ent->NPC || (ent->r.svFlags & SVF_BOT) ||
+		ent->client->pers.connected != CON_CONNECTED ||
+		ent->client->sess.sessionTeam != TEAM_SPECTATOR ||
+		ent->client->ps.pm_type != PM_SPECTATOR ||
+		(checkpoint && (ent != &g_entities[0] || !ent->client->pers.localClient)))
+		return checkpoint;
+	// An ordinary Coop follow camera keeps the established cycle/exit controls.
+	// A checkpoint never exposes its private actor as a follow target.
+	if (!checkpoint && ent->client->sess.spectatorState == SPECTATOR_FOLLOW)
+		return qfalse;
+
+	client = ent->client;
+	cmd = &client->pers.cmd;
+	buttons = cmd->buttons;
+	// Campaign spectators consume independent input timestamps while the world
+	// continues; remaining Coop spectators keep them after a teammate joins.
+	// Keep the normal fly-camera controls, including alt-fire turbo,
+	// but never dispatch gameplay or touch world triggers.
+	cmd->buttons &= BUTTON_WALKING | BUTTON_ALT_ATTACK | BUTTON_TALK;
+	cmd->generic_cmd = 0;
+	cmd->weapon = WP_NONE;
+	if (cmd->serverTime <= client->ps.commandTime) return qtrue;
+	client->oldbuttons = client->buttons;
+	client->buttons = buttons;
+	client->latched_buttons = 0;
+	client->ps.speed = client->ps.basespeed = 400;
+	client->ps.legsAnim = client->ps.legsTimer = 0;
+	client->ps.torsoAnim = client->ps.torsoTimer = 0;
+	memset(&pm, 0, sizeof(pm));
+	pm.ps = &client->ps;
+	pm.cmd = *cmd;
+	pm.tracemask = MASK_PLAYERSOLID & ~CONTENTS_BODY;
+	pm.trace = trap_Trace;
+	pm.pointcontents = trap_PointContents;
+	pm.noSpecMove = g_noSpecMove.integer;
+	pm.gametype = g_gametype.integer;
+	pm.baseEnt = (bgEntity_t *)g_entities;
+	pm.entSize = sizeof(gentity_t);
+	pm.pmove_fixed = pmove_fixed.integer || client->pers.pmoveFixed;
+	pm.pmove_msec = Com_Clampi(8, 33, pmove_msec.integer);
+	if (pm.pmove_fixed)
+		pm.cmd.serverTime = ((pm.cmd.serverTime + pm.pmove_msec - 1) / pm.pmove_msec) * pm.pmove_msec;
+	Pmove(&pm);
+	VectorCopy(client->ps.origin, ent->s.origin);
+	VectorCopy(client->ps.origin, ent->r.currentOrigin);
+	if (ent->r.linked) trap_UnlinkEntity(ent);
+	if (!checkpoint && !G_CampaignWaitingForPlayer() &&
+		(buttons & BUTTON_ATTACK) && !(client->oldbuttons & BUTTON_ATTACK))
+		Cmd_FollowCycle_f(ent, 1);
+	// The saved actor is separate from this camera; Join restores its position
+	// and heading and switches input back to the mission clock.
+	return qtrue;
+}
+
+// NPCs are driven by the server, not by a remote client's input clock. A
+// repeated/late AI command must not manufacture another 100 ms of motion.
+// Clamp catch-up after startup or an old save; never run ahead of level.time.
+static qboolean CampaignNPCMoveClock(playerState_t *ps, usercmd_t *cmd)
+{
+    cmd->serverTime = level.time;
+    if (ps->commandTime > level.time) ps->commandTime = level.time;
+    if (ps->commandTime < level.time - 2 * FRAMETIME)
+        ps->commandTime = level.time - 2 * FRAMETIME;
+    return ps->commandTime < cmd->serverTime;
+}
+
+// Only ordinary autonomous ground actors use the bounded server movement clock
+// and optional passive settling helper. Keep active flight/special states native.
+static qboolean CampaignGroundNPC(const gentity_t *ent)
+{
+    const playerState_t *ps = &ent->client->ps;
+    return ent->NPC && !ent->m_pVehicle && !ps->m_iVehicleNum &&
+        ent->client->NPC_class != CLASS_VEHICLE &&
+        ent->client->NPC_class != CLASS_SAND_CREATURE &&
+        ent->client->NPC_class != CLASS_FISH &&
+        ent->client->NPC_class != CLASS_FLIER2 &&
+        ent->client->NPC_class != CLASS_GLIDER &&
+        ent->client->NPC_class != CLASS_PROBE &&
+        ent->client->NPC_class != CLASS_REMOTE &&
+        ent->client->NPC_class != CLASS_INTERROGATOR &&
+        ent->client->NPC_class != CLASS_SEEKER &&
+        ent->client->NPC_class != CLASS_SENTRY &&
+        !(ps->eFlags2 & (EF2_FLYING | EF2_HELD_BY_MONSTER)) &&
+        // Jetpack-capable humanoids also walk. Preserve their active flight
+        // states, but let inactive ones settle during initial profile selection.
+        ps->pm_type != PM_JETPACK &&
+        !(ps->eFlags & (EF_JETPACK_ACTIVE | EF_JETPACK_FLAMING)) &&
+        !ent->client->jetPackOn && !ent->client->noclip &&
+        !(ent->NPC->aiFlags & NPCAI_CUSTOM_GRAVITY) &&
+        !ps->forceGripChangeMovetype;
+}
+
+// Ground command speed before Pmove's additional duck/water slowdowns.
+// This tree's PM_CmdScale deliberately excludes upmove from horizontal scale.
+static float G_CrowdGroundWishSpeed(const gentity_t *self, const usercmd_t *cmd)
+{
+	const float peak = fmaxf(fabsf(cmd->forwardmove), fabsf(cmd->rightmove));
+	if (peak == 0.0f) return 0.0f;
+	const float speed = BG_CalculateClientSpeed(&self->client->ps, cmd,
+		cmd->serverTime, self->client->ps.basespeed, qtrue);
+	if (!(speed >= 0.0f && speed <= FLT_MAX)) return FLT_MAX;
+	// WalkMove separately normalizes both ground-projected axes. They need
+	// not be orthogonal on a slope. Their triangle bound covers any supported
+	// plane without assuming a stale ground normal or adding a trace per trial.
+	const float f = fabsf(cmd->forwardmove), r = fabsf(cmd->rightmove);
+	const float planeBound = (f + r) / sqrtf(f * f + r * r);
+	return speed * (peak / 127.0f) * planeBound;
+}
+
+// Apply only the current frame's accepted, collision-checked ground route.
+// Direction normalization in the native callers otherwise discards a desired
+// slow approach. Cap integer input, never physical velocity, aim or attacks.
+void G_ApplyCrowdGroundMoveLimit(gentity_t *self, usercmd_t *cmd)
+{
+	if (!self || !self->client || !cmd || !G_CrowdWalker(self) || cmd->upmove > 0 ||
+		(self->client->ps.pm_time > 0 && (self->client->ps.pm_flags &
+		(PMF_TIME_KNOCKBACK | PMF_TIME_NOFRICTION | PMF_TIME_WATERJUMP))))
+		return;
+	vec3_t direction;
+	float maxSpeed;
+	qboolean duck;
+	// This separate query only continues an existing crouch during one finite
+	// repair. A queued request never receives a horizontal hold or speed cap.
+	if (G_CrowdGroundKeepDuck(self)) cmd->upmove = -127;
+	if (!G_CrowdGroundCommand(self, direction, &maxSpeed, &duck) ||
+		!(maxSpeed >= 0.0f && maxSpeed <= FLT_MAX)) return;
+	if (duck) {
+		// Ask normal Pmove to acquire its authored crouch height. Brake before
+		// first ducking so a running animation cannot turn this into a roll.
+		if (!(self->client->ps.pm_flags & PMF_DUCKED) &&
+			self->client->ps.velocity[0] * self->client->ps.velocity[0] +
+			self->client->ps.velocity[1] * self->client->ps.velocity[1] >= 100 * 100) {
+			cmd->forwardmove = cmd->rightmove = 0;
+			return;
+		}
+		cmd->upmove = -127;
+	}
+	// An intervening safety/ownership layer can stop input after navigation.
+	// A speed limiter must never recreate that canceled movement.
+	if (!cmd->forwardmove && !cmd->rightmove) return;
+	direction[2] = 0;
+	const float length = VectorNormalize(direction);
+	if (!(length >= 0.0f && length <= FLT_MAX)) return;
+	if (maxSpeed == 0.0f || length == 0.0f) {
+		cmd->forwardmove = cmd->rightmove = 0;
+		return;
+	}
+	vec3_t angles = {0, SHORT2ANGLE(cmd->angles[YAW] + self->client->ps.delta_angles[YAW]), 0};
+	vec3_t forward, right, actual;
+	AngleVectors(angles, forward, right, NULL);
+	VectorScale(forward, cmd->forwardmove, actual);
+	VectorMA(actual, cmd->rightmove, right, actual);
+	VectorNormalize(actual);
+	// Keep a later corrective brake or independently controlled direction.
+	if (DotProduct(actual, direction) < 0.98f) return;
+	const float f = DotProduct(direction, forward), r = DotProduct(direction, right);
+	const float peak = fmaxf(fabsf(f), fabsf(r));
+	if (!(peak > 0.0f)) return;
+	int low = 0, high = abs(cmd->forwardmove) > abs(cmd->rightmove) ?
+		abs(cmd->forwardmove) : abs(cmd->rightmove);
+	if (high > 127) high = 127;
+	usercmd_t chosen = *cmd;
+	chosen.forwardmove = chosen.rightmove = 0;
+	float chosenSpeed = 0.0f;
+	// At most seven trials. Each accepted integer command is checked with
+	// the real speed modifiers, including backwards movement and Force speed.
+	// Rounding a small backwards component to zero can change that modifier;
+	// retain only a candidate whose own computed speed satisfies the cap.
+	while (low < high) {
+		const int trial = (low + high + 1) / 2;
+		usercmd_t candidate = *cmd;
+		candidate.forwardmove = ClampChar((int)roundf(f * trial / peak));
+		candidate.rightmove = ClampChar((int)roundf(r * trial / peak));
+		const float speed = G_CrowdGroundWishSpeed(self, &candidate);
+		if (speed <= maxSpeed) {
+			low = trial;
+			chosen = candidate;
+			chosenSpeed = speed;
+		} else high = trial - 1;
+	}
+	if (chosen.forwardmove || chosen.rightmove) {
+		VectorScale(forward, chosen.forwardmove, actual);
+		VectorMA(actual, chosen.rightmove, right, actual);
+		VectorNormalize(actual);
+		int commandMsec = cmd->serverTime - self->client->ps.commandTime;
+		if (pmove_fixed.integer || self->client->pers.pmoveFixed)
+			commandMsec += (int)fminf(33.0f, fmaxf(8.0f, pmove_msec.integer)) - 1;
+		const float seconds = fminf(1.0f, fmaxf(0.001f, commandMsec * 0.001f));
+		const float velocity = sqrtf(self->client->ps.velocity[0] * self->client->ps.velocity[0] +
+			self->client->ps.velocity[1] * self->client->ps.velocity[1]);
+		const float reach = fmaxf(24.0f, 12.0f + fmaxf(velocity, chosenSpeed) * (seconds + 1.0f / 6.0f));
+		if (reach > 192.0f || !G_CheckGroundPath(self, actual, reach, STEPSIZE * 2))
+			chosen.forwardmove = chosen.rightmove = 0;
+	}
+	cmd->forwardmove = chosen.forwardmove;
+	cmd->rightmove = chosen.rightmove;
+}
+
+// Stationary squad/NPC shooters still receive movement frames. Consume a
+// nearby actor's short, collision-checked request to make room even when this
+// NPC has no navigation goal for the current frame. Active route movement is
+// steered by NAVNEW; cinematic and explicitly controlled states keep ownership.
+extern qboolean G_CrowdIdleYield(gentity_t *self, vec3_t out);
+
+void G_ApplyNPCCrowdYield(gentity_t *self, usercmd_t *cmd)
+{
+    if (!self || !self->client || !self->NPC || !cmd || self->health <= 0 ||
+        cmd->forwardmove || cmd->rightmove || cmd->upmove > 0 ||
+        !CampaignGroundNPC(self) || self->client->ps.pm_type != PM_NORMAL ||
+        self->client->ps.groundEntityNum == ENTITYNUM_NONE ||
+        self->client->ps.gravity <= 0 || self->client->ps.heldByClient ||
+        (self->client->ps.pm_flags & (PMF_STUCK_TO_WALL | PMF_GRAPPLE_PULL)) ||
+        (self->r.svFlags & SVF_ICARUS_FREEZE) || self->next_roff_time > level.time ||
+        self->NPC->behaviorState == BS_CINEMATIC || self->NPC->tempBehavior == BS_CINEMATIC ||
+        (self->NPC->scriptFlags & SCF_FORCED_MARCH))
+        return;
+    const int ground = self->client->ps.groundEntityNum;
+    if (ground >= 0 && ground < ENTITYNUM_WORLD && g_entities[ground].s.eType == ET_MOVER)
+        return;
+    vec3_t direction;
+    if (!G_CrowdIdleYield(self, direction) ||
+        VectorLengthSquared(direction) < 0.0001f)
+        return;
+    vec3_t angles = {0, SHORT2ANGLE(cmd->angles[YAW] + self->client->ps.delta_angles[YAW]), 0};
+    vec3_t forward, right;
+    AngleVectors(angles, forward, right, NULL);
+    usercmd_t clearance = *cmd;
+    clearance.forwardmove = ClampChar((int)roundf(127 * DotProduct(direction, forward)));
+    clearance.rightmove = ClampChar((int)roundf(127 * DotProduct(direction, right)));
+    const int baseSpeed = self->client->ps.basespeed > self->NPC->stats.walkSpeed ?
+        self->client->ps.basespeed : self->NPC->stats.walkSpeed;
+    const float speed = BG_CalculateClientSpeed(&self->client->ps, &clearance,
+        clearance.serverTime, baseSpeed, qtrue);
+    if (speed <= 0)
+        return;
+    // The chosen shoulder can be cached, but the actor's current support
+    // cannot. Check enough floor for this command and ordinary braking before
+    // adding movement to an otherwise stationary firing NPC. Forecast the
+    // same agility/Force/weapon modifiers Pmove applies to the proposed input.
+    const float dt = fmaxf(0.001f, fminf(1.0f,
+        (cmd->serverTime - self->client->ps.commandTime) * 0.001f));
+    const float reach = fmaxf(24.0f, speed * (dt + 1.0f / 6.0f) + 12.0f);
+    if (reach > 192.0f || !G_CheckGroundPath(self, direction, reach, STEPSIZE * 2))
+        return;
+    *cmd = clearance;
+    VectorCopy(direction, self->client->ps.moveDir);
+    self->client->ps.speed = speed;
+    // Pmove restores speed from basespeed on every substep. ClientThink has
+    // already copied the NPC's ordinary speed (zero for a stationary shooter)
+    // there, so grant the same walking speed to this bounded clearance input.
+    self->client->ps.basespeed = baseSpeed;
+}
+
+// Optional passive settling helper retained for callers that explicitly need
+// event-free Pmove. Profile menus use ordinary NPC simulation instead; they do
+// not dispatch this restricted path or suppress AI, scripts and world timers.
+qboolean G_CampaignPreviewNPC(gentity_t *ent)
+{
+    pmove_t move;
+    playerState_t *ps;
+    int i, eventSequence, events[MAX_PS_EVENTS], eventParms[MAX_PS_EVENTS];
+    if (!ent || !ent->inuse || !ent->client || ent->s.eType != ET_NPC ||
+        !ent->NPC || ent->think != NPC_Think || ent->health <= 0 ||
+        !G_CampaignWaitingForPlayer() || G_CampaignCheckpointProfilePending() ||
+        trap_Cvar_VariableIntegerValue("g_campaignLoading") ||
+        !CampaignGroundNPC(ent) || ent->next_roff_time > level.time ||
+        (ent->spawnflags & SFB_STARTINSOLID) || // deliberately placed actor
+        ent->localAnimIndex < 0 || ent->localAnimIndex >= MAX_ANIM_FILES ||
+        !bgAllAnims[ent->localAnimIndex].anims || !ent->clipmask)
+        return qfalse;
+    ps = &ent->client->ps;
+    memset(&move, 0, sizeof(move));
+    if (!CampaignNPCMoveClock(ps, &move.cmd)) return qtrue;
+    for (i = 0; i < 3; ++i)
+        move.cmd.angles[i] = ANGLE2SHORT(ps->viewangles[i]) - ps->delta_angles[i];
+    move.cmd.weapon = ps->weapon;
+    move.cmd.forcesel = ps->fd.forcePowerSelected;
+    move.cmd.invensel = 0;
+    ps->pm_type = PM_NORMAL;
+    ps->gravity = g_gravity.value;
+    move.ps = ps;
+    move.tracemask = (ent->client->NPC_class == CLASS_RANCOR || !(ent->clipmask & CONTENTS_BODY))
+        ? ent->clipmask : MASK_PLAYERSOLID;
+    move.trace = trap_Trace;
+    move.pointcontents = trap_PointContents;
+    move.animations = bgAllAnims[ent->localAnimIndex].anims;
+    move.nonHumanoid = ent->localAnimIndex > 0;
+    move.gametype = g_gametype.integer;
+    move.noFootsteps = qtrue;
+    move.stepSlideFix = g_stepSlideFix.integer;
+    move.pmove_fixed = pmove_fixed.integer || ent->client->pers.pmoveFixed;
+    move.pmove_msec = Com_Clampi(8, 33, pmove_msec.integer);
+    move.baseEnt = (bgEntity_t *)g_entities;
+    move.entSize = sizeof(gentity_t);
+    move.campaignPreview = qtrue;
+    VectorCopy(ent->r.mins, move.mins);
+    VectorCopy(ent->r.maxs, move.maxs);
+    VectorCopy(ent->modelScale, move.modelScale);
+    VectorCopy(ps->origin, ent->client->oldOrigin);
+    eventSequence = ps->eventSequence;
+    memcpy(events, ps->events, sizeof(events));
+    memcpy(eventParms, ps->eventParms, sizeof(eventParms));
+    Pmove(&move);
+    ps->eventSequence = eventSequence;
+    memcpy(ps->events, events, sizeof(events));
+    memcpy(ps->eventParms, eventParms, sizeof(eventParms));
+    BG_PlayerStateToEntityState(ps, &ent->s, qfalse);
+    ent->s.eType = ET_NPC;
+    VectorCopy(ps->origin, ent->s.origin);
+    VectorCopy(ps->origin, ent->s.origin2);
+    VectorCopy(ps->origin, ent->r.currentOrigin);
+    VectorCopy(move.mins, ent->r.mins);
+    VectorCopy(move.maxs, ent->r.maxs);
+    ent->waterlevel = move.waterlevel;
+    ent->watertype = move.watertype;
+    trap_LinkEntity(ent);
+    return qtrue;
+}
+
 void ClientThink_real( gentity_t *ent ) {
 	gclient_t	*client;
 	pmove_t		pm;
@@ -2707,12 +3352,18 @@ void ClientThink_real( gentity_t *ent ) {
 	int			msec = 0;
 	usercmd_t	*ucmd;
 	qboolean	isNPC = qfalse;
-	qboolean	controlledByPlayer = qfalse;
+	qboolean campaignNPCClock = qfalse;
+	qboolean campaignPlayerWeapon;
+	qboolean	controlledByPlayer;
 	qboolean	killJetFlags = qtrue;
 
 
 
 	int			oldEmplacedIndex = 0;
+	// Consume the isolated spectator camera independently of G_RunFrame.
+	// NPCs and other world actors retain their ordinary ClientThink path.
+	if (ClientCampaignSpectatorThink(ent)) return;
+	controlledByPlayer = Q3_RemoteControlled(ent);
 	client = ent->client;
 
 	//[ROQFILES]
@@ -2725,7 +3376,9 @@ void ClientThink_real( gentity_t *ent ) {
 	if (ent->s.eType == ET_NPC)
 	{
 		isNPC = qtrue;
-	}
+        campaignNPCClock = BG_IsCooperativeGametype(g_gametype.integer) &&
+            !controlledByPlayer && CampaignGroundNPC(ent);
+    }
 
 	// don't think if the client is not yet connected (and thus not yet spawned in)
 	if (client->pers.connected != CON_CONNECTED && !isNPC) {
@@ -2781,6 +3434,8 @@ void ClientThink_real( gentity_t *ent ) {
 				veh->m_pVehicle->m_pPilot == (bgEntity_t *)ent)
 			{ //only take input from the pilot...
 				veh->client->ps.commandTime = ent->client->ps.commandTime;
+
+
 				memcpy(&veh->m_pVehicle->m_ucmd, &ent->client->pers.cmd, sizeof(usercmd_t));
 				if ( veh->m_pVehicle->m_ucmd.buttons & BUTTON_TALK )
 				{ //forced input if "chat bubble" is up
@@ -2793,6 +3448,9 @@ void ClientThink_real( gentity_t *ent ) {
 		}
 	}
 
+	/* Recheck selection at the actor frame boundary; unchanged equipment does
+	 * not parse assets or rebuild Ghoul2. Scripted unarmed beats stay unarmed. */
+	campaignPlayerWeapon = G_CampaignPlayerWeapon(ent, qfalse);
 	if (!(client->ps.pm_flags & PMF_FOLLOW))
 	{
 		if (g_gametype.integer == GT_SIEGE &&
@@ -2835,7 +3493,7 @@ void ClientThink_real( gentity_t *ent ) {
 			}
 		}
 		//[StanceSelection]
-		else
+		else if (!campaignPlayerWeapon)
 		{//check to see if we got a valid saber style and holster setting.
 			if ( !G_ValidSaberStyle(ent, ent->client->ps.fd.saberAnimLevel) )
 			{//had an illegal style, revert to default
@@ -2955,6 +3613,7 @@ void ClientThink_real( gentity_t *ent ) {
 
 	// mark the time, so the connection sprite can be removed
 	ucmd = &ent->client->pers.cmd;
+	Q3_RemoteViewInput(ent, ucmd);
 
 	// Preserve whether we started this think on an emplaced gun.
 	// Used later (grapplemod) to prevent firing/drawing a grapple on the dismount frame.
@@ -2977,46 +3636,35 @@ void ClientThink_real( gentity_t *ent ) {
 	}
 
 	//[CoOp]
-	if (client && client->ps.clientNum < MAX_CLIENTS)
+	if (client && client->ps.clientNum < MAX_CLIENTS && !(ent->r.svFlags & SVF_BOT) &&
+		client->sess.sessionTeam != TEAM_SPECTATOR && BG_IsCooperativeGametype(g_gametype.integer))
 	{//player stuff
-		if ( in_camera )
+		qboolean terminalInput = in_camera && !G_CampaignVideoActive() && G_SecurityCameraInput(ent, ucmd);
+		if ( in_camera && !terminalInput && !G_CampaignVideoActive() )
 		{
-			// watch the code here, you MUST "return" within this IF(), *unless* you're stopping the cinematic skip.
-				//skip cutscene code
-			if ( !skippingCutscene && (obp_skipcutscenes.integer == 1 
-				|| obp_skipcutscenes.integer == 2 || ClientCinematicThink(ent->client, &ent->client->pers.cmd)))
-			{//order the system to accelerate the cutscene
-				if (cinematicSkipScript[0])
-				{//there's a skip script for this cutscene
-					trap_ICARUS_RunScript(&g_entities[client->ps.clientNum], cinematicSkipScript );
-					cinematicSkipScript[0] = 0;
-				}
-
-				skippingCutscene = qtrue;
-				if(obp_skipcutscenes.integer == 2 || obp_skipcutscenes.integer == 4)
-				{//use time accell
-					trap_Cvar_Set("timescale", "100");
-				}
-				return;
-			}
-			else if(skippingCutscene && (obp_skipcutscenes.integer == 0 
-				|| ((obp_skipcutscenes.integer == 3 || obp_skipcutscenes.integer == 4) 
-				&& ClientCinematicThink(ent->client, &ent->client->pers.cmd))) )
-			{//stopping a skip already in progress
-					skippingCutscene = qfalse;
-					trap_Cvar_Set("timescale", "1");
-			}
+			qboolean skipPressed = ClientCinematicThink(ent->client, ucmd);
+			if (!skippingCutscene && (skipPressed || obp_skipcutscenes.integer == 1 ||
+				obp_skipcutscenes.integer == 2)) G_CampaignSkipCinematic(ent);
 		}
 
-		if (player_locked)
+		if (terminalInput || player_locked || in_camera || G_CampaignWaitingForPlayer() || G_CampaignVideoActive())
 		{//players' controls are locked, a scripting thingy
 			ucmd->forwardmove = 0;
 			ucmd->rightmove = 0;
 			ucmd->buttons = 0;
 			ucmd->upmove = 0;
+			ucmd->generic_cmd = 0;
+			ucmd->weapon = client->ps.weapon;
 		}
 	}
+	// Player input remains locked until Join; existing NPC script movement
+	// continues while the profile menu is open.
+	if (!G_CampaignVideoActive() &&
+		(isNPC || (ent->r.svFlags & SVF_BOT) || !G_CampaignWaitingForPlayer()))
+		Q3_ScriptInput(ent, ucmd);
 	//[/CoOp]
+
+	if (campaignNPCClock && !CampaignNPCMoveClock(&client->ps, ucmd)) return;
 
 	// sanity check the command time to prevent speedup cheating
 	if ( ucmd->serverTime > level.time + 200 ) {
@@ -3028,7 +3676,7 @@ void ClientThink_real( gentity_t *ent ) {
 //		G_Printf("serverTime >>>>>\n" );
 	} 
 
-	if (isNPC && (ucmd->serverTime - client->ps.commandTime) < 1)
+	if (isNPC && !campaignNPCClock && (ucmd->serverTime - client->ps.commandTime) < 1)
 	{
 		ucmd->serverTime = client->ps.commandTime + 100;
 	}
@@ -3053,7 +3701,7 @@ void ClientThink_real( gentity_t *ent ) {
 		trap_Cvar_Set("pmove_msec", "33");
 	}
 
-	if ( pmove_fixed.integer || client->pers.pmoveFixed ) {
+	if (!campaignNPCClock && (pmove_fixed.integer || client->pers.pmoveFixed)) {
 		ucmd->serverTime = ((ucmd->serverTime + pmove_msec.integer-1) / pmove_msec.integer) * pmove_msec.integer;
 		//if (ucmd->serverTime - client->ps.commandTime <= 0)
 		//	return;
@@ -3130,57 +3778,36 @@ void ClientThink_real( gentity_t *ent ) {
 //		client->ps.eFlags &= ~EF_BODYPUSH;
 	}
 
+	// Server-authoritative selection: 6 skill ranks x 3 levels = 18 variants.
+	// The base Z-6 Metal (slot 1) has no selection bit; Rocketboots occupy slots 17-18.
+	// Clear all variant bits and the retired bit 10 from previous builds;
+	// movement-lock bits 0..9 are never altered.
+	client->ps.userInt1 &= ~(FLAG2_JETPACK_MASK | (1u << 10));
 	if (client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_JETPACK))
 	{
+		static const int jetSkills[6] = { SK_JETPACKA, SK_JETPACKB, SK_JETPACKC,
+			SK_JETPACKD, SK_JETPACKE, SK_JETPACKF };
+		int choice = 1;
+		int group;
 		client->ps.eFlags |= EF_JETPACK;
-		if (client->skillLevel[SK_JETPACKA]==FORCE_LEVEL_1)
+		// Existing first-skill-wins ordering, expanded to six ranks.
+		for (group = 0; group < 6; ++group)
 		{
-	
+			int rank = client->skillLevel[jetSkills[group]];
+			if (rank >= FORCE_LEVEL_1 && rank <= FORCE_LEVEL_3)
+			{
+				choice = group * 3 + rank;
+				break;
+			}
 		}
-		else if (client->skillLevel[SK_JETPACKA]==FORCE_LEVEL_2)
+		if (choice >= 2 && choice <= OBP_JETPACK_CHOICES)
 		{
-		client->ps.userInt3 |= (1 << FLAG_JETPACK2);	
-		}
-		else if (client->skillLevel[SK_JETPACKA]==FORCE_LEVEL_3)
-		{
-		client->ps.userInt3 |= (1 << FLAG_JETPACK3);		
-		}
-		else if (client->skillLevel[SK_JETPACKB]==FORCE_LEVEL_1)
-		{
-		client->ps.userInt3 |= (1 << FLAG_JETPACK4);			
-		}
-		else if (client->skillLevel[SK_JETPACKB]==FORCE_LEVEL_2)
-		{
-		client->ps.userInt3 |= (1 << FLAG_JETPACK5);
-		}
-		else if (client->skillLevel[SK_JETPACKB]==FORCE_LEVEL_3)
-		{
-		client->ps.userInt3 |= (1 << FLAG_JETPACK2);
-		client->ps.userInt3 |= (1 << FLAG_JETPACK3);	
-		}
-		else if (client->skillLevel[SK_JETPACKC]==FORCE_LEVEL_1)
-		{
-		client->ps.userInt3 |= (1 << FLAG_JETPACK2);	
-		client->ps.userInt3 |= (1 << FLAG_JETPACK4);		
-		}
-		else if (client->skillLevel[SK_JETPACKC]==FORCE_LEVEL_2)
-		{
-		client->ps.userInt3 |= (1 << FLAG_JETPACK2);
-		client->ps.userInt3 |= (1 << FLAG_JETPACK5);
-		}
-		else if (client->skillLevel[SK_JETPACKC]==FORCE_LEVEL_3)
-		{
-		client->ps.userInt3 |= (1 << FLAG_JETPACK3);
-		client->ps.userInt3 |= (1 << FLAG_JETPACK4);	
+			client->ps.userInt1 |= (1u << (FLAG2_JETPACK2 + choice - 2));
 		}
 	}
 	else
 	{
 		client->ps.eFlags &= ~EF_JETPACK;
-		client->ps.userInt3 &= ~(1 << FLAG_JETPACK2);
-		client->ps.userInt3 &= ~(1 << FLAG_JETPACK3);
-		client->ps.userInt3 &= ~(1 << FLAG_JETPACK4);
-		client->ps.userInt3 &= ~(1 << FLAG_JETPACK5);
 	}
 
 	if ( client->noclip ) {
@@ -3273,7 +3900,7 @@ void ClientThink_real( gentity_t *ent ) {
 		ent->client->ps.forceHandExtend = HANDEXTEND_WEAPONREADY;
 	}
 
-	if (ent->NPC && ent->s.NPC_class != CLASS_VEHICLE) //vehicles manage their own speed
+	if (ent->NPC && ent->s.NPC_class != CLASS_VEHICLE && !controlledByPlayer) //vehicles and remote actors manage their own speed
 	{
 		//FIXME: swoop should keep turning (and moving forward?) for a little bit?
 		if ( ent->NPC->combatMove == qfalse )
@@ -3303,7 +3930,21 @@ void ClientThink_real( gentity_t *ent ) {
 						{//At higher speeds, need to slow down close to stuff
 							//Slow down as you approach your goal
 						//	if ( ent->NPC->distToGoal < SLOWDOWN_DIST && client->race != RACE_BORG && !(ent->NPC->aiFlags&NPCAI_NO_SLOWDOWN) )//128
-							if ( ent->NPC->distToGoal < SLOWDOWN_DIST && !(ent->NPC->aiFlags&NPCAI_NO_SLOWDOWN) )//128
+							/* A burrowing hunter must close on a currently moving target.
+							 * Arrival slowdown otherwise matches the prey's speed outside
+							 * grab range forever. Keep it for scripts and old vibrations. */
+							qboolean sandPursuit = ent->client->NPC_class == CLASS_SAND_CREATURE &&
+								ent->enemy && ent->enemy->inuse && ent->NPC->goalEntity &&
+								!(ucmd->buttons & BUTTON_WALKING) &&
+								(ent->NPC->goalEntity == ent->enemy || ent->NPC->goalEntity == ent->NPC->tempGoal) &&
+								level.time - ent->NPC->enemyLastSeenTime <= FRAMETIME &&
+								((ent->NPC->aiFlags & NPCAI_LOCKEDENEMY) || !ent->enemy->client ||
+								 ent->enemy->client->ps.groundEntityNum == ENTITYNUM_WORLD) &&
+								(ent->enemy->client ? VectorLengthSquared(ent->enemy->client->ps.velocity) :
+								 VectorLengthSquared(ent->enemy->s.pos.trDelta)) > 1.0f &&
+								!trap_ICARUS_TaskIDPending(ent, TID_MOVE_NAV);
+							if ( ent->NPC->distToGoal < SLOWDOWN_DIST &&
+								 !(ent->NPC->aiFlags&NPCAI_NO_SLOWDOWN) && !sandPursuit )//128
 							{
 								if ( ent->NPC->desiredSpeed > MIN_NPC_SPEED )
 								{
@@ -3375,7 +4016,7 @@ void ClientThink_real( gentity_t *ent ) {
 						float turndelta = 0; 
 						// if the NPC is locked into a Yaw, we want to check the lockedDesiredYaw...otherwise the NPC can't walk backwards, because it always thinks it trying to turn according to desiredYaw
 						//if( client->renderInfo.renderFlags & RF_LOCKEDANGLE ) // yeah I know the RF_ flag is a pretty ugly hack...
-						if (0) //rwwFIXMEFIXME: ...
+						if (Q3_ScriptLockedYaw(ent, &ent->NPC->lockedDesiredYaw))
 						{	
 							turndelta = (180 - fabs( AngleDelta( ent->r.currentAngles[YAW], ent->NPC->lockedDesiredYaw ) ))/180;
 						}
@@ -3445,7 +4086,7 @@ void ClientThink_real( gentity_t *ent ) {
 		//if(ent->client->ps.eFlags & EF_WALK)
 		//	client->ps.speed = g_speed.value /(2);
 		//else
-			client->ps.speed = g_speed.value;
+			client->ps.speed = controlledByPlayer ? ((ucmd->buttons & BUTTON_WALKING) ? NPC_GetWalkSpeed(ent) : NPC_GetRunSpeed(ent)) : g_speed.value;
 
 		//Check for a siege class speed multiplier
 		if (g_gametype.integer == GT_SIEGE &&
@@ -3813,13 +4454,13 @@ void ClientThink_real( gentity_t *ent ) {
 				switch ( g_duelStats.integer ){
 
 					case 1: // Private only
-							trap_SendServerCommand( ent-g_entities, va("print \"%s ^7defeated %s ^7with ^1%i ^7HP ^7and ^2%i ^7Shields Remaining.\n\"", 
+							trap_SendServerCommand( ent-g_entities, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_S_7DEFEATED_S_7WITH_1_I_7HP_7AND_2_I_7SHIELDS_REMAIN_F1215E12D1", "%s ^7defeated %s ^7with ^1%i ^7HP ^7and ^2%i ^7Shields Remaining.\n", "print \"%s ^7defeated %s ^7with ^1%i ^7HP ^7and ^2%i ^7Shields Remaining.\n\""), 
 						ent->client->pers.netname, duelAgainst->client->pers.netname, ent->client->ps.stats[STAT_HEALTH], ent->client->ps.stats[STAT_ARMOR] ) );
-							trap_SendServerCommand( duelAgainst-g_entities, va("print \"%s ^7defeated %s ^7with ^1%i ^7HP ^7and ^2%i ^7Shields Remaining.\n\"", 
+							trap_SendServerCommand( duelAgainst-g_entities, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_S_7DEFEATED_S_7WITH_1_I_7HP_7AND_2_I_7SHIELDS_REMAIN_F1215E12D1", "%s ^7defeated %s ^7with ^1%i ^7HP ^7and ^2%i ^7Shields Remaining.\n", "print \"%s ^7defeated %s ^7with ^1%i ^7HP ^7and ^2%i ^7Shields Remaining.\n\""), 
 						ent->client->pers.netname, duelAgainst->client->pers.netname, ent->client->ps.stats[STAT_HEALTH], ent->client->ps.stats[STAT_ARMOR] ) );
 						break;
 					case 2: // Everyone on server
-							trap_SendServerCommand( -1, va("print \"%s ^7defeated %s ^7with ^1%i ^7HP ^7and ^2%i ^7Shields Remaining.\n\"", 
+							trap_SendServerCommand( -1, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_S_7DEFEATED_S_7WITH_1_I_7HP_7AND_2_I_7SHIELDS_REMAIN_F1215E12D1", "%s ^7defeated %s ^7with ^1%i ^7HP ^7and ^2%i ^7Shields Remaining.\n", "print \"%s ^7defeated %s ^7with ^1%i ^7HP ^7and ^2%i ^7Shields Remaining.\n\""), 
 						ent->client->pers.netname, duelAgainst->client->pers.netname, ent->client->ps.stats[STAT_HEALTH], ent->client->ps.stats[STAT_ARMOR] ) );
 						break;
 					default:
@@ -4245,21 +4886,55 @@ void ClientThink_real( gentity_t *ent ) {
 
 	//NOTE: can't put USE here *before* PMove!!
 	if ( ent->client->ps.useDelay > level.time 
-		&& ent->client->ps.m_iVehicleNum )
+		&& ent->client->ps.m_iVehicleNum && !G_IsSpecialCharacterPilot(ent) )
 	{//when in a vehicle, debounce the use...
 		ucmd->buttons &= ~BUTTON_USE;
 	}
 
 	//FIXME: need to do this before check to avoid walls and cliffs (or just cliffs?)
-	G_AddPushVecToUcmd( ent, ucmd );
+	if (!G_CampaignVideoActive() &&
+		(isNPC || (ent->r.svFlags & SVF_BOT) || !G_CampaignWaitingForPlayer())) {
+		// Resolve an idle NPC's accepted clearance request before adding a
+		// navigation shove. Otherwise a shove can manufacture a nonzero cmd
+		// at basespeed zero and hide the idle request without moving the NPC.
+		if (isNPC && !controlledByPlayer)
+			G_ApplyNPCCrowdYield( ent, ucmd );
+		G_AddPushVecToUcmd( ent, ucmd );
+		if (isNPC && !controlledByPlayer)
+			G_ApplyCrowdGroundMoveLimit(ent, ucmd);
+        /* Last-resort physical recovery, after native crowd composition but
+         * before scripts and the shared lift/shaft safety controller. */
+        if ((isNPC && !controlledByPlayer) || (!isNPC && (ent->r.svFlags & SVF_BOT)))
+            G_AIGroundRecoveryCommand(ent, ucmd);
+		Q3_ScriptInput(ent, ucmd);
+        /* The shared physical elevator controller takes navigation ownership
+         * after legacy bot/NPC avoidance and scripted input have been merged.
+         * Never touch real player input or player-directed NPCs. */
+        if (((isNPC && !controlledByPlayer) ||
+            (!isNPC && (ent->r.svFlags & SVF_BOT))) &&
+            G_AILiftCommand(ent, ucmd)) {
+            G_AIGroundRecoveryClear(ent);
+            VectorClear(ent->client->pushVec);
+            ent->client->pushVecTime = 0;
+        }
+	}
 
 	//play/stop any looping sounds tied to controlled movement
 	G_CheckMovingLoopingSounds( ent, ucmd );
 
 	pm.ps = &client->ps;
 	pm.cmd = *ucmd;
+    pm.cmd.generic_cmd &= OBP_FORCE_COMMAND_MASK;
 	if ( pm.ps->pm_type == PM_DEAD ) {
 		pm.tracemask = MASK_PLAYERSOLID & ~CONTENTS_BODY;
+	}
+	else if (ent->NPC && (ent->client->NPC_class == CLASS_SAND_CREATURE ||
+		(BG_IsCooperativeGametype(g_gametype.integer) && ent->clipmask &&
+		 (ent->client->NPC_class == CLASS_RANCOR || !(ent->clipmask & CONTENTS_BODY))))) {
+		// Burrowed worms, campaign rancors and authored non-solid actors
+		// use the same clipping in movement as in their AI and spawn traces.
+		// Ordinary NPCs (including native flyers) are unchanged.
+		pm.tracemask = ent->clipmask;
 	}
 	//[BotTweaks]
 	//We want to allow players to be able to move thru monsterclips.
@@ -4294,7 +4969,14 @@ void ClientThink_real( gentity_t *ent ) {
 #endif
 	if (ent->ghoul2)
 	{
-		if (ent->localAnimIndex > 1)
+		if (ent->client->NPC_class == CLASS_ATST)
+		{
+			/* The AT-ST has its own foot tags and slope animations. */
+			pm.ghoul2 = ent->ghoul2;
+			pm.g2Bolts_LFoot = trap_G2API_AddBolt(ent->ghoul2, 0, "*l_foot");
+			pm.g2Bolts_RFoot = trap_G2API_AddBolt(ent->ghoul2, 0, "*r_foot");
+		}
+		else if (ent->localAnimIndex > 1)
 		{ //if it isn't humanoid then we will be having none of this.
 			pm.ghoul2 = NULL;
 		}
@@ -4574,10 +5256,13 @@ void ClientThink_real( gentity_t *ent ) {
 
 				memcpy(&pm.cmd, &ent->m_pVehicle->m_ucmd, sizeof(usercmd_t));
 				
-				//no veh can strafe
-				pm.cmd.rightmove = 0;
-				//no crouching or jumping!
-				pm.cmd.upmove = 0;
+				if (!G_SpecialCharacterController(ent))
+				{
+					// Preserve ordinary vehicle input rules. Character bodies
+					// retain lateral/vertical input for their native movement.
+					pm.cmd.rightmove = 0;
+					pm.cmd.upmove = 0;
+				}
 
 				//NOTE: button presses were getting lost!
 				assert(g_entities[ent->m_pVehicle->m_pPilot->s.number].client);
@@ -4744,7 +5429,18 @@ void ClientThink_real( gentity_t *ent ) {
 	}
 	//[/Asteroids]
 
-	if (ent->client && pm.cmd.generic_cmd &&
+    // Process real command edges, including a press and release between world frames.
+    // The high bit is independent of queued ordinary generic commands.
+    WP_UpdateChargedForce(ent, ucmd);
+
+	// Force Speed is a held command, not a debounced toggle. Handle it
+	// independently so another one-shot command cannot delay its refresh.
+	if (ent->client && pm.cmd.generic_cmd == GENCMD_FORCE_SPEED)
+	{
+		if (!(pm.cmd.buttons & BUTTON_TALK) && !(ucmd->buttons & BUTTON_TALK))
+			ForceSpeedHeld(ent);
+	}
+	else if (ent->client && pm.cmd.generic_cmd &&
 		(pm.cmd.generic_cmd != ent->client->lastGenCmd || ent->client->lastGenCmdTime < level.time))
 	{
 		ent->client->lastGenCmd = pm.cmd.generic_cmd;
@@ -4790,9 +5486,6 @@ void ClientThink_real( gentity_t *ent ) {
 			{
 			ForceHeal(ent);	
 			}
-			break;
-		case GENCMD_FORCE_SPEED:
-			ForceSpeed(ent, 0);
 			break;
 		case GENCMD_FORCE_THROW:
 			if (ent->client->skillLevel[SK_PUSHA] == FORCE_LEVEL_2)
@@ -4866,28 +5559,9 @@ void ClientThink_real( gentity_t *ent ) {
 
 			break;
 		case GENCMD_FORCE_FORCEPOWEROTHER:
-			{
-				int wasTeamForceActive = ent->client->ps.fd.forcePowersActive & (1 << FP_TEAM_FORCE);
-
-				if (ent->client->skillLevel[SK_DESTRUCTIONA] == FORCE_LEVEL_2)
-				{
-					ForceBlinding(ent);
-					if (!wasTeamForceActive && (ent->client->ps.fd.forcePowersActive & (1 << FP_TEAM_FORCE)))
-					{
-						ForceShootBlinding(ent);
-					}
-				}
-				else
-				{
-					ForceDestruction(ent);
-					if (!wasTeamForceActive && (ent->client->ps.fd.forcePowersActive & (1 << FP_TEAM_FORCE)))
-					{
-						ForceShootDestruction(ent);
-					}
-				}
-			}
-			break;
-		case GENCMD_FORCE_SEEING:
+            // Compatibility tap consumed by the charge input handler above.
+            break;
+        case GENCMD_FORCE_SEEING:
 			ForceSeeing(ent);
 			break;
 		case GENCMD_USE_SEEKER:
@@ -5065,6 +5739,11 @@ void ClientThink_real( gentity_t *ent ) {
 		}
 	}
 
+    // A simultaneous generic Force command must not overwrite the replicated
+    // rank of the charge pose. Lightning/Drain use this same networked field.
+    if (ent->client->ps.fd.forcePowersActive & (1 << FP_TEAM_FORCE))
+        ent->client->ps.activeForcePass = ent->client->ps.fd.forcePowerLevel[FP_TEAM_FORCE];
+
 	// save results of pmove
 	if (ent->client && ent->client->ps.eventSequence != oldEventSequence ) {
 		ent->eventTime = level.time;
@@ -5196,7 +5875,9 @@ void ClientThink_real( gentity_t *ent ) {
 		//TODO: Use
 //		TryUse( ent );
 	}
-	if (ent->client && ent->client->pers.cmd.buttons & BUTTON_USE && ent->client->ps.useDelay < level.time)
+	if (ent->client && ent->client->pers.cmd.buttons & BUTTON_USE && ent->client->ps.useDelay < level.time
+		&& !(ent->m_pVehicle && ent->m_pVehicle->m_pVehicleInfo->type == VH_FLOATER)
+		&& !G_SpecialCharacterController(ent))
 	{
 		TryUse(ent);
 		ent->client->ps.useDelay = level.time + 100;
@@ -5205,7 +5886,15 @@ void ClientThink_real( gentity_t *ent ) {
 	// link entity now, after any personal teleporters have been used
 	trap_LinkEntity (ent);
 	if (ent->client && !ent->client->noclip ) {
+		const int touchGeneration = ent->s.userInt2;
 		G_TouchTriggers( ent );
+		/* The trigger loop already unwound its scratch arena. Do not copy a
+		 * replacement's origin or resume this actor's movement/event epilogue. */
+		if (!ent->inuse || ent->client != client || ent->s.userInt2 != touchGeneration)
+		{
+			if (NPC == ent) ClearNPCGlobals();
+			return;
+		}
 	}
 
 	// NOTE: now copy the exact origin over otherwise clients can be snapped into solid
@@ -5219,7 +5908,16 @@ void ClientThink_real( gentity_t *ent ) {
 //	BotTestAAS(ent->r.currentOrigin);
 
 	// touch other objects
-	ClientImpacts( ent, &pm );
+	{
+		const int impactGeneration = ent->s.userInt2;
+		ClientImpacts( ent, &pm );
+		/* A breakable's destruction targets can retire the moving actor.
+		 * Do not continue this frame with its saved client or command. */
+		if ( !ent->inuse || ent->client != client || ent->s.userInt2 != impactGeneration )
+		{
+			return;
+		}
+	}
 
 	// save results of triggers and client events
 	if (ent->client && ent->client->ps.eventSequence != oldEventSequence) {
@@ -5239,7 +5937,11 @@ void ClientThink_real( gentity_t *ent ) {
 	{
 		if(client)
 		{ 
-		gentity_t *faceKicked = &g_entities[client->ps.forceKickFlip-1];
+		// Pmove encodes a hit as entity number + 1; zero means no kick.
+		// Validate before subtracting so ordinary movement never indexes -1.
+		gentity_t *faceKicked = (client->ps.forceKickFlip > 0 &&
+			client->ps.forceKickFlip <= MAX_GENTITIES)
+			? &g_entities[client->ps.forceKickFlip-1] : NULL;
         #define MELEE_KICK_DAMAGE			10
 		if (faceKicked && faceKicked->client && (!OnSameTeam(ent, faceKicked) || g_friendlyFire.integer) &&
 			(!faceKicked->client->ps.duelInProgress || faceKicked->client->ps.duelIndex == ent->s.number) &&
@@ -5410,8 +6112,19 @@ A new command has arrived from the client
 void ClientThink( int clientNum,usercmd_t *ucmd ) {
 	gentity_t *ent;
 
-	ent = g_entities + clientNum;
-	if (clientNum < MAX_CLIENTS)
+	if (clientNum < 0 || clientNum >= MAX_GENTITIES)
+	{
+		G_Printf("OBP: ignored ClientThink with invalid entity index %i\n", clientNum);
+		return;
+	}
+
+	ent = &g_entities[clientNum];
+	if (!ent->client)
+	{
+		return;
+	}
+
+	if (clientNum < level.maxclients)
 	{
 		trap_GetUsercmd( clientNum, &ent->client->pers.cmd );
 	}
@@ -5424,6 +6137,9 @@ void ClientThink( int clientNum,usercmd_t *ucmd ) {
 	{
 		ent->client->pers.cmd = *ucmd;
 	}
+	// Consume spectator input here even for synchronous clients. The same
+	// command cannot move the camera again during the ordinary world frame.
+	if (ClientCampaignSpectatorThink(ent)) return;
 
 /* 	This was moved to clientthink_real, but since its sort of a risky change i left it here for 
     now as a more concrete reference - BSD
@@ -5482,6 +6198,19 @@ void ClientThink( int clientNum,usercmd_t *ucmd ) {
 
 
 void G_RunClient( gentity_t *ent ) {
+	int clientNum;
+
+	if (!ent || !ent->client)
+	{
+		return;
+	}
+
+	clientNum = (int)(ent - g_entities);
+	if (clientNum < 0 || clientNum >= level.maxclients)
+	{
+		return;
+	}
+
 	if ( !(ent->r.svFlags & SVF_BOT) && !g_synchronousClients.integer ) {
 		return;
 	}
@@ -5619,7 +6348,7 @@ static void G_JediMasterAntiCampThink( gentity_t *ent )
 
 	if (ent->client->jediMasterCampWarnTime < level.time)
 	{
-		trap_SendServerCommand(ent->s.number, "cp \"Keep moving as Jedi Master.\n\"");
+		trap_SendServerCommand(ent->s.number, "cp \"@@@OBP_EVENTS_KEEP_MOVING_AS_JEDI_MASTER_9309C577D8\"");
 		ent->client->jediMasterCampWarnTime = level.time + JM_ANTICAMP_WARN_INTERVAL;
 	}
 
@@ -5646,7 +6375,7 @@ static void G_JediMasterAntiCampThink( gentity_t *ent )
 			continue;
 		}
 
-		trap_SendServerCommand(other->s.number, "cp \"Jedi Master is hiding. Hunt them down.\n\"");
+		trap_SendServerCommand(other->s.number, "cp \"@@@OBP_EVENTS_JEDI_MASTER_IS_HIDING_HUNT_THEM_DOWN_19662075EB\"");
 	}
 
 	ent->client->jediMasterCampHintTime = level.time + JM_ANTICAMP_HINT_INTERVAL;
@@ -5685,11 +6414,11 @@ static void G_JediMasterHintThink( gentity_t *ent )
 
 	if (ent->client->ps.isJediMaster)
 	{
-		trap_SendServerCommand(ent->s.number, "cp \"You are the Jedi Master. Survive.\n\"");
+		trap_SendServerCommand(ent->s.number, "cp \"@@@OBP_EVENTS_YOU_ARE_THE_JEDI_MASTER_SURVIVE_239EC27577\"");
 	}
 	else if (G_ThereIsAMaster())
 	{
-		trap_SendServerCommand(ent->s.number, "cp \"Defeat the Jedi Master.\n\"");
+		trap_SendServerCommand(ent->s.number, "cp \"@@@OBP_EVENTS_DEFEAT_THE_JEDI_MASTER_5D06CC2403\"");
 	}
 
 	ent->client->jediMasterStatusHintTime = level.time + JM_STATUS_HINT_INTERVAL;
@@ -5710,6 +6439,11 @@ void ClientEndFrame( gentity_t *ent ) {
 		SpectatorClientEndFrame( ent );
 		return;
 	}
+
+	/* Passive radar: snapshot stats also carry the followed player's level. */
+	ent->client->ps.stats[STAT_RADAR_LEVEL] =
+		(g_gametype.integer == GT_HOLOCRON) ? 2 :
+		Com_Clampi(0, 3, ent->client->skillLevel[SK_RADAR]);
 
 	G_JediMasterAntiCampThink( ent );
 	G_JediMasterHintThink( ent );
@@ -5760,6 +6494,9 @@ void ClientEndFrame( gentity_t *ent ) {
 
 	G_SetClientSound (ent);
 
+    if (ent->client->ps.fd.forcePowersActive & (1 << FP_TEAM_FORCE))
+        ent->client->ps.activeForcePass = ent->client->ps.fd.forcePowerLevel[FP_TEAM_FORCE];
+
 	// set the latest infor
 	if (g_smoothClients.integer) {
 		BG_PlayerStateToEntityStateExtraPolate( &ent->client->ps, &ent->s, ent->client->ps.commandTime, qfalse );
@@ -5801,4 +6538,10 @@ static qboolean ClientCinematicThink( gclient_t *client, usercmd_t *ucmd ) {
 }
 //[/CoOp]
 
-
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_active
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_active
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

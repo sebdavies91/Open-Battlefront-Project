@@ -101,6 +101,10 @@ void PM_ForceLegsAnim( int anim );
 void PM_BeginWeaponChange( int weapon );
 void PM_FinishWeaponChange( void );
 
+// Shared animation timers are used by server movement and client prediction.
+void BG_SetLegsAnimTimer( playerState_t *ps, int time );
+void BG_SetTorsoAnimTimer( playerState_t *ps, int time );
+
 void PM_SetAnim(int setAnimParts,int anim,int setAnimFlags, int blendTime);
 
 void PM_WeaponLightsaber(void);

@@ -1,0 +1,60 @@
+// Explicit campaign completion choices, using the OBP ingame frame and word-hover style.
+{
+    menuDef {
+        name "missioncomplete_menu" visible 0 fullScreen 0 rect 0 45 640 440
+        focusColor 1 1 1 1 disableColor .45 .45 .45 1 style 1 border 1
+        descX 320 descY 421 descScale 0.75 descColor 1 1 1 1 descAlignment ITEM_ALIGN_CENTER
+        popup
+        onOpen { hide obp_word_hover ; uiScript refreshCampaignComplete ; }
+        onESC { hide obp_word_hover ; }
+        itemDef { name background_pic group none style WINDOW_STYLE_FILLED rect 0 3 639 437
+            backcolor .1 .1 .1 .5 forecolor 1 1 1 1 border 1 bordercolor .33 .33 .33 1 visible 1 decoration }
+        itemDef { name playerconfigtitle style WINDOW_STYLE_FILLED text "@OBP_UI_MISSION_COMPLETE_B557F61503"
+            rect 3 6 633 21 textalign ITEM_ALIGN_CENTER textalignx 316 textaligny -2
+            outlinecolor .5 .5 .5 .5 backcolor .1 .1 .1 .5 font 4 textscale 1.25
+            forecolor 1 1 1 1 border 0 bordercolor .33 .33 .33 1 visible 1 decoration }
+        itemDef {
+			bordersize 1
+ name setup_background2 group none style WINDOW_STYLE_FILLED rect 134 45 478 330
+            backcolor 0.1 0.1 0.1 0.5 forecolor 1 1 1 1 border 1 bordercolor .33 .33 .33 1 visible 1 decoration }
+        itemDef {
+            name next text "@OBP_UI_NEXT_MISSION_D9733008F9"
+            descText "@OBP_DESC_CONTINUE_TO_THE_NEXT_MISSION_084064FAC7"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 205 194 336 34
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 168 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            cvarTest "ui_campaignNextReady" enableCvar { "1" }
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show next_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript campaignCompleteChoice next ; }
+        }
+        itemDef {
+            name next_hover group obp_word_hover text "@OBP_UI_NEXT_MISSION_D9733008F9"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 205 194 336 34
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 168 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+            cvarTest "ui_campaignNextReady" showCvar { "1" }
+        }
+        itemDef {
+            name restart text "@OBP_UI_RESTART_MISSION_55E8BA9F16"
+            descText "@OBP_DESC_RESTART_THE_CURRENT_MISSION_FROM_THE_BEGINNING_095765C408"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 205 246 336 34
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 168 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            cvarTest "ui_campaignCompleteRestartReady" enableCvar { "1" }
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show restart_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript campaignCompleteChoice restart ; }
+        }
+        itemDef {
+            name restart_hover group obp_word_hover text "@OBP_UI_RESTART_MISSION_55E8BA9F16"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 205 246 336 34
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 168 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+            cvarTest "ui_campaignCompleteRestartReady" showCvar { "1" }
+        }
+        itemDef { name status type ITEM_TYPE_TEXT cvar "ui_campaignChoiceStatus" autowrapped
+            rect 205 310 336 50 font 4 textscale 0.75 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+    }
+}

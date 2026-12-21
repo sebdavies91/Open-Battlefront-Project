@@ -11,27 +11,28 @@
 		fullScreen				1							// MENU_TRUE				
 		rect					0 0 640 480						// Size and position of the menu
 		visible					1							// Visible on open
-		focusColor			0.82 0.84 0.88 1
+		focusColor			1 1 1 1
 		descX					320
 		descY					421
-		descScale				1
-		descColor				0.82 0.84 0.88 1
+		descScale				0.75
+		descColor				1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER		
 		
 		onESC 
-		{ 
-				
+		{
+				hide obp_word_hover ;
 				close			all ; 
 				open			rulesMenu
-		}
+			}
 		
 		onOpen
-		{ 
-			setcvar	"ui_movesflag"	0
+		{
+				hide obp_word_hover ;
+				setcvar	"ui_movesflag"	0
 			setcvar	"ui_move_title"	2
 			uiScript	setMoveCharacter
 			uiScript	setMovesListDefault
-		}
+			}
 
 //----------------------------------------------------------------------------------------------
 //	MENU BACKGROUND
@@ -43,7 +44,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				156 154 320 240
 			background			"gfx/menus/main_centerblue"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -55,7 +56,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				0 0 160 480
 			background			"gfx/menus/menu_side_text"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -67,7 +68,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				480 0 160 480
 			background			"gfx/menus/menu_side_text_right"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}	
@@ -79,7 +80,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				0 0 640 480
 			background			"gfx/menus/main_background"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -92,22 +93,12 @@
 			style				WINDOW_STYLE_SHADER
 			rect				0 50 320 160
 			background			"gfx/menus/menu_boxes_left"	
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 		}
 
-		itemDef 
-		{
-			name				button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				4 445 120 24
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 		
 
 //----------------------------------------------------------------------------------------------
@@ -119,14 +110,14 @@
 			group				rulesheader
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/menus/menu_blendbox"
-			text				@MENUS_MOVES
+			text				"@OBP_UI_MOVES_26C84AC387"
       			rect				100 5 440 24
-			font				3
-			textscale			1
+			font				4
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			225
 			textaligny			-1	
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
       			visible			1
       			decoration 
 		}
@@ -162,27 +153,17 @@
 			name				move_titles_title
 			type				ITEM_TYPE_TEXT
 			rect				25 47 255 23
-			text				@MENUS_MOVE_TYPES
-			font				3
-			forecolor			0.82 0.84 0.88 1
-			textscale			1
+			text				"@OBP_UI_MOVE_TYPES_785E9CA7CC"
+			font				4
+			forecolor			1 1 1 1
+			textscale			1.25
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			125
 			visible			1
 			decoration
 		}
 		
-		itemDef
-		{
-			name				move_titles_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				25 77 340 14
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
@@ -193,37 +174,42 @@
 			type				ITEM_TYPE_MULTI
 			style				WINDOW_STYLE_EMPTY
 			rect				25 77 340 14
-			font				2
-			textscale			.8
+			font				4
+			textscale			1.0
 			textaligny			-5
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			.8
+			textstyle			ITEM_TEXTSTYLE_NORMAL
 			textalignx			0
 			backcolor			0 0 0 0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			feeder				42	//FEEDER_MOVES_TITLES
 			cvar				"ui_move_title"			
 			cvarFloatList		
 			{ 
-				"@MENUS_ACROBATICS"		0
-				"@MENUS_SINGLE_FAST"		1
-				"@MENUS_SINGLE_MEDIUM"		2
-				"@MENUS_SINGLE_STRONG"		3
-				"@MENUS_DUAL_SABERS"		4
-				"@MENUS_SABER_STAFF"		5
+				"@OBP_OPTIONS_ACROBATICS_0D0B7EEE29"		0
+				"@OBP_OPTIONS_SINGLE_SABER_FAST_STYLE_1E08FC2CD2"		1
+				"@OBP_OPTIONS_SINGLE_SABER_MEDIUM_STYLE_2B4FDDE7F3"		2
+				"@OBP_OPTIONS_SINGLE_SABER_STRONG_STYLE_1B9C797103"		3
+				"@OBP_OPTIONS_DUAL_SABERS_0397D4A624"		4
+				"@OBP_OPTIONS_SABER_STAFF_2CE2B101BC"		5
 			}
 
 
 			visible			1
 			 
 			mouseEnter 
-			{ 
-				show			move_titles_glow
-				setitemrect		button_glow	25 77 340 14
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_11 ;
 			}
 			mouseExit 
-			{ 
-				hide			move_titles_glow 
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
@@ -248,10 +234,10 @@
 			name				moveslist_title
 			type				ITEM_TYPE_TEXT
 			rect				35 108 253 26
-			text				@MENUS_MOVES
-			font				3
-			forecolor			0.82 0.84 0.88 1
-			textscale			1
+			text				"@OBP_UI_MOVES_26C84AC387"
+			font				4
+			forecolor			1 1 1 1
+			textscale			1.25
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			125
 			visible			1
@@ -260,19 +246,20 @@
 
 		itemDef 
 		{
+			textaligny			2
 			name				moveslist
 			group				none
 			rect				25 130 253 250
 			type				ITEM_TYPE_LISTBOX
 			style				WINDOW_STYLE_FILLED
 			elementwidth			120
-			elementheight			16
-			font				2
-			textscale			0.7
+			elementheight			20
+			font				4
+			textscale			1.0
 			border				1
 			bordersize			1
 			bordercolor 0.38 0.41 0.46 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			backcolor			0 0 .5 .25
 			outlinecolor			.5 .5 .5 .5
 			elementtype			LISTBOX_TEXT
@@ -282,12 +269,15 @@
 			visible				1
 			columns				1 	2 55 225
 			mouseEnter 
-			{ 
+			{
 				setitemcolor	moveslist bordercolor 1 1 1 1 ;
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
 			} 
 			mouseExit 
-			{ 
+			{
 				setitemcolor	moveslist bordercolor 0.38 0.41 0.46 1 ;
+				hide obp_word_hover ;
 			} 
 			doubleclick
 			{
@@ -338,8 +328,8 @@
 			text				"  "
 			cvar				ui_move_desc
 			font				4
-			forecolor			0.82 0.84 0.88 1
-			textscale			1
+			forecolor			1 1 1 1
+			textscale			0.75
 			textalign			ITEM_ALIGN_LEFT
 			textaligny			6
 			visible			1
@@ -367,68 +357,68 @@
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			46
 			backcolor			0 0 0 0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 
 			mouseEnter
-			{ 
+			{
+				
+				
+				play "sound/interface/button2.wav" ;
 			}		
 			mouseExit
 			{
+				hide obp_word_hover ;
 			}		
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				close			all ; 
-				open			creditsMenu 
+				open			creditsMenu
 			}
 		}
 
 		// BACK button 
-		itemDef
-		{
-			name				backbutton_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect			4 445 124 32
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				backbutton
 			group				fade_buttons
-			text				@MENUS_BACK
+			text				"@OBP_UI_BACK_76900F1BFD"
 			descText			@MENUS_BACKTORULES
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect			4 445 124 32
-			font				3
-			textscale			0.9
+			rect			4 449 124 28
+			font				4
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER
 			textstyle			3
 			textalignx			62
-			textaligny			-1
-			forecolor			0.82 0.84 0.88 1
+			textaligny			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
 			{
-				show			button_glow  
-				show			backbutton_glow 
-				setitemrect		button_glow	4 445 124 32
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_20 ;
 			}
 			mouseExit 
-			{ 
-				hide			backbutton_glow 
+			{
+				hide obp_word_hover ;
 			}	
 			  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				close			all ; 
@@ -438,53 +428,119 @@
 		}
 		
 		// EXIT button in lower left corner
-		itemDef 
-		{
-			name				exitgamebutton_glow
-			group				mods
-			style				WINDOW_STYLE_SHADER
-			rect			512 445 124 32
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				exitgamebutton
 			group				othermain
-			text				@MENUS_EXIT
+			text				"@OBP_UI_EXIT_D17D84A604"
 			descText			@MENUS_LEAVE_JEDI_KNIGHT_II
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect			512 445 124 32
-			font				3
-			textscale			0.9
+			rect			512 449 124 28
+			font				4
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER
 			textstyle			0
 			textalignx			62
-			textaligny			-1
-			forecolor			0.82 0.84 0.88 1
+			textaligny			0
+			forecolor			0.8 0.8 0.8 1
 			visible			1
 
 			mouseEnter 
-			{  
-				show			exitgamebutton_glow 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_22 ;
 			}
 			mouseExit 
-			{ 
-				hide			exitgamebutton_glow 
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				 
 				close			all ; 
-				open			quitMenu 
+				open			quitMenu
 			}
 		}
 
+	
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+		name obp_word_11
+		group obp_word_hover
+		type ITEM_TYPE_MULTI
+		style WINDOW_STYLE_EMPTY
+		rect 25 77 340 14
+		text " "
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_LEFT
+		textalignx 0
+		textaligny -5
+		cvar "ui_move_title"
+		cvarfloatlist {  
+				"@OBP_OPTIONS_ACROBATICS_0D0B7EEE29"		0
+				"@OBP_OPTIONS_SINGLE_SABER_FAST_STYLE_1E08FC2CD2"		1
+				"@OBP_OPTIONS_SINGLE_SABER_MEDIUM_STYLE_2B4FDDE7F3"		2
+				"@OBP_OPTIONS_SINGLE_SABER_STRONG_STYLE_1B9C797103"		3
+				"@OBP_OPTIONS_DUAL_SABERS_0397D4A624"		4
+				"@OBP_OPTIONS_SABER_STAFF_2CE2B101BC"		5
+			 }
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			name obp_word_20
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 449 124 28
+			text "@OBP_UI_BACK_76900F1BFD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_22
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 512 449 124 28
+			text "@OBP_UI_EXIT_D17D84A604"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
 	}
 }

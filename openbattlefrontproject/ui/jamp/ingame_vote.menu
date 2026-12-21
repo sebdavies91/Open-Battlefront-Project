@@ -8,13 +8,13 @@
 		fullscreen				0
 		outOfBoundsClick						// this closes the window if it gets a click out of the rectangle
 		rect					0 45 640 440
-		focusColor			0.82 0.84 0.88 1
+		focusColor			1 1 1 1
 		style					1
 		border					1
         descX						320
 		descY					421
-		descScale					1
-		descColor			0.82 0.84 0.88 1
+		descScale					0.75
+		descColor			1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER	
 
 	// Overall window backdrop
@@ -27,7 +27,7 @@
 			border				1
 			bordercolor			.33 .33 .33 1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -36,16 +36,16 @@
 		{
 			name				playerconfigtitle
 			style				WINDOW_STYLE_FILLED
-			text				"Vote"
+			text				"@OBP_UI_VOTE_CD5588DB6F"
 			rect				3 6 633 21
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			316
 			textaligny			-2
 			outlinecolor		.5 .5 .5 .5
 			backcolor			0.1 0.1 0.1 0.5
-			font				3
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.25
+			forecolor			1 1 1 1
 			border				0
 			bordercolor			.33 .33 .33 1
 			visible				1 
@@ -58,7 +58,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				112 45 245 135	
 			background			"gfx/menus/menu_box1"					// Frame
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -67,12 +67,14 @@
 	
 		itemDef 
 		{
+			bordersize 1
+
 			name				setup_background2
 			group				none
 			style				WINDOW_STYLE_FILLED
-			rect				195 45 360 330
+			rect				134 45 478 330
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				1
 			bordercolor			.33 .33 .33 1
 			visible				1
@@ -83,7 +85,7 @@
 		itemDef 
 		{
 			name				yes
-			text				@MENUS_YES
+			text				"@OBP_UI_YES_85A39AB345"
 			descText			@MENUS_YES
 			type				1
 			style				2	
@@ -91,36 +93,40 @@
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			38
 			textaligny			0     
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	335 75 76 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_3 ;
 			}
 
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"vote yes" ; 
-				uiScript		closeingame 
+				uiScript		closeingame
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 		}
 
 		itemDef 
 		{
 			name				no
-			text				@MENUS_NO
+			text				"@OBP_UI_NO_1EA442A134"
 			descText			@MENUS_NO
 			type				1
 			style				2	
@@ -128,46 +134,86 @@
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			38
 			textaligny			0     
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	335 105 76 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_4 ;
 			}
 
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"vote no" ; 
-				uiScript		closeingame 
+				uiScript		closeingame
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 		}
 	
 
 		// Shared hover glow for text buttons that use dynamic setitemrect.
+		
+
+			onopen
+			{
+				hide obp_word_hover ;
+				
+			}
+		
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
 		itemDef
 		{
-			name				button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				0 0 0 0
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
+			name obp_word_3
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 335 75 76 30
+			text "@OBP_UI_YES_85A39AB345"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 38
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
 			decoration
 		}
-}
+		itemDef
+		{
+			name obp_word_4
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 335 105 76 30
+			text "@OBP_UI_NO_1EA442A134"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 38
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+	}
 }
 //[/NewMenus]
 

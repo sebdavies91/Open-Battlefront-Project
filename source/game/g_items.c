@@ -1,6 +1,7 @@
 ﻿// Copyright (C) 1999-2000 Id Software, Inc.
 //
 #include "g_local.h"
+#include "../game/obp_localization.h"
 #include "../ghoul2/g2.h"
 #include "q_shared.h"
 
@@ -125,23 +126,23 @@ static void G_RefreshFrozenEffect( gentity_t *targ, const vec3_t dir, int freeze
 	targ->client->ps.legsTimer = targ->client->ps.torsoTimer = level.time + freezeTime/3;
 	targ->client->ps.saberMove = LS_READY;
 	targ->client->ps.saberBlocked = BLOCKED_NONE;
-	if ( targ->client->ps.eFlags & EF_WP_OPTION_2 && targ->client->ps.eFlags & EF_WP_OPTION_4 )
+	if ( targ->client->ps.eFlags2 & EF2_WP_OPTION_6 )
 	{
 		G_SetAnim( targ, NULL, SETANIM_BOTH, WeaponReadyAnim11[targ->client->ps.weapon], SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD, freezeTime/3 );
 	}
-	else if ( targ->client->ps.eFlags & EF_WP_OPTION_2 && targ->client->ps.eFlags & EF_WP_OPTION_3 )
+	else if ( targ->client->ps.eFlags2 & EF2_WP_OPTION_5 )
 	{
 		G_SetAnim( targ, NULL, SETANIM_BOTH, WeaponReadyAnim9[targ->client->ps.weapon], SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD, freezeTime/3 );
 	}
-	else if ( targ->client->ps.eFlags & EF_WP_OPTION_4 )
+	else if ( targ->client->ps.eFlags2 & EF2_WP_OPTION_4 )
 	{
 		G_SetAnim( targ, NULL, SETANIM_BOTH, WeaponReadyAnim7[targ->client->ps.weapon], SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD, freezeTime/3 );
 	}
-	else if ( targ->client->ps.eFlags & EF_WP_OPTION_3 )
+	else if ( targ->client->ps.eFlags2 & EF2_WP_OPTION_3 )
 	{
 		G_SetAnim( targ, NULL, SETANIM_BOTH, WeaponReadyAnim5[targ->client->ps.weapon], SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD, freezeTime/3 );
 	}
-	else if ( targ->client->ps.eFlags & EF_WP_OPTION_2 )
+	else if ( targ->client->ps.eFlags2 & EF2_WP_OPTION_2 )
 	{
 		G_SetAnim( targ, NULL, SETANIM_BOTH, WeaponReadyAnim3[targ->client->ps.weapon], SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD, freezeTime/3 );
 	}
@@ -250,6 +251,43 @@ static qhandle_t	shieldDeactivateSound=0;
 static qhandle_t	shieldDamageSound=0;
 
 
+/*
+=================
+ShieldOwnerUnavailable
+
+Portable shields belong to the player who deployed them. A spectator has no
+live gameplay presence, so a shield must stop existing as soon as its owner is
+invalid, dead or has entered TEAM_SPECTATOR.
+=================
+*/
+static qboolean ShieldOwnerUnavailable(const gentity_t *self)
+{
+	const gentity_t *owner;
+
+	if (!self || self->s.owner < 0 || self->s.owner >= MAX_GENTITIES)
+	{
+		return qtrue;
+	}
+
+	owner = &g_entities[self->s.owner];
+	if (!owner->inuse || !owner->client || owner->health <= 0 ||
+		owner->client->sess.sessionTeam == TEAM_SPECTATOR)
+	{
+		return qtrue;
+	}
+
+	return qfalse;
+}
+
+
+static void ShieldUpdateOwnership(gentity_t *self, const gentity_t *owner)
+{
+    int team = G_EquipmentTeam(owner);
+    self->s.otherEntityNum2 = team == TEAM_RED ? TEAM_RED : TEAM_BLUE;
+    self->s.teamowner = BG_IsTeamGametype(g_gametype.integer) ? team : 16;
+    self->alliedTeam = team;
+}
+
 void ShieldRemove(gentity_t *self)
 {
 	//[Forcefield]
@@ -285,20 +323,15 @@ void ShieldRemove(gentity_t *self)
 // Count down the health of the shield.
 void ShieldThink(gentity_t *self)
 {
-	self->s.trickedentindex = 0;
+	self->s.trickedentindex[0] = 0;
 
 	self->nextthink = level.time + 1000;
-	if (self->health <= 0)
+	if (self->health <= 0 || ShieldOwnerUnavailable(self))
 	{
 		ShieldRemove(self);
+		return;
 	}
-	if ( self->s.owner < 0 || self->s.owner >= MAX_GENTITIES ||
-		!g_entities[self->s.owner].inuse ||
-		!g_entities[self->s.owner].client ||
-		g_entities[self->s.owner].health <= 0 )
-	{
-		ShieldRemove(self);
-	}		
+	ShieldUpdateOwnership(self, &g_entities[self->s.owner]);
 	return;
 }
 
@@ -323,7 +356,7 @@ void ShieldPain(gentity_t *self, gentity_t *attacker, int damage)
 	// Play damaging sound...
 	G_AddEvent(self, EV_GENERAL_SOUND, shieldDamageSound);
 
-	self->s.trickedentindex = 1;
+	self->s.trickedentindex[0] = 1;
 
 	return;
 }
@@ -333,6 +366,14 @@ void ShieldPain(gentity_t *self, gentity_t *attacker, int damage)
 void ShieldGoSolid(gentity_t *self)
 {
 	trace_t		tr;
+
+	if (ShieldOwnerUnavailable(self))
+	{
+		ShieldRemove(self);
+		return;
+	}
+
+	ShieldUpdateOwnership(self, &g_entities[self->s.owner]);
 
 	// see if we're valid
 	self->health--;
@@ -398,7 +439,7 @@ void ShieldTouch(gentity_t *self, gentity_t *other, trace_t *trace)
 	vec3_t tempDir, stunDir;
 	//[/StunShield]
 
-	if (g_gametype.integer >= GT_TEAM)
+	if (BG_IsTeamGametype(g_gametype.integer))
 	{ // let teammates through
 		// compare the parent's team to the "other's" team
 		if (self->parent && ( self->parent->client) && (other->client))
@@ -463,6 +504,12 @@ void CreateShield(gentity_t *ent)
 	int			paramData = 0;
 	int			forceFieldLevel = FORCE_LEVEL_1;
 //	static int	shieldID;
+
+	if (ShieldOwnerUnavailable(ent))
+	{
+		ShieldRemove(ent);
+		return;
+	}
 
 	// trace upward to find height of shield
 	VectorCopy(ent->r.currentOrigin, end);
@@ -629,8 +676,8 @@ qboolean PlaceShield(gentity_t *playerent)
 			shield->nextthink = level.time + 500;	// power up after .5 seconds
 			shield->parent = playerent;
 
-			// Set team number.
-			shield->s.otherEntityNum2 = playerent->client->sess.sessionTeam;
+			// Set colour and ownership through the same allegiance rule.
+			ShieldUpdateOwnership(shield, playerent);
 
 			shield->s.eType = ET_SPECIAL;
 			shield->s.modelindex =  HI_SHIELD;	// this'll be used in CG_Useable() for rendering.
@@ -654,14 +701,6 @@ qboolean PlaceShield(gentity_t *playerent)
 
 			shield->s.owner = playerent->s.number;
 			shield->s.shouldtarget = qtrue;
-			if (g_gametype.integer >= GT_TEAM)
-			{
-				shield->s.teamowner = playerent->client->sess.sessionTeam;
-			}
-			else
-			{
-				shield->s.teamowner = 16;
-			}
 
 			// Play placing sound...
 			G_AddEvent(shield, EV_GENERAL_SOUND, shieldAttachSound);
@@ -713,7 +752,7 @@ void ItemUse_Binoculars(gentity_t *ent)
 		}
 
 		/*
-		 * Do not use EF_HI_OPTION_2/3 for binocular optics.  Those bits belong to
+		 * Do not use EF2_HI_OPTION_2/3 for binocular optics.  Those bits belong to
 		 * the selected holdable icon subtype system and can corrupt other item icons.
 		 *
 		 * Use only zoom state:
@@ -763,6 +802,21 @@ void SentryTouch(gentity_t *ent, gentity_t *other, trace_t *trace)
 }
 qboolean BG_CrouchAnim( int anim );
 qboolean PM_InKnockDown( playerState_t *ps );
+// Map-authored sentries are not inventory items and have no player owner.
+static qboolean PAS_IsMapTurret(const gentity_t *ent)
+{
+	return ent && ent->classname && !Q_stricmp(ent->classname, "misc_sentry_turret");
+}
+static qboolean PAS_MapTurretEnemy(const gentity_t *turret, const gentity_t *target)
+{
+	int team;
+	if (!target || !target->inuse || !target->client || !target->takedamage ||
+		target->health <= 0 || (target->flags & FL_NOTARGET) ||
+		(!target->NPC && target->client->sess.sessionTeam == TEAM_SPECTATOR)) return qfalse;
+	team = BG_IsCooperativeGametype(g_gametype.integer) ?
+		target->client->playerTeam : target->client->sess.sessionTeam;
+	return team != turret->s.teamowner;
+}
 //----------------------------------------------------------------
 void pas_fire( gentity_t *ent )
 //----------------------------------------------------------------
@@ -801,8 +855,9 @@ void pas_fire( gentity_t *ent )
 	myOrg[2] += fwd[2]*16;
 	}
 
-	WP_FireTurretMissile(&g_entities[ent->genericValue3], myOrg, fwd, qfalse, PAS_DAMAGE, 3000, MOD_SENTRY, ent );
-	G_RunObject(ent);
+	WP_FireTurretMissile(PAS_IsMapTurret(ent) ? ent : &g_entities[ent->genericValue3],
+		myOrg, fwd, qfalse, PAS_DAMAGE, 3000, MOD_SENTRY, ent);
+	if (!PAS_IsMapTurret(ent)) G_RunObject(ent);
 
 	
 }
@@ -815,11 +870,12 @@ static qboolean pas_find_enemies( gentity_t *self )
 {
 	qboolean	found = qfalse;
 	int			count, i;
-	float		radius = TURRET_RADIUS;
+	float		radius = PAS_IsMapTurret(self) ? self->radius : TURRET_RADIUS;
 	float		bestDist;
 	float		enemyDist;
 	vec3_t		enemyDir, org, org2;
-	gentity_t	*entity_list[MAX_GENTITIES], *target;
+	static gentity_t	*entity_list[MAX_GENTITIES];
+	gentity_t	*target;
 	trace_t		tr;
 
 	if ( self->aimDebounceTime > level.time ) // time since we've been shut off
@@ -833,6 +889,7 @@ static qboolean pas_find_enemies( gentity_t *self )
 	}
 
 	VectorCopy(self->s.pos.trBase, org2);
+	if (PAS_IsMapTurret(self)) org2[2] += 24;
 
 	if (self->originalactivator && self->originalactivator->client)
 	{
@@ -850,7 +907,14 @@ static qboolean pas_find_enemies( gentity_t *self )
 		{
 			continue;
 		}
+		if (PAS_IsMapTurret(self)) {
+			if (!PAS_MapTurretEnemy(self, target)) continue;
+		} else {
 		if ( !self->originalactivator || !self->originalactivator->inuse )
+		{
+			continue;
+		}
+		if (BG_IsTeamGametype(g_gametype.integer) && G_CombatAllied(self->originalactivator, target))
 		{
 			continue;
 		}
@@ -862,6 +926,10 @@ static qboolean pas_find_enemies( gentity_t *self )
 		{//racc - don't attack owner
 			continue;
 		}
+		if ( G_EntitiesShareActivator( self, target ) )
+		{//Entities created by the same activator are allies.
+			continue;
+		}
 		if(self->s.NPC_class == CLASS_SEEKER)
 			continue;
 
@@ -871,6 +939,7 @@ static qboolean pas_find_enemies( gentity_t *self )
 		if(target->r.ownerNum == self->genericValue3)
 		{//something owned by our owner, don't attack it.
 			continue;
+		}
 		}
 		//[/SentryGun]
 
@@ -925,7 +994,14 @@ void pas_adjust_enemy( gentity_t *ent )
 	trace_t	tr;
 	qboolean keep = qtrue;
 
-	if ( ent->enemy->health <= 0 )
+	// An existing target may change sides (script, charm, or owner change).
+	if (!PAS_IsMapTurret(ent) && BG_IsTeamGametype(g_gametype.integer) &&
+		ent->originalactivator && G_CombatAllied(ent->originalactivator, ent->enemy)) {
+		ent->enemy = NULL;
+		return;
+	}
+
+	if ( ent->enemy->health <= 0 || (PAS_IsMapTurret(ent) && !PAS_MapTurretEnemy(ent, ent->enemy)) )
 	{
 		keep = qfalse;
 	}
@@ -934,6 +1010,7 @@ void pas_adjust_enemy( gentity_t *ent )
 		vec3_t		org, org2;
 
 		VectorCopy(ent->s.pos.trBase, org2);
+		if (PAS_IsMapTurret(ent)) org2[2] += 24;
 
 		if ( ent->enemy->client )
 		{
@@ -984,6 +1061,37 @@ void sentryExpire(gentity_t *self)
 	turret_die(self, self, self, 1000, MOD_UNKNOWN);	
 }
 
+/*
+=================
+SentryRemoveForOwnerLoss
+
+Owner loss/team changes (including TEAM_SPECTATOR) are administrative cleanup,
+not a combat kill. Stop all visible firing state immediately and free the
+sentry without radius damage, so changing to spectator cannot leave one last
+shot or an exploitable death blast behind.
+=================
+*/
+static void SentryRemoveForOwnerLoss(gentity_t *ent)
+{
+	if (!ent || !ent->inuse)
+	{
+		return;
+	}
+
+	ent->enemy = NULL;
+	ent->s.bolt2 = ENTITYNUM_NONE;
+	ent->s.fireflag = 0;
+	ent->s.loopSound = 0;
+	ent->s.loopIsSoundset = qfalse;
+	ent->r.contents = 0;
+	ent->clipmask = 0;
+	ent->takedamage = qfalse;
+	ent->think = NULL;
+	ent->nextthink = 0;
+	ent->neverFree = qfalse;
+	G_FreeEntity(ent);
+}
+
 //---------------------------------
 void pas_think( gentity_t *ent )
 //---------------------------------
@@ -993,7 +1101,7 @@ void pas_think( gentity_t *ent )
 	vec3_t		enemyDir, org;
 	vec3_t		frontAngles, backAngles;
 	vec3_t		desiredAngles;
-	int			iEntityList[MAX_GENTITIES];
+	static int		iEntityList[MAX_GENTITIES];
 	int			numListedEntities;
 	int			i = 0;
 	qboolean	clTrapped = qfalse;
@@ -1047,14 +1155,18 @@ void pas_think( gentity_t *ent )
 
 
 	
-	if (!g_entities[ent->genericValue3].inuse || !g_entities[ent->genericValue3].client || //racc - owner is in bad state
-		g_entities[ent->genericValue3].client->sess.sessionTeam != ent->genericValue2) //racc - owner isn't on the same team as we remember
-	{//racc - delete self
-		ent->think = G_FreeEntity;
-		ent->nextthink = level.time;
+	if (!PAS_IsMapTurret(ent) && (ent->genericValue3 < 0 || ent->genericValue3 >= MAX_GENTITIES ||
+		!g_entities[ent->genericValue3].inuse || !g_entities[ent->genericValue3].client ||
+		g_entities[ent->genericValue3].client->sess.sessionTeam == TEAM_SPECTATOR ||
+		g_entities[ent->genericValue3].client->sess.sessionTeam != ent->genericValue2))
+	{
+		SentryRemoveForOwnerLoss(ent);
 		return;
 	}
-	if ( g_entities[ent->s.owner].health <= 0)
+	if (!PAS_IsMapTurret(ent) && (ent->s.owner < 0 || ent->s.owner >= MAX_GENTITIES ||
+		 !g_entities[ent->s.owner].inuse || !g_entities[ent->s.owner].client ||
+		 g_entities[ent->s.owner].client->sess.sessionTeam == TEAM_SPECTATOR ||
+		 g_entities[ent->s.owner].health <= 0))
 	{
 		G_Sound(ent, CHAN_BODY, G_SoundIndex("sound/chars/turret/shutdown.wav"));
 		ent->s.bolt2 = ENTITYNUM_NONE;
@@ -1203,7 +1315,7 @@ void pas_think( gentity_t *ent )
 
 	if ( ent->enemy && ent->attackDebounceTime < level.time )
 	{
-		ent->count--;
+		if (!(PAS_IsMapTurret(ent) && ent->count == -1)) ent->count--;
 
 		if ( ent->count )
 		{
@@ -1233,6 +1345,23 @@ void turret_die(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int 
 //------------------------------------------------------------------------------------------------------------
 {
 	gentity_t *owner = NULL;
+
+	if (PAS_IsMapTurret(self)) {
+		self->takedamage = qfalse;
+		self->health = 0;
+		self->think = NULL;
+		self->use = NULL;
+		self->die = NULL;
+		self->nextthink = 0;
+		G_UseTargets(self, attacker);
+		if (!self->inuse) return;
+		VectorSet(self->s.angles, 0, 0, 1);
+		G_PlayEffect(EFFECT_EXPLOSION_PAS, self->s.pos.trBase, self->s.angles);
+		if (self->splashDamage > 0 && self->splashRadius > 0)
+			G_RadiusDamage(self->s.pos.trBase, self, self->splashDamage, self->splashRadius, self, self, MOD_UNKNOWN);
+		G_FreeEntity(self);
+		return;
+	}
 
 	if (self->genericValue3 >= 0 && self->genericValue3 < MAX_GENTITIES)
 	{
@@ -1283,11 +1412,50 @@ void turret_die(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int 
 
 #define TURRET_AMMO_COUNT 200
 
+static void PAS_MapUse(gentity_t *self, gentity_t *other, gentity_t *activator)
+{
+	if (!self->inuse || self->health <= 0) return;
+	if (self->think) {
+		self->think = NULL;
+		self->nextthink = 0;
+		self->enemy = NULL;
+		self->s.bolt2 = ENTITYNUM_NONE;
+		self->s.fireflag = 0;
+		self->s.loopSound = 0;
+	} else {
+		self->think = pas_think;
+		self->nextthink = level.time + FRAMETIME;
+	}
+}
+
 //---------------------------------
 void SP_PAS( gentity_t *base )
 //---------------------------------
 {
 	//racc - give ammo to the unit
+	if (PAS_IsMapTurret(base)) {
+		// Spawn at the map's authored origin, not a deployer's throw point.
+		G_SetOrigin(base, base->s.origin);
+		G_SetAngles(base, base->s.angles);
+		base->s.eType = ET_GENERAL;
+		base->s.modelindex = G_ModelIndex("models/items/psgun.glm");
+		base->s.modelGhoul2 = 1;
+		base->s.g2radius = 30;
+		base->s.solid = 2;
+		base->r.contents = CONTENTS_SOLID;
+		base->clipmask = MASK_SOLID;
+		base->s.owner = base->r.ownerNum = base->genericValue3 = ENTITYNUM_NONE;
+		base->s.shouldtarget = qtrue;
+		base->s.teamowner = NPCTEAM_NEUTRAL;
+		if (base->team && !Q_stricmp(base->team, "enemy")) base->s.teamowner = NPCTEAM_ENEMY;
+		else if (base->team && !Q_stricmp(base->team, "player")) base->s.teamowner = NPCTEAM_PLAYER;
+		base->team = NULL; // allegiance, not a mover-team chain
+		base->alliedTeam = TEAM_FREE;
+		base->speed = base->s.angles[YAW];
+		if (base->radius <= 0) base->radius = 512;
+		if (!base->count) base->count = 150;
+		base->use = PAS_MapUse;
+	}
 	if ( base->count == 0 )
 	{
 		// give ammo
@@ -1306,10 +1474,14 @@ void SP_PAS( gentity_t *base )
 	VectorSet( base->r.mins, -8, -8, 0 );
 	VectorSet( base->r.maxs, 8, 8, 24 );
 
-	G_RunObject(base);
+	if (!PAS_IsMapTurret(base)) G_RunObject(base);
 
 	base->think = pas_think;
 	base->nextthink = level.time + FRAMETIME;
+	if (PAS_IsMapTurret(base) && (base->spawnflags & 1)) {
+		base->think = NULL;
+		base->nextthink = 0;
+	}
 
 	if ( !base->health )
 	{
@@ -1319,9 +1491,115 @@ void SP_PAS( gentity_t *base )
 	base->takedamage = qtrue;
 	base->die  = turret_die;
 
-	base->physicsObject = qtrue;
+	base->physicsObject = !PAS_IsMapTurret(base);
+	if (PAS_IsMapTurret(base)) {
+		base->maxHealth = base->health;
+		trap_LinkEntity(base);
+	}
 
-	G_Sound( base, CHAN_BODY, G_SoundIndex( "sound/chars/turret/startup.wav" ));
+	if (!PAS_IsMapTurret(base) || base->think)
+		G_Sound( base, CHAN_BODY, G_SoundIndex( "sound/chars/turret/startup.wav" ));
+}
+
+/*
+=================
+G_CleanupOwnedSupportEntities
+
+Immediately retires player-owned combat support when the owner becomes a true
+spectator or when intermission starts. This covers seeker, CLASS_SQUADTEAM,
+sentry and portable shield without changing normal live ownership/following.
+=================
+*/
+void G_CleanupOwnedSupportEntities(gentity_t *owner)
+{
+	int i;
+	const int ownerNum = owner ? owner->s.number : ENTITYNUM_NONE;
+
+	if (!owner || !owner->client || ownerNum < 0 || ownerNum >= MAX_GENTITIES)
+	{
+		return;
+	}
+
+	for (i = MAX_CLIENTS; i < level.num_entities; i++)
+	{
+		gentity_t *support = &g_entities[i];
+		qboolean owned;
+
+		if (!support->inuse || support == owner)
+		{
+			continue;
+		}
+
+		if (support->client &&
+			(support->client->NPC_class == CLASS_SEEKER ||
+			 G_IsSquadTeamClass(support->client->NPC_class)))
+		{
+			owned = (support->originalactivator == owner ||
+					support->activator == owner ||
+					support->client->leader == owner ||
+					support->s.owner == ownerNum ||
+					support->r.ownerNum == ownerNum);
+			if (owned)
+			{
+				support->enemy = NULL;
+
+				if (owner->client->remote == support)
+				{
+					owner->client->remote = NULL;
+				}
+				if (owner->client->SquadTeam == support)
+				{
+					owner->client->SquadTeam = NULL;
+				}
+				if (owner->client->SquadTeam2 == support)
+				{
+					owner->client->SquadTeam2 = NULL;
+				}
+				if (owner->client->SquadTeam3 == support)
+				{
+					owner->client->SquadTeam3 = NULL;
+				}
+
+				if (level.intermissiontime)
+				{
+					support->neverFree = qfalse;
+					G_FreeEntity(support);
+				}
+				else if (support->health > 0)
+				{
+					G_Damage(support, support, support, NULL, NULL, 999, 0, MOD_COLLISION);
+				}
+				continue;
+			}
+		}
+
+		if (support->classname && !Q_stricmp(support->classname, "sentryGun"))
+		{
+			owned = (support->parent == owner || support->activator == owner ||
+					support->s.owner == ownerNum || support->r.ownerNum == ownerNum ||
+					support->genericValue3 == ownerNum);
+			if (owned)
+			{
+				SentryRemoveForOwnerLoss(support);
+				continue;
+			}
+		}
+
+		if (support->classname && !Q_stricmp(support->classname, "item_shield"))
+		{
+			owned = (support->parent == owner || support->activator == owner ||
+					support->s.owner == ownerNum || support->r.ownerNum == ownerNum);
+			if (owned)
+			{
+				support->r.contents = 0;
+				support->clipmask = 0;
+				support->takedamage = qfalse;
+				support->s.eFlags |= EF_NODRAW;
+				trap_LinkEntity(support);
+				ShieldRemove(support);
+			}
+		}
+	}
 }
 
 //------------------------------------------------------------------------
@@ -1331,6 +1609,46 @@ void ItemUse_Sentry(gentity_t *ent)
 	ent->client->isHacking = -100;
 	ent->client->ps.hackingTime = level.time+150;
 	ent->client->ps.hackingBaseTime = level.time+100;
+}
+
+static int G_SentryOwnerLimit(void)
+{
+	int clientCapacity = level.maxclients > 0 ? level.maxclients : MAX_CLIENTS;
+	int limit = 64 / clientCapacity;
+	if (limit < 1) limit = 1;
+	if (limit > 4) limit = 4;
+	return limit;
+}
+
+static void G_EnforceSentryOwnerLimit(gentity_t *owner)
+{
+	int count;
+	int limit;
+	int i;
+
+	if (!owner) return;
+	limit = G_SentryOwnerLimit();
+
+	for (;;)
+	{
+		gentity_t *oldest = NULL;
+		int oldestTime = level.time + 1;
+		count = 0;
+		for (i = MAX_CLIENTS; i < level.num_entities; i++)
+		{
+			gentity_t *ent = &g_entities[i];
+			if (!ent->inuse || !ent->classname || Q_stricmp(ent->classname, "sentryGun")) continue;
+			if (ent->parent != owner && ent->r.ownerNum != owner->s.number && ent->genericValue3 != owner->s.number) continue;
+			count++;
+			if (ent->genericValue8 < oldestTime)
+			{
+				oldest = ent;
+				oldestTime = ent->genericValue8;
+			}
+		}
+		if (count < limit || !oldest) break;
+		G_FreeEntity(oldest);
+	}
 }
 
 void ItemUse_Sentry2( gentity_t *ent )
@@ -1360,6 +1678,7 @@ void ItemUse_Sentry2( gentity_t *ent )
 	fwdorg[1] = ent->client->ps.origin[1] + fwd[1]*64;
 	fwdorg[2] = ent->client->ps.origin[2] + fwd[2]*64;
 
+	G_EnforceSentryOwnerLimit(ent);
 	sentry = G_Spawn();
 
 	sentry->classname = "sentryGun";
@@ -1376,6 +1695,12 @@ void ItemUse_Sentry2( gentity_t *ent )
 	VectorCopy(mins, sentry->r.mins);
 	VectorCopy(maxs, sentry->r.maxs);
 	sentry->genericValue3 = ent->s.number;
+	// Keep every ownership channel coherent.  AI hostility, damage attribution and
+	// same-activator filtering must all resolve this sentry back to its deployer.
+	sentry->r.ownerNum = ent->s.number;
+	sentry->s.owner = ent->s.number;
+	sentry->activator = ent;
+	sentry->originalactivator = ent;
 	sentry->genericValue2 = ent->client->sess.sessionTeam; //so we can remove ourself if our owner changes teams
 	sentry->r.absmin[0] = sentry->s.pos.trBase[0] + sentry->r.mins[0];
 	sentry->r.absmin[1] = sentry->s.pos.trBase[1] + sentry->r.mins[1];
@@ -1394,7 +1719,7 @@ void ItemUse_Sentry2( gentity_t *ent )
 
 	sentry->genericValue8 = level.time;
 
-	sentry->alliedTeam = ent->client->sess.sessionTeam;
+	sentry->alliedTeam = G_EquipmentTeam(ent);
 	sentry->originalactivator = ent;
 
 	//[SentryGun]
@@ -1408,9 +1733,9 @@ void ItemUse_Sentry2( gentity_t *ent )
 
 	sentry->s.owner = ent->s.number;
 	sentry->s.shouldtarget = qtrue;
-	if (g_gametype.integer >= GT_TEAM)
+	if (BG_IsTeamGametype(g_gametype.integer))
 	{
-		sentry->s.teamowner = ent->client->sess.sessionTeam;
+		sentry->s.teamowner = G_EquipmentTeam(ent);
 	}
 	else
 	{
@@ -1421,6 +1746,11 @@ void ItemUse_Sentry2( gentity_t *ent )
 }
 
 gentity_t *NPC_SpawnType( gentity_t *ent, char *npc_type, char *targetname, qboolean isVehicle );
+
+extern void BG_VehicleAdjustBBoxForOrientation(Vehicle_t *veh, vec3_t origin,
+	vec3_t mins, vec3_t maxs, int clientNum, int tracemask,
+	void (*localTrace)(trace_t *results, const vec3_t start, const vec3_t mins,
+		const vec3_t maxs, const vec3_t end, int passEntityNum, int contentMask));
 
 //[SeekerItemNpc]
 void NPC_SetMoveGoal( gentity_t *ent, vec3_t point, int radius, qboolean isNavGoal, int combatPoint, gentity_t *targetEnt );
@@ -1490,22 +1820,16 @@ void ItemUse_Seeker(gentity_t *ent)
 			//dont chance enemies unless we were specificly told to
 			remote->NPC->scriptFlags &= ~SCF_CHASE_ENEMIES;
 
-			{
-				if ( ent->client->sess.sessionTeam == TEAM_BLUE )
-				{
-					remote->client->playerTeam = NPCTEAM_PLAYER;
-					remote->client->enemyTeam = NPCTEAM_ENEMY;
-				}
-				else if ( ent->client->sess.sessionTeam == TEAM_RED )
-				{
-					remote->client->playerTeam = NPCTEAM_ENEMY;
-					remote->client->enemyTeam = NPCTEAM_PLAYER;
-				}
-				//else
-				//{
-				//	remote->client->playerTeam = NPCTEAM_NEUTRAL;
-				//}
-			}
+            {
+                int team = G_EquipmentTeam(ent);
+                remote->client->playerTeam = team == TEAM_RED ? NPCTEAM_ENEMY :
+                    (team == TEAM_BLUE ? NPCTEAM_PLAYER : NPCTEAM_FREE);
+                remote->client->enemyTeam = team == TEAM_RED ? NPCTEAM_PLAYER :
+                    (team == TEAM_BLUE ? NPCTEAM_ENEMY : NPCTEAM_FREE);
+                remote->s.teamowner = team;
+                remote->client->sess.sessionTeam = team;
+                remote->client->ps.persistant[PERS_TEAM] = team;
+            }
 			//this stops it moving and it just sits there, I need to check why
 			//else
 			//{
@@ -1596,6 +1920,11 @@ static void MedPackGive(gentity_t *ent, int amount)
 	}
 	//[/DuelSys]
 
+	if (G_IsSpecialCharacterPilot(ent))
+	{
+		ent = ent->client->SpecialCharacter;
+	}
+
 	if (ent->health <= 0 ||
 		ent->client->ps.stats[STAT_HEALTH] <= 0 ||
 		(ent->client->ps.eFlags & EF_DEAD))
@@ -1613,6 +1942,11 @@ static void MedPackGive(gentity_t *ent, int amount)
 	if (ent->health > ent->client->ps.stats[STAT_MAX_HEALTH])
 	{
 		ent->health = ent->client->ps.stats[STAT_MAX_HEALTH];
+	}
+	if (ent->specialCharacterMaxShields > 0 && ent->m_pVehicle)
+	{
+		ent->client->ps.stats[STAT_HEALTH] = ent->health;
+		ent->m_pVehicle->m_iArmor = ent->health;
 	}
 }
 
@@ -1637,6 +1971,49 @@ void ItemUse_MedPack(gentity_t *ent)
 }
 
 
+/* Keep a Droideka's shields stored while its existing vehicle mode disables
+ * them (for example, while rolling). Healing must not reactivate that shield. */
+int G_SpecialCharacterCurrentShields(const gentity_t *ent)
+{
+	if (!ent || !ent->client)
+	{
+		return 0;
+	}
+	if (ent->specialCharacterMaxShields > 0 && ent->m_pVehicle &&
+		(ent->m_pVehicle->m_pVehicleInfo->MBFdisableshields & ent->m_pVehicle->eCurrentMode))
+	{
+		return ent->m_pVehicle->m_iDisabledShieldStore;
+	}
+	return ent->client->ps.stats[STAT_ARMOR];
+}
+
+void G_SetSpecialCharacterShields(gentity_t *ent, int shields)
+{
+	if (!ent || !ent->client)
+	{
+		return;
+	}
+	if (shields > ent->client->ps.stats[STAT_MAX_ARMOR])
+	{
+		shields = ent->client->ps.stats[STAT_MAX_ARMOR];
+	}
+	if (shields < 0)
+	{
+		shields = 0;
+	}
+	if (ent->specialCharacterMaxShields > 0 && ent->m_pVehicle)
+	{
+		if (ent->m_pVehicle->m_pVehicleInfo->MBFdisableshields & ent->m_pVehicle->eCurrentMode)
+		{
+			ent->m_pVehicle->m_iDisabledShieldStore = shields;
+			shields = 0;
+		}
+		ent->m_pVehicle->m_iShields = shields;
+		ent->client->ps.activeForcePass = (10 * shields) / ent->specialCharacterMaxShields;
+	}
+	ent->client->ps.stats[STAT_ARMOR] = shields;
+}
+
 static void ShieldBoosterGive(gentity_t *ent, int amount)
 {
 	if (!ent || !ent->client)
@@ -1651,6 +2028,11 @@ static void ShieldBoosterGive(gentity_t *ent, int amount)
 	}
 	//[/DuelSys]
 
+	if (G_IsSpecialCharacterPilot(ent))
+	{
+		ent = ent->client->SpecialCharacter;
+	}
+
 	if (ent->health <= 0 ||
 		ent->client->ps.stats[STAT_HEALTH] <= 0 ||
 		(ent->client->ps.eFlags & EF_DEAD))
@@ -1658,17 +2040,12 @@ static void ShieldBoosterGive(gentity_t *ent, int amount)
 		return;
 	}
 
-	if (ent->client->ps.stats[STAT_ARMOR] >= ent->client->ps.stats[STAT_MAX_ARMOR])
+	if (G_SpecialCharacterCurrentShields(ent) >= ent->client->ps.stats[STAT_MAX_ARMOR])
 	{
 		return;
 	}
 
-	ent->client->ps.stats[STAT_ARMOR] += amount;
-
-	if (ent->client->ps.stats[STAT_ARMOR] > ent->client->ps.stats[STAT_MAX_ARMOR])
-	{
-		ent->client->ps.stats[STAT_ARMOR] = ent->client->ps.stats[STAT_MAX_ARMOR];
-	}
+	G_SetSpecialCharacterShields(ent, G_SpecialCharacterCurrentShields(ent) + amount);
 
 }
 
@@ -1710,27 +2087,27 @@ void Jetpack_Off(gentity_t *ent)
 	{
 		if(ent->client->ps.eFlags & EF_DUAL_WEAPONS)
 		{
-					if (ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+					if (ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 					{
 			ent->client->ps.torsoAnim=WeaponReadyAnim12[ent->client->ps.weapon];
 			ent->client->ps.legsAnim=WeaponReadyAnim12[ent->client->ps.weapon];
 					}
-					else if (ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+					else if (ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 					{
 			ent->client->ps.torsoAnim=WeaponReadyAnim10[ent->client->ps.weapon];
 			ent->client->ps.legsAnim=WeaponReadyAnim10[ent->client->ps.weapon];
 					}				
-					else if (ent->client->ps.eFlags & EF_WP_OPTION_4)
+					else if (ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 					{
 			ent->client->ps.torsoAnim=WeaponReadyAnim8[ent->client->ps.weapon];
 			ent->client->ps.legsAnim=WeaponReadyAnim8[ent->client->ps.weapon];
 					}
-					else if (ent->client->ps.eFlags & EF_WP_OPTION_3)
+					else if (ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 					{
 			ent->client->ps.torsoAnim=WeaponReadyAnim6[ent->client->ps.weapon];
 			ent->client->ps.legsAnim=WeaponReadyAnim6[ent->client->ps.weapon];
 					}
-					else if (ent->client->ps.eFlags & EF_WP_OPTION_2)
+					else if (ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 					{
 			ent->client->ps.torsoAnim=WeaponReadyAnim4[ent->client->ps.weapon];
 			ent->client->ps.legsAnim=WeaponReadyAnim4[ent->client->ps.weapon];
@@ -1745,27 +2122,27 @@ void Jetpack_Off(gentity_t *ent)
 		}
 		else
 		{
-					if (ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+					if (ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 					{
 			ent->client->ps.torsoAnim=WeaponReadyAnim11[ent->client->ps.weapon];
 			ent->client->ps.legsAnim=WeaponReadyAnim11[ent->client->ps.weapon];
 					}
-					else if (ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+					else if (ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 					{
 			ent->client->ps.torsoAnim=WeaponReadyAnim9[ent->client->ps.weapon];
 			ent->client->ps.legsAnim=WeaponReadyAnim9[ent->client->ps.weapon];
 					}
-					else if (ent->client->ps.eFlags & EF_WP_OPTION_4)
+					else if (ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 					{
 			ent->client->ps.torsoAnim=WeaponReadyAnim7[ent->client->ps.weapon];
 			ent->client->ps.legsAnim=WeaponReadyAnim7[ent->client->ps.weapon];
 					}
-					else if (ent->client->ps.eFlags & EF_WP_OPTION_3)
+					else if (ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 					{
 			ent->client->ps.torsoAnim=WeaponReadyAnim5[ent->client->ps.weapon];
 			ent->client->ps.legsAnim=WeaponReadyAnim5[ent->client->ps.weapon];
 					}
-					else if (ent->client->ps.eFlags & EF_WP_OPTION_2)
+					else if (ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 					{
 			ent->client->ps.torsoAnim=WeaponReadyAnim3[ent->client->ps.weapon];
 			ent->client->ps.legsAnim=WeaponReadyAnim3[ent->client->ps.weapon];
@@ -1819,8 +2196,7 @@ void Flamethrower_Fire( gentity_t *self )
 	float	radius = FLAMETHROWER_RADIUS, dot, dist;
 	float	minDot = 0.991f;
 	int damage = 1;
-	gentity_t	*entityList[MAX_GENTITIES];
-	int			iEntityList[MAX_GENTITIES];
+	static int iEntityList[MAX_GENTITIES];
 	int		e, numListedEntities, i;
 	qboolean saberBlocked = qfalse;
 	AngleVectors( self->client->ps.viewangles, forward, NULL, NULL );
@@ -1851,18 +2227,9 @@ void Flamethrower_Fire( gentity_t *self )
 		maxs[i] = center[i] + radius;
 	}
 	numListedEntities = trap_EntitiesInBox( mins, maxs, iEntityList, MAX_GENTITIES );
-
-	i = 0;
-	while (i < numListedEntities)
-	{
-		entityList[i] = &g_entities[iEntityList[i]];
-
-		i++;
-	}
-
 	for ( e = 0 ; e < numListedEntities ; e++ ) 
 	{
-		traceEnt = entityList[e];
+		traceEnt = &g_entities[iEntityList[e]];
 
 		if ( !traceEnt )
 			continue;
@@ -2041,8 +2408,7 @@ void Dioxisthrower_Fire( gentity_t *self )
 	float	radius = FLAMETHROWER_RADIUS, dot, dist;
 	float	minDot = 0.991f;
 	int damage = 1;
-	gentity_t	*entityList[MAX_GENTITIES];
-	int			iEntityList[MAX_GENTITIES];
+	static int iEntityList[MAX_GENTITIES];
 	int		e, numListedEntities, i;
 	qboolean saberBlocked = qfalse;
 	AngleVectors( self->client->ps.viewangles, forward, NULL, NULL );
@@ -2071,18 +2437,9 @@ void Dioxisthrower_Fire( gentity_t *self )
 		maxs[i] = center[i] + radius;
 	}
 	numListedEntities = trap_EntitiesInBox( mins, maxs, iEntityList, MAX_GENTITIES );
-
-	i = 0;
-	while (i < numListedEntities)
-	{
-		entityList[i] = &g_entities[iEntityList[i]];
-
-		i++;
-	}
-
 	for ( e = 0 ; e < numListedEntities ; e++ ) 
 	{
-		traceEnt = entityList[e];
+		traceEnt = &g_entities[iEntityList[e]];
 
 		if ( !traceEnt )
 			continue;
@@ -2254,8 +2611,7 @@ void Icethrower_Fire( gentity_t *self )
 	float	radius = FLAMETHROWER_RADIUS, dot, dist;
 	float	minDot = 0.991f;
 	int damage = 1;
-	gentity_t	*entityList[MAX_GENTITIES];
-	int			iEntityList[MAX_GENTITIES];
+	static int iEntityList[MAX_GENTITIES];
 	int		e, numListedEntities, i;
 	qboolean saberBlocked = qfalse;
 	AngleVectors( self->client->ps.viewangles, forward, NULL, NULL );
@@ -2284,18 +2640,9 @@ void Icethrower_Fire( gentity_t *self )
 		maxs[i] = center[i] + radius;
 	}
 	numListedEntities = trap_EntitiesInBox( mins, maxs, iEntityList, MAX_GENTITIES );
-
-	i = 0;
-	while (i < numListedEntities)
-	{
-		entityList[i] = &g_entities[iEntityList[i]];
-
-		i++;
-	}
-
 	for ( e = 0 ; e < numListedEntities ; e++ ) 
 	{
-		traceEnt = entityList[e];
+		traceEnt = &g_entities[iEntityList[e]];
 
 		if ( !traceEnt )
 			continue;
@@ -2518,8 +2865,7 @@ void Electroshocker_Fire( gentity_t *self )
 	float	radius = ELECTROSHOCKER_RADIUS, dot, dist;
 	float	minDot = 0.991f;
 	int damage = 1;
-	gentity_t	*entityList[MAX_GENTITIES];
-	int			iEntityList[MAX_GENTITIES];
+	static int iEntityList[MAX_GENTITIES];
 	int		e, numListedEntities, i;
 
 	AngleVectors( self->client->ps.viewangles, forward, NULL, NULL );
@@ -2548,18 +2894,9 @@ void Electroshocker_Fire( gentity_t *self )
 		maxs[i] = center[i] + radius;
 	}
 	numListedEntities = trap_EntitiesInBox( mins, maxs, iEntityList, MAX_GENTITIES );
-
-	i = 0;
-	while (i < numListedEntities)
-	{
-		entityList[i] = &g_entities[iEntityList[i]];
-
-		i++;
-	}
-
 	for ( e = 0 ; e < numListedEntities ; e++ ) 
 	{
-		traceEnt = entityList[e];
+		traceEnt = &g_entities[iEntityList[e]];
 
 		if ( !traceEnt )
 			continue;
@@ -2756,8 +3093,7 @@ void Lasersupport_Fire( gentity_t *self )
 	float radius = 256.0f, dot, dist;
 	float minDot = 0.991f; // 15-degree total forward arc
 	int damage = 1;
-	gentity_t *entityList[MAX_GENTITIES];
-	int iEntityList[MAX_GENTITIES];
+	static int iEntityList[MAX_GENTITIES];
 	int e, numListedEntities, i;
 
 	AngleVectors( self->client->ps.viewangles, forward, NULL, NULL );
@@ -2779,15 +3115,9 @@ void Lasersupport_Fire( gentity_t *self )
 		maxs[i] = center[i] + radius;
 	}
 	numListedEntities = trap_EntitiesInBox( mins, maxs, iEntityList, MAX_GENTITIES );
-
-	for ( i = 0; i < numListedEntities; i++ )
-	{
-		entityList[i] = &g_entities[iEntityList[i]];
-	}
-
 	for ( e = 0 ; e < numListedEntities ; e++ )
 	{
-		traceEnt = entityList[e];
+		traceEnt = &g_entities[iEntityList[e]];
 
 		if ( !traceEnt )
 			continue;
@@ -2905,8 +3235,7 @@ void Orbitalstrike_Fire( gentity_t *self )
 	float	radius = 256.0f, dot, dist;
 	float	minDot = 0.0f; // 180-degree total arc
 	int damage = 1;
-	gentity_t	*entityList[MAX_GENTITIES];
-	int			iEntityList[MAX_GENTITIES];
+	static int iEntityList[MAX_GENTITIES];
 	int		e, numListedEntities, i;
 
 	AngleVectors( self->client->ps.viewangles, forward, NULL, NULL );
@@ -2928,18 +3257,9 @@ void Orbitalstrike_Fire( gentity_t *self )
 		maxs[i] = center[i] + radius;
 	}
 	numListedEntities = trap_EntitiesInBox( mins, maxs, iEntityList, MAX_GENTITIES );
-
-	i = 0;
-	while (i < numListedEntities)
-	{
-		entityList[i] = &g_entities[iEntityList[i]];
-
-		i++;
-	}
-
 	for ( e = 0 ; e < numListedEntities ; e++ ) 
 	{
-		traceEnt = entityList[e];
+		traceEnt = &g_entities[iEntityList[e]];
 
 		if ( !traceEnt )
 			continue;
@@ -3305,9 +3625,272 @@ void ItemUse_UseOverload( gentity_t *ent )
 
 gentity_t *NPC_SpawnType( gentity_t *ent, char *npc_type, char *targetname, qboolean isVehicle );
 
+/*
+ * Squad Team faction selection is separate from SK_SQUADTEAM itself.
+ * SK_SQUADTEAM continues to control how many followers are spawned (1/2/3).
+ * The faction skill controls which faction/NPC family those followers use.
+ *
+ * A-C keep their historical skill IDs. D-L were appended to preserve every
+ * existing skill index used by profiles, bots and vehicle skills.
+ *
+ * NOTE: Bounty Hunters, First Order and Resistance intentionally have no NPC
+ * assignment yet. Their three ranks are live and serialized, but ItemUse_SquadTeam
+ * spawns nothing for those factions until their NPCs are selected later.
+ */
+int G_SquadTeamFactionSkill(const gentity_t *ent)
+{
+	static const int squadFactionSkills[] =
+	{
+		SK_SQUADTEAMA, // Old Republic
+		SK_SQUADTEAMB, // Sith Empire
+		SK_SQUADTEAMC, // Mandalorians
+		SK_SQUADTEAMD, // Republic
+		SK_SQUADTEAME, // Confederacy
+		SK_SQUADTEAMF, // Bounty Hunters
+		SK_SQUADTEAMG, // Rebellion
+		SK_SQUADTEAMH, // Empire
+		SK_SQUADTEAMI, // Pirates
+		SK_SQUADTEAMJ, // Resistance
+		SK_SQUADTEAMK, // First Order
+		SK_SQUADTEAML  // Civilians
+	};
+	int i;
+
+	if (!ent || !ent->client)
+	{
+		return SK_SQUADTEAMH; // legacy default: Empire
+	}
+
+	for (i = 0; i < (int)(sizeof(squadFactionSkills) / sizeof(squadFactionSkills[0])); i++)
+	{
+		if (ent->client->skillLevel[squadFactionSkills[i]] >= FORCE_LEVEL_1)
+		{
+			return squadFactionSkills[i];
+		}
+	}
+
+	return SK_SQUADTEAMH; // no faction selected: preserve old Empire fallback
+}
+
+static const char *G_SquadTeamNPCForSkillLevel(int factionSkill, int factionLevel)
+{
+	/*
+	 * Each faction has three independent NPC slots.  For the initial expansion,
+	 * ranks 2 and 3 deliberately repeat the already-selected rank-1 NPC.
+	 * Later tuning only needs to replace the corresponding string in one row.
+	 */
+	static const char *const sithEmpireNPC[3] = { "squadtse",  "squadtse2",  "squadtse3"  };
+	static const char *const oldRepublicNPC[3]= { "squadtor",  "squadtor2",  "squadtor3"  };
+	static const char *const mandalorianNPC[3] = { "squadman",  "squadman2",  "squadman3"  };
+	static const char *const confederacyNPC[3] = { "squadcis",  "squadcis2",  "squadcis3"  };
+	static const char *const republicNPC[3]    = { "squadrep",  "squadrep2",  "squadrep3"  };
+	static const char *const bountyHunterNPC[3]= { "squadbh",   "squadbh2",   "squadbh3" };
+	static const char *const empireNPC[3]      = { "squademp",  "squademp2",  "squademp3"  };
+	static const char *const rebellionNPC[3]   = { "squadreb",  "squadreb2",  "squadreb3"  };
+	static const char *const firstOrderNPC[3]  = { "squadfo",   "squadfo2",   "squadfo3" };
+	static const char *const piratesNPC[3]     = { "squadpir", "squadpir2", "squadpir3" };
+	static const char *const resistanceNPC[3]  = { "squadres",  "squadres2",  "squadres3" };
+	static const char *const civiliansNPC[3]   = { "squadciv",  "squadciv2",  "squadciv3"  };
+	const char *const *npcRanks = empireNPC;
+	int rankIndex;
+
+	if (factionLevel < FORCE_LEVEL_1 || factionLevel > FORCE_LEVEL_3)
+	{
+		factionLevel = FORCE_LEVEL_1;
+	}
+	rankIndex = factionLevel - FORCE_LEVEL_1;
+
+	switch (factionSkill)
+	{
+	case SK_SQUADTEAMA: npcRanks = oldRepublicNPC;    break;
+	case SK_SQUADTEAMB: npcRanks = sithEmpireNPC;    break;
+	case SK_SQUADTEAMC: npcRanks = mandalorianNPC;    break;
+	case SK_SQUADTEAMD: npcRanks = republicNPC;    break;
+	case SK_SQUADTEAME: npcRanks = confederacyNPC;    break;
+	case SK_SQUADTEAMF: npcRanks = bountyHunterNPC;    break;
+	case SK_SQUADTEAMG: npcRanks = rebellionNPC;    break;
+	case SK_SQUADTEAMH: npcRanks = empireNPC;    break;
+	case SK_SQUADTEAMI: npcRanks = piratesNPC;    break;
+	case SK_SQUADTEAMJ: npcRanks = resistanceNPC;    break;
+	case SK_SQUADTEAMK: npcRanks = firstOrderNPC;    break;
+	case SK_SQUADTEAML: npcRanks = civiliansNPC;    break;
+	default: break;
+	}
+
+	return npcRanks[rankIndex];
+}
+
+/* R213: the exhaustive R188 inventory warmup is opt-in. By default,
+ * map-authored spawners and normal on-demand registrations load the required
+ * assets. Mode 1 warms squads; mode 2 also warms vehicles. This never spawns
+ * live NPCs, vehicles or gameplay effects. Asset validation can warm all.
+ * The squad list is generated from the same authoritative faction/rank lookup
+ * that ItemUse_SquadTeam uses at runtime. The vehicle names below are the
+ * distinct NPC_SpawnType(..., qtrue) archetypes in ItemUse_VehicleMount.
+ * Missing optional vehicles are skipped rather than introducing a fatal
+ * asset dependency in the standard (non-expanded) package. */
+extern void NPC_PrecacheType(char *NPC_type);
+extern void NPC_PrecacheByClassName(const char *type);
+extern qboolean NPC_VehiclePrecache(gentity_t *spawner);
+void G_PrecacheInventorySpawnables(void)
+{
+    static const int squadFactions[] = {
+        SK_SQUADTEAMA,
+        SK_SQUADTEAMB,
+        SK_SQUADTEAMC,
+        SK_SQUADTEAMD,
+        SK_SQUADTEAME,
+        SK_SQUADTEAMF,
+        SK_SQUADTEAMG,
+        SK_SQUADTEAMH,
+        SK_SQUADTEAMI,
+        SK_SQUADTEAMJ,
+        SK_SQUADTEAMK,
+        SK_SQUADTEAML
+    };
+    static const char *const mountVehicleTypes[] = {
+        "eopie", "gunshipx", "turbolaser_tower", "barc", "atrt", "tx130",
+        "atap", "atte", "a6juggernaut", "arc-170", "v-wing", "n1",
+        "rep_ywing", "ntb630", "jsf-vader", "theta-t2c", "royalnaboo", "maulspeeder",
+        "trade_fed_maf", "stap_mst", "dwarfspider", "aat_hat", "hailfire_droid", "og9",
+        "mtt", "droidfighter2", "droidtf", "grievous", "hyenabomber", "trade_fed_bomber",
+        "scimitar", "tfshuttle", "trident", "tauntaun", "snow-speeder-tfp", "rey_speeder",
+        "aac1", "t1b", "t3b", "t4b", "a5juggernaut", "x-wing",
+        "a-wing", "b-wing", "y-wing", "kwing", "ravensclawvm", "uwing",
+        "yt-1300", "dewback", "tie-reaper", "speederbike", "atpt_vehicle", "atst_vehicle",
+        "atdp", "ataa", "atat", "tie-fighter", "tie-interceptor", "tie-defender",
+        "tie-bomber", "tie-scimitar", "tie-advanced", "lambdashuttle", "zeta_shuttle", "bantha",
+        "twin_pod", "swoop_blue", "arrow23", "basilisk", "mal40", "canderous_tank",
+        "mz8", "obp_davaab", "fangfighter", "obp_gladiator", "slave1_jango", "pursuer",
+        "kyr_galaar", "razor_crest_veh", "gauntlet", "rancor_vehicle", "z-95", "swoop",
+        "lukespeeder", "skiff", "wlo5", "khetanna", "sandcrawler", "hh87_starhopper",
+        "r41", "star_viper", "hutt_medium_bomber", "punishing_one", "skipray", "yv929",
+        "outrider", "swoop_mp",
+    };
+    int mode = trap_Cvar_VariableIntegerValue("g_inventoryPrecache");
+    int start, squads = 0, vehicles = 0;
+
+    if (trap_Cvar_VariableIntegerValue("com_buildScript")) mode = 2;
+    if (mode <= 0) {
+        G_Printf("Inventory precache: skipped optional squad/vehicle warmup (mode 0)\n");
+        return;
+    }
+    if (mode > 2) mode = 2;
+    start = trap_Milliseconds();
+    for (int faction = 0; faction < (int)(sizeof(squadFactions) / sizeof(squadFactions[0])); ++faction) {
+        for (int level = FORCE_LEVEL_1; level <= FORCE_LEVEL_3; ++level) {
+            const char *type = G_SquadTeamNPCForSkillLevel(squadFactions[faction], level);
+            if (!type || !*type) continue;
+            NPC_PrecacheType((char *)type);
+            NPC_PrecacheByClassName(type);
+            ++squads;
+        }
+    }
+    if (mode == 1) {
+        G_Printf("Inventory precache: mode 1, %d squad types, 0 vehicle types (%d ms)\n",
+                 squads, trap_Milliseconds() - start);
+        return;
+    }
+    for (int i = 0; i < (int)(sizeof(mountVehicleTypes) / sizeof(mountVehicleTypes[0])); ++i) {
+        const char *type = mountVehicleTypes[i];
+        if (BG_VehicleGetIndex(type) == VEHICLE_NONE) continue;
+        /* Prewarm both server Ghoul2/animation state and the network model
+         * index, so cgame's CG_CacheG2AnimInfo runs on initial load. */
+        gentity_t scratch;
+        memset(&scratch, 0, sizeof(scratch));
+        scratch.NPC_type = (char *)type;
+        NPC_VehiclePrecache(&scratch);
+        NPC_PrecacheByClassName(type);
+        ++vehicles;
+    }
+    G_Printf("Inventory precache: mode 2, %d squad types, %d vehicle types (%d ms)\n",
+             squads, vehicles, trap_Milliseconds() - start);
+}
+
+const char *G_SquadTeamNPCType(const gentity_t *ent)
+{
+	int factionSkill;
+	int factionLevel;
+
+	if (!ent || !ent->client)
+	{
+		return NULL;
+	}
+
+	factionSkill = G_SquadTeamFactionSkill(ent);
+	factionLevel = ent->client->skillLevel[factionSkill];
+	if (factionLevel < FORCE_LEVEL_1)
+	{
+		factionLevel = FORCE_LEVEL_1;
+	}
+
+	return G_SquadTeamNPCForSkillLevel(factionSkill, factionLevel);
+}
+
+uint32_t G_SquadTeamVariantFlag(const gentity_t *ent)
+{
+	/* Each faction selector owns one dedicated one-hot EF2 squad flag. */
+	switch (G_SquadTeamFactionSkill(ent))
+	{
+	case SK_SQUADTEAMA: return EF2_SQUADTEAMA; // Old Republic
+	case SK_SQUADTEAMB: return EF2_SQUADTEAMB; // Sith Empire
+	case SK_SQUADTEAMC: return EF2_SQUADTEAMC; // Mandalorians
+	case SK_SQUADTEAMD: return EF2_SQUADTEAMD; // Republic
+	case SK_SQUADTEAME: return EF2_SQUADTEAME; // Confederacy
+	case SK_SQUADTEAMF: return EF2_SQUADTEAMF; // Bounty Hunters
+	case SK_SQUADTEAMG: return EF2_SQUADTEAMG; // Rebellion
+	case SK_SQUADTEAMH: return EF2_SQUADTEAMH; // Empire
+	case SK_SQUADTEAMI: return EF2_SQUADTEAMI; // Pirates
+	case SK_SQUADTEAMJ: return EF2_SQUADTEAMJ; // Resistance
+	case SK_SQUADTEAMK: return EF2_SQUADTEAMK; // First Order
+	case SK_SQUADTEAML: return EF2_SQUADTEAML; // Civilians
+	default: return EF2_SQUADTEAMH; // legacy default: Empire
+	}
+}
+
+static void G_CommandSquadMember(gentity_t *owner, gentity_t *member)
+{
+	vec3_t point;
+	cplane_t plane;
+	gentity_t *target;
+
+	if (!member->NPC || member->client->leader != owner || member->NPC->charmedTime > level.time)
+		return;
+
+	/* Navigation can change goalEntity while following or fighting. Read
+	 * the actual order when deciding between assigning a target and recall. */
+	if (member->NPC->behaviorState != BS_HUNT_AND_KILL)
+	{
+		target = ViewTarget(owner, 1024, &point, &plane);
+		if (target && target->client && G_ValidEnemy(member, target))
+		{
+			G_SetEnemy(member, target);
+			if (member->enemy != target)
+				return;
+			member->NPC->goalEntity = target;
+			member->NPC->tempBehavior = BS_DEFAULT;
+			member->NPC->behaviorState = BS_HUNT_AND_KILL;
+			member->NPC->scriptFlags |= SCF_CHASE_ENEMIES;
+		}
+		return;
+	}
+
+	G_ClearEnemy(member);
+	member->NPC->goalEntity = owner;
+	member->NPC->tempBehavior = BS_DEFAULT;
+	member->NPC->behaviorState = BS_FOLLOW_LEADER;
+	member->NPC->scriptFlags &= ~SCF_CHASE_ENEMIES;
+}
 
 void ItemUse_SquadTeam(gentity_t *ent)
 {
+	const char *squadNpcType = G_SquadTeamNPCType(ent);
+
+	if (!squadNpcType)
+	{
+		// The selected faction exists, but its NPC ranks have not been assigned yet.
+		return;
+	}
 
 	if (ent->client->skillLevel[SK_SQUADTEAM] >= FORCE_LEVEL_3)
 	{
@@ -3315,47 +3898,7 @@ gentity_t *SquadTeam3 = ent->client->SquadTeam3;
 
 	if(!SquadTeam3 || !SquadTeam3->inuse || !SquadTeam3->client || (!SquadTeam3->originalactivator))
 	{
-		if(ent->client->skillLevel[SK_SQUADTEAMA] == FORCE_LEVEL_1)
-			{
-		SquadTeam3 = NPC_SpawnType( ent, "squademp", va("player%iSquadTeam3", ent->s.number), qfalse );
-			}
-		else if(ent->client->skillLevel[SK_SQUADTEAMA] == FORCE_LEVEL_2)
-			{
-		SquadTeam3 = NPC_SpawnType( ent, "squadreb", va("player%iSquadTeam3", ent->s.number), qfalse );
-			}	
-		else if(ent->client->skillLevel[SK_SQUADTEAMA] == FORCE_LEVEL_3)
-			{
-		SquadTeam3 = NPC_SpawnType( ent, "squadmerc", va("player%iSquadTeam3", ent->s.number), qfalse );
-
-			}
-		else if(ent->client->skillLevel[SK_SQUADTEAMB] == FORCE_LEVEL_1)
-			{
-		SquadTeam3 = NPC_SpawnType( ent, "squadcis", va("player%iSquadTeam3", ent->s.number), qfalse );
-			}
-		else if(ent->client->skillLevel[SK_SQUADTEAMB] == FORCE_LEVEL_2)
-			{
-		SquadTeam3 = NPC_SpawnType( ent, "squadrep", va("player%iSquadTeam3", ent->s.number), qfalse );
-			}	
-		else if(ent->client->skillLevel[SK_SQUADTEAMB] == FORCE_LEVEL_3)
-			{
-		SquadTeam3 = NPC_SpawnType( ent, "squadman", va("player%iSquadTeam3", ent->s.number), qfalse );
-			}
-		else if(ent->client->skillLevel[SK_SQUADTEAMC] == FORCE_LEVEL_1)
-			{
-		SquadTeam3 = NPC_SpawnType( ent, "squadtse", va("player%iSquadTeam3", ent->s.number), qfalse );
-			}
-		else if(ent->client->skillLevel[SK_SQUADTEAMC] == FORCE_LEVEL_2)
-			{
-		SquadTeam3 = NPC_SpawnType( ent, "squadtor", va("player%iSquadTeam3", ent->s.number), qfalse );
-			}	
-		else if(ent->client->skillLevel[SK_SQUADTEAMC] == FORCE_LEVEL_3)
-			{
-		SquadTeam3 = NPC_SpawnType( ent, "squadciv", va("player%iSquadTeam3", ent->s.number), qfalse );
-			}
-		else
-			{
-		SquadTeam3 = NPC_SpawnType( ent, "squademp", va("player%iSquadTeam3", ent->s.number), qfalse );
-			}
+		SquadTeam3 = NPC_SpawnType( ent, (char *)squadNpcType, va("player%iSquadTeam3", ent->s.number), qfalse );
 		if ( SquadTeam3 && SquadTeam3->client )
 		{//set it to my team
 			SquadTeam3->s.owner = SquadTeam3->r.ownerNum = ent->s.number;	
@@ -3435,36 +3978,7 @@ gentity_t *SquadTeam3 = ent->client->SquadTeam3;
 	}
 	else
 	{
-		//TODO: have commandable seekers be based on skill level?
-		if(SquadTeam3->NPC->goalEntity == ent /*&& SquadTeam3->NPC->behaviorState == BS_FOLLOW_LEADER*/)
-		{
-			vec3_t targVec;
-			gentity_t *targ;
-			cplane_t plane; //for getting aim offset so seeker doesnt try to enter the walls (in which case it will just stay put)
-			int range = 1024; //TODO: set this based on skill level
-			targ = ViewTarget(ent, range, &targVec, &plane); //racc - find the entity of whatever we're looking at.
-			if(targ)
-			{//racc - found viewed entity.
-				if ( targ->client && targ != ent && !OnSameTeam( ent, targ ) ) {
-					SquadTeam3->NPC->goalEntity = SquadTeam3->enemy = targ;
-					SquadTeam3->NPC->behaviorState = BS_HUNT_AND_KILL;
-					SquadTeam3->NPC->scriptFlags |= SCF_CHASE_ENEMIES; //we are allowed to hunt down our target
-				}
-				else{
-					SquadTeam3->NPC->goalEntity = SquadTeam3->client->leader = ent;
-					SquadTeam3->NPC->behaviorState = BS_FOLLOW_LEADER;
-					SquadTeam3->NPC->scriptFlags &= ~SCF_CHASE_ENEMIES;
-
-
-				}
-			}
-
-		}
-		else{
-					SquadTeam3->NPC->goalEntity = SquadTeam3->client->leader = ent;
-					SquadTeam3->NPC->behaviorState = BS_FOLLOW_LEADER;
-					SquadTeam3->NPC->scriptFlags &= ~SCF_CHASE_ENEMIES;
-		}	
+		G_CommandSquadMember(ent, SquadTeam3);
 	}
 
 	/*
@@ -3507,46 +4021,7 @@ gentity_t *SquadTeam3 = ent->client->SquadTeam3;
 
 	if(!SquadTeam2 || !SquadTeam2->inuse || !SquadTeam2->client || ( !SquadTeam2->originalactivator))
 	{
-		if(ent->client->skillLevel[SK_SQUADTEAMA] == FORCE_LEVEL_1)
-			{
-		SquadTeam2 = NPC_SpawnType( ent, "squademp", va("player%iSquadTeam2", ent->s.number), qfalse );
-			}
-		else if(ent->client->skillLevel[SK_SQUADTEAMA] == FORCE_LEVEL_2)
-			{
-		SquadTeam2 = NPC_SpawnType( ent, "squadreb", va("player%iSquadTeam2", ent->s.number), qfalse );
-			}	
-		else if(ent->client->skillLevel[SK_SQUADTEAMA] == FORCE_LEVEL_3)
-			{
-		SquadTeam2 = NPC_SpawnType( ent, "squadmerc", va("player%iSquadTeam2", ent->s.number), qfalse );
-			}
-		else if(ent->client->skillLevel[SK_SQUADTEAMB] == FORCE_LEVEL_1)
-			{
-		SquadTeam2 = NPC_SpawnType( ent, "squadcis", va("player%iSquadTeam2", ent->s.number), qfalse );
-			}
-		else if(ent->client->skillLevel[SK_SQUADTEAMB] == FORCE_LEVEL_2)
-			{
-		SquadTeam2 = NPC_SpawnType( ent, "squadrep", va("player%iSquadTeam2", ent->s.number), qfalse );
-			}	
-		else if(ent->client->skillLevel[SK_SQUADTEAMB] == FORCE_LEVEL_3)
-			{
-		SquadTeam2 = NPC_SpawnType( ent, "squadman", va("player%iSquadTeam2", ent->s.number), qfalse );
-			}
-		else if(ent->client->skillLevel[SK_SQUADTEAMC] == FORCE_LEVEL_1)
-			{
-		SquadTeam2 = NPC_SpawnType( ent, "squadtse", va("player%iSquadTeam2", ent->s.number), qfalse );
-			}
-		else if(ent->client->skillLevel[SK_SQUADTEAMC] == FORCE_LEVEL_2)
-			{
-		SquadTeam2 = NPC_SpawnType( ent, "squadtor", va("player%iSquadTeam2", ent->s.number), qfalse );
-			}	
-		else if(ent->client->skillLevel[SK_SQUADTEAMC] == FORCE_LEVEL_3)
-			{
-		SquadTeam2 = NPC_SpawnType( ent, "squadciv", va("player%iSquadTeam2", ent->s.number), qfalse );
-			}
-		else
-			{
-		SquadTeam2 = NPC_SpawnType( ent, "squademp", va("player%iSquadTeam2", ent->s.number), qfalse );
-			}
+		SquadTeam2 = NPC_SpawnType( ent, (char *)squadNpcType, va("player%iSquadTeam2", ent->s.number), qfalse );
 		if ( SquadTeam2 && SquadTeam2->client )
 		{//set it to my team
 			SquadTeam2->s.owner = SquadTeam2->r.ownerNum = ent->s.number;
@@ -3616,34 +4091,7 @@ gentity_t *SquadTeam3 = ent->client->SquadTeam3;
 	}
 	else
 	{
-		//TODO: have commandable seekers be based on skill level?
-		if(SquadTeam2->NPC->goalEntity == ent /*&& SquadTeam2->NPC->behaviorState == BS_FOLLOW_LEADER*/)
-		{
-			vec3_t targVec;
-			gentity_t *targ;
-			cplane_t plane; //for getting aim offset so seeker doesnt try to enter the walls (in which case it will just stay put)
-			int range = 1024; //TODO: set this based on skill level
-			targ = ViewTarget(ent, range, &targVec, &plane); //racc - find the entity of whatever we're looking at.
-			if(targ)
-			{//racc - found viewed entity.
-				if ( targ->client && targ != ent && !OnSameTeam( ent, targ ) ) {
-					SquadTeam2->NPC->goalEntity = SquadTeam2->enemy = targ;
-					SquadTeam2->NPC->behaviorState = BS_HUNT_AND_KILL;
-					SquadTeam2->NPC->scriptFlags |= SCF_CHASE_ENEMIES; //we are allowed to hunt down our target
-				}
-				else{
-					SquadTeam2->NPC->goalEntity = SquadTeam2->client->leader = ent;
-					SquadTeam2->NPC->behaviorState = BS_FOLLOW_LEADER;
-					SquadTeam2->NPC->scriptFlags &= ~SCF_CHASE_ENEMIES;
-				}
-			}
-
-		}
-		else{
-					SquadTeam2->NPC->goalEntity = SquadTeam2->client->leader = ent;
-					SquadTeam2->NPC->behaviorState = BS_FOLLOW_LEADER;
-					SquadTeam2->NPC->scriptFlags &= ~SCF_CHASE_ENEMIES;
-		}	
+		G_CommandSquadMember(ent, SquadTeam2);
 	}
 
 	/*
@@ -3684,46 +4132,7 @@ gentity_t *SquadTeam3 = ent->client->SquadTeam3;
 
 	if(!SquadTeam || !SquadTeam->inuse || !SquadTeam->client || (!SquadTeam->originalactivator))
 	{
-		if(ent->client->skillLevel[SK_SQUADTEAMA] == FORCE_LEVEL_1)
-			{
-		SquadTeam = NPC_SpawnType( ent, "squademp", va("player%iSquadTeam", ent->s.number), qfalse );
-			}
-		else if(ent->client->skillLevel[SK_SQUADTEAMA] == FORCE_LEVEL_2)
-			{
-		SquadTeam = NPC_SpawnType( ent, "squadreb", va("player%iSquadTeam", ent->s.number), qfalse );
-			}	
-		else if(ent->client->skillLevel[SK_SQUADTEAMA] == FORCE_LEVEL_3)
-			{
-		SquadTeam = NPC_SpawnType( ent, "squadmerc", va("player%iSquadTeam", ent->s.number), qfalse );
-			}
-		else if(ent->client->skillLevel[SK_SQUADTEAMB] == FORCE_LEVEL_1)
-			{
-		SquadTeam = NPC_SpawnType( ent, "squadcis", va("player%iSquadTeam", ent->s.number), qfalse );
-			}
-		else if(ent->client->skillLevel[SK_SQUADTEAMB] == FORCE_LEVEL_2)
-			{
-		SquadTeam = NPC_SpawnType( ent, "squadrep", va("player%iSquadTeam", ent->s.number), qfalse );
-			}	
-		else if(ent->client->skillLevel[SK_SQUADTEAMB] == FORCE_LEVEL_3)
-			{
-		SquadTeam = NPC_SpawnType( ent, "squadman", va("player%iSquadTeam", ent->s.number), qfalse );
-			}
-		else if(ent->client->skillLevel[SK_SQUADTEAMC] == FORCE_LEVEL_1)
-			{
-		SquadTeam = NPC_SpawnType( ent, "squadtse", va("player%iSquadTeam", ent->s.number), qfalse );
-			}
-		else if(ent->client->skillLevel[SK_SQUADTEAMC] == FORCE_LEVEL_2)
-			{
-		SquadTeam = NPC_SpawnType( ent, "squadtor", va("player%iSquadTeam", ent->s.number), qfalse );
-			}	
-		else if(ent->client->skillLevel[SK_SQUADTEAMC] == FORCE_LEVEL_3)
-			{
-		SquadTeam = NPC_SpawnType( ent, "squadciv", va("player%iSquadTeam", ent->s.number), qfalse );
-			}
-		else
-			{
-		SquadTeam = NPC_SpawnType( ent, "squademp", va("player%iSquadTeam", ent->s.number), qfalse );
-			}
+		SquadTeam = NPC_SpawnType( ent, (char *)squadNpcType, va("player%iSquadTeam", ent->s.number), qfalse );
 		if ( SquadTeam && SquadTeam->client )
 		{//set it to my team
 			SquadTeam->s.owner = SquadTeam->r.ownerNum = ent->s.number;	
@@ -3794,34 +4203,7 @@ gentity_t *SquadTeam3 = ent->client->SquadTeam3;
 	}
 	else
 	{
-		//TODO: have commandable seekers be based on skill level?
-		if(SquadTeam->NPC->goalEntity == ent /*&& SquadTeam->NPC->behaviorState == BS_FOLLOW_LEADER*/)
-		{
-			vec3_t targVec;
-			gentity_t *targ;
-			cplane_t plane; //for getting aim offset so seeker doesnt try to enter the walls (in which case it will just stay put)
-			int range = 1024; //TODO: set this based on skill level
-			targ = ViewTarget(ent, range, &targVec, &plane); //racc - find the entity of whatever we're looking at.
-			if(targ)
-			{//racc - found viewed entity.
-				if ( targ->client && targ != ent && !OnSameTeam( ent, targ ) ) {
-					SquadTeam->NPC->goalEntity = SquadTeam->enemy = targ;
-					SquadTeam->NPC->behaviorState = BS_HUNT_AND_KILL;
-					SquadTeam->NPC->scriptFlags |= SCF_CHASE_ENEMIES; //we are allowed to hunt down our target
-				}
-				else{
-					SquadTeam->NPC->goalEntity = SquadTeam->client->leader = ent;
-					SquadTeam->NPC->behaviorState = BS_FOLLOW_LEADER;
-					SquadTeam->NPC->scriptFlags &= ~SCF_CHASE_ENEMIES;
-				}
-			}
-
-		}
-		else{
-					SquadTeam->NPC->goalEntity = SquadTeam->client->leader = ent;
-					SquadTeam->NPC->behaviorState = BS_FOLLOW_LEADER;
-					SquadTeam->NPC->scriptFlags &= ~SCF_CHASE_ENEMIES;
-		}	
+		G_CommandSquadMember(ent, SquadTeam);
 	}
 	
 	/*
@@ -3880,170 +4262,731 @@ static int G_VehicleMountSkillMultiplier(const gentity_t *ent)
 	}
 }
 
+/* Special-character selections are exclusive. A uses 1..3; B uses 4..6.
+ * Keep unavailable choices selectable like the Vehicle Mount menu: a missing
+ * body definition reports unavailable rather than substituting another droid.
+ * Available droids retain their original definitions and capabilities. */
+static int G_SpecialCharacterSelection(const gentity_t *ent)
+{
+	int selection;
+	if (!ent || !ent->client ||
+		ent->client->skillLevel[SK_SPECIALCHARACTER] < FORCE_LEVEL_1)
+	{
+		return 0;
+	}
+	selection = ent->client->skillLevel[SK_SPECIALCHARACTERA];
+	if (selection >= FORCE_LEVEL_1 && selection <= FORCE_LEVEL_3)
+	{
+		return selection;
+	}
+	selection = ent->client->skillLevel[SK_SPECIALCHARACTERB];
+	return (selection >= FORCE_LEVEL_1 && selection <= FORCE_LEVEL_3) ? selection + 3 : 0;
+}
+
+static qboolean G_OwnsSpecialCharacter(const gentity_t *ent, const gentity_t *vehicle)
+{
+	return (qboolean)(ent && ent->client && vehicle && vehicle->inuse &&
+		vehicle->client && vehicle->m_pVehicle &&
+		vehicle->m_pVehicle->m_pVehicleInfo &&
+		vehicle->specialCharacterMaxShields > 0 &&
+		vehicle->activator == ent && vehicle->originalactivator == ent);
+}
+
+qboolean G_IsSpecialCharacterPilot(const gentity_t *ent)
+{
+	const gentity_t *vehicle;
+	if (!ent || !ent->client)
+	{
+		return qfalse;
+	}
+	vehicle = ent->client->SpecialCharacter;
+	return (qboolean)(vehicle && vehicle->m_pVehicle &&
+		G_OwnsSpecialCharacter(ent, vehicle) &&
+		ent->client->ps.m_iVehicleNum == vehicle->s.number &&
+		vehicle->m_pVehicle->m_pPilot == (bgEntity_t *)ent);
+}
+
+/* Detach before retiring the entity. Never free a vehicle synchronously from
+ * player_die: that callback can be inside the vehicle's own DeathUpdate. */
+void G_CleanupSpecialCharacter(gentity_t *ent)
+{
+	gentity_t *vehicle;
+	if (!ent || !ent->client)
+	{
+		return;
+	}
+	vehicle = ent->client->SpecialCharacter;
+	ent->client->SpecialCharacter = NULL;
+	ent->client->ps.stats[STAT_SPECIAL_CHARACTER] = 0;
+	ent->client->specialcharacterSpawn = 0;
+	ent->client->specialcharacterRetryTime = 0;
+	if (!vehicle || !vehicle->client || !vehicle->m_pVehicle ||
+		!vehicle->m_pVehicle->m_pVehicleInfo || !G_OwnsSpecialCharacter(ent, vehicle))
+	{
+		return;
+	}
+	if (vehicle->m_pVehicle->m_pPilot == (bgEntity_t *)ent)
+	{
+		vehicle->m_pVehicle->m_iBoarding = 0;
+		vehicle->m_pVehicle->m_pVehicleInfo->Eject(vehicle->m_pVehicle, (bgEntity_t *)ent, qtrue);
+	}
+	vehicle->activator = NULL;
+	vehicle->originalactivator = NULL;
+	vehicle->client->ps.stats[STAT_SPECIAL_CHARACTER] = 0;
+	vehicle->client->ps.userInt1 &= ~FLAG2_SPECIAL_CHARACTER_BODY;
+	vehicle->s.userInt1 &= ~FLAG2_SPECIAL_CHARACTER_BODY;
+	if (!vehicle->m_pVehicle->m_iDieTime)
+	{
+		vehicle->r.contents = 0;
+		trap_UnlinkEntity(vehicle);
+		vehicle->think = G_FreeEntity;
+		vehicle->nextthink = level.time + FRAMETIME;
+	}
+}
+
+void G_UpdateSpecialCharacter(gentity_t *ent)
+{
+	static const char *const vehicleNames[] = {
+		NULL, "sith_probe", "droideka", "droideka_mk2",
+		"sentry_vehicle", "probe_vehicle", "Mark1_Vehicle"
+	};
+	static const char *const characterNames[] = {
+		NULL, "Sith Probe", "Droideka Mk1", "Droideka Mk2",
+		"Sentry", "Probe Droid", "Mark 1 Droid"
+	};
+	gentity_t *vehicle;
+	int selection, multiplier, baseShields;
+	vec3_t separation;
+	trace_t spawnTrace;
+
+	if (!ent || !ent->client || ent->NPC || ent->s.number >= level.maxclients)
+	{
+		return;
+	}
+	if (!G_IsSpecialCharacterPilot(ent))
+	{
+		ent->client->ps.stats[STAT_SPECIAL_CHARACTER] = 0;
+	}
+	selection = G_SpecialCharacterSelection(ent);
+	if (ent->client->specialcharacterUnavailable != selection)
+	{
+		ent->client->specialcharacterUnavailable = 0;
+	}
+	if (!selection || ent->health <= 0 ||
+		ent->client->sess.sessionTeam == TEAM_SPECTATOR || level.intermissiontime)
+	{
+		G_CleanupSpecialCharacter(ent);
+		return;
+	}
+	multiplier = ent->client->skillLevel[SK_SPECIALCHARACTER];
+	if (multiplier > FORCE_LEVEL_3)
+	{
+		multiplier = FORCE_LEVEL_3;
+	}
+	vehicle = ent->client->SpecialCharacter;
+	if (!vehicle || !vehicle->client || !vehicle->m_pVehicle ||
+		!vehicle->m_pVehicle->m_pVehicleInfo || !G_OwnsSpecialCharacter(ent, vehicle))
+	{
+		ent->client->SpecialCharacter = NULL;
+		ent->client->specialcharacterSpawn = 0;
+		vehicle = NULL;
+	}
+	if (vehicle && (ent->client->specialcharacterSpawn != selection ||
+		vehicle->genericValue15 != multiplier))
+	{
+		G_CleanupSpecialCharacter(ent);
+		vehicle = NULL;
+	}
+	if (vehicle && (vehicle->health <= 0 || vehicle->m_pVehicle->m_iDieTime))
+	{
+		/* The existing vehicle death path removes the body and its rider. */
+		return;
+	}
+	if (ent->client->ps.m_iVehicleNum)
+	{
+		if (vehicle && vehicle->client && G_IsSpecialCharacterPilot(ent))
+		{
+			/* The player owns ability timers/fuel; mirror only visible item
+			 * effects onto the droid's physical representation. */
+			vehicle->client->ps.powerups[PW_CLOAKED] = ent->client->ps.powerups[PW_CLOAKED];
+			vehicle->client->ps.powerups[PW_SPHERESHIELDED] = ent->client->ps.powerups[PW_SPHERESHIELDED];
+			vehicle->client->ps.powerups[PW_OVERLOADED] = ent->client->ps.powerups[PW_OVERLOADED];
+			vehicle->client->ps.eFlags2 = (vehicle->client->ps.eFlags2 & ~EF2_OVERLOAD_MASK) |
+				(ent->client->ps.eFlags2 & EF2_OVERLOAD_MASK);
+		}
+		/* Do not hide a player or hijack a map vehicle while a selection is
+		 * waiting to deploy. The special body is the only automatic mount. */
+		return;
+	}
+	if (!vehicle)
+	{
+		if (ent->client->specialcharacterUnavailable == selection)
+		{
+			return;
+		}
+		if (ent->client->specialcharacterRetryTime > level.time)
+		{
+			return;
+		}
+		ent->client->specialcharacterRetryTime = level.time + 2000;
+		if (BG_VehicleGetIndex(vehicleNames[selection]) == VEHICLE_NONE)
+		{
+			/* Match Vehicle Mount's unavailable choices: keep the normal
+			 * visible character active and leave the selected rank intact. */
+			/* Definitions are loaded once per map. Do not repeat failed
+			 * lookups or reliable notices every frame/respawn all night. */
+			ent->client->specialcharacterUnavailable = selection;
+			ent->client->specialcharacterRetryTime = 0;
+			if (!(ent->r.svFlags & SVF_BOT))
+			{
+				trap_SendServerCommand(ent->s.number,
+					va((char *)OBP_ServerFormat("print", "OBP_EVENTS_S_IS_NOT_AVAILABLE_YET_26BB093DA4", "%s is not available yet.\n", "print \"%s is not available yet.\\n\""), characterNames[selection]));
+			}
+			return;
+		}
+		vehicle = NPC_SpawnType(ent, (char *)vehicleNames[selection],
+			va("obp_special_%i", ent->s.number), qtrue);
+		if (!vehicle || !vehicle->client || !vehicle->m_pVehicle ||
+			!vehicle->m_pVehicle->m_pVehicleInfo)
+		{
+			/* Missing assets/full entity pool must leave a visible player. */
+			return;
+		}
+		baseShields = vehicle->m_pVehicle->m_pVehicleInfo->shields;
+		if (baseShields <= 0)
+		{
+			/* Existing shieldless droid bodies gain the special skill's
+			 * baseline capacity, rather than multiplying zero shields. */
+			baseShields = 100;
+		}
+		vehicle->specialCharacterMaxShields = baseShields * multiplier;
+		vehicle->client->ps.stats[STAT_MAX_ARMOR] = vehicle->specialCharacterMaxShields;
+		vehicle->client->ps.stats[STAT_ARMOR] = vehicle->specialCharacterMaxShields;
+		vehicle->m_pVehicle->m_iShields = vehicle->specialCharacterMaxShields;
+		vehicle->m_pVehicle->m_iDisabledShieldStore = vehicle->specialCharacterMaxShields;
+		vehicle->client->ps.activeForcePass = 10;
+		/* WP_FireVehicleWeapon applies this once to projectile and splash
+		 * damage (including turrets). Do not alter shared weapon records. */
+		vehicle->genericValue15 = multiplier;
+		vehicle->activator = ent;
+		vehicle->originalactivator = ent;
+		vehicle->r.ownerNum = vehicle->s.owner = ent->s.number;
+		vehicle->client->ps.clientNum = vehicle->s.number;
+		vehicle->client->ps.stats[STAT_SPECIAL_CHARACTER] = ent->s.number + 1;
+		vehicle->client->ps.userInt1 |= FLAG2_SPECIAL_CHARACTER_BODY;
+		vehicle->s.userInt1 |= FLAG2_SPECIAL_CHARACTER_BODY;
+		if (vehicle->NPC)
+		{
+			vehicle->NPC->scriptFlags |= SCF_IGNORE_ENEMIES;
+		}
+		ent->client->SpecialCharacter = vehicle;
+		ent->client->specialcharacterSpawn = selection;
+		/* Use the same small-character collision bounds on the server and
+		 * in prediction, including the pending NPC_Begin clearance check. */
+		BG_VehicleAdjustBBoxForOrientation(vehicle->m_pVehicle,
+			vehicle->r.currentOrigin, vehicle->r.mins, vehicle->r.maxs,
+			vehicle->s.number, MASK_NPCSOLID, NULL);
+		trap_UnlinkEntity(vehicle);
+		trap_Trace(&spawnTrace, vehicle->r.currentOrigin, vehicle->r.mins,
+			vehicle->r.maxs, vehicle->r.currentOrigin, ent->s.number, MASK_NPCSOLID);
+		if (spawnTrace.startsolid || spawnTrace.allsolid)
+		{
+			/* The original 96-unit upper spawn can hit a low ceiling.
+			 * Fall back only to a clear character-sized space at the player's
+			 * current origin; never teleport through a wall or another actor. */
+			trap_Trace(&spawnTrace, ent->r.currentOrigin, vehicle->r.mins,
+				vehicle->r.maxs, ent->r.currentOrigin, ent->s.number, MASK_NPCSOLID);
+			if (spawnTrace.startsolid || spawnTrace.allsolid)
+			{
+				G_CleanupSpecialCharacter(ent);
+				ent->client->specialcharacterRetryTime = level.time + 1000;
+				return;
+			}
+			G_SetOrigin(vehicle, ent->r.currentOrigin);
+			VectorCopy(ent->r.currentOrigin, vehicle->client->ps.origin);
+		}
+		trap_LinkEntity(vehicle);
+		return; /* NPC_Begin must finish before the first boarding attempt. */
+	}
+	VectorSubtract(vehicle->r.currentOrigin, ent->r.currentOrigin, separation);
+	if ((vehicle->s.eFlags & EF_NODRAW) || VectorLengthSquared(separation) > 192.0f * 192.0f)
+	{
+		if (ent->client->specialcharacterRetryTime <= level.time)
+		{
+			/* Retire a blocked pending spawn; never collect invisible bodies. */
+			G_CleanupSpecialCharacter(ent);
+			ent->client->specialcharacterRetryTime = level.time + 1000;
+		}
+		return;
+	}
+	if (vehicle->m_pVehicle->m_pVehicleInfo->Board(vehicle->m_pVehicle, (bgEntity_t *)ent))
+	{
+		ent->client->ps.stats[STAT_SPECIAL_CHARACTER] = vehicle->s.number;
+		/* Use the normal ghost/unghost pair only after successful boarding. */
+		vehicle->m_pVehicle->m_pVehicleInfo->Ghost(vehicle->m_pVehicle, (bgEntity_t *)ent);
+		G_MuteSound(ent->s.number, CHAN_VOICE);
+		ent->client->pers.cmd.buttons &= ~BUTTON_USE;
+	}
+}
+
 void ItemUse_VehicleMount(gentity_t *ent)
 {
-							  
-	gentity_t *VehicleMount=ent->client->VehicleMount;	
+	gentity_t *VehicleMount;
 
-	if(!VehicleMount || !VehicleMount->inuse || !VehicleMount->client || VehicleMount->activator != ent)
+	if (!ent || !ent->client || ent->client->skillLevel[SK_VEHICLEMOUNT] < FORCE_LEVEL_1)
 	{
-	if(ent->client->skillLevel[SK_LIGHTVEHICLEA] == FORCE_LEVEL_1)
+		return;
+	}
+
+	VehicleMount = ent->client->VehicleMount;
+
+	if (!VehicleMount || !VehicleMount->inuse || !VehicleMount->client || VehicleMount->activator != ent)
+	{
+		if (ent->client->skillLevel[SK_LIGHTVEHICLEA] == FORCE_LEVEL_1)
 		{
-		VehicleMount = NPC_SpawnType( ent, "speederbike", va("player%iVehicleMount", ent->s.number), qtrue );
+			VehicleMount = NPC_SpawnType(ent, "eopie", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
-	else if(ent->client->skillLevel[SK_LIGHTVEHICLEA] == FORCE_LEVEL_2)
+		else if (ent->client->skillLevel[SK_LIGHTVEHICLEA] == FORCE_LEVEL_2)
 		{
-		VehicleMount = NPC_SpawnType( ent, "tauntaun", va("player%iVehicleMount", ent->s.number), qtrue );
+			VehicleMount = NPC_SpawnType(ent, "gunshipx", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
-	else if(ent->client->skillLevel[SK_LIGHTVEHICLEA] == FORCE_LEVEL_3)
+		else if (ent->client->skillLevel[SK_LIGHTVEHICLEA] == FORCE_LEVEL_3)
 		{
-		VehicleMount = NPC_SpawnType( ent, "swoop", va("player%iVehicleMount", ent->s.number), qtrue );
-		}	
-	else if(ent->client->skillLevel[SK_MEDIUMVEHICLEA] == FORCE_LEVEL_1)
-		{
-		VehicleMount = NPC_SpawnType( ent, "atst_vehicle", va("player%iVehicleMount", ent->s.number), qtrue );
+			VehicleMount = NPC_SpawnType(ent, "turbolaser_tower", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
-	else if(ent->client->skillLevel[SK_MEDIUMVEHICLEA] == FORCE_LEVEL_2)
+		else if (ent->client->skillLevel[SK_MEDIUMVEHICLEA] == FORCE_LEVEL_1)
 		{
-		VehicleMount = NPC_SpawnType( ent, "lukespeeder", va("player%iVehicleMount", ent->s.number), qtrue );
-		}		
-	else if(ent->client->skillLevel[SK_MEDIUMVEHICLEA] == FORCE_LEVEL_3)
-		{
-		VehicleMount = NPC_SpawnType( ent, "rancor_vehicle", va("player%iVehicleMount", ent->s.number), qtrue );
-		}		
-		
-		
-	else if(ent->client->skillLevel[SK_HEAVYVEHICLEA] == FORCE_LEVEL_1)
-		{
-		VehicleMount = NPC_SpawnType( ent, "atat", va("player%iVehicleMount", ent->s.number), qtrue );
+			VehicleMount = NPC_SpawnType(ent, "barc", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
-	else if(ent->client->skillLevel[SK_HEAVYVEHICLEA] == FORCE_LEVEL_2)
+		else if (ent->client->skillLevel[SK_MEDIUMVEHICLEA] == FORCE_LEVEL_2)
 		{
-		VehicleMount = NPC_SpawnType( ent, "snow-speeder-tfp", va("player%iVehicleMount", ent->s.number), qtrue );
+			VehicleMount = NPC_SpawnType(ent, "atrt", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
-	else if(ent->client->skillLevel[SK_HEAVYVEHICLEA] == FORCE_LEVEL_3)
+		else if (ent->client->skillLevel[SK_MEDIUMVEHICLEA] == FORCE_LEVEL_3)
 		{
-		VehicleMount = NPC_SpawnType( ent, "skiff", va("player%iVehicleMount", ent->s.number), qtrue );
+			VehicleMount = NPC_SpawnType(ent, "tx130", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
-		
-	else if(ent->client->skillLevel[SK_FIGHTERSHIPA] == FORCE_LEVEL_1)
+		else if (ent->client->skillLevel[SK_HEAVYVEHICLEA] == FORCE_LEVEL_1)
 		{
-		VehicleMount = NPC_SpawnType( ent, "tie-fighter", va("player%iVehicleMount", ent->s.number), qtrue );
+			VehicleMount = NPC_SpawnType(ent, "atap", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
-	else if(ent->client->skillLevel[SK_FIGHTERSHIPA] == FORCE_LEVEL_2)
+		else if (ent->client->skillLevel[SK_HEAVYVEHICLEA] == FORCE_LEVEL_2)
 		{
-		VehicleMount = NPC_SpawnType( ent, "x-wing", va("player%iVehicleMount", ent->s.number), qtrue );
+			VehicleMount = NPC_SpawnType(ent, "atte", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
-	else if(ent->client->skillLevel[SK_FIGHTERSHIPA] == FORCE_LEVEL_3)
+		else if (ent->client->skillLevel[SK_HEAVYVEHICLEA] == FORCE_LEVEL_3)
 		{
-		VehicleMount = NPC_SpawnType( ent, "tie-interceptor", va("player%iVehicleMount", ent->s.number), qtrue );
+			VehicleMount = NPC_SpawnType(ent, "a6juggernaut", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
-	else if(ent->client->skillLevel[SK_BOMBERSHIPA] == FORCE_LEVEL_1)
+		else if (ent->client->skillLevel[SK_FIGHTERSHIPA] == FORCE_LEVEL_1)
 		{
-		VehicleMount = NPC_SpawnType( ent, "tie-bomber", va("player%iVehicleMount", ent->s.number), qtrue );
+			VehicleMount = NPC_SpawnType(ent, "arc-170", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
-	else if(ent->client->skillLevel[SK_BOMBERSHIPA] == FORCE_LEVEL_2)
+		else if (ent->client->skillLevel[SK_FIGHTERSHIPA] == FORCE_LEVEL_2)
 		{
-		VehicleMount = NPC_SpawnType( ent, "y-wing", va("player%iVehicleMount", ent->s.number), qtrue );
+			VehicleMount = NPC_SpawnType(ent, "v-wing", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
-	else if(ent->client->skillLevel[SK_BOMBERSHIPA] == FORCE_LEVEL_3)
+		else if (ent->client->skillLevel[SK_FIGHTERSHIPA] == FORCE_LEVEL_3)
 		{
-		VehicleMount = NPC_SpawnType( ent, "a-wing", va("player%iVehicleMount", ent->s.number), qtrue );
+			VehicleMount = NPC_SpawnType(ent, "n1", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
-	else if(ent->client->skillLevel[SK_TRANSPORTSHIPA] == FORCE_LEVEL_1)
+		else if (ent->client->skillLevel[SK_BOMBERSHIPA] == FORCE_LEVEL_1)
 		{
-		VehicleMount = NPC_SpawnType( ent, "lambdashuttle", va("player%iVehicleMount", ent->s.number), qtrue );
+			VehicleMount = NPC_SpawnType(ent, "rep_ywing", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
-	else if(ent->client->skillLevel[SK_TRANSPORTSHIPA] == FORCE_LEVEL_2)
+		else if (ent->client->skillLevel[SK_BOMBERSHIPA] == FORCE_LEVEL_2)
 		{
-		VehicleMount = NPC_SpawnType( ent, "yt-1300", va("player%iVehicleMount", ent->s.number), qtrue );
+			VehicleMount = NPC_SpawnType(ent, "ntb630", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
-	else if(ent->client->skillLevel[SK_TRANSPORTSHIPA] == FORCE_LEVEL_3)
+		else if (ent->client->skillLevel[SK_BOMBERSHIPA] == FORCE_LEVEL_3)
 		{
-		VehicleMount = NPC_SpawnType( ent, "slave1_jango", va("player%iVehicleMount", ent->s.number), qtrue );
+			VehicleMount = NPC_SpawnType(ent, "jsf-vader", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
-	else if(ent->client->skillLevel[SK_LIGHTVEHICLEB] == FORCE_LEVEL_1)
+		else if (ent->client->skillLevel[SK_TRANSPORTSHIPA] == FORCE_LEVEL_1)
 		{
-		VehicleMount = NPC_SpawnType( ent, "stap_mst", va("player%iVehicleMount", ent->s.number), qtrue );
+			VehicleMount = NPC_SpawnType(ent, "theta-t2c", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
-	else if(ent->client->skillLevel[SK_LIGHTVEHICLEB] == FORCE_LEVEL_2)
+		else if (ent->client->skillLevel[SK_TRANSPORTSHIPA] == FORCE_LEVEL_2)
 		{
-		VehicleMount = NPC_SpawnType( ent, "eopie", va("player%iVehicleMount", ent->s.number), qtrue );
+			VehicleMount = NPC_SpawnType(ent, "royalnaboo", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
-	else if(ent->client->skillLevel[SK_LIGHTVEHICLEB] == FORCE_LEVEL_3)
+		else if (ent->client->skillLevel[SK_TRANSPORTSHIPA] == FORCE_LEVEL_3)
 		{
-		VehicleMount = NPC_SpawnType( ent, "maulspeeder", va("player%iVehicleMount", ent->s.number), qtrue );
+			trap_SendServerCommand(ent->s.number, OBP_ServerFormat("print", "OBP_EVENTS_CONSULAR_CLASS_CRUISER_IS_NOT_AVAILABLE_YET_F254799336", "Consular-class Cruiser is not available yet.\n", "print \"Consular-class Cruiser is not available yet.\\n\""));
+			return;
 		}
-	else if(ent->client->skillLevel[SK_MEDIUMVEHICLEB] == FORCE_LEVEL_1)
+		else if (ent->client->skillLevel[SK_LIGHTVEHICLEB] == FORCE_LEVEL_1)
 		{
-		VehicleMount = NPC_SpawnType( ent, "aat_hat", va("player%iVehicleMount", ent->s.number), qtrue );
+			VehicleMount = NPC_SpawnType(ent, "maulspeeder", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
-	else if(ent->client->skillLevel[SK_MEDIUMVEHICLEB] == FORCE_LEVEL_2)
+		else if (ent->client->skillLevel[SK_LIGHTVEHICLEB] == FORCE_LEVEL_2)
 		{
-		VehicleMount = NPC_SpawnType( ent, "atpt_vehicle", va("player%iVehicleMount", ent->s.number), qtrue );
+			VehicleMount = NPC_SpawnType(ent, "trade_fed_maf", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
-	else if(ent->client->skillLevel[SK_MEDIUMVEHICLEB] == FORCE_LEVEL_3)
+		else if (ent->client->skillLevel[SK_LIGHTVEHICLEB] == FORCE_LEVEL_3)
 		{
-		VehicleMount = NPC_SpawnType( ent, "Bantha", va("player%iVehicleMount", ent->s.number), qtrue );
-		}		
-	else if(ent->client->skillLevel[SK_HEAVYVEHICLEB] == FORCE_LEVEL_1)
-		{
-		VehicleMount = NPC_SpawnType( ent, "hailfire_droid", va("player%iVehicleMount", ent->s.number), qtrue );
-		}	
-	else if(ent->client->skillLevel[SK_HEAVYVEHICLEB] == FORCE_LEVEL_2)
-		{
-		VehicleMount = NPC_SpawnType( ent, "atte", va("player%iVehicleMount", ent->s.number), qtrue );
+			VehicleMount = NPC_SpawnType(ent, "turbolaser_tower", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
-	else if(ent->client->skillLevel[SK_HEAVYVEHICLEB] == FORCE_LEVEL_3)
+		else if (ent->client->skillLevel[SK_MEDIUMVEHICLEB] == FORCE_LEVEL_1)
 		{
-		VehicleMount = NPC_SpawnType( ent, "n1", va("player%iVehicleMount", ent->s.number), qtrue );
+			VehicleMount = NPC_SpawnType(ent, "stap_mst", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_MEDIUMVEHICLEB] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "dwarfspider", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_MEDIUMVEHICLEB] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "aat_hat", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_HEAVYVEHICLEB] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "hailfire_droid", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_HEAVYVEHICLEB] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "og9", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_HEAVYVEHICLEB] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "mtt", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_FIGHTERSHIPB] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "droidfighter2", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_FIGHTERSHIPB] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "droidtf", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_FIGHTERSHIPB] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "grievous", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_BOMBERSHIPB] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "hyenabomber", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_BOMBERSHIPB] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "trade_fed_bomber", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_BOMBERSHIPB] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "scimitar", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_TRANSPORTSHIPB] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "tfshuttle", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_TRANSPORTSHIPB] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "trident", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_TRANSPORTSHIPB] == FORCE_LEVEL_3)
+		{
+			trap_SendServerCommand(ent->s.number, OBP_ServerFormat("print", "OBP_EVENTS_DIAMOND_CLASS_CRUISER_IS_NOT_AVAILABLE_YET_FBA9EFFD20", "Diamond-class Cruiser is not available yet.\n", "print \"Diamond-class Cruiser is not available yet.\\n\""));
+			return;
+		}
+		else if (ent->client->skillLevel[SK_LIGHTVEHICLEC] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "tauntaun", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_LIGHTVEHICLEC] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "snow-speeder-tfp", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_LIGHTVEHICLEC] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "turbolaser_tower", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_MEDIUMVEHICLEC] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "rey_speeder", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_MEDIUMVEHICLEC] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "aac1", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_MEDIUMVEHICLEC] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "t1b", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_HEAVYVEHICLEC] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "t3b", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_HEAVYVEHICLEC] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "t4b", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_HEAVYVEHICLEC] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "a5juggernaut", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_FIGHTERSHIPC] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "x-wing", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_FIGHTERSHIPC] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "a-wing", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_FIGHTERSHIPC] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "b-wing", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_BOMBERSHIPC] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "y-wing", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_BOMBERSHIPC] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "kwing", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_BOMBERSHIPC] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "ravensclawvm", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_TRANSPORTSHIPC] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "uwing", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_TRANSPORTSHIPC] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "yt-1300", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_TRANSPORTSHIPC] == FORCE_LEVEL_3)
+		{
+			trap_SendServerCommand(ent->s.number, OBP_ServerFormat("print", "OBP_EVENTS_CR90_CORVETTE_IS_NOT_AVAILABLE_YET_6864521EE3", "CR90 Corvette is not available yet.\n", "print \"CR90 Corvette is not available yet.\\n\""));
+			return;
+		}
+		else if (ent->client->skillLevel[SK_LIGHTVEHICLED] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "dewback", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_LIGHTVEHICLED] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "tie-reaper", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_LIGHTVEHICLED] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "turbolaser_tower", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_MEDIUMVEHICLED] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "speederbike", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_MEDIUMVEHICLED] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "atpt_vehicle", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_MEDIUMVEHICLED] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "atst_vehicle", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_HEAVYVEHICLED] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "atdp", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_HEAVYVEHICLED] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "ataa", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_HEAVYVEHICLED] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "atat", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_FIGHTERSHIPD] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "tie-fighter", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_FIGHTERSHIPD] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "tie-interceptor", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_FIGHTERSHIPD] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "tie-defender", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_BOMBERSHIPD] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "tie-bomber", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_BOMBERSHIPD] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "tie-scimitar", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_BOMBERSHIPD] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "tie-advanced", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_TRANSPORTSHIPD] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "lambdashuttle", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_TRANSPORTSHIPD] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "zeta_shuttle", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_TRANSPORTSHIPD] == FORCE_LEVEL_3)
+		{
+			trap_SendServerCommand(ent->s.number, OBP_ServerFormat("print", "OBP_EVENTS_RAIDER_CLASS_CORVETTE_IS_NOT_AVAILABLE_YET_134235AC51", "Raider-class Corvette is not available yet.\n", "print \"Raider-class Corvette is not available yet.\\n\""));
+			return;
+		}
+		else if (ent->client->skillLevel[SK_LIGHTVEHICLEE] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "bantha", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_LIGHTVEHICLEE] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "twin_pod", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_LIGHTVEHICLEE] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "turbolaser_tower", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_MEDIUMVEHICLEE] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "swoop_blue", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_MEDIUMVEHICLEE] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "arrow23", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_MEDIUMVEHICLEE] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "basilisk", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_HEAVYVEHICLEE] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "mal40", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_HEAVYVEHICLEE] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "canderous_tank", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_HEAVYVEHICLEE] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "mz8", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_FIGHTERSHIPE] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "obp_davaab", va("player%iVehicleMount", ent->s.number), qtrue); 
+		}
+		else if (ent->client->skillLevel[SK_FIGHTERSHIPE] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "fangfighter", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_FIGHTERSHIPE] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "obp_gladiator", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_BOMBERSHIPE] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "slave1_jango", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_BOMBERSHIPE] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "pursuer", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_BOMBERSHIPE] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "kyr_galaar", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_TRANSPORTSHIPE] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "razor_crest_veh", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_TRANSPORTSHIPE] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "gauntlet", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_TRANSPORTSHIPE] == FORCE_LEVEL_3)
+		{
+			trap_SendServerCommand(ent->s.number, OBP_ServerFormat("print", "OBP_EVENTS_CRUSADER_CLASS_CORVETTE_IS_NOT_AVAILABLE_YET_5B293C4015", "Crusader-class Corvette is not available yet.\n", "print \"Crusader-class Corvette is not available yet.\\n\""));
+			return;
+		}
+		else if (ent->client->skillLevel[SK_LIGHTVEHICLEF] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "rancor_vehicle", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_LIGHTVEHICLEF] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "z-95", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_LIGHTVEHICLEF] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "turbolaser_tower", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_MEDIUMVEHICLEF] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "swoop", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_MEDIUMVEHICLEF] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "lukespeeder", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_MEDIUMVEHICLEF] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "skiff", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_HEAVYVEHICLEF] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "wlo5", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_HEAVYVEHICLEF] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "khetanna", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_HEAVYVEHICLEF] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "sandcrawler", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_FIGHTERSHIPF] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "hh87_starhopper", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_FIGHTERSHIPF] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "r41", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_FIGHTERSHIPF] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "star_viper", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_BOMBERSHIPF] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "hutt_medium_bomber", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_BOMBERSHIPF] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "punishing_one", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_BOMBERSHIPF] == FORCE_LEVEL_3)
+		{
+			VehicleMount = NPC_SpawnType(ent, "skipray", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_TRANSPORTSHIPF] == FORCE_LEVEL_1)
+		{
+			VehicleMount = NPC_SpawnType(ent, "yv929", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_TRANSPORTSHIPF] == FORCE_LEVEL_2)
+		{
+			VehicleMount = NPC_SpawnType(ent, "outrider", va("player%iVehicleMount", ent->s.number), qtrue);
+		}
+		else if (ent->client->skillLevel[SK_TRANSPORTSHIPF] == FORCE_LEVEL_3)
+		{
+			trap_SendServerCommand(ent->s.number, OBP_ServerFormat("print", "OBP_EVENTS_C_ROC_GOZANTI_IS_NOT_AVAILABLE_YET_C20B4CABF3", "C-ROC Gozanti is not available yet.\n", "print \"C-ROC Gozanti is not available yet.\\n\""));
+			return;
+		}
+		else
+		{
+			/* Preserve the original master-skill-only fallback. */
+			VehicleMount = NPC_SpawnType(ent, "swoop_mp", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
 
-
-
-
-
-	else if(ent->client->skillLevel[SK_FIGHTERSHIPB] == FORCE_LEVEL_1)
-		{
-		VehicleMount = NPC_SpawnType( ent, "droidfighter2", va("player%iVehicleMount", ent->s.number), qtrue );
-		}
-	else if(ent->client->skillLevel[SK_FIGHTERSHIPB] == FORCE_LEVEL_2)
-		{
-		VehicleMount = NPC_SpawnType( ent, "arc-170", va("player%iVehicleMount", ent->s.number), qtrue );
-		}
-	else if(ent->client->skillLevel[SK_FIGHTERSHIPB] == FORCE_LEVEL_3)
-		{
-		VehicleMount = NPC_SpawnType( ent, "droidtf", va("player%iVehicleMount", ent->s.number), qtrue );
-		}
-	else if(ent->client->skillLevel[SK_BOMBERSHIPB] == FORCE_LEVEL_1)
-		{
-		VehicleMount = NPC_SpawnType( ent, "grievous", va("player%iVehicleMount", ent->s.number), qtrue );
-		}
-	else if(ent->client->skillLevel[SK_BOMBERSHIPB] == FORCE_LEVEL_2)
-		{
-		VehicleMount = NPC_SpawnType( ent, "gunshipx", va("player%iVehicleMount", ent->s.number), qtrue );
-		}
-	else if(ent->client->skillLevel[SK_BOMBERSHIPB] == FORCE_LEVEL_3)
-		{
-		VehicleMount = NPC_SpawnType( ent, "v-wing", va("player%iVehicleMount", ent->s.number), qtrue );
-		}
-	else if(ent->client->skillLevel[SK_TRANSPORTSHIPB] == FORCE_LEVEL_1)
-		{
-		VehicleMount = NPC_SpawnType( ent, "tfshuttle", va("player%iVehicleMount", ent->s.number), qtrue );
-		}
-	else if(ent->client->skillLevel[SK_TRANSPORTSHIPB] == FORCE_LEVEL_2)
-		{
-		VehicleMount = NPC_SpawnType( ent, "ravensclawvm", va("player%iVehicleMount", ent->s.number), qtrue );
-		}
-	else if(ent->client->skillLevel[SK_TRANSPORTSHIPB] == FORCE_LEVEL_3)
-		{
-		VehicleMount = NPC_SpawnType( ent, "razor_crest_veh", va("player%iVehicleMount", ent->s.number), qtrue );
-		}		
-	else
-		{
-		VehicleMount = NPC_SpawnType( ent, "swoop_mp", va("player%iVehicleMount", ent->s.number), qtrue );
-		}
-		if ( VehicleMount && VehicleMount->client )
+		if (VehicleMount && VehicleMount->client)
 		{
 			int mult = G_VehicleMountSkillMultiplier(ent);
 
@@ -4057,20 +5000,15 @@ void ItemUse_VehicleMount(gentity_t *ent)
 				VehicleMount->m_pVehicle->m_iShields *= mult;
 
 				VehicleMount->health = VehicleMount->m_pVehicle->m_iArmor;
-
 				VehicleMount->client->pers.maxHealth = VehicleMount->m_pVehicle->m_iArmor;
 				VehicleMount->client->ps.stats[STAT_MAX_HEALTH] = VehicleMount->m_pVehicle->m_iArmor;
 				VehicleMount->NPC->stats.health = VehicleMount->m_pVehicle->m_iArmor;
 				VehicleMount->client->ps.stats[STAT_HEALTH] = VehicleMount->m_pVehicle->m_iArmor;
 				VehicleMount->client->ps.stats[STAT_ARMOR] = VehicleMount->m_pVehicle->m_iShields;
 			}
-
-			//VehicleMount->genericValue4 = G_SoundIndex( "sound/chars/droideka/foldout.mp3" );
 		}
-
 	}
 }
-
 
 #define TOSSED_ITEM_STAY_PERIOD			20000
 #define TOSSED_ITEM_OWNER_NOTOUCH_DUR	1000
@@ -4222,12 +5160,28 @@ void EWebDisattach(gentity_t *owner, gentity_t *eweb)
 	eweb->nextthink = level.time;
 }
 
-//precache misc e-web assets
+/* R188: a shared immutable Ghoul2 template is initialized at MAP LOAD.
+ * First deployment then duplicates its already-registered model instead of
+ * asking Ghoul2 to create the very first E-Web skeleton in an active frame.
+ * Every deployed entity receives its own bones/bolts and remains independent. */
+static void *obpEWebTemplate = NULL;
+void EWebClearPrecache(void)
+{
+    if (obpEWebTemplate)
+        trap_G2API_CleanGhoul2Models(&obpEWebTemplate);
+    obpEWebTemplate = NULL;
+}
 void EWebPrecache(void)
 {
+    const char *modelName = "models/map_objects/hoth/eweb_model.glm";
+    EWebClearPrecache();
+    G_ModelIndex(modelName);
+    trap_G2API_InitGhoul2Model(&obpEWebTemplate, modelName, 0, 0, 0, 0, 0);
 	RegisterItem( BG_FindItemForWeapon(WP_TURRET) );
 	G_EffectIndex("detpack/explosion.efx");
 	G_EffectIndex("turret/muzzle_flash.efx");
+	// TEAM_RED E-Web uses the orange Bryar muzzle flash; precache it here.
+	G_EffectIndex("bryar/muzzle_flash");
 }
 
 //e-web death
@@ -4466,16 +5420,26 @@ void EWebFire(gentity_t *owner, gentity_t *eweb)
 
 		missile->classname = "bowcaster_alt_proj";
 		missile->s.weapon = WP_BOWCASTER;
+		missile->s.generic1 = OBP_PROJTAG_EWEB; /* only these bowcaster-like bolts follow teams */
 
 		/*
 		 * E-Web bolts already render through the WP_BOWCASTER projectile FX.
 		 * Leave non-team/default and TEAM_BLUE green, and use the existing
 		 * WP option-6 flags for TEAM_RED's orange projectile.
 		 */
-		if (g_gametype.integer >= GT_TEAM && owner && owner->client &&
-			owner->client->sess.sessionTeam == TEAM_RED)
+		if (BG_IsTeamGametype(g_gametype.integer) && owner && owner->client)
 		{
-			missile->s.eFlags |= (EF_WP_OPTION_2|EF_WP_OPTION_4);
+			/*
+			 * Mark deployable E-Web projectiles with their team so cgame can
+			 * give TEAM_RED the same large-bolt treatment as TEAM_BLUE without
+			 * changing normal WP_BOWCASTER option-6 projectiles.
+			 */
+			missile->s.teamowner = G_EquipmentTeam(owner);
+
+			if (G_EquipmentTeam(owner) == TEAM_RED)
+			{
+				missile->s.eFlags2 |= EF2_WP_OPTION_6;
+			}
 		}
 
 		VectorSet( missile->r.maxs, 1.0, 1.0, 1.0 );
@@ -4510,7 +5474,16 @@ void EWebFire(gentity_t *owner, gentity_t *eweb)
 
 	//play the muzzle flash
 	vectoangles(d, d);
-	G_PlayEffectID(G_EffectIndex("turret/muzzle_flash.efx"), p, d);
+	if (BG_IsTeamGametype(g_gametype.integer) && owner && owner->client &&
+		G_EquipmentTeam(owner) == TEAM_RED)
+	{
+		// Red E-Web: orange muzzle. Blue/default keeps the original green turret flash.
+		G_PlayEffectID(G_EffectIndex("bryar/muzzle_flash"), p, d);
+	}
+	else
+	{
+		G_PlayEffectID(G_EffectIndex("turret/muzzle_flash.efx"), p, d);
+	}
 	
 
 }
@@ -4764,7 +5737,7 @@ gentity_t *EWeb_Create(gentity_t *spawner)
 	VectorCopy(fAng, ent->r.currentAngles);
 
 	ent->s.owner = spawner->s.number;
-	ent->s.teamowner = spawner->client->sess.sessionTeam;
+	ent->s.teamowner = G_EquipmentTeam(spawner);
 
 	ent->takedamage = qtrue;
 
@@ -4789,7 +5762,10 @@ gentity_t *EWeb_Create(gentity_t *spawner)
 	ent->s.g2radius = 128;
 	ent->s.modelindex = G_ModelIndex((char *)modelName);
 
-	trap_G2API_InitGhoul2Model(&ent->ghoul2, modelName, 0, 0, 0, 0, 0);
+    if (obpEWebTemplate)
+        trap_G2API_DuplicateGhoul2Instance(obpEWebTemplate, &ent->ghoul2);
+    if (!ent->ghoul2)
+        trap_G2API_InitGhoul2Model(&ent->ghoul2, modelName, 0, 0, 0, 0, 0);
 
 	if (!ent->ghoul2)
 	{ //should not happen, but just to be safe.
@@ -4920,7 +5896,7 @@ int Pickup_Powerup( gentity_t *ent, gentity_t *other ) {
 
     // if same team in team game, no sound
     // cannot use OnSameTeam as it expects to g_entities, not clients
-  	if ( g_gametype.integer >= GT_TEAM && other->client->sess.sessionTeam == client->sess.sessionTeam  ) {
+  	if ( BG_IsTeamGametype(g_gametype.integer) && other->client->sess.sessionTeam == client->sess.sessionTeam  ) {
       continue;
     }
 
@@ -6331,3 +7307,10 @@ void G_RunItem( gentity_t *ent ) {
 	G_BounceItem( ent, &tr );
 }
 
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_items
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_items
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

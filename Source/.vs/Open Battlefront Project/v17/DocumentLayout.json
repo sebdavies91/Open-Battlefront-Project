@@ -1,0 +1,266 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\NPC_AI_Jedi.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
+      "RelativeMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|solutionrelative:game\\NPC_AI_Jedi.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\g_items.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
+      "RelativeMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|solutionrelative:game\\g_items.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\bg_public.h||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
+      "RelativeMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|solutionrelative:game\\bg_public.h||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\ai_util.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
+      "RelativeMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|solutionrelative:game\\ai_util.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{4DC69D68-9DB8-4DEB-AC63-481153B1F41D}|cgame\\JK2_cgame.vcxproj|E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\cgame\\cg_main.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
+      "RelativeMoniker": "D:0:0:{4DC69D68-9DB8-4DEB-AC63-481153B1F41D}|cgame\\JK2_cgame.vcxproj|solutionrelative:cgame\\cg_main.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\q_shared.h||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
+      "RelativeMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|solutionrelative:game\\q_shared.h||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\MSBuild\\Microsoft\\VC\\v170\\Microsoft.MakeFile.targets||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\g_vehicleTurret.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
+      "RelativeMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|solutionrelative:game\\g_vehicleTurret.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\g_public.h||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
+      "RelativeMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|solutionrelative:game\\g_public.h||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\NPC_AI_Utils.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
+      "RelativeMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|solutionrelative:game\\NPC_AI_Utils.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\codemp\\qcommon\\net_ip.cpp||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:codemp\\qcommon\\net_ip.cpp||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\lib\\jpeg-9a\\jdmarker.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\jpeg-9a\\jdmarker.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\shared\\qcommon\\q_math.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:shared\\qcommon\\q_math.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\codemp\\ghoul2\\g2_local.h||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:codemp\\ghoul2\\g2_local.h||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 6,
+          "Children": [
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{cce594b6-0c39-4442-ba28-10c64ac7e89f}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{34e76e81-ee4a-11d0-ae2e-00a0c90fffc3}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{d78612c7-9962-4b83-95d9-268046dad23a}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{e9f0ab1f-5649-4620-a7d9-ee96788df550}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{f4fc5ff1-28ef-4b04-ad02-6b298310ccc7}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{271d5c74-3ac9-4328-910a-713e65f6ec25}"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "NPC_AI_Jedi.c",
+              "DocumentMoniker": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\NPC_AI_Jedi.c",
+              "RelativeDocumentMoniker": "game\\NPC_AI_Jedi.c",
+              "ToolTip": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\NPC_AI_Jedi.c",
+              "RelativeToolTip": "game\\NPC_AI_Jedi.c",
+              "ViewState": "AgIAAPcFAAAAAAAAAAAiwCgGAABaAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000423|",
+              "WhenOpened": "2026-12-06T01:14:27.099Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 6,
+              "Title": "Microsoft.MakeFile.targets",
+              "DocumentMoniker": "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\MSBuild\\Microsoft\\VC\\v170\\Microsoft.MakeFile.targets",
+              "ToolTip": "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\MSBuild\\Microsoft\\VC\\v170\\Microsoft.MakeFile.targets",
+              "ViewState": "AgIAAAUAAAAAAAAAAAAnwCYAAAAEAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.003801|",
+              "WhenOpened": "2026-10-11T00:03:56.347Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 10,
+              "Title": "net_ip.cpp",
+              "DocumentMoniker": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\codemp\\qcommon\\net_ip.cpp",
+              "RelativeDocumentMoniker": "codemp\\qcommon\\net_ip.cpp",
+              "ToolTip": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\codemp\\qcommon\\net_ip.cpp",
+              "RelativeToolTip": "codemp\\qcommon\\net_ip.cpp",
+              "ViewState": "AgIAACQEAAAAAAAAAAAAwC4EAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000677|",
+              "WhenOpened": "2026-11-09T21:32:40.65Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 11,
+              "Title": "jdmarker.c",
+              "DocumentMoniker": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\lib\\jpeg-9a\\jdmarker.c",
+              "RelativeDocumentMoniker": "lib\\jpeg-9a\\jdmarker.c",
+              "ToolTip": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\lib\\jpeg-9a\\jdmarker.c",
+              "RelativeToolTip": "lib\\jpeg-9a\\jdmarker.c",
+              "ViewState": "AgIAAJ4EAAAAAAAAAADgv64EAAAQAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000423|",
+              "WhenOpened": "2026-12-05T01:18:44.185Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 12,
+              "Title": "q_math.c",
+              "DocumentMoniker": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\shared\\qcommon\\q_math.c",
+              "RelativeDocumentMoniker": "shared\\qcommon\\q_math.c",
+              "ToolTip": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\shared\\qcommon\\q_math.c",
+              "RelativeToolTip": "shared\\qcommon\\q_math.c",
+              "ViewState": "AgIAABkEAAAAAAAAAAAiwCYEAAAWAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000423|",
+              "WhenOpened": "2026-11-02T10:35:59.376Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 13,
+              "Title": "g2_local.h",
+              "DocumentMoniker": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\codemp\\ghoul2\\g2_local.h",
+              "RelativeDocumentMoniker": "codemp\\ghoul2\\g2_local.h",
+              "ToolTip": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\codemp\\ghoul2\\g2_local.h",
+              "RelativeToolTip": "codemp\\ghoul2\\g2_local.h",
+              "ViewState": "AgIAAI0AAAAAAAAAAAAmwLcAAAAKAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000680|",
+              "WhenOpened": "2026-11-07T19:39:26.902Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "g_items.c",
+              "DocumentMoniker": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\g_items.c",
+              "RelativeDocumentMoniker": "game\\g_items.c",
+              "ToolTip": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\g_items.c",
+              "RelativeToolTip": "game\\g_items.c",
+              "ViewState": "AgIAAHwQAAAAAAAAAAAIwH8QAAACAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000423|",
+              "WhenOpened": "2026-09-12T21:31:00.721Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "bg_public.h",
+              "DocumentMoniker": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\bg_public.h",
+              "RelativeDocumentMoniker": "game\\bg_public.h",
+              "ToolTip": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\bg_public.h",
+              "RelativeToolTip": "game\\bg_public.h",
+              "ViewState": "AgIAACUEAAAAAAAAAAAkwCYEAAAMAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000680|",
+              "WhenOpened": "2026-09-20T01:20:51.916Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 3,
+              "Title": "ai_util.c",
+              "DocumentMoniker": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\ai_util.c",
+              "RelativeDocumentMoniker": "game\\ai_util.c",
+              "ToolTip": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\ai_util.c",
+              "RelativeToolTip": "game\\ai_util.c",
+              "ViewState": "AgIAALsGAAAAAAAAAAAUwEQGAAAgAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000423|",
+              "WhenOpened": "2026-10-30T23:24:15.867Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 4,
+              "Title": "cg_main.c",
+              "DocumentMoniker": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\cgame\\cg_main.c",
+              "RelativeDocumentMoniker": "cgame\\cg_main.c",
+              "ToolTip": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\cgame\\cg_main.c",
+              "RelativeToolTip": "cgame\\cg_main.c",
+              "ViewState": "AgIAAKkSAAAAAAAAAAAiwMsSAABXAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000423|",
+              "WhenOpened": "2026-10-24T13:31:21.272Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 5,
+              "Title": "q_shared.h",
+              "DocumentMoniker": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\q_shared.h",
+              "RelativeDocumentMoniker": "game\\q_shared.h",
+              "ToolTip": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\q_shared.h",
+              "RelativeToolTip": "game\\q_shared.h",
+              "ViewState": "AgIAADcCAAAAAAAAAADgv1YCAAARAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000680|",
+              "WhenOpened": "2026-09-12T17:12:51.743Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 7,
+              "Title": "g_vehicleTurret.c",
+              "DocumentMoniker": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\g_vehicleTurret.c",
+              "RelativeDocumentMoniker": "game\\g_vehicleTurret.c",
+              "ToolTip": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\g_vehicleTurret.c",
+              "RelativeToolTip": "game\\g_vehicleTurret.c",
+              "ViewState": "AgIAAAwBAAAAAAAAAAAiwCwBAAAQAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000423|",
+              "WhenOpened": "2026-10-08T21:21:29.219Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 8,
+              "Title": "g_public.h",
+              "DocumentMoniker": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\g_public.h",
+              "RelativeDocumentMoniker": "game\\g_public.h",
+              "ToolTip": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\g_public.h",
+              "RelativeToolTip": "game\\g_public.h",
+              "ViewState": "AgIAAKICAAAAAAAAAAAiwMICAAAWAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000680|",
+              "WhenOpened": "2026-09-19T01:37:31.18Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 9,
+              "Title": "NPC_AI_Utils.c",
+              "DocumentMoniker": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\NPC_AI_Utils.c",
+              "RelativeDocumentMoniker": "game\\NPC_AI_Utils.c",
+              "ToolTip": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\NPC_AI_Utils.c",
+              "RelativeToolTip": "game\\NPC_AI_Utils.c",
+              "ViewState": "AgIAAAwBAAAAAAAAAAAAAEEBAAAzAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000423|",
+              "WhenOpened": "2026-08-22T04:26:45.646Z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

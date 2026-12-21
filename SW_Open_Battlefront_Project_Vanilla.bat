@@ -1,1 +1,0 @@
-start jamp.exe +set fs_game "openbattlefrontproject"

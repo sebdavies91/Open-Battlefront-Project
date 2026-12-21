@@ -1,348 +1,251 @@
-﻿//[dynamicMusic]
-//g_dynmusic.c
-//dynamic music code file
+// Dynamic map music: resolve original Raven definitions and OBP overrides.
 #include "g_local.h"
 #include "g_dynmusic.h"
+#include "bg_saga.h"
 
-DynamicMusicGroup_t DMSData;		//holds all our dynamic music data
+DynamicMusicGroup_t DMSData;
 
-static void DMS_ClearData( void )
+void DMS_ClearData(void)
 {
-	memset( &DMSData, 0, sizeof( DMSData ) );
-	DMSData.dmDebounceTime = -1;
-	DMSData.dmState = DM_AUTO;
-	DMSData.olddmState = DM_AUTO;
+    memset(&DMSData, 0, sizeof(DMSData));
+    DMSData.dmDebounceTime = -1;
+    DMSData.dmState = DMSData.olddmState = DM_AUTO;
 }
 
-void LoadDynamicMusicGroup(char *mapname, char *buffer);
-
-void LoadDynamicMusic(void)
+static qboolean DMS_ReadText(const char *path, char *buffer)
 {
-    // Tries to load dynamic music data for this map.
-    int len = 0;
-    fileHandle_t f;
-    char* buffer;  // use pointer now
-    vmCvar_t mapname;
-
-    // Always reset stale DMS state when changing maps.  Otherwise a map with
-    // no valid entry can inherit/keep the previous or default theme state.
-    DMS_ClearData();
-
-    // Allocate memory using BG_TempAlloc instead of BG_Alloc
-    buffer = (char*)BG_TempAlloc(DMS_INFO_SIZE);
-    if (!buffer) {
-        G_Printf("LoadDynamicMusic() Error: Memory allocation failed.\n");
-        return;
-    }
-
-    // Open up the dynamic music file
-    len = trap_FS_FOpenFile("ext_data/dms.dat", &f, FS_READ);
-
-    if (!f) {
-        // File open error
-        G_Printf("LoadDynamicMusic() Error: Couldn't open ext_data/dms.dat\n");
-        BG_TempFree(DMS_INFO_SIZE);  // Replaced memset with BG_TempFree to clear memory
-        return;
-    }
-
-    if (len >= DMS_INFO_SIZE) {
-        // File too large for buffer
-        G_Printf("LoadDynamicMusic() Error: dms.dat too big.\n");
+    fileHandle_t f = 0;
+    int len = trap_FS_FOpenFile(path, &f, FS_READ);
+    if (!f) return qfalse;
+    if (len <= 0 || len >= DMS_INFO_SIZE) {
         trap_FS_FCloseFile(f);
-        BG_TempFree(DMS_INFO_SIZE);  // Replaced memset with BG_TempFree to clear memory
-        return;
+        G_Printf("OBP music: invalid table size for %s\n", path);
+        return qfalse;
     }
+    trap_FS_Read(buffer, len, f);
+    trap_FS_FCloseFile(f);
+    buffer[len] = '\0';
+    return qtrue;
+}
 
-    trap_FS_Read(buffer, len, f);  // Read data into buffer
-					   
-    trap_FS_FCloseFile(f);         // Close file
+static qboolean DMS_FileExists(const char *path)
+{
+    fileHandle_t f = 0;
+    int len = trap_FS_FOpenFile(path, &f, FS_READ);
+    if (f) trap_FS_FCloseFile(f);
+    return len > 0 && f != 0;
+}
 
-    trap_Cvar_Register(&mapname, "mapname", "", CVAR_SERVERINFO | CVAR_ROM);
+static qboolean DMS_TrackPath(char *path, const char *map, const char *song)
+{
+    if (!song[0] || !Q_stricmp(song, "placeholder") || strstr(song, "..") ||
+        strchr(song, '/') || strchr(song, '\\') ||
+        strlen(map) + strlen(song) + sizeof("music//.mp3") > MAX_QPATH) return qfalse;
+    Com_sprintf(path, MAX_QPATH, "music/%s/%s.mp3", map, song);
+    if (!DMS_FileExists(path)) { path[0] = 0; return qfalse; }
+    return qtrue;
+}
 
-    LoadDynamicMusicGroup(mapname.string, buffer);
+// The stock table contains 'uses' aliases and 'useboss' references. Resolve
+// aliases with a bounded chain; reject missing/looping definitions cleanly.
+static qboolean DMS_ResolveGroup(char *table, const char *name, char *group, char *resolved)
+{
+    char alias[MAX_QPATH];
+    int depth;
+    if (strlen(name) >= MAX_QPATH) return qfalse;
+    Q_strncpyz(resolved, name, MAX_QPATH);
+    for (depth = 0; depth < 16; ++depth) {
+        if (!BG_SiegeGetValueGroup(table, "levelmusic", group) ||
+            !BG_SiegeGetValueGroup(group, resolved, group)) return qfalse;
+        if (!BG_SiegeGetPairedValue(group, "uses", alias)) return qtrue;
+        if (!alias[0] || !Q_stricmp(alias, resolved)) return qfalse;
+        Q_strncpyz(resolved, alias, MAX_QPATH);
+    }
+    return qfalse;
+}
 
-    // Use BG_TempFree instead of memset to "clear" memory
+static void DMS_LoadSong(char *table, const char *map, char *song, DynamicMusicSet_t *out)
+{
+    char *group, *exitGroup, *cursor;
+    char value[MAX_QPATH];
+    int n, k;
+    if (!DMS_TrackPath(out->fileName, map, song)) return;
+    out->valid = qtrue;
+    out->fileLength = DMS_MUSICFILE_DEFAULT;
+    // Playback does not depend on a transition definition being present.
+    group = (char *)BG_TempAlloc(DMS_INFO_SIZE);
+    exitGroup = (char *)BG_TempAlloc(DMS_INFO_SIZE);
+    if (BG_SiegeGetValueGroup(table, "musicfiles", group) &&
+        BG_SiegeGetValueGroup(group, song, group)) {
+        cursor = group;
+        while ((cursor = strstr(cursor, "exit")) != NULL && out->numTransitions < MAX_DMS_TRANSITIONS) {
+            DynamicTransition_t *transition = &out->Transitions[out->numTransitions];
+            // Only process actual exit groups (not comments or substrings).
+            if (BG_SiegeGetValueGroup(cursor, "exit", exitGroup) &&
+                BG_SiegeGetPairedValue(exitGroup, "nextfile", value) &&
+                DMS_TrackPath(transition->fileName, map, value)) {
+                transition->numExitPoints = 0;
+                transition->fileLength = DMS_MUSICFILE_DEFAULT;
+                for (n = 0; n < MAX_DMS_EXITPOINTS; ++n) {
+                    if (!BG_SiegeGetPairedValue(exitGroup, va("time%d", n), value)) break;
+                    k = (int)(atof(value) * 1000.0);
+                    if (k >= 0) transition->exitPoints[transition->numExitPoints++] = k;
+                }
+                if (transition->numExitPoints) ++out->numTransitions;
+            }
+            cursor += 4;
+        }
+    }
+    BG_TempFree(DMS_INFO_SIZE);
     BG_TempFree(DMS_INFO_SIZE);
 }
 
-
-
-
-
-
-//init the DMS data for the given song/song type
-extern int BG_SiegeGetPairedValue(char *buf, char *key, char *outbuf);
-extern int BG_SiegeGetValueGroup(char *buf, char *group, char *outbuf);
-void LoadDMSSongData(char* buffer, char* song, DynamicMusicSet_t* songData, char* mapname)
+static int DMS_Length(char *group, const char *path)
 {
-    char* SongGroup = (char*)BG_TempAlloc(DMS_INFO_SIZE);  // Replacing BG_Alloc with BG_TempAlloc
-    char* transitionGroup = (char*)BG_TempAlloc(DMS_INFO_SIZE);  // Replacing BG_Alloc with BG_TempAlloc
-    char* transition;  // pointer used to advance the checks for transitions
-    char Value[MAX_QPATH];
-    int numTransitions = 0;
-    int numExits = 0;
+    char key[MAX_QPATH], value[MAX_QPATH], *dot;
+    const char *base = strrchr(path, '/');
+    int length;
+    Q_strncpyz(key, base ? base + 1 : path, sizeof(key));
+    dot = strrchr(key, '.'); if (dot) *dot = 0;
+    if (!BG_SiegeGetPairedValue(group, key, value)) return DMS_MUSICFILE_DEFAULT;
+    length = (int)(atof(value) * 1000.0);
+    return length > 0 ? length : DMS_MUSICFILE_DEFAULT;
+}
 
-    if (!SongGroup || !transitionGroup) {
-        G_Printf("LoadDMSSongData Error: Memory allocation failed.\n");
-        if (SongGroup) BG_TempFree(DMS_INFO_SIZE);  // Replacing memset with BG_TempFree
-        if (transitionGroup) BG_TempFree(DMS_INFO_SIZE);  // Replacing memset with BG_TempFree
-        return;
-    }
-
-    BG_SiegeGetValueGroup(buffer, "musicfiles", SongGroup);
-
-    // find our specific song
-    if (!BG_SiegeGetValueGroup(SongGroup, song, SongGroup)) {
-        G_Printf("LoadDMSSongData Error: Couldn't find song data for DMS song %s.\n", song);
-        BG_TempFree(DMS_INFO_SIZE);  // Replacing memset with BG_TempFree
-        BG_TempFree(DMS_INFO_SIZE);  // Replacing memset with BG_TempFree
-        return;
-    }
-
-    // convert/store the name of the music file
-    Com_sprintf( songData->fileName, sizeof( songData->fileName ), "music/%s/%s.mp3", mapname, song );
-
-    songData->numTransitions = 0; // init the struct's number of transitions
-
-    // start loading in transition data
-    transition = strstr(SongGroup, "exit");
-    while (transition) {
-        if (numTransitions >= MAX_DMS_TRANSITIONS) {
-            G_Printf("LoadDMSSongData Error: Too many transitions found.\n");
-            break;
+static void DMS_LoadLengths(void)
+{
+    char *buffer = (char *)BG_TempAlloc(DMS_INFO_SIZE);
+    DynamicMusicSet_t *sets[] = {&DMSData.exploreMusic, &DMSData.actionMusic, &DMSData.bossMusic};
+    int i, j;
+    if (DMS_ReadText(DMS_MUSICLENGTH_FILENAME, buffer) &&
+        BG_SiegeGetValueGroup(buffer, "musiclengths", buffer)) {
+        for (i = 0; i < 3; ++i) if (sets[i]->valid) {
+            sets[i]->fileLength = DMS_Length(buffer, sets[i]->fileName);
+            for (j = 0; j < sets[i]->numTransitions; ++j)
+                sets[i]->Transitions[j].fileLength = DMS_Length(buffer, sets[i]->Transitions[j].fileName);
         }
-
-        // setting up the new transition data slot
-        songData->Transitions[numTransitions].numExitPoints = 0;
-
-        // grab this transition group
-        BG_SiegeGetValueGroup(transition, "exit", transitionGroup);
-
-        // find transition file name
-        BG_SiegeGetPairedValue(transitionGroup, "nextfile", Value);
-        Q_strncpyz( songData->Transitions[numTransitions].fileName,
-                   va("music/%s/%s.mp3", mapname, Value),
-                   sizeof( songData->Transitions[numTransitions].fileName ) );
-
-        // load in exit points for this transition file
-        while (BG_SiegeGetPairedValue(transitionGroup, va("time%i", numExits), Value)) {
-            if (numExits >= MAX_DMS_EXITPOINTS) {
-                G_Printf("LoadDMSSongData Error: Too many exit points.\n");
-                break;
-            }
-
-            songData->Transitions[numTransitions].exitPoints[numExits] = atoi(Value) * 1000;
-            songData->Transitions[numTransitions].numExitPoints++;
-            numExits++;
-        }
-
-        songData->numTransitions++;
-        numTransitions++;
-        numExits = 0;
-
-        // advance the transition pointer past the current exit data group
-        transition += 4;
-        transition = strstr(transition, "exit");
     }
-
-    BG_TempFree(DMS_INFO_SIZE);  // Replacing memset with BG_TempFree
-    BG_TempFree(DMS_INFO_SIZE);  // Replacing memset with BG_TempFree
+    BG_TempFree(DMS_INFO_SIZE);
 }
 
-
-
-
-
-
-void LoadLengthforSong(char *buffer, DynamicMusicSet_t *song)
-{//load in the song lengths for the given DMS song
-	char TempLength[MAX_QPATH];
-	char token[MAX_QPATH];
-	int transNum = song->numTransitions;
-
-	//get length for the primary song
-
-	//grab the token name
-	char *tokenpointer = strrchr(song->fileName, '/');
-	tokenpointer++;
-	Q_strncpyz( token, tokenpointer, sizeof(token) );	tokenpointer = strrchr(token, '.');
-	*tokenpointer = '\0';
-	
-
-	BG_SiegeGetPairedValue(buffer, token, TempLength);
-	song->fileLength = atoi(TempLength) * 1000;
-
-	//find the song length for the transitions
-	for(; transNum > 0; transNum--)
-	{
-		//grab pointer
-		tokenpointer = strrchr(song->Transitions[transNum-1].fileName, '/');
-		tokenpointer++;
-		Q_strncpyz( token, tokenpointer, sizeof(token) );		tokenpointer = strrchr(token, '.');
-		*tokenpointer = '\0';
-
-        if(BG_SiegeGetPairedValue(buffer, token, TempLength))
-		{
-			song->Transitions[transNum-1].fileLength = (int) (atof(TempLength) * (float) 1000);
-		}
-		else
-		{//couldn't find this music file's length, use default
-			G_Printf("LoadLengthforSong Warning: Couldn't find length for %s.\n", 
-				token);
-			song->Transitions[transNum-1].fileLength = DMS_MUSICFILE_DEFAULT;
-		}
-	}
-
-
-}
-
-//loads in the song lengths for the DMS music files
-void LoadDMSSongLengths(void)
+static qboolean DMS_LoadTable(const char *path, const char *map, qboolean requireOwnMap)
 {
-    char* buffer;
-    fileHandle_t f;
-    int len;
-
-    if (!DMSData.valid)
-    { 
-        // no DMSData. Probably means this map doesn't use DMS.
-        return;
-    }
-
-    // Replacing BG_Alloc with BG_TempAlloc
-    buffer = (char*)BG_TempAlloc(DMS_INFO_SIZE);  // BG_TempAlloc should allocate memory
-    if (!buffer)
-    {
-        G_Printf("LoadDMSSongLengths() Error: BG_TempAlloc failed.\n");
-        return;
-    }
-
-    // Open up the dynamic music file
-    len = trap_FS_FOpenFile(DMS_MUSICLENGTH_FILENAME, &f, FS_READ);
-    if (!f)
-    {
-        G_Printf("LoadDynamicMusic() Error: Couldn't open %s\n", DMS_MUSICLENGTH_FILENAME);
-        BG_TempFree(DMS_INFO_SIZE);  // Replacing memset with BG_TempFree to "free" memory
-        return;
-    }
-
-    if (len >= DMS_INFO_SIZE)
-    {
-        G_Printf("LoadDynamicMusic() Error: %s too big.\n", DMS_MUSICLENGTH_FILENAME);
-        trap_FS_FCloseFile(f);
-        BG_TempFree(DMS_INFO_SIZE);  // Replacing memset with BG_TempFree to "free" memory
-        return;
-    }
-
-    trap_FS_Read(buffer, len, f); // read data into buffer
-    buffer[len] = '\0';           // null-terminate
-    trap_FS_FCloseFile(f);
-
-    if (!BG_SiegeGetValueGroup(buffer, "musiclengths", buffer))
-    {
-        G_Printf("LoadDMSSongLengths Error: Couldn't find musiclengths group in %s.\n", DMS_MUSICLENGTH_FILENAME);
-    }
-
-    if (DMSData.actionMusic.valid)
-    {
-        LoadLengthforSong(buffer, &DMSData.actionMusic);
-    }
-    if (DMSData.exploreMusic.valid)
-    {
-        LoadLengthforSong(buffer, &DMSData.exploreMusic);
-    }
-    if (DMSData.bossMusic.valid)
-    {
-        LoadLengthforSong(buffer, &DMSData.bossMusic);
-    }
-
-    // Replacing memset with BG_TempFree to "free" memory
-    BG_TempFree(DMS_INFO_SIZE);  // Clear and free the buffer
-}
-
-
-
-
-
-
-//loads in the DMS data for this map
-void LoadDynamicMusicGroup(char* mapname, char* buffer)
-{
-    char text[MAX_QPATH];
-    char* MapMusicGroup = (char*)BG_TempAlloc(DMS_INFO_SIZE);  // Replaced BG_Alloc with BG_TempAlloc
-    if (!MapMusicGroup) {
-        G_Printf("LoadDynamicMusicGroup Error: Failed to allocate memory.\n");
-        return;
-    }
-
-    // initialize DMSData for this candidate group
+    char *table = (char *)BG_TempAlloc(DMS_INFO_SIZE);
+    char *group = (char *)BG_TempAlloc(DMS_INFO_SIZE);
+    char resolved[MAX_QPATH], song[MAX_QPATH], bossMap[MAX_QPATH];
     DMS_ClearData();
-
-    BG_SiegeGetValueGroup(buffer, "levelmusic", MapMusicGroup);
-
-    if (!BG_SiegeGetValueGroup(MapMusicGroup, mapname, MapMusicGroup)) {
-        G_Printf("LoadDynamicMusicGroup Error: Couldn't find DMS entry for this map.\n");
-        BG_TempFree(DMS_INFO_SIZE);  // Replacing memset with BG_TempFree to "clear" memory
-        return;
+    if (DMS_ReadText(path, table) && DMS_ResolveGroup(table, map, group, resolved) &&
+        (!requireOwnMap || !Q_stricmp(map, resolved))) {
+        if (BG_SiegeGetPairedValue(group, "explore", song))
+            DMS_LoadSong(table, resolved, song, &DMSData.exploreMusic);
+        if (BG_SiegeGetPairedValue(group, "action", song))
+            DMS_LoadSong(table, resolved, song, &DMSData.actionMusic);
+        if (BG_SiegeGetPairedValue(group, "boss", song))
+            DMS_LoadSong(table, resolved, song, &DMSData.bossMusic);
+        else if (BG_SiegeGetPairedValue(group, "useboss", song) &&
+                 DMS_ResolveGroup(table, song, group, bossMap) &&
+                 BG_SiegeGetPairedValue(group, "boss", song))
+            DMS_LoadSong(table, bossMap, song, &DMSData.bossMusic);
+        DMSData.valid = DMSData.exploreMusic.valid || DMSData.actionMusic.valid;
     }
-
-    if (BG_SiegeGetPairedValue(MapMusicGroup, "uses", text)) {
-        LoadDynamicMusicGroup(text, buffer);  // recursion is safe, this one uses its own buffer
-        BG_TempFree(DMS_INFO_SIZE);  // Replacing memset with BG_TempFree to "clear" memory
-								   
-        return;
-    }
-
-    // init DMSData
-    DMSData.valid = qtrue;
-    DMSData.dmDebounceTime = -1;
-    DMSData.dmBeatTime = 0;
-    DMSData.dmState = DM_AUTO;
-    DMSData.olddmState = DM_AUTO;
-
-    if (BG_SiegeGetPairedValue(MapMusicGroup, "explore", text)) {
-        DMSData.exploreMusic.valid = qtrue;
-        LoadDMSSongData(buffer, text, &DMSData.exploreMusic, mapname);
-    }
-
-    if (BG_SiegeGetPairedValue(MapMusicGroup, "action", text)) {
-        DMSData.actionMusic.valid = qtrue;
-        LoadDMSSongData(buffer, text, &DMSData.actionMusic, mapname);
-    }
-
-    if (BG_SiegeGetPairedValue(MapMusicGroup, "boss", text)) {
-        DMSData.bossMusic.valid = qtrue;
-        LoadDMSSongData(buffer, text, &DMSData.bossMusic, mapname);
-    }
-
-    LoadDMSSongLengths();
-
-    // Start map exploration music immediately.  The old code loaded DMS but
-    // left CS_MUSIC empty until the first DMS frame update, and worldspawn then
-    // overwrote it with an empty string.  In GT_SINGLEPLAYER that allowed the
-    // default OBP theme/menu music to keep playing on many SP/JK2 maps.
-    if ( DMSData.exploreMusic.valid && DMSData.exploreMusic.fileName[0] )
-    {
-        trap_SetConfigstring( CS_MUSIC, DMSData.exploreMusic.fileName );
-        DMSData.dmState = DM_EXPLORE;
-        DMSData.olddmState = DM_EXPLORE;
-        DMSData.dmStartTime = level.time;
-    }
-    else if ( DMSData.actionMusic.valid && DMSData.actionMusic.fileName[0] )
-    {
-        trap_SetConfigstring( CS_MUSIC, DMSData.actionMusic.fileName );
-        DMSData.dmState = DM_ACTION;
-        DMSData.olddmState = DM_ACTION;
-        DMSData.dmStartTime = level.time;
-    }
-
-    BG_TempFree(DMS_INFO_SIZE);  // Replacing memset with BG_TempFree to "clear" memory before returning
+    BG_TempFree(DMS_INFO_SIZE);
+    BG_TempFree(DMS_INFO_SIZE);
+    return DMSData.valid;
 }
 
+static qboolean DMS_Suffix(const char *name, const char *suffix)
+{
+    size_t a = strlen(name), b = strlen(suffix);
+    return a >= b && !Q_stricmp(name + a - b, suffix);
+}
 
+// If the original table is not mounted, use only unambiguous tracks from
+// the actual map's folder. Never substitute a different map or theme by guess.
+static qboolean DMS_LoadMapFolder(const char *map)
+{
+    char dir[MAX_QPATH], files[16384], explore[MAX_QPATH] = "", action[MAX_QPATH] = "";
+    int n, i, ex = 0, ac = 0;
+    char *p = files;
+    DMS_ClearData();
+    if (strlen(map) + sizeof("music/") >= MAX_QPATH) return qfalse;
+    Com_sprintf(dir, sizeof(dir), "music/%s", map);
+    memset(files, 0, sizeof(files));
+    n = trap_FS_GetFileList(dir, ".mp3", files, sizeof(files));
+    for (i = 0; i < n && p < files + sizeof(files) && *p; ++i) {
+        size_t length = strlen(p);
+        if (length > 4 && length + strlen(dir) + 2 <= MAX_QPATH && !strchr(p, '/')) {
+            if (DMS_Suffix(p, "_explore.mp3") || DMS_Suffix(p, "_ambience.mp3") ||
+                DMS_Suffix(p, "_nowhere.mp3")) {
+                Com_sprintf(explore, sizeof(explore), "%s/%s", dir, p); ++ex;
+            } else if (DMS_Suffix(p, "_action.mp3")) {
+                Com_sprintf(action, sizeof(action), "%s/%s", dir, p); ++ac;
+            }
+        }
+        p += length + 1;
+    }
+    if (ex == 1 && DMS_FileExists(explore)) {
+        Q_strncpyz(DMSData.exploreMusic.fileName, explore, MAX_QPATH);
+        DMSData.exploreMusic.valid = qtrue;
+        DMSData.exploreMusic.fileLength = DMS_MUSICFILE_DEFAULT;
+    }
+    if (ac == 1 && DMS_FileExists(action)) {
+        Q_strncpyz(DMSData.actionMusic.fileName, action, MAX_QPATH);
+        DMSData.actionMusic.valid = qtrue;
+        DMSData.actionMusic.fileLength = DMS_MUSICFILE_DEFAULT;
+    }
+    DMSData.valid = DMSData.exploreMusic.valid || DMSData.actionMusic.valid;
+    return DMSData.valid;
+}
 
+static qboolean DMS_IsAcademyCampaign(const char *map)
+{
+    static const char *const maps[] = {"yavin1","yavin1b","yavin2","hoth2","hoth3",
+        "t1_sour","t1_danger","t1_fatal","t1_rail","t1_surprise","t1_inter",
+        "t2_trip","t2_rancor","t2_rogue","t2_wedge","t2_dpred","vjun1","vjun2","vjun3",
+        "t3_rift","t3_stamp","t3_hevil","t3_byss","t3_bounty","taspir1","taspir2","kor1","kor2","kor_dark","kor_lite",
+        "academy1","academy2","academy3","academy4","academy5","academy6"};
+    unsigned int i;
+    for (i = 0; i < sizeof(maps)/sizeof(maps[0]); ++i)
+        if (!Q_stricmp(map, maps[i])) return qtrue;
+    return qfalse;
+}
 
-
+void LoadDynamicMusic(void)
+{
+    char map[MAX_QPATH];
+    qboolean loaded = qfalse;
+    const char *stock = "ext_data/obp_stock_dms.dat";
+    const char *custom = "ext_data/dms.dat";
+    trap_Cvar_VariableStringBuffer("mapname", map, sizeof(map));
+    DMS_ClearData();
+    trap_SetConfigstring(CS_MUSIC, "");
+    // Canonical Academy missions should not inherit the partial OBP alias
+    // table (e.g. t3_hevil -> t2_wedge). Preserve OBP/Outcast map mappings.
+    if (DMS_IsAcademyCampaign(map)) {
+        loaded = DMS_LoadTable(stock, map, qfalse);
+        if (!loaded) loaded = DMS_LoadMapFolder(map);
+        // Preserve deliberately supplied OBP tracks only if their table has
+        // a direct map group (not a generic alias to an unrelated mission).
+        if (!loaded) loaded = DMS_LoadTable(custom, map, qtrue);
+    } else {
+        loaded = DMS_LoadTable(custom, map, qfalse);
+        if (!loaded) loaded = DMS_LoadTable(stock, map, qfalse);
+        if (!loaded) loaded = DMS_LoadMapFolder(map);
+    }
+    if (!loaded) {
+        G_Printf("OBP music: no playable map-specific track for %s (check original game PK3s).\n", map);
+        return;
+    }
+    DMS_LoadLengths();
+    if (DMSData.exploreMusic.valid) {
+        trap_SetConfigstring(CS_MUSIC, DMSData.exploreMusic.fileName);
+        DMSData.dmState = DMSData.olddmState = DM_EXPLORE;
+    } else {
+        trap_SetConfigstring(CS_MUSIC, DMSData.actionMusic.fileName);
+        DMSData.dmState = DMSData.olddmState = DM_ACTION;
+    }
+    DMSData.dmStartTime = level.time;
+}
 
 //Do the transitions between DMS action/explore DMS states
 void TransitionBetweenState(void)
@@ -386,10 +289,9 @@ void TransitionBetweenState(void)
 
 	//find the closest transition point for this song state
 	songTime = level.time - DMSData.dmStartTime;
-	while((songTime) > oldSongGroup->fileLength)
-	{//convert the start time to be in relation to the file length
-		songTime -= oldSongGroup->fileLength;
-	}
+	if (songTime < 0) return; // previous transition still playing
+	if (oldSongGroup->fileLength > 0) songTime %= oldSongGroup->fileLength;
+	if (!newSongGroup->valid) return;
 
 	//have the relative songTime, check to see if we're at one of the transition points
 	for(i = 0; i <oldSongGroup->numTransitions; i++)
@@ -409,6 +311,15 @@ void TransitionBetweenState(void)
 			}
 		}
 	}
+	// If there are usable authored exit points, retain Raven's transition.
+	// If metadata is missing or invalid, play the correct next track directly.
+	for (i = 0; i < oldSongGroup->numTransitions; ++i)
+		for (x = 0; x < oldSongGroup->Transitions[i].numExitPoints; ++x)
+			if (oldSongGroup->Transitions[i].exitPoints[x] < oldSongGroup->fileLength)
+				return;
+	trap_SetConfigstring(CS_MUSIC, newSongGroup->fileName);
+	DMSData.olddmState = DMSData.dmState;
+	DMSData.dmStartTime = level.time;
 }
 
 

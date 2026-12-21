@@ -1,7 +1,12 @@
 // menu defs
 // 
 {	
+	loadMenu { "ui/jamp/campaign_saves.menu" }
 	loadMenu { "ui/jamp/main.menu" }
+	loadMenu { "ui/jamp/playmenu.menu" }
+	loadMenu { "ui/jamp/singleplayer.menu" }
+	loadMenu { "ui/jamp/newgame_sp.menu" }
+
  	loadMenu { "ui/jamp/joinserver.menu" }
  	loadMenu { "ui/jamp/player.menu" }
  	loadMenu { "ui/jamp/player2.menu" }
@@ -28,12 +33,9 @@
  	loadMenu { "ui/jamp/saber.menu" }
  	loadMenu { "ui/jamp/saber2.menu" }
  	loadMenu { "ui/jamp/quickgame.menu" }
- 	loadMenu { "ui/jamp/quickgame2.menu" }
  	loadMenu { "ui/jamp/quickbots.menu" }
  	loadMenu { "ui/jamp/botscreateserver.menu" }
 	loadMenu { "ui/jamp/profile.menu" 			}
-	loadMenu { "ui/jamp/quickgame0.menu" 			}
-	loadMenu { "ui/jamp/createserver0.menu" 			}
 	loadMenu { "ui/jamp/vid_warning.menu" }
 	loadMenu { "ui/jamp/videodriver.menu" }
 	loadMenu { "ui/jamp/password_request.menu" }

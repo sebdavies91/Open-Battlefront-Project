@@ -1,4 +1,4 @@
-﻿// CHARACTER CREATION MENU
+// CHARACTER CREATION MENU
 {
 						   
 	menuDef 
@@ -6,29 +6,31 @@
 		name					"playerMenu"
 		fullScreen				1			
 		rect					0 0 640 480	
-		focusColor				1 1 1 1
+		focusColor			1 1 1 1
 		descX					320
-		descY					430
-		descScale				1
-		descColor				1 .682 0 .8
+		descY					421
+		descScale				0.75
+		descColor				1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER
 	
 		onOpen
-		{ 
-			uiScript		update  "ui_GetName" 
-		}
+		{
+				hide obp_word_hover ;
+				uiScript		update  "ui_GetName"
+			}
 									
 		onESC 
-		{ 
-			play		"sound/interface/menuroam.wav"
-			close		playerMenu
-			open		mainMenu
-		}
+		{
+				hide obp_word_hover ;
+				close			playerMenu
+				open			profileMenu
+			}
 
 		onClose 
-		{ 
-			uiScript		update  "ui_SetName" 
-		}
+		{
+				hide obp_word_hover ;
+				uiScript		update  "ui_SetName"
+			}
 
 
 		//----------------------------------------------------------------------------------------------
@@ -84,8 +86,8 @@
 		{
 			name				bgpic
 			style				WINDOW_STYLE_SHADER
-			rect				23 98 594 324
-			background			"obp/menu/1"
+			rect				0 127 640 314
+			background			"obp/menu/korriban"
 			forecolor			1 1 1 1
 			visible				1
 			decoration
@@ -95,117 +97,21 @@
 		{
 			name				mainbackground
 			style				WINDOW_STYLE_FILLED
-			rect				23 98 594 324
+			rect				0 127 640 314
 			backcolor			0 0 0 0.8
 			visible				1
 			decoration
 		}
 
 	
-		itemDef 
-		{
-			name				bluewire
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				115 -40 150 150
-			background			"obp/menu/bluewire"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
 
-
-
-		itemDef 
-		{
-			name				redwire
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				375 -40 150 150
-			background			"obp/menu/redwire"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				line1
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				10 104 26 370
-			background			"obp/menu/boltblue"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				line2
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				604 104 26 370
-			background			"obp/menu/boltred"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-
-		
-		itemDef 
-		{
-			name				red_emitter
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				601 85 32 32
-			background			"obp/menu/red_emitter"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				blue_emitter
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				7 85 32 32
-			background			"obp/menu/blue_emitter"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-		itemDef 
-		{
-			name				emitter1
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				601 450 32 -32
-			background			"obp/menu/blue_emitter"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				emitter2
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				7 450 32 -32
-			background			"obp/menu/blue_emitter"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
 
 		itemdef
 		{
 			name				lowbar
 			group				none
 			style				WINDOW_STYLE_SHADER
-			rect				0 462 640 18
+			rect				0 428 640 18
 			background			"obp/menu/lowbar"
 			forecolor			1 1 1 1
 			visible				1
@@ -224,101 +130,19 @@
 			decoration
 		}
 
-		itemDef 
+		itemdef
 		{
-			name				bluebeam
+			name				topbar2
 			group				none
 			style				WINDOW_STYLE_SHADER
-			rect				0 0 320 80
-			background			"obp/menu/bluebeam"
+			rect				0 114 640 18
+			background			"obp/menu/topbar"
 			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
 
-		itemDef 
-		{
-			name				redbeam
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				320 1 320 72
-			background			"obp/menu/redbeam"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
 
-		itemDef 
-		{
-			name				mpi_fboon
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				0 -5 80 80
-			background			"gfx/hud/mpi_fboon"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				redspin
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				560 -5 80 80
-			background			"obp/menu/redspin"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				lightside
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-1.5 -5 80 80
-			background			"obp/menu/lightside"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				darkside
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				560 -5 80 80
-			background			"obp/menu/darkside"
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				left_frame
-			group				lf_fr
-			style				WINDOW_STYLE_SHADER
-			rect				0 50 320 160
-			background			"gfx/menus/menu_boxes_left"	
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
-
-		itemDef 
-		{
-			name				right_frame
-			group				rt_fr
-			style				WINDOW_STYLE_SHADER
-			rect				320 50 320 160
-			background			"gfx/menus/menu_boxes_right"	
-			forecolor			1 1 1 1
-			visible				1
-			decoration
-		}
 		itemDef 
 		{
 			name				obplogo
@@ -331,211 +155,108 @@
 			decoration
 		}
 
-		// Configure Controls title
-		itemDef 
-		{
-			name				control_title
-			group				none
-			style				WINDOW_STYLE_SHADER
-			background			"gfx/menus/menu_blendbox"
-			text				"Profile"
-      			rect				100 164 440 16
-			font				3
-			textscale			0.7
-			textalign			ITEM_ALIGN_CENTER		
-			textalignx			225
-			textaligny			-1
-			forecolor			.549 .854 1 1
-      			visible				1 
-  	    		decoration 
-		}
 
-		//----------------------------------------------------------------------------------------------
-		//
-		//	TOP MENU BUTTONS
-		//
-		//----------------------------------------------------------------------------------------------
+
+
+
+//----------------------------------------------------------------------------------------------
+//
+//	TOP MENU BUTTONS
+//
+//----------------------------------------------------------------------------------------------
+
 		// Big button "NEW"
-		itemDef 
-		{
-			name				newgamebutton_glow
-			group				mods
-			style				WINDOW_STYLE_SHADER
-			rect				7 126 130 24
-			background			"gfx/menus/menu_buttonback"			// Frame around button
-			forecolor			1 1 1 1
-			visible			0
-			decoration
-		}
+		
 
 		itemDef 
 		{
-			name				newgamebutton
-			group				toprow
+			name				playerbutton
+			group				topbut
 			style				WINDOW_STYLE_EMPTY
 			type				ITEM_TYPE_BUTTON
-			rect				7 126 130 24
-			text				@MENUS_PLAY
-			descText			@MENUS_START_PLAYING_NOW
-			font				3
-			textscale			1.1
+			rect			4 100 124 24
+			text				"@OBP_UI_CHARACTER_1405A63E8A"
+
+			descText			"@OBP_DESC_CHOOSE_YOUR_CHARACTER_7B80E860B0"
+			font				4
+			textscale			1.0
 			textaligny			0
 			textalign			ITEM_ALIGN_CENTER
 			textstyle			0
-			textalignx			65
-			forecolor			1 .682 0 1
+			textalignx			62
+			forecolor			0.8 0.8 0.8 1
 			visible				1
-
 			mouseEnter 
-			{ 
-				show			newgamebutton_glow 
-			}
-			mouseExit 
-			{ 
-				hide			newgamebutton_glow 
-			}	  	  
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ; 
-				close			all ; 
-				open			multiplayermenu 
-			}
-		}
-
-		// Big button "PLAYER PROFILE"
-		itemDef 
-		{
-			name				profilebutton_glow
-			group				mods
-			style				WINDOW_STYLE_SHADER
-			rect				170 126 130 24
-			background			"gfx/menus/menu_buttonback"			// Frame around button
-			forecolor			1 1 1 1
-			visible				0
-			decoration
-		}
-
-		itemDef 
-		{
-			name				profilebutton
-			group				toprow
-			text				@MENUS_PROFILE
-			descText			@MENUS_PROFILE_DESC
-			style				WINDOW_STYLE_EMPTY
-			type				ITEM_TYPE_BUTTON
-			rect				170 126 130 24
-			textaligny			0
-			font				3
-			textscale			1.1
-			textalign			ITEM_ALIGN_CENTER
-			textstyle			0
-			textalignx			65
-			forecolor			1 1 1 1
-			visible			1
-
-			mouseEnter 
-			{ 
-				//show			profilebutton_glow 
-			}
-			mouseExit 
-			{ 
-				//hide			profilebutton_glow 
-			}	  	  
-		}
-
-		// Big button "CONTROLS"
-		itemDef 
-		{
-			name				controlsbutton_glow
-			group				mods
-			style				WINDOW_STYLE_SHADER
-			rect				340 126 130 24
-			background			"gfx/menus/menu_buttonback"			// Frame around button
-			forecolor			1 1 1 1
-			visible			0
-			decoration
-		}
-
-		itemDef {
-			name				controlsbutton
-			group				toprow
-			text				@MENUS_CONTROLS2
-			descText			@MENUS_CONFIGURE_GAME_CONTROLS
-			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_EMPTY
-			rect				340 126 130 24
-			font				3
-			textscale			1.1
-			textaligny			0
-			textalign			ITEM_ALIGN_CENTER
-			textstyle			0
-			textalignx			65
-			backcolor			0 0 0 0
-			forecolor			1 .682 0 1
-			visible			1
-			 
-			mouseEnter 
-			{ 
-				show			controlsbutton_glow 
-			}
-			mouseExit 
-			{ 
-				hide			controlsbutton_glow 
-			}	
-			action 
 			{
-				play			"sound/interface/button1.wav" ; 
-				close			all ; 
-				open			controlsmenu
-			}  	  
-		}
+				hide obp_word_hover ;
 
-		// Big button "SETUP"
-		itemDef 
-		{
-			name				setupbutton_glow
-			group				mods
-			style				WINDOW_STYLE_SHADER
-			rect				502 126 130 24
-			background			"gfx/menus/menu_buttonback"			// Frame around button
-			forecolor			1 1 1 1
-			visible			0
-			decoration
-		}
-
-		itemDef {
-			name				setupbutton
-			group				toprow
-			text				@MENUS_SETUP
-			descText			@MENUS_CONFIGURE_GAME_SETTINGS
-			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_EMPTY
-			rect				502 126 130 24
-			font				3
-			textscale			1.1
-			textaligny			0
-			textalign			ITEM_ALIGN_CENTER
-			textstyle			0
-			textalignx			65
-			backcolor			0 0 0 0
-			forecolor			1 .682 0 1
-			visible			1
-			 
-			mouseEnter 
-			{ 
-				show			setupbutton_glow 
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_11 ;
 			}
 			mouseExit 
-			{ 
-				hide			setupbutton_glow 
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
-				play			"sound/interface/button1.wav" ; 
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+
 				close			all ; 
-				open			setup_menu
+				open			playermenu
 			}
 		}
+
+		
+
+		itemDef 
+		{
+			name				lightsaberbutton
+			group				toprow
+			text				"@OBP_UI_LIGHTSABER_987A817DE9"
+
+			descText			"@OBP_DESC_CHOOSE_YOUR_LIGHTSABER_4FA1A988B3"
+			style				WINDOW_STYLE_EMPTY
+			type				ITEM_TYPE_BUTTON
+			rect			512 100 124 24
+			textaligny			0
+			font				4
+			textscale			1.0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			0
+			textalignx			62
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_13 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+
+
+				close			all
+				open			sabermenu
+			}
+		}
+
 
 //----------------------------------------------------------------------------------------------
 //
@@ -544,50 +265,47 @@
 //----------------------------------------------------------------------------------------------
 
 // EXIT button in lower left corner
-		itemDef 
-		{
-			name				exitgamebutton_glow
-			group				mods
-			style				WINDOW_STYLE_SHADER
-			rect				59 444 130 24 
-			background			"gfx/menus/menu_buttonback"			// Frame around button
-			forecolor			1 1 1 1
-			visible				0
-			// appearance_slot		1
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				exitgamebutton
 			group				exit
-			text				@MENUS_EXIT
-			descText			@MENUS_JEDI_KNIGHT_II
+			text				"@OBP_UI_BACK_76900F1BFD"
+			descText			@MENUS_BACK_2_PROFILE
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				59 444 130 24 
-			font				3
-			textscale			1.1
+			rect			4 449 124 28
+			font				4
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER
 			textstyle			3
-			textalignx			65
-			textaligny			-1
-			forecolor			1 .682 0 1
+			textalignx			62
+			textaligny			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
-			{ 
-				show			exitgamebutton_glow 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_15 ;
 			}
 			mouseExit 
-			{ 
-				hide			exitgamebutton_glow 
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
-			{ 
-				play			"sound/weapons/saber/saberoff.mp3"
-				close			all
-				open			quitMenu 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+				close			playerMenu
+				open			profilemenu
 			}
 		}
 
@@ -599,88 +317,132 @@
 //
 //-------------------------------
 
+
 // Name entry field
-		itemDef 
-		{
-			name				nameglow
-			group				mods
-			style				WINDOW_STYLE_SHADER
-			rect				190 156 300 32
-			background			"gfx/menus/menu_buttonback"			// Frame around button
-			forecolor			1 1 1 1
-			visible			0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name 				namefield
 			type 				ITEM_TYPE_EDITFIELD
 			style				0
-			text 				@MENUS_NAME1
+			text 				"@OBP_UI_NAME_2683CAD48A"
 			cvar 				"ui_Name"
 			maxchars 			26
-			rect 				180 180 300 28
-			textalign			ITEM_ALIGN_RIGHT	
+			rect 				160 130 110 24
+			textalign			ITEM_ALIGN_LEFT	
 			textalignx 			0
-			textaligny 			-5
-			font				2
-			textscale			1
-			forecolor			.615 .615 .956 1
-			outlinecolor 		1 .5 .5 .5
-			backcolor 			0 0 0 0
+			textaligny 			0
+			font				4
+			textscale			1.0
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			border 			0
 			bordercolor 		0 0 0 0
 			descText			@MENUS_ENTER_YOUR_NAME_HERE
 			visible 			1 
 			action
 			{ 
-				play			"sound/interface/button1.wav"
+				
 			}
 			mouseenter 
-			{ 
-				show			nameglow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_17 ;
 			}
 			mouseexit 
-			{ 
-				hide			nameglow
+			{
+				hide obp_word_hover ;
 			}
 		}
 
 
 
 // Skin/Team Color Chooser
+		
+
 		itemDef 
 		{
 			name				setcolor
 			style				0	
-			text				"Faction"
+			text				"@OBP_UI_FACTION_7AE3197CD3"
 			ownerdraw			UI_SKIN_COLOR
-			rect				230 200 160 20
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			0
-			textaligny			-5
-			outlinecolor		1 .5 .5 .5
-			backcolor			0 0 0 0
-			font				2
-			textscale			.9
-			forecolor			.615 .615 .956 1
-			border				0
-			bordercolor			0 0 0 0
-			descText			"Choose the character faction skin category"
+			rect 				375 130 110 24
+			textalign			ITEM_ALIGN_LEFT	
+			textalignx 			0
+			textaligny 			0
+			font				4
+			textscale			1.0
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			border 			0
+			bordercolor 		0 0 0 0
+			descText			@MENUS_CHOOSE_THE_COLOR_FOR
 			visible				1 
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_19 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}
+
 			action 
 			{ 
-				play			"sound/interface/button1.wav" ;
+				
 			}
 		}
 
+
+		itemDef 
+		{
+			name				skin
+			group				grpTabs
+			type				ITEM_TYPE_BUTTON
+			text				"@OBP_UI_SKIN_1FC91201EE"
+			descText			"@OBP_DESC_CHOOSE_YOUR_CHARACTER_7B80E860B0"
+      			rect			55 130 140 20
+			font				4
+			textscale			1.0
+			textalign			ITEM_ALIGN_LEFT		
+			textalignx			0
+			textaligny			0 	
+			forecolor			1 1 1 1
+      			visible				1 
+      			decoration 
+	  	  
+		
+			mouseEnter
+			{
+				
+				
+			}
+
+			mouseExit
+			{
+				
+			}
+}
+	
+		
 // Scroll box with portraits.
 		itemDef 
 		{
 			name 				headlist
-			rect 				30 224 404 194
-//			rect 				126 215 80 200
+			rect 				55 150 531 260
+//			rect 				156 215 80 200
 			type 				ITEM_TYPE_LISTBOX
 			style 				WINDOW_STYLE_FILLED
 			elementwidth 			64
@@ -691,125 +453,323 @@
 			backcolor 			0 0 0 1
 			border 				1
 			bordercolor 			.5 .5 .5 1
-			forecolor 			1 1 1 1
+			forecolor			1 1 1 1
 			descText			@MENUS_CHOOSE_THE_MODEL_FOR
 			visible 			1
 			textscale 			0.7
 			action 
 			{ 
-				play			"sound/interface/button1.wav" ;
+				
 			}
 			mouseenter 
-			{ 
-				setitemcolor headlist bordercolor 1 0 0 1 
+			{
+				setitemcolor headlist bordercolor 0.38 0.41 0.46 1 ;
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
 			}
 			mouseexit 
-			{ 
-				setitemcolor headlist bordercolor .5 .5 .5 1 
+			{
+				setitemcolor headlist bordercolor .5 .5 .5 1 ;
+				hide obp_word_hover ;
 			}
+		}
+
+		// BACK BUTTON
+		
+
+		itemDef 
+		{
+			name				backbutton
+			group				none
+			text				"@OBP_UI_BACK_76900F1BFD"
+			descText			"@OBP_DESC_RETURN_TO_PROFILE_WITHOUT_APPLYING_CHANGES_8B9BE223C4"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect			4 449 124 28
+			font				4
+			textscale			1.0
+			textalignx			62
+			textaligny			0
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			3
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+				close			playerMenu
+				open			profileMenu
+			}
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_23 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  
 		}
 
 // Custom skin
 
-		itemDef 
-		{
-			name				customtitle
-			style				0	
-			text				@MENUS_CUSTOM
-			rect				425 250 200 26
-			textalign			ITEM_ALIGN_CENTER
-			textalignx			100
-			textaligny			-3
-			outlinecolor			1 .5 .5 .5
-			backcolor			0 0 0 0
-			font				2
-			textscale			1
-			forecolor			.549 .854 1 1
-			visible				1 
-			decoration
-		}
+		
 
 		itemDef 
 		{
-			name				custom
-			group				none
-			background			"gfx/mp/custom_mp_default"
-			descText			@MENUS_CUSTOMPLAYER_DESC
+			name				customstitle
+			group				grpTabs
 			type				ITEM_TYPE_BUTTON
-			style				WINDOW_STYLE_SHADER
-			rect				480 280 96 96 
-			font				3
-			textscale			1
-			textalignx			65
-			textaligny			-1
+			text				"@OBP_UI_CUSTOM_494CA78F73"
+			descText			"@OBP_DESC_CHOOSE_YOUR_CHARACTER_7B80E860B0"
+			style				WINDOW_STYLE_EMPTY
+			rect			258 449 124 28
+			font				4
+			textscale			1.0
+			textalignx			62
+			textaligny			0
 			textalign			ITEM_ALIGN_CENTER
 			textstyle			3
-			forecolor			.5 .5 .5 1
-			visible			1
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+
 			mouseenter 
-			{ 
-				setitemcolor		custom	forecolor	1 1 1 1
+			{
+				hide obp_word_hover ;
+
+				setitemcolor		custom	forecolor 1 1 1 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_25 ;
 			}
 			mouseexit 
-			{ 
-				setitemcolor		custom	forecolor	.5 .5 .5 1
+			{
+				setitemcolor		custom	forecolor 1 1 1 1 ;
+				hide obp_word_hover ;
 			}
+			
+			
+
 	     		action 
-			{ 
-				play			"sound/interface/button1.wav" 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
 				close			playerMenu 
-				open			playerMenu2 
-			}  	  
+				open			playerMenu2
+			}  
 		}
 
 
-		itemDef 
-		{
-			name				next_glow
-			group				mods
-			style				WINDOW_STYLE_SHADER
-			rect				455 444 130 24 
-			background			"gfx/menus/menu_buttonback"
-			forecolor			1 1 1 1
-			visible			0
-			// appearance_slot		1
-			decoration
-		}
+
+		
 
 		itemDef 
 		{
 			name				next
 			group				none
-			text				@MENUS_APPLY_CAPS
-			descText			@MENUS_APPLY_PLAYER_SABER
+			text				"@OBP_UI_APPLY_31E392D1C0"
+			descText			"@OBP_DESC_APPLY_CHARACTER_CHANGES_AND_RETURN_TO_PROFILE_FE6E958169"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				455 444 130 24 
-			font				3
-			textscale			1
-			textalignx			65
-			textaligny			-1
+			rect			512 449 124 28
+			font				4
+			textscale			1.0
+			textalignx			62
+			textaligny			0
 			textalign			ITEM_ALIGN_CENTER
 			textstyle			3
-			forecolor			1 .682 0 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 	     		action 
-			{ 
-				play			"sound/interface/button1.wav" 
-				close			all 
-//				uiScript		"updatecharmodel"
-
-//				uiScript 		"updatecharcvars"
-				open			saberMenu 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+				uiScript		"updatecharmodel"
+				close			playerMenu 
+				open			profileMenu
 			}
 			mouseEnter 
-			{ 
-				show			next_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_27 ;
 			}
 			mouseExit 
-			{ 
-				hide			next_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
+		}
+		
+
+	
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+			name obp_word_11
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 100 124 24
+			text "@OBP_UI_CHARACTER_1405A63E8A"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_13
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 512 100 124 24
+			text "@OBP_UI_LIGHTSABER_987A817DE9"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_15
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 449 124 28
+			text "@OBP_UI_BACK_76900F1BFD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+		name obp_word_17
+		group obp_word_hover
+		type ITEM_TYPE_EDITFIELD
+		style WINDOW_STYLE_EMPTY
+		rect 160 130 110 24
+		text "@OBP_UI_NAME_2683CAD48A"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_LEFT
+		textalignx 0
+		textaligny 0
+		maxchars 26
+		cvar "ui_Name"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_19
+		group obp_word_hover
+		type ITEM_TYPE_OWNERDRAW
+		style WINDOW_STYLE_EMPTY
+		rect 375 130 110 24
+		text "@OBP_UI_FACTION_7AE3197CD3"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_LEFT
+		textalignx 0
+		textaligny 0
+		ownerdraw UI_SKIN_COLOR
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			name obp_word_23
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 4 449 124 28
+			text "@OBP_UI_BACK_76900F1BFD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_25
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 258 449 124 28
+			text "@OBP_UI_CUSTOM_494CA78F73"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_27
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 512 449 124 28
+			text "@OBP_UI_APPLY_31E392D1C0"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 62
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
 		}
 	}
 }

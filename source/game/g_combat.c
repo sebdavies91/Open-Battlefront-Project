@@ -4,6 +4,7 @@
 
 //#include "g_local.h"
 #include "b_local.h"
+#include "g_ICARUScb.h"
 #include "bg_saga.h"
 //[DynamicMusic]
 //needed to set the death music for the DMS
@@ -28,6 +29,8 @@ void ThrowSaberToAttacker(gentity_t *self, gentity_t *attacker);
 extern void SP_item_security_key(gentity_t *self);
 void G_DropKey( gentity_t *self )
 {//drop whatever security key I was holding
+	// Campaign keys belong to the mission, not a player corpse.
+	if (BG_IsCooperativeGametype(g_gametype.integer)) return;
 	gentity_t	*dropped;
 
 	if ( !self || !self->client || !self->client->securityKey[0] )
@@ -121,23 +124,23 @@ static void G_RefreshFrozenEffect( gentity_t *targ, const vec3_t dir, int freeze
 	targ->client->ps.legsTimer = targ->client->ps.torsoTimer = level.time + freezeTime/3;
 	targ->client->ps.saberMove = LS_READY;
 	targ->client->ps.saberBlocked = BLOCKED_NONE;
-	if (targ->client->ps.eFlags & EF_WP_OPTION_2 && targ->client->ps.eFlags & EF_WP_OPTION_4)
+	if (targ->client->ps.eFlags2 & EF2_WP_OPTION_6)
 	{
 		G_SetAnim(targ, NULL, SETANIM_BOTH, WeaponReadyAnim11[targ->client->ps.weapon], SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD, freezeTime/3);
 	}
-	else if (targ->client->ps.eFlags & EF_WP_OPTION_2 && targ->client->ps.eFlags & EF_WP_OPTION_3)
+	else if (targ->client->ps.eFlags2 & EF2_WP_OPTION_5)
 	{
 		G_SetAnim(targ, NULL, SETANIM_BOTH, WeaponReadyAnim9[targ->client->ps.weapon], SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD, freezeTime/3);
 	}
-	else if (targ->client->ps.eFlags & EF_WP_OPTION_4)
+	else if (targ->client->ps.eFlags2 & EF2_WP_OPTION_4)
 	{
 		G_SetAnim(targ, NULL, SETANIM_BOTH, WeaponReadyAnim7[targ->client->ps.weapon], SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD, freezeTime/3);
 	}
-	else if (targ->client->ps.eFlags & EF_WP_OPTION_3)
+	else if (targ->client->ps.eFlags2 & EF2_WP_OPTION_3)
 	{
 		G_SetAnim(targ, NULL, SETANIM_BOTH, WeaponReadyAnim5[targ->client->ps.weapon], SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD, freezeTime/3);
 	}
-	else if (targ->client->ps.eFlags & EF_WP_OPTION_2)
+	else if (targ->client->ps.eFlags2 & EF2_WP_OPTION_2)
 	{
 		G_SetAnim(targ, NULL, SETANIM_BOTH, WeaponReadyAnim3[targ->client->ps.weapon], SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD, freezeTime/3);
 	}
@@ -616,8 +619,12 @@ void AddScore( gentity_t *ent, vec3_t origin, int score )
 	//ScorePlum(ent, origin, score);
 	//
 	ent->client->ps.persistant[PERS_SCORE] += score;
-	if ( g_gametype.integer == GT_TEAM && !g_dontPenalizeTeam )
-		level.teamScores[ ent->client->ps.persistant[PERS_TEAM] ] += score;
+	if ((g_gametype.integer == GT_TEAM || BG_IsCooperativeGametype(g_gametype.integer)) &&
+		!g_dontPenalizeTeam &&
+		(ent->client->ps.persistant[PERS_TEAM] == TEAM_RED ||
+		 ent->client->ps.persistant[PERS_TEAM] == TEAM_BLUE)) {
+		level.teamScores[ent->client->ps.persistant[PERS_TEAM]] += score;
+	}
 	CalculateRanks();
 
 }
@@ -662,7 +669,7 @@ void TossClientWeapon(gentity_t *self, vec3_t direction, float speed)
 	{ //no dropping weaps
 		return;
 	}
-		if (g_gametype.integer == GT_SINGLE_PLAYER)
+		if (BG_IsCooperativeGametype(g_gametype.integer))
 	{ //no dropping weaps
 		return;
 	}
@@ -852,7 +859,7 @@ void TossClientItems( gentity_t *self ) {
 	{ //just don't drop anything then
 		return;
 	}
-	if (g_gametype.integer == GT_SINGLE_PLAYER)
+	if (BG_IsCooperativeGametype(g_gametype.integer))
 	{ //just don't drop anything then
 		return;
 	}
@@ -939,23 +946,23 @@ void TossClientItems( gentity_t *self ) {
 		if ( weapon == WP_THERMAL && self->client->ps.torsoAnim == BOTH_ATTACK10 )
 		{//we were getting ready to throw the thermal, drop it! 
 			self->client->ps.weaponChargeTime = level.time - FRAMETIME;//so it just kind of drops it
-			if(self->client->ps.eFlags & EF_WP_OPTION_2 && self->client->ps.eFlags & EF_WP_OPTION_4)
+			if(self->client->ps.eFlags2 & EF2_WP_OPTION_6)
 			{
 			dropped = WP_DropThermal6( self );		
 			}
-			else if(self->client->ps.eFlags & EF_WP_OPTION_2 && self->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(self->client->ps.eFlags2 & EF2_WP_OPTION_5)
 			{
 			dropped = WP_DropThermal5( self );		
 			}
-			else if(self->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(self->client->ps.eFlags2 & EF2_WP_OPTION_4)
 			{
 			dropped = WP_DropThermal4( self );		
 			}
-			else if(self->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(self->client->ps.eFlags2 & EF2_WP_OPTION_3)
 			{
 			dropped = WP_DropThermal3( self );		
 			}
-			else if(self->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(self->client->ps.eFlags2 & EF2_WP_OPTION_2)
 			{
 			dropped = WP_DropThermal2( self );		
 			}
@@ -2380,7 +2387,7 @@ G_AlertTeam
 
 void G_AlertTeam( gentity_t *victim, gentity_t *attacker, float radius, float soundDist )
 {
-	int			radiusEnts[ 128 ];
+	int			radiusEnts[ OBP_MAX_SPATIAL_QUERY_ENTITIES ];
 	gentity_t	*check;
 	vec3_t		mins, maxs;
 	int			numEnts;
@@ -2398,7 +2405,7 @@ void G_AlertTeam( gentity_t *victim, gentity_t *attacker, float radius, float so
 	}
 
 	//Get the number of entities in a given space
-	numEnts = trap_EntitiesInBox( mins, maxs, radiusEnts, 128 );
+	numEnts = trap_EntitiesInBox( mins, maxs, radiusEnts, OBP_MAX_SPATIAL_QUERY_ENTITIES );
 
 	//Cull this list
 	for ( i = 0; i < numEnts; i++ )
@@ -2696,7 +2703,11 @@ void G_BroadcastObit( gentity_t *self, gentity_t *inflictor, gentity_t *attacker
 {
 	// broadcast the death event to everyone
 
-	if (self->s.eType != ET_NPC && !g_noPDuelCheck)
+	// A dying map actor may already have changed eType away from ET_NPC.
+	// Only actual player slots have a CS_PLAYERS record for CG_Obituary.
+	if (self && self->client && !self->NPC && self->s.eType != ET_NPC &&
+		self->s.number >= 0 && self->s.number < MAX_CLIENTS &&
+		self->s.number < level.maxclients && !g_noPDuelCheck)
 	{
 		gentity_t	*ent;
 
@@ -2820,8 +2831,12 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 	}
 	//[/SeekerItemNPC]
 
-	if(attacker->NPC && attacker->client->NPC_class == CLASS_SQUADTEAM && meansOfDeath == MOD_BLASTER)
-	{//attacker was a player's seeker item
+	if (attacker->NPC && G_IsSquadTeamClass(attacker->client->NPC_class) &&
+		(meansOfDeath == MOD_BLASTER || meansOfDeath == MOD_REPEATER ||
+		 meansOfDeath == MOD_REPEATER_ALT || meansOfDeath == MOD_REPEATER_ALT_SPLASH ||
+		 meansOfDeath == MOD_BRYAR_PISTOL || meansOfDeath == MOD_BRYAR_PISTOL_ALT ||
+		 meansOfDeath == MOD_SABER))
+	{// Credit a deployed squad member's weapon kill to its leader.
 		if(attacker->client->leader //has leader
 			&& attacker->client->leader->client //leader is a client
 			&& (attacker->client->leader->client->SquadTeam == attacker || attacker->client->leader->client->SquadTeam2 == attacker || attacker->client->leader->client->SquadTeam3 == attacker)) //has us as their remote.
@@ -2855,7 +2870,7 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 
 	//[LastManStanding]
 	//[Coop]
-	if (g_gametype.integer == GT_SINGLE_PLAYER && obp_lms.integer == 1)
+	if (BG_IsCooperativeGametype(g_gametype.integer) && obp_lms.integer == 1)
 	{
 			gentity_t *murderer = NULL;
 			murderer = &g_entities[self->client->ps.otherKiller];
@@ -2979,12 +2994,22 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 			}
 		}
 
-		if ( self->m_pVehicle->m_pVehicleInfo->hideRider )
+		if ( self->m_pVehicle->m_pVehicleInfo->hideRider || self->specialCharacterMaxShields > 0 )
 		{//pilot is *inside* me, so kill him, too
 			killEnt = (gentity_t *)self->m_pVehicle->m_pPilot;
 			if (killEnt && killEnt->inuse && killEnt->client)
 			{
-				G_Damage(killEnt, murderer, murderer, NULL, killEnt->client->ps.origin, 99999, DAMAGE_NO_PROTECTION, MOD_BLASTER);
+				if (self->specialCharacterMaxShields > 0 && self->originalactivator == killEnt)
+				{
+					/* This client dies with its body; do not redirect the linked
+					 * death back into the already dying droid. Preserve kill credit. */
+					G_Damage(killEnt, self, murderer, NULL, killEnt->client->ps.origin,
+						99999, DAMAGE_NO_PROTECTION | DAMAGE_NO_ARMOR, MOD_BLASTER);
+				}
+				else
+				{
+					G_Damage(killEnt, murderer, murderer, NULL, killEnt->client->ps.origin, 99999, DAMAGE_NO_PROTECTION, MOD_BLASTER);
+				}
 				//G_Damage(killEnt, tempInflictorEnt, murderer, NULL, killEnt->client->ps.origin, 99999, DAMAGE_NO_PROTECTION, actualMOD);
 			}
 			if ( self->m_pVehicle->m_pVehicleInfo )
@@ -3192,10 +3217,11 @@ if ( self->client )
 		self->client->ps.eFlags2 &= ~EF2_FLYING;
 	}
 }
-		//[NPCSandCreature]
-		if ( self->s.NPC_class == CLASS_RANCOR || self->s.NPC_class == CLASS_WAMPA || self->s.NPC_class == CLASS_SAND_CREATURE)
-		//if ( self->s.NPC_class == CLASS_RANCOR )
-		//[/NPCSandCreature]
+		if ( self->s.NPC_class == CLASS_SAND_CREATURE )
+		{
+			SandCreature_ReleaseVictim( self );
+		}
+		else if ( self->s.NPC_class == CLASS_RANCOR || self->s.NPC_class == CLASS_WAMPA )
 		{
 			Rancor_DropVictim( self );
 		}
@@ -3269,13 +3295,13 @@ if ( self->client )
 		//[Flamethrower]
 		//turn off flamethrower
 		self->client->flameTime = 0;
-		self->client->ps.userInt3 &= ~(1 << FLAG_THROWER);
+		self->client->ps.userInt3 &= ~FLAG_THROWER_MASK;
 		//[/Flamethrower]
 		//[Dioxisthrower]
 		//turn off dioxisthrower
 		self->client->dioxisTime = 0;
 		self->client->iceTime = 0;
-		self->client->ps.userInt3 &= ~(1 << FLAG_THROWER2);
+		self->client->ps.userInt3 &= ~FLAG_THROWER_MASK;
 		//[/Dioxisthrower]
 
 
@@ -3283,13 +3309,13 @@ if ( self->client )
 		//[Electroshocker]
 		//turn off electroshocker
 		self->client->electroshockerTime = 0;
-		self->client->ps.userInt3 &= ~(1 << FLAG_ADVANCEDTHROWER);
+		self->client->ps.userInt3 &= ~FLAG_ADVANCEDTHROWER_MASK;
 		//[/Electroshocker]	
 		//[Lasersupport]
 		//turn off lasersupport
 		self->client->lasersupportTime = 0;
 		self->client->orbitalstrikeTime = 0;
-		self->client->ps.userInt3 &= ~(1 << FLAG_ADVANCEDTHROWER2);
+		self->client->ps.userInt3 &= ~FLAG_ADVANCEDTHROWER_MASK;
 		//[/Lasersupport]	
 
 
@@ -3310,7 +3336,7 @@ if ( self->client )
 		self->client->flashTime = 0;
 
 		self->client->backpackrocketTime = 0;
-		self->client->specialcharacterSpawn = 0;
+		G_CleanupSpecialCharacter(self);
 		self->client->disablingTime = 0;
 		self->client->deathfieldTime = 0;
 		self->client->deathsightTime = 0;
@@ -5277,6 +5303,8 @@ void G_CheckForDismemberment(gentity_t *ent, gentity_t *enemy, vec3_t point, int
 	vec3_t boltPoint;
 	int dismember = g_dismember.integer;
 
+	if (!ent || !ent->client || !Q3_ScriptDismemberable(ent)) return;
+
 	if (ent->localAnimIndex > 1)
 	{
 		if (!ent->NPC)
@@ -5963,9 +5991,32 @@ static gentity_t *G_SkillOwnerForEntity(gentity_t *ent)
 	return NULL;
 }
 
+/* A special-character chassis is the player's body. Its active defenses and
+ * Force resources still belong to the pilot; ordinary mounts keep their own
+ * state. Do not copy forcedata_t to the NPC (that would run powers twice). */
+static gentity_t *G_DamageAbilityOwner(gentity_t *ent)
+{
+	gentity_t *owner;
+	if (!ent || !ent->m_pVehicle)
+	{
+		return ent;
+	}
+	owner = G_SkillOwnerForEntity(ent);
+	if (owner && owner != ent && G_IsSpecialCharacterPilot(owner) &&
+		owner->client->SpecialCharacter == ent)
+	{
+		return owner;
+	}
+	return ent;
+}
+
 void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 			   vec3_t dir, vec3_t point, int damage, int dflags, int mod ) {
 	gclient_t	*client;
+	gentity_t	*abilityTarg, *abilityAttacker;
+	qboolean	specialBody;
+	qboolean	specialPilotDeath = qfalse;
+	qboolean	sandSwallow = qfalse;
 	int			take;
 	int			save;
 	int			asave;
@@ -5977,16 +6028,74 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 	if (!targ)
 		return; 
 
+	if (dflags & DAMAGE_SAND_SWALLOW)
+	{
+		/* This is completion of an existing eating attack, not a stronger
+		 * ordinary melee hit. Reject a stale/unpaired or protected victim. */
+		if (mod != MOD_MELEE || !attacker || attacker != inflictor ||
+			!attacker->inuse || attacker->health <= 0 || !attacker->NPC || !attacker->client ||
+			attacker->client->NPC_class != CLASS_SAND_CREATURE ||
+			!targ->inuse || !targ->client || !targ->takedamage || targ->health <= 0 ||
+			(targ->flags & (FL_GODMODE | FL_UNDYING | FL_DONT_SHOOT |
+			 FL_DMG_BY_SABER_ONLY | FL_DMG_BY_HEAVY_WEAP_ONLY)) ||
+			targ->damageRedirect || targ->client->noclip || targ->m_pVehicle ||
+			targ->client->ps.m_iVehicleNum || targ->client->NPC_class == CLASS_VEHICLE ||
+			targ->client->ps.duelInProgress || attacker->client->ps.duelInProgress || G_IsSpecialCharacterPilot(targ) ||
+			attacker->activator != targ || targ->activator != attacker ||
+			!(targ->client->ps.eFlags2 & EF2_HELD_BY_MONSTER)) return;
+		sandSwallow = qtrue;
+		dflags |= DAMAGE_NO_PROTECTION | DAMAGE_NO_ARMOR | DAMAGE_NO_HIT_LOC | DAMAGE_NO_KNOCKBACK;
+		/* Ordinary combat scaling below must not overflow on a large health
+		 * pool. The exact lethal amount is assigned after those modifiers. */
+		damage = 1;
+	}
+
 	if (targ && targ->damageRedirect)
 	{
 		G_Damage(&g_entities[targ->damageRedirectTo], inflictor, attacker, dir, point, damage, dflags, mod);
 		return;
 	}
 
-	if (attacker && attacker->client && attacker != targ && G_HasSpawnProtection(attacker))
+	if (targ->client && (mod == MOD_SUICIDE ||
+		((dflags & DAMAGE_NO_PROTECTION) && inflictor &&
+		 inflictor->specialCharacterMaxShields > 0 && inflictor->originalactivator == targ)))
+	{
+		gentity_t *body = targ->client->SpecialCharacter;
+		if (!body && inflictor && inflictor->specialCharacterMaxShields > 0 &&
+			inflictor->originalactivator == targ)
+		{
+			body = inflictor;
+		}
+		if (body && body->inuse && body->specialCharacterMaxShields > 0 &&
+			body->originalactivator == targ)
+		{
+			/* DeathUpdate may detach before killing the controlling client.
+			 * Its defenses must not let it survive the death of its own body. */
+			specialPilotDeath = qtrue;
+			dflags |= DAMAGE_NO_PROTECTION;
+		}
+	}
+	if (G_IsSpecialCharacterPilot(targ) && !specialPilotDeath)
+	{
+		/* The droid is the only physical body. Radius enumeration damages
+		 * it separately, so never apply that blast twice via the controller. */
+		if (!(dflags & DAMAGE_RADIUS))
+		{
+			G_Damage(targ->client->SpecialCharacter, inflictor, attacker,
+				dir, point, damage, dflags, mod);
+		}
+		return;
+	}
+
+	abilityTarg = G_DamageAbilityOwner(targ);
+	abilityAttacker = G_DamageAbilityOwner(attacker);
+	specialBody = (abilityTarg != targ && targ->health > 0) ? qtrue : qfalse;
+
+	if (abilityAttacker && abilityAttacker->client && abilityAttacker != abilityTarg &&
+		G_HasSpawnProtection(abilityAttacker))
 	{
 		// Delayed/projectile damage from a protected player still counts as aggression.
-		G_ClearSpawnProtection(attacker);
+		G_ClearSpawnProtection(abilityAttacker);
 	}
 
 	if(mod != MOD_STUN_BATON && mod != MOD_UNKNOWN && mod != MOD_MELEE && mod != MOD_SABER
@@ -5994,14 +6103,14 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 		&& mod != MOD_CRUSH && mod != MOD_TELEFRAG && mod != MOD_FALLING)
 	{
 		if(targ && attacker && attacker->client && targ->client 
-			&& targ->client->ps.fd.forceGripEntityNum == attacker->client->ps.clientNum)
-			WP_ForcePowerStop(targ,FP_GRIP);
+			&& abilityTarg->client->ps.fd.forceGripEntityNum == attacker->client->ps.clientNum)
+			WP_ForcePowerStop(abilityTarg,FP_GRIP);
 	}
 
 	// Ysalamiri/CTY carriers should be protected from all Force damage mods,
 	// not only Force Destruction. Most powers are blocked earlier by
 	// ForcePowerUsableOn(), but delayed/area damage can still arrive here.
-	if (targ && targ->client && BG_HasYsalamiri(g_gametype.integer, &targ->client->ps) &&
+	if (targ && targ->client && BG_HasYsalamiri(g_gametype.integer, &abilityTarg->client->ps) &&
 		(mod == MOD_FORCE_DARK || mod == MOD_FORCE_DESTRUCTION))
 	{
 		return;
@@ -6029,7 +6138,8 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 		}
 	}
 
-	if (targ && targ->client && targ->client->ps.powerups[PW_SPHERESHIELDED] ) 
+	if (!sandSwallow && targ && targ->client && abilityTarg->client->ps.powerups[PW_SPHERESHIELDED] &&
+		!specialPilotDeath && (!specialBody || !(dflags & DAMAGE_NO_PROTECTION))) 
 	{
 			if (attacker && attacker->client && (mod == MOD_FORCE_DARK || mod == MOD_FORCE_DESTRUCTION))
 			{
@@ -6046,22 +6156,22 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 	if ( !(dflags & DAMAGE_NO_PROTECTION) ) 
 	{ 
 		
-		if (targ && targ->client && (targ->client->ps.fd.forcePowersActive & (1 << FP_PROTECT)))
+		if (targ && targ->client && (abilityTarg->client->ps.fd.forcePowersActive & (1 << FP_PROTECT)))
 		{
-			if (targ->client->ps.userInt3 & (1 << FLAG_PROTECT2))
+			if (abilityTarg->client->ps.userInt3 & (1 << FLAG_PROTECT2))
 			{
 				
 			}
 			else
 			{
-				if (targ->client->ps.fd.forcePower)
+				if (abilityTarg->client->ps.fd.forcePower)
 				{
 
 				//G_Sound(targ, CHAN_AUTO, protectHitSound);
-					if (targ->client->forcePowerSoundDebounce < level.time)
+					if (abilityTarg->client->forcePowerSoundDebounce < level.time)
 					{
 						G_PreDefSound(targ->client->ps.origin, PDSOUND_PROTECTHIT);
-						targ->client->forcePowerSoundDebounce = level.time + 400;
+						abilityTarg->client->forcePowerSoundDebounce = level.time + 400;
 					}
 				}
 				if (mod == MOD_FORCE_DARK || mod == MOD_FORCE_DESTRUCTION)
@@ -6079,9 +6189,10 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 	}
 
 
-	if (targ && targ->client && (targ->client->ps.fd.forcePowersActive & (1 << FP_ABSORB))) 
+	if (targ && targ->client && (abilityTarg->client->ps.fd.forcePowersActive & (1 << FP_ABSORB)) &&
+		!specialPilotDeath && (!specialBody || !(dflags & DAMAGE_NO_PROTECTION))) 
 	{
-			if (targ->client->ps.userInt3 & (1 << FLAG_ABSORB2))
+			if (abilityTarg->client->ps.userInt3 & (1 << FLAG_ABSORB2))
 			{
 				
 			}
@@ -6098,17 +6209,18 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 			}
 	}
 
-	if (mod == MOD_FORCE_DESTRUCTION && targ && targ->inuse && targ->client)
+	if (mod == MOD_FORCE_DESTRUCTION && targ && targ->inuse && targ->client &&
+		abilityAttacker && abilityAttacker->client)
 	{	
-		if (BG_HasYsalamiri(g_gametype.integer, &targ->client->ps))		
+		if (BG_HasYsalamiri(g_gametype.integer, &abilityTarg->client->ps))		
 		{
 			return;				
 		}
-		if (WP_AbsorbConversion(targ, targ->client->ps.fd.forcePowerLevel[FP_ABSORB], attacker, FP_TEAM_FORCE, attacker->client->ps.fd.forcePowerLevel[FP_TEAM_FORCE], forcePowerNeeded[attacker->client->ps.fd.forcePowerLevel[FP_TEAM_FORCE]][FP_TEAM_FORCE])!=-1)
+		if (WP_AbsorbConversion(abilityTarg, abilityTarg->client->ps.fd.forcePowerLevel[FP_ABSORB], attacker, FP_TEAM_FORCE, abilityAttacker->client->ps.fd.forcePowerLevel[FP_TEAM_FORCE], forcePowerNeeded[abilityAttacker->client->ps.fd.forcePowerLevel[FP_TEAM_FORCE]][FP_TEAM_FORCE])!=-1)
 		{
 			return;			
 		}
-		if (OBP_BlockFocus(attacker,targ,forcePowerNeeded[attacker->client->ps.fd.forcePowerLevel[FP_TEAM_FORCE]][FP_TEAM_FORCE],FP_TEAM_FORCE,qtrue))
+		if (OBP_BlockFocus(abilityAttacker,abilityTarg,forcePowerNeeded[abilityAttacker->client->ps.fd.forcePowerLevel[FP_TEAM_FORCE]][FP_TEAM_FORCE],FP_TEAM_FORCE,qtrue))
 		{	
 			return;
 		}	
@@ -6117,9 +6229,9 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 	
 	if ( !(dflags & DAMAGE_NO_PROTECTION) ) 
 	{//rage overridden by no_protection
-		if (targ && targ->client && (targ->client->ps.fd.forcePowersActive & (1 << FP_RAGE)))
+		if (targ && targ->client && (abilityTarg->client->ps.fd.forcePowersActive & (1 << FP_RAGE)))
 		{
-			if(targ->client->ps.userInt3 & (1 << FLAG_RAGE2))
+			if(abilityTarg->client->ps.userInt3 & (1 << FLAG_RAGE2))
 			{
 			damage = damage * 2 / 3;
 			}
@@ -6129,9 +6241,9 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 			}
 		}
 	}
-		if (attacker && attacker->client && (attacker->client->ps.fd.forcePowersActive & (1 << FP_RAGE)))
+		if (attacker && attacker->client && (abilityAttacker->client->ps.fd.forcePowersActive & (1 << FP_RAGE)))
 		{
-			if(attacker->client->ps.userInt3 & (1 << FLAG_RAGE2))
+			if(abilityAttacker->client->ps.userInt3 & (1 << FLAG_RAGE2))
 			{
 
 			}
@@ -6401,6 +6513,15 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 
 	if ((targ->flags & FL_DMG_BY_HEAVY_WEAP_ONLY))
 	{ //only take damage from explosives and such
+		/* SP ion cannons require heavy fire even after their scripted shields
+		 * go down. OBP's general saber exception must not bypass that mission
+		 * gate; explicit ICARUS kill/remove still invokes teardown directly. */
+		if ( BG_IsCooperativeGametype( g_gametype.integer ) && mod == MOD_SABER &&
+			!(dflags & DAMAGE_HEAVY_WEAP_CLASS) && !targ->client && targ->classname &&
+			!Q_stricmp( targ->classname, "misc_ion_cannon" ) )
+		{
+			return;
+		}
 		if (mod != MOD_REPEATER_ALT &&
 			mod != MOD_ROCKET &&
 			mod != MOD_FLECHETTE_ALT_SPLASH &&
@@ -6486,9 +6607,9 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 
 	if ( !(dflags & DAMAGE_NO_PROTECTION) ) 
 	{//rage overridden by no_protection
-		if (targ && targ->client && (targ->client->ps.fd.forcePowersActive & (1 << FP_RAGE)))
+		if (targ && targ->client && (abilityTarg->client->ps.fd.forcePowersActive & (1 << FP_RAGE)))
 		{
-			if(targ->client->ps.userInt3 & (1 << FLAG_RAGE2))
+			if(abilityTarg->client->ps.userInt3 & (1 << FLAG_RAGE2))
 			{
 			damage = damage * 2 / 3;
 			}
@@ -6498,9 +6619,9 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 			}
 		}
 	}
-		if (attacker && attacker->client && (attacker->client->ps.fd.forcePowersActive & (1 << FP_RAGE)))
+		if (attacker && attacker->client && (abilityAttacker->client->ps.fd.forcePowersActive & (1 << FP_RAGE)))
 		{
-			if(attacker->client->ps.userInt3 & (1 << FLAG_RAGE2))
+			if(abilityAttacker->client->ps.userInt3 & (1 << FLAG_RAGE2))
 			{
 
 			}
@@ -6794,10 +6915,11 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 				}
 			}
 			else if (targ->inuse && targ->client &&
-				g_gametype.integer >= GT_TEAM &&
+				BG_IsTeamGametype(g_gametype.integer) &&
 				attacker->s.number >= MAX_CLIENTS &&
 				attacker->alliedTeam &&
-				targ->client->sess.sessionTeam == attacker->alliedTeam &&
+				(BG_IsCooperativeGametype(g_gametype.integer) ? G_EquipmentTeam(targ) :
+				targ->client->sess.sessionTeam) == attacker->alliedTeam &&
 				!g_friendlyFire.integer)
 			{ //things allied with my team should't hurt me.. I guess
 				return;
@@ -6827,17 +6949,19 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 			}
 		}
 
-		// check for godmode
-		if ( (targ->flags & FL_GODMODE) && targ->s.eType != ET_NPC ) {
+		// Campaign ICARUS SET_INVINCIBLE also protects NPC actors. Keep the
+		// ordinary multiplayer NPC policy, but honor authored mission states.
+		if ( (targ->flags & FL_GODMODE) &&
+			(targ->s.eType != ET_NPC || BG_IsCooperativeGametype(g_gametype.integer)) ) {
 			return;
 		}
 
-		if (targ && targ->client && (targ->client->ps.eFlags & EF_INVULNERABLE) &&
-			attacker && attacker->client && targ != attacker)
+		if (abilityTarg && abilityTarg->client && (abilityTarg->client->ps.eFlags & EF_INVULNERABLE) &&
+			abilityAttacker && abilityAttacker->client && abilityTarg != abilityAttacker)
 		{
-			if (targ->client->invulnerableTimer <= level.time)
+			if (abilityTarg->client->invulnerableTimer <= level.time)
 			{
-				G_ClearSpawnProtection(targ);
+				G_ClearSpawnProtection(abilityTarg);
 			}
 			else
 			{
@@ -6886,7 +7010,8 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 
 	// battlesuit protects from all radius damage (but takes knockback)
 	// and protects 50% against all damage
-	if ( client && client->ps.powerups[PW_BATTLESUIT] ) {
+	if ( !sandSwallow && client && abilityTarg->client->ps.powerups[PW_BATTLESUIT] &&
+		!specialPilotDeath && (!specialBody || !(dflags & DAMAGE_NO_PROTECTION)) ) {
 		G_AddEvent( targ, EV_POWERUP_BATTLESUIT, 0 );
 		if ( ( dflags & DAMAGE_RADIUS ) || ( mod == MOD_FALLING ) ) {
 			return;
@@ -6926,6 +7051,9 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 	*/
 	//[/ExpSys]
 
+	/* Finish a confirmed swallow through the ordinary damage/death pipeline,
+	 * including attribution and death scripts, after combat-only reductions. */
+	if (sandSwallow) damage = targ->health;
 	if ( damage < 1 ) {
 		damage = 1;
 	}
@@ -7487,9 +7615,9 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 
 		if ( !(dflags & DAMAGE_NO_PROTECTION) ) 
 		{//rage overridden by no_protection
-			if (targ->client && (targ->client->ps.fd.forcePowersActive & (1 << FP_RAGE)) && (inflictor->client || attacker->client))
+			if (targ->client && (abilityTarg->client->ps.fd.forcePowersActive & (1 << FP_RAGE)) && (inflictor->client || attacker->client))
 			{
-				take /= (targ->client->ps.fd.forcePowerLevel[FP_RAGE]+1);
+				take /= (abilityTarg->client->ps.fd.forcePowerLevel[FP_RAGE]+1);
 			}
 		}
 
@@ -7528,7 +7656,7 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 
 		if ( !(dflags & DAMAGE_NO_PROTECTION) ) 
 		{//rage overridden by no_protection
-			if (targ->client && (targ->client->ps.fd.forcePowersActive & (1 << FP_RAGE)) && (inflictor->client || attacker->client))
+			if (targ->client && (abilityTarg->client->ps.fd.forcePowersActive & (1 << FP_RAGE)) && (inflictor->client || attacker->client))
 			{
 				if (targ->health <= 0)
 				{
@@ -7538,6 +7666,19 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 				{
 					targ->client->ps.stats[STAT_HEALTH] = 1;
 				}
+			}
+		}
+
+		if (specialBody)
+		{
+			/* Vehicle armor was updated before the ordinary client's Rage
+			 * reduction and survival floor. Keep the physical body consistent
+			 * with the final health without changing ordinary vehicle damage. */
+			targ->m_pVehicle->m_iArmor = targ->health > 0 ? targ->health : 0;
+			if (targ->health > 0)
+			{
+				targ->s.eFlags &= ~EF_DEAD;
+				targ->client->ps.eFlags &= ~EF_DEAD;
 			}
 		}
 
@@ -7641,7 +7782,15 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 			}
 
 			targ->enemy = attacker;
-			targ->die (targ, inflictor, attacker, take, mod);
+			{
+				int generation = targ->s.userInt2;
+				gclient_t *deathClient = targ->client;
+				int deathSpawn = deathClient ? deathClient->ps.persistant[PERS_SPAWN_COUNT] : 0;
+				targ->die (targ, inflictor, attacker, take, mod);
+				if (sandSwallow && (!targ->inuse || targ->s.userInt2 != generation ||
+					targ->client != deathClient || (deathClient &&
+					 deathClient->ps.persistant[PERS_SPAWN_COUNT] != deathSpawn))) return;
+			}
 			G_ActivateBehavior( targ, BSET_DEATH );
 			return;
 		} 
@@ -7844,6 +7993,10 @@ qboolean G_RadiusDamage ( vec3_t origin, gentity_t *attacker, float damage, floa
 		if (ent == ignore)
 			continue;
 		if (!ent->takedamage)
+			continue;
+		/* Hidden special-character controller has no second hitbox. The
+		 * physical droid is processed once using its actual collision bounds. */
+		if (G_IsSpecialCharacterPilot(ent))
 			continue;
 
 		// find the distance from the edge of the bounding box
@@ -8051,4 +8204,10 @@ void G_DodgeDrain(gentity_t *victim, gentity_t *attacker, int amount)
 }
 //[/ExpSys]
 
-
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_combat
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_combat
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

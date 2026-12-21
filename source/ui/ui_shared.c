@@ -6,6 +6,9 @@
 #endif
 
 #include "ui_shared.h"
+#include "../game/obp_localization.h"
+#include "../qcommon/obp_ui_typography.h"
+#include "../qcommon/qfiles.h"
 #include "../game/bg_public.h"
 #include "../game/anims.h"
 #include "../ghoul2/g2.h"
@@ -173,7 +176,7 @@ void *UI_Alloc( int size ) {
 
 	char	*p; 
 
-	if ( allocPoint + size > MEM_POOL_SIZE ) {
+	if ( size < 0 || size > MEM_POOL_SIZE - allocPoint ) {
 		outOfMemory = qtrue;
 		if (DC->Print) {
 			DC->Print("UI_Alloc: Failure. Out of memory!\n");
@@ -2166,11 +2169,7 @@ qboolean Script_SetCvarToCvar(itemDef_t *item, char **args) {
 }
 
 qboolean Script_Exec(itemDef_t *item, char **args) {
-    //[CoOp]
-    //This needs to be changeable now.
-    char *val;
-    //const char *val;
-    //[/CoOp]
+    const char *val;
     if (String_Parse(args, &val)) {
         //[CoOp]
         // Do not write back into the parsed string buffer (val may not be writable/large enough).
@@ -2764,12 +2763,78 @@ qboolean Item_TextScroll_HandleKey ( itemDef_t *item, int key, qboolean down, qb
 	return qfalse;
 }
 
+/* R8: one geometry for vertical text rows, scrollbar range, hit testing
+ * and painting. List-specific legacy baseline offsets must not move names
+ * outside their own selection rectangles. Image grids remain unchanged. */
+static qboolean Item_IsVerticalTextList(const itemDef_t *item)
+{
+	const listBoxDef_t *list = (const listBoxDef_t *)item->typeData;
+	return !(item->window.flags & WINDOW_HORIZONTAL) && list->elementStyle == LISTBOX_TEXT;
+}
+
+static int Item_TextListPitch(itemDef_t *item)
+{
+	listBoxDef_t *list = (listBoxDef_t *)item->typeData;
+	int pitch = (int)list->elementHeight;
+	int minimum = DC->textHeight("Ag", item->textscale, item->iMenuFont) + 4;
+	if (pitch < list->elementHeight) ++pitch;
+	if (pitch < minimum) pitch = minimum;
+	if (pitch < 16) pitch = 16;
+	list->elementHeight = pitch;
+	return pitch;
+}
+
+static int Item_TextListCapacity(itemDef_t *item)
+{
+	float room = item->window.rect.h - 2;
+	int pitch = Item_TextListPitch(item);
+	return room > 0 ? (int)(room / pitch) : 0;
+}
+
+static int Item_TextListStart(itemDef_t *item, int count)
+{
+	listBoxDef_t *list = (listBoxDef_t *)item->typeData;
+	int capacity = Item_TextListCapacity(item);
+	int maximum = capacity > 0 ? count - capacity : 0;
+	if (maximum < 0) maximum = 0;
+	if (list->startPos > maximum) list->startPos = maximum;
+	if (list->startPos < 0) list->startPos = 0;
+	return list->startPos;
+}
+
+static float Item_TextListRight(const itemDef_t *item)
+{
+	const listBoxDef_t *list = (const listBoxDef_t *)item->typeData;
+	return item->window.rect.x + item->window.rect.w - 1 -
+		(list->scrollhidden ? 0 : SCROLLBAR_SIZE);
+}
+
+static int Item_TextListRowAt(itemDef_t *item, float x, float y)
+{
+	int count = DC->feederCount(item->special);
+	int start = Item_TextListStart(item, count);
+	int pitch = Item_TextListPitch(item);
+	float top = item->window.rect.y + 1;
+	int row;
+	if (x < item->window.rect.x + 1 || x >= Item_TextListRight(item) ||
+		y < top || y >= item->window.rect.y + item->window.rect.h - 1)
+		return -1;
+	row = (int)((y - top) / pitch);
+	if (row >= Item_TextListCapacity(item) || start + row >= count)
+		return -1;
+	return start + row;
+}
+
 int Item_ListBox_MaxScroll(itemDef_t *item) {
 	listBoxDef_t *listPtr = (listBoxDef_t*)item->typeData;
 	int count = DC->feederCount(item->special);
 	int max;
 
-	if (item->window.flags & WINDOW_HORIZONTAL) {
+	if (Item_IsVerticalTextList(item)) {
+		int capacity = Item_TextListCapacity(item);
+		max = capacity > 0 ? count - capacity : 0;
+	}
+	else if (item->window.flags & WINDOW_HORIZONTAL) {
 		max = count - (item->window.rect.w / listPtr->elementWidth) + 1;
 	}
 	else {
@@ -2913,6 +2978,10 @@ int Item_ListBox_OverLB(itemDef_t *item, float x, float y)
 
 	count = DC->feederCount(item->special);
 	listPtr = (listBoxDef_t*)item->typeData;
+	if (Item_IsVerticalTextList(item)) {
+		Item_TextListStart(item, count);
+		if (listPtr->scrollhidden) return 0;
+	}
 	if (item->window.flags & WINDOW_HORIZONTAL) 
 	{
 		// check if on left arrow
@@ -3012,7 +3081,7 @@ int Item_ListBox_OverLB(itemDef_t *item, float x, float y)
 			}
 
 			r.y = thumbstart + SCROLLBAR_SIZE;
-			r.h = item->window.rect.y + item->window.rect.h - SCROLLBAR_SIZE;
+			r.h = item->window.rect.y + item->window.rect.h - SCROLLBAR_SIZE - r.y;
 			if (Rect_ContainsPoint(&r, x, y)) 
 			{
 				return WINDOW_LB_PGDN;
@@ -3030,6 +3099,11 @@ void Item_ListBox_MouseEnter(itemDef_t *item, float x, float y)
         
 	item->window.flags &= ~(WINDOW_LB_LEFTARROW | WINDOW_LB_RIGHTARROW | WINDOW_LB_THUMB | WINDOW_LB_PGUP | WINDOW_LB_PGDN);
 	item->window.flags |= Item_ListBox_OverLB(item, x, y);
+	if (Item_IsVerticalTextList(item)) {
+		int row = Item_TextListRowAt(item, x, y);
+		if (row >= 0) listPtr->cursorPos = row;
+		return;
+	}
 
 	if (item->window.flags & WINDOW_HORIZONTAL) 
 	{
@@ -3216,6 +3290,19 @@ qboolean Item_ListBox_HandleKey(itemDef_t *item, int key, qboolean down, qboolea
 	if (force || (Rect_ContainsPoint(&item->window.rect, DC->cursorx, DC->cursory) && item->window.flags & WINDOW_HASFOCUS))
 	{
 		max = Item_ListBox_MaxScroll(item);
+		if (Item_IsVerticalTextList(item)) {
+			Item_TextListStart(item, count);
+			if (count <= 0 || Item_TextListCapacity(item) <= 0) return qtrue;
+			if (key == A_MOUSE1 || key == A_MOUSE2) {
+				item->window.flags &= ~(WINDOW_LB_LEFTARROW | WINDOW_LB_RIGHTARROW | WINDOW_LB_THUMB | WINDOW_LB_PGUP | WINDOW_LB_PGDN);
+				item->window.flags |= Item_ListBox_OverLB(item, DC->cursorx, DC->cursory);
+			} else {
+				/* Keyboard navigation starts from the actual selected row. */
+				listPtr->cursorPos = item->cursorPos;
+				if (listPtr->cursorPos < 0) listPtr->cursorPos = 0;
+				if (listPtr->cursorPos >= count) listPtr->cursorPos = count - 1;
+			}
+		}
 		if (item->window.flags & WINDOW_HORIZONTAL) {
 			viewmax = (item->window.rect.w / listPtr->elementWidth);
 			if ( key == A_CURSOR_LEFT || key == A_KP_4 ) 
@@ -3228,7 +3315,7 @@ qboolean Item_ListBox_HandleKey(itemDef_t *item, int key, qboolean down, qboolea
 					}
 					if (listPtr->cursorPos < listPtr->startPos) {
 						listPtr->startPos = listPtr->cursorPos;
-						return qfalse;
+						if (!Item_IsVerticalTextList(item)) return qfalse;
 					}
 					if (listPtr->cursorPos >= listPtr->startPos + viewmax) {
 						listPtr->startPos = listPtr->cursorPos - viewmax + 1;
@@ -3249,7 +3336,7 @@ qboolean Item_ListBox_HandleKey(itemDef_t *item, int key, qboolean down, qboolea
 					listPtr->cursorPos++;
 					if (listPtr->cursorPos < listPtr->startPos) {
 						listPtr->startPos = listPtr->cursorPos;
-						return qfalse;
+						if (!Item_IsVerticalTextList(item)) return qfalse;
 					}
 					if (listPtr->cursorPos >= count) {
 						listPtr->cursorPos = count-1;
@@ -3273,7 +3360,10 @@ qboolean Item_ListBox_HandleKey(itemDef_t *item, int key, qboolean down, qboolea
 		else {
 
 			// Multiple rows and columns (since it's more than twice as wide as an element)
-			if (( item->window.rect.w > (listPtr->elementWidth*2)) &&  (listPtr->elementStyle == LISTBOX_IMAGE))
+			if (Item_IsVerticalTextList(item)) {
+				viewmax = Item_TextListCapacity(item);
+			}
+			else if (( item->window.rect.w > (listPtr->elementWidth*2)) &&  (listPtr->elementStyle == LISTBOX_IMAGE))
 			{
 				viewmax = (item->window.rect.w / listPtr->elementWidth);
 			}
@@ -3292,7 +3382,7 @@ qboolean Item_ListBox_HandleKey(itemDef_t *item, int key, qboolean down, qboolea
 					}
 					if (listPtr->cursorPos < listPtr->startPos) {
 						listPtr->startPos = listPtr->cursorPos;
-						return qfalse;
+						if (!Item_IsVerticalTextList(item)) return qfalse;
 					}
 					if (listPtr->cursorPos >= listPtr->startPos + viewmax) {
 						listPtr->startPos = listPtr->cursorPos - viewmax + 1;
@@ -3313,7 +3403,7 @@ qboolean Item_ListBox_HandleKey(itemDef_t *item, int key, qboolean down, qboolea
 					listPtr->cursorPos++;
 					if (listPtr->cursorPos < listPtr->startPos) {
 						listPtr->startPos = listPtr->cursorPos;
-						return qfalse;
+						if (!Item_IsVerticalTextList(item)) return qfalse;
 					}
 					if (listPtr->cursorPos >= count) {
 						listPtr->cursorPos = count-1;
@@ -3362,6 +3452,11 @@ qboolean Item_ListBox_HandleKey(itemDef_t *item, int key, qboolean down, qboolea
 				// Display_SetCaptureItem(item);
 			} else {
 				// select an item
+				if (Item_IsVerticalTextList(item)) {
+					int row = Item_TextListRowAt(item, DC->cursorx, DC->cursory);
+					if (row < 0) return qtrue;
+					listPtr->cursorPos = row;
+				}
 				if (DC->realTime < lastListBoxClickTime && listPtr->doubleClick) {
 					Item_RunScript(item, listPtr->doubleClick);
 				}
@@ -3495,6 +3590,13 @@ const char *Item_Multi_Setting(itemDef_t *item) {
 	float value = 0;
 	int i;
 	multiDef_t *multiPtr = (multiDef_t*)item->typeData;
+#ifndef CGAME
+	/* The About page must follow the live server enum, even when an older
+	 * menu package still supplies the pre-singleplayer numeric label list. */
+	if (item->cvar && !Q_stricmp(item->cvar, "ui_about_gametype")) {
+		return UI_GetCurrentGameTypeName();
+	}
+#endif
 	if (multiPtr) 
 	{
 		if (multiPtr->strDef) 
@@ -4281,7 +4383,32 @@ static void Display_CloseCinematics() {
 	}
 }
 
+/* Gate all activation routes, including direct menu commands. Internal
+ * NPC factions are still used by Singleplayer; player team menus are not. */
+static qboolean Menu_RestrictedInSingleplayer(const char *name)
+{
+	static const char *restricted[] = {
+		"team", "ingame_join", "ingame_addbot", "ingame_removebot",
+		"ingame_orders", "ingame_voicechat", "ingame_siegeclass",
+		"ingame_callvote", "ingame_vote"
+	};
+	int i;
+	if (!name || !DC || !DC->getCVarValue ||
+		(int)DC->getCVarValue("g_gametype") != GT_SINGLEPLAYER) {
+		return qfalse;
+	}
+	for (i = 0; i < (int)(sizeof(restricted) / sizeof(restricted[0])); i++) {
+		if (!Q_stricmp(name, restricted[i])) {
+			return qtrue;
+		}
+	}
+	return qfalse;
+}
+
 void  Menus_Activate(menuDef_t *menu) {
+	if (!menu || Menu_RestrictedInSingleplayer(menu->window.name)) {
+		return;
+	}
 	menu->window.flags |= (WINDOW_HASFOCUS | WINDOW_VISIBLE);
 	if (menu->onOpen) {
 		itemDef_t item;
@@ -4415,7 +4542,10 @@ void Menu_HandleKey(menuDef_t *menu, int key, qboolean down) {
 		if (Item_HandleKey(item, key, down)) 
 		{
 				// It is possible for an item to be disable after Item_HandleKey is run (like in Voice Chat)
-				if (!item->disabled) 
+				if (!item->disabled &&
+				!(item->type == ITEM_TYPE_LISTBOX && Item_IsVerticalTextList(item) &&
+				  (key == A_MOUSE1 || key == A_MOUSE2) &&
+				  Item_TextListRowAt(item, DC->cursorx, DC->cursory) < 0)) 
 				{
 					Item_Action(item);
 				}
@@ -4660,6 +4790,30 @@ void Item_TextColor(itemDef_t *item, vec4_t *newColor) {
 	}
 }
 
+static const char *OBP_LocalSaveStatus(const char *text)
+{
+    if (!strcmp(text, "Cannot delete a save during a save or load operation, or on a dedicated server.")) return OBP_LocalText("OBP_RUNTIME_CANNOT_DELETE_A_SAVE_DURING_A_SAVE_OR_LOAD_OPERATION_307E316113", text);
+    if (!strcmp(text, "Checkpoint position is occupied. Try Join again.")) return OBP_LocalText("OBP_RUNTIME_CHECKPOINT_POSITION_IS_OCCUPIED_TRY_JOIN_AGAIN_0829415C60", text);
+    if (!strcmp(text, "Checkpoint resumed.")) return OBP_LocalText("OBP_RUNTIME_CHECKPOINT_RESUMED_7A282476B5", text);
+    if (!strcmp(text, "Choose skills, then Join Game to continue from the checkpoint.")) return OBP_LocalText("OBP_RUNTIME_CHOOSE_SKILLS_THEN_JOIN_GAME_TO_CONTINUE_FROM_THE_CH_20A84359A4", text);
+    if (!strcmp(text, "Choose slot1..slot6, quick, or auto to delete.")) return OBP_LocalText("OBP_RUNTIME_CHOOSE_SLOT1_SLOT6_QUICK_OR_AUTO_TO_DELETE_029968BA86", text);
+    if (!strcmp(text, "Could not remove all files for this save.")) return OBP_LocalText("OBP_RUNTIME_COULD_NOT_REMOVE_ALL_FILES_FOR_THIS_SAVE_940481A478", text);
+    if (!strcmp(text, "Game loaded.")) return OBP_LocalText("OBP_RUNTIME_GAME_LOADED_E69284153B", text);
+    if (!strcmp(text, "Game saved.")) return OBP_LocalText("OBP_RUNTIME_GAME_SAVED_F640342760", text);
+    if (!strcmp(text, "Loading saved game...")) return OBP_LocalText("OBP_RUNTIME_LOADING_SAVED_GAME_25F3CC6630", text);
+    if (!strcmp(text, "No checkpoint for this mission; restarting mission.")) return OBP_LocalText("OBP_RUNTIME_NO_CHECKPOINT_FOR_THIS_MISSION_RESTARTING_MISSION_0A6E28581A", text);
+    if (!strcmp(text, "Restoring checkpoint...")) return OBP_LocalText("OBP_RUNTIME_RESTORING_CHECKPOINT_27061C9AC2", text);
+    if (!strcmp(text, "Save after joining the mission, while alive and outside a cinematic.")) return OBP_LocalText("OBP_RUNTIME_SAVE_AFTER_JOINING_THE_MISSION_WHILE_ALIVE_AND_OUTSI_42D239793B", text);
+    if (!strcmp(text, "Save deleted.")) return OBP_LocalText("OBP_RUNTIME_SAVE_DELETED_D608172164", text);
+    if (!strcmp(text, "Save failed; the previous save is retained as .bak.")) return OBP_LocalText("OBP_RUNTIME_SAVE_FAILED_THE_PREVIOUS_SAVE_IS_RETAINED_AS_BAK_6CEDDFFFA7", text);
+    if (!strcmp(text, "Save failed; the previous slot was preserved.")) return OBP_LocalText("OBP_RUNTIME_SAVE_FAILED_THE_PREVIOUS_SLOT_WAS_PRESERVED_2D343B4980", text);
+    if (!strcmp(text, "Save is missing, damaged, or belongs to a different build.")) return OBP_LocalText("OBP_RUNTIME_SAVE_IS_MISSING_DAMAGED_OR_BELONGS_TO_A_DIFFERENT_BU_35769843F3", text);
+    if (!strcmp(text, "The game could not be saved.")) return OBP_LocalText("OBP_RUNTIME_THE_GAME_COULD_NOT_BE_SAVED_00AD77B312", text);
+    if (!strcmp(text, "The saved map is missing or has changed.")) return OBP_LocalText("OBP_RUNTIME_THE_SAVED_MAP_IS_MISSING_OR_HAS_CHANGED_CDC346E1D6", text);
+    if (!strcmp(text, "This slot has no local save to delete.")) return OBP_LocalText("OBP_RUNTIME_THIS_SLOT_HAS_NO_LOCAL_SAVE_TO_DELETE_02B3A916E5", text);
+    return text;
+}
+
 void Item_Text_AutoWrapped_Paint(itemDef_t *item) {
 	char text[2048];
 	const char *p, *textPtr, *newLinePtr;
@@ -4683,6 +4837,7 @@ void Item_Text_AutoWrapped_Paint(itemDef_t *item) {
 	else {
 		textPtr = item->text;
 	}
+	if (item->cvar && (!Q_stricmp(item->cvar, "ui_spSaveStatus") || !Q_stricmp(item->cvar, "ui_campaignFailureStatus"))) textPtr = OBP_LocalSaveStatus(textPtr);
 	if (*textPtr == '@')	// string reference
 	{
 		trap_SP_GetStringTextString( &textPtr[1], text, sizeof(text));
@@ -4766,6 +4921,7 @@ void Item_Text_Wrapped_Paint(itemDef_t *item) {
 	else {
 		textPtr = item->text;
 	}
+	if (item->cvar && (!Q_stricmp(item->cvar, "ui_spSaveStatus") || !Q_stricmp(item->cvar, "ui_campaignFailureStatus"))) textPtr = OBP_LocalSaveStatus(textPtr);
 	if (*textPtr == '@')	// string reference
 	{
 		trap_SP_GetStringTextString( &textPtr[1], text, sizeof(text));
@@ -4793,8 +4949,10 @@ void Item_Text_Wrapped_Paint(itemDef_t *item) {
 	DC->drawText(x, y, item->textscale, color, start, 0, 0, item->textStyle, item->iMenuFont);
 }
 
+static void Item_FitFixedText(const char *text, char *out, int size, float width, float scale, int font);
+
 void Item_Text_Paint(itemDef_t *item) {
-	char text[1024];
+	char text[1024], fitted[1024];
 	const char *textPtr;
 	int height, width;
 	vec4_t color;
@@ -4820,10 +4978,32 @@ void Item_Text_Paint(itemDef_t *item) {
 	else {
 		textPtr = item->text;
 	}
+	if (item->cvar && (!Q_stricmp(item->cvar, "ui_spSaveStatus") || !Q_stricmp(item->cvar, "ui_campaignFailureStatus"))) textPtr = OBP_LocalSaveStatus(textPtr);
 	if (*textPtr == '@')	// string reference
 	{
 		trap_SP_GetStringTextString( &textPtr[1], text, sizeof(text));
 		textPtr = text;
+	}
+
+	/* For normal text and buttons, use the actual glyph widths and the same
+	 * declared rectangle as the hit target. Keep font scale unchanged.
+	 * Ownerdraw and composite/binding controls manage their own geometry. */
+	if ((item->type == ITEM_TYPE_TEXT || item->type == ITEM_TYPE_BUTTON) &&
+		item->iMenuFont == 4 && !item->text2 &&
+		item->window.rect.w > 0 && item->textalignx >= 0 &&
+		item->textalignx <= item->window.rect.w) {
+		float available = item->window.rect.w - item->textalignx;
+		if (item->textalignment == ITEM_ALIGN_RIGHT) available = item->textalignx;
+		else if (item->textalignment == ITEM_ALIGN_CENTER) {
+			if (item->textalignx < available) available = item->textalignx;
+			available *= 2;
+		}
+		if (available > 8 && DC->textWidth(textPtr, item->textscale, item->iMenuFont) > available - 1) {
+			Item_FitFixedText(textPtr, fitted, sizeof(fitted), available - 1,
+				item->textscale, item->iMenuFont);
+			textPtr = fitted;
+			item->textRect.w = 0;
+		}
 	}
 
 	// this needs to go here as it sets extents for cvar types as well
@@ -4869,6 +5049,10 @@ void Item_TextField_Paint(itemDef_t *item) {
 
 	if (item->cvar) {
 		DC->getCVarString(item->cvar, buff, sizeof(buff));
+	if (!Q_stricmp(item->cvar, "ui_spSaveStatus")) {
+		const char *localized = OBP_LocalSaveStatus(buff);
+		if (localized != buff) Q_strncpyz(buff, localized, sizeof(buff));
+	}
 		if (buff[0] == '@')	// string reference
 		{
 			trap_SP_GetStringTextString( &buff[1], buff, sizeof(buff));
@@ -4894,6 +5078,47 @@ void Item_TextField_Paint(itemDef_t *item) {
 	} else {
 		DC->drawText(item->textRect.x + item->textRect.w + offset, item->textRect.y, item->textscale, newColor, buff + editPtr->paintOffset, 0, item->window.rect.w, item->textStyle,item->iMenuFont);
 	}
+}
+
+/* Never change a menu's assigned font scale to fit a particular string.
+ * Measure actual glyph advances and ellipsize only when the allocated row is full. */
+static void Item_FitFixedText(const char *text, char *out, int size, float width, float scale, int font)
+{
+	const char *scan;
+	int used = 0;
+	if (!text) text = "";
+	out[0] = 0;
+	if (width <= 0 || size < 4) return;
+	if (DC->textWidth(text, scale, font) <= width && strlen(text) < (size_t)size) {
+		Q_strncpyz(out, text, size);
+		return;
+	}
+	if (DC->textWidth("...", scale, font) > width) return;
+	scan = text;
+	while (*scan) {
+		int advance = Q_ColorStringLength(scan);
+		if (!advance) {
+			if (DC->AnyLanguage_ReadCharFromString)
+				DC->AnyLanguage_ReadCharFromString(scan, &advance, NULL);
+			if (advance < 1 || advance > 4 || advance > (int)strlen(scan)) advance = 1;
+		}
+		if (used + advance + 4 >= size) break;
+		memcpy(out + used, scan, advance);
+		memcpy(out + used + advance, "...", 4);
+		if (DC->textWidth(out, scale, font) > width) break;
+		used += advance;
+		scan += advance;
+	}
+	memcpy(out + used, "...", 4);
+}
+static void Item_DrawFixedValue(itemDef_t *item, float x, float y, vec4_t color, const char *text, int maxChars)
+{
+	char fitted[1024];
+	float right = item->window.rect.x + item->window.rect.w - 2;
+	if (right > SCREEN_WIDTH - 4) right = SCREEN_WIDTH - 4;
+	if (right <= x) return;
+	Item_FitFixedText(text, fitted, sizeof(fitted), right - x, item->textscale, item->iMenuFont);
+	DC->drawText(x, y, item->textscale, color, fitted, 0, maxChars, item->textStyle, item->iMenuFont);
 }
 
 void Item_YesNo_Paint(itemDef_t *item) {
@@ -4929,12 +5154,12 @@ void Item_YesNo_Paint(itemDef_t *item) {
 	if (item->text) 
 	{
 		Item_Text_Paint(item);
-		DC->drawText(item->textRect.x + item->textRect.w + 8, item->textRect.y, item->textscale, newColor, yesnovalue, 0, 0, item->textStyle, item->iMenuFont);
+		Item_DrawFixedValue(item, item->textRect.x + item->textRect.w + 8, item->textRect.y, newColor, yesnovalue, 0);
 
 	} 
 	else 
 	{
-		DC->drawText(item->textRect.x, item->textRect.y, item->textscale, newColor, yesnovalue , 0, 0, item->textStyle, item->iMenuFont);
+		Item_DrawFixedValue(item, item->textRect.x, item->textRect.y, newColor, yesnovalue, 0);
 	}		
 }
 
@@ -4969,10 +5194,10 @@ void Item_Multi_Paint(itemDef_t *item) {
 
 	if (item->text) {
 		Item_Text_Paint(item);
-		DC->drawText(item->textRect.x + item->textRect.w + 8, item->textRect.y, item->textscale, newColor, text, 0, 0, item->textStyle,item->iMenuFont);
+		Item_DrawFixedValue(item, item->textRect.x + item->textRect.w + 8, item->textRect.y, newColor, text, 0);
 	} else {
 		//JLF added xoffset
-		DC->drawText(item->textRect.x+item->xoffset, item->textRect.y, item->textscale, newColor, text, 0, 0, item->textStyle,item->iMenuFont);
+		Item_DrawFixedValue(item, item->textRect.x+item->xoffset, item->textRect.y, newColor, text, 0);
 	}
 }
 
@@ -5293,8 +5518,7 @@ void Item_Bind_Paint(itemDef_t *item)
 	vec4_t newColor, lowLight;
 	float value;
 	int maxChars = 0;
-	float	textScale,textWidth;
-	int		textHeight,yAdj,startingXPos;
+	
 
 
 	menuDef_t *parent = (menuDef_t*)item->parent;
@@ -5334,26 +5558,8 @@ void Item_Bind_Paint(itemDef_t *item)
 		Item_Text_Paint(item);
 		BindingFromName(item->cvar);
 
-		// If the text runs past the limit bring the scale down until it fits.
-		textScale = item->textscale;
-		textWidth = DC->textWidth(g_nameBind1,(float) textScale, item->iMenuFont);
-		startingXPos = (item->textRect.x + item->textRect.w + 8);
-
-		while ((startingXPos + textWidth) >= SCREEN_WIDTH)
-		{
-			textScale -= .05f;
-			textWidth = DC->textWidth(g_nameBind1,(float) textScale, item->iMenuFont);
-		}
-
-		// Try to adjust it's y placement if the scale has changed.
-		yAdj = 0;
-		if (textScale != item->textscale)
-		{
-			textHeight = DC->textHeight(g_nameBind1, item->textscale, item->iMenuFont);
-			yAdj = textHeight - DC->textHeight(g_nameBind1, textScale, item->iMenuFont);
-		}
-
-		DC->drawText(startingXPos, item->textRect.y + yAdj, textScale, newColor, g_nameBind1, 0, maxChars, item->textStyle,item->iMenuFont);
+		Item_DrawFixedValue(item, item->textRect.x + item->textRect.w + 8,
+			item->textRect.y, newColor, g_nameBind1, maxChars);
 	} 
 	else 
 	{
@@ -5789,6 +5995,89 @@ void Item_TextScroll_Paint(itemDef_t *item)
 
 #define COLOR_MAX 255.0f
 
+/* Text lists use the same full-row geometry for both visual and input paths. */
+static void Item_TextListPaint(itemDef_t *item, int count)
+{
+	listBoxDef_t *list = (listBoxDef_t *)item->typeData;
+	int start = Item_TextListStart(item, count);
+	int pitch = Item_TextListPitch(item);
+	int capacity = Item_TextListCapacity(item);
+	int height = DC->textHeight("Ag", item->textscale, item->iMenuFont);
+	int displayed = count - start;
+	float left = item->window.rect.x + 1;
+	float right = Item_TextListRight(item);
+	float top = item->window.rect.y + 1;
+	int i, j;
+	/* R13: A server row has five text fields but six visible columns.
+	 * The first field also returns up to three status icons.  Keep the
+	 * icon anchor and the text inset independent. Only the opted-in
+	 * server browser uses the physical cell widths. */
+	float serverPad = (item->special == FEEDER_SERVERS && list->numColumns == 5)
+		? item->textalignx : 0.0f;
+	if (serverPad < 0.0f || serverPad > 8.0f) serverPad = 0.0f;
+	if (displayed > capacity) displayed = capacity;
+	if (displayed < 0) displayed = 0;
+	list->endPos = start + (displayed > 0 ? displayed - 1 : 0);
+	list->drawPadding = item->window.rect.h - 2 - displayed * pitch;
+	if (right <= left) return;
+	for (i = start; i < start + displayed; ++i) {
+		float rowTop = top + (i - start) * pitch;
+		float textY = rowTop + (pitch - height) / 2.0f;
+		/* Draw the selection first, so its alpha never tints the name. */
+		if (i == item->cursorPos)
+			DC->fillRect(left, rowTop, right - left, pitch, item->window.outlineColor);
+		for (j = 0; j < (list->numColumns > 0 ? list->numColumns : 1); ++j) {
+			qhandle_t images[3] = { -1, -1, -1 };
+			char translated[MAX_STRING_CHARS], fitted[1024];
+			const char *text = DC->feederItemText(item->special, i, j, &images[0], &images[1], &images[2]);
+			float x = left + 4 + (list->numColumns > 0 ? list->columnInfo[j].pos : 0);
+			float end = right - 4;
+			float textX = x;
+			int k;
+			if (list->numColumns > 0 && j + 1 < list->numColumns) {
+				float next = left + 4 + list->columnInfo[j+1].pos - 4;
+				if (next < end) end = next;
+			}
+			if (serverPad > 0.0f) {
+				/* R13 column widths stop at the physical frame. Later columns
+				 * retain a small nominal inset for older renderers. Use the
+				 * preceding column's end to recover their real left edge. */
+				float cellEnd = x + list->columnInfo[j].width - serverPad;
+				if (j > 0)
+					textX = left + 4 + list->columnInfo[j-1].pos + list->columnInfo[j-1].width;
+				textX += serverPad;
+				if (cellEnd < end) end = cellEnd;
+			}
+			if (j == 0) {
+				DC->setColor(NULL);
+				if (list->numColumns > 0) {
+					for (k = 2; k >= 0; --k) {
+						float iconX = x - 15 * (k + 1) - serverPad;
+						if (images[k] >= 0 && iconX >= left && iconX + 14 <= x - serverPad && iconX + 14 <= right)
+							DC->drawHandlePic(iconX, rowTop + (pitch - 14) / 2.0f, 14, 14, images[k]);
+					}
+				} else {
+					for (k = 0; k < 3; ++k) {
+						if (images[k] >= 0 && x + 14 <= end) {
+							DC->drawHandlePic(x, rowTop + (pitch - 14) / 2.0f, 14, 14, images[k]);
+							x += 15;
+						}
+					}
+				}
+			}
+			if (serverPad > 0.0f) x = textX;
+			if (!text || x >= end) continue;
+			if (text[0] == '@') {
+				trap_SP_GetStringTextString(&text[1], translated, sizeof(translated));
+				text = translated;
+			}
+			Item_FitFixedText(text, fitted, sizeof(fitted), end - x, item->textscale, item->iMenuFont);
+			DC->drawText(x, textY, item->textscale, item->window.foreColor,
+				fitted, 0, 0, item->textStyle | STYLE_TOP_ALIGN, item->iMenuFont);
+		}
+	}
+}
+
 // Draw routine for list boxes
 void Item_ListBox_Paint(itemDef_t *item) {
 	float x, y, sizeWidth, count, i, i2,sizeHeight, thumb;
@@ -5805,6 +6094,9 @@ void Item_ListBox_Paint(itemDef_t *item) {
 	// textscale is used to size the text, textalignx and textaligny are used to size image elements
 	// there is no clipping available so only the last completely visible item is painted
 	count = DC->feederCount(item->special);
+	/* Scrollable data rows expand to the real common font height. Icons
+	 * keep their separate dimensions; image grids are left unchanged. */
+	if (Item_IsVerticalTextList(item)) Item_TextListStart(item, (int)count);
 
 //JLFLISTBOX MPMOVED
 	if (listPtr->startPos > (count?count-1:count))
@@ -6050,103 +6342,9 @@ void Item_ListBox_Paint(itemDef_t *item) {
 				}
 			}
 		} 
-		else 
+		else
 		{
-			x = item->window.rect.x + 1;
-			y = item->window.rect.y + 1;
-			y = item->window.rect.y + 1 - listPtr->elementHeight;
-			i = listPtr->startPos;
-
-			for (; i < count; i++) 
-			{
-				const char *text;
-				// always draw at least one
-				// which may overdraw the box if it is too small for the element
-				if (listPtr->numColumns > 0) {
-					int j;//, subX = listPtr->elementHeight;
-
-					for (j = 0; j < listPtr->numColumns; j++) 
-					{
-						char	temp[MAX_STRING_CHARS];
-						int imageStartX = listPtr->columnInfo[j].pos;
-						text = DC->feederItemText(item->special, i, j, &optionalImage1, &optionalImage2, &optionalImage3);
-
-						if( !text )
-						{
-							continue;
-						}
-
-						if (text[0]=='@')
-						{
-							trap_SP_GetStringTextString( &text[1]  , temp, sizeof(temp));
-							text = temp;
-						}
-
-						/*
-						if (optionalImage >= 0) {
-							DC->drawHandlePic(x + 4 + listPtr->columnInfo[j].pos, y - 1 + listPtr->elementHeight / 2, listPtr->columnInfo[j].width, listPtr->columnInfo[j].width, optionalImage);
-						} 
-						else 
-						*/
-						if ( text )
-						{
-							int textyOffset;
-							textyOffset = 0;
-//							DC->drawText(x + 4 + listPtr->columnInfo[j].pos, y + listPtr->elementHeight, item->textscale, item->window.foreColor, text, 0, listPtr->columnInfo[j].maxChars, item->textStyle);
-	//WAS LAST						DC->drawText(x + 4 + listPtr->columnInfo[j].pos, y, item->textscale, item->window.foreColor, text, 0, listPtr->columnInfo[j].maxChars, item->textStyle, item->iMenuFont);
-							DC->drawText(x + 4 + listPtr->columnInfo[j].pos, y + listPtr->elementHeight+ textyOffset + item->textaligny, item->textscale, item->window.foreColor, text, 0,listPtr->columnInfo[j].maxChars, item->textStyle, item->iMenuFont);
-
-
-//JLF END
-						}
-						if ( j < listPtr->numColumns - 1 )
-						{
-							imageStartX = listPtr->columnInfo[j+1].pos;
-						}
-						DC->setColor( NULL );
-						if (optionalImage3 >= 0) 
-						{
-							DC->drawHandlePic(imageStartX - listPtr->elementHeight*3, y+listPtr->elementHeight+2, listPtr->elementHeight, listPtr->elementHeight, optionalImage3);
-						} 
-						if (optionalImage2 >= 0) 
-						{
-							DC->drawHandlePic(imageStartX - listPtr->elementHeight*2, y+listPtr->elementHeight+2, listPtr->elementHeight, listPtr->elementHeight, optionalImage2);
-						} 
-						if (optionalImage1 >= 0) 
-						{
-							DC->drawHandlePic(imageStartX - listPtr->elementHeight, y+listPtr->elementHeight+2, listPtr->elementHeight, listPtr->elementHeight, optionalImage1);
-						} 
-					}
-				} 
-				else 
-				{
-					text = DC->feederItemText(item->special, i, 0, &optionalImage1, &optionalImage2, &optionalImage3 );
-					if ( optionalImage1 >= 0 || optionalImage2 >= 0 || optionalImage3 >= 0) 
-					{
-						//DC->drawHandlePic(x + 4 + listPtr->elementHeight, y, listPtr->columnInfo[j].width, listPtr->columnInfo[j].width, optionalImage);
-					} 
-					else if (text) 
-					{
-//						DC->drawText(x + 4, y + listPtr->elementHeight, item->textscale, item->window.foreColor, text, 0, 0, item->textStyle);
-						DC->drawText(x + 4, y + item->textaligny, item->textscale, item->window.foreColor, text, 0, 0, item->textStyle, item->iMenuFont);
-					}
-				}
-
-				if (i == item->cursorPos) 
-				{
-					DC->fillRect(x + 2, y + listPtr->elementHeight + 2, item->window.rect.w - SCROLLBAR_SIZE - 4, listPtr->elementHeight, item->window.outlineColor);
-				}
-
-				sizeHeight -= listPtr->elementHeight;
-				if (sizeHeight < listPtr->elementHeight) 
-				{
-					listPtr->drawPadding = listPtr->elementHeight - sizeHeight;
-					break;
-				}
-				listPtr->endPos++;
-				y += listPtr->elementHeight;
-				// fit++;
-			}
+			Item_TextListPaint(item, (int)count);
 		}
 	}
 }
@@ -6654,61 +6852,28 @@ void Item_Paint(itemDef_t *item)
 	{
 		if (item->descText && !Display_KeyBindPending())
 		{
-			{	// Draw the desctext
-				const char *textPtr = item->descText;
-				if (*textPtr == '@')	// string reference
-				{
-					char	temp[MAX_STRING_CHARS];
-					trap_SP_GetStringTextString( &textPtr[1]  , temp, sizeof(temp));
-					textPtr = temp;
-				}
-
-				Item_TextColor(item, &color);
-
-				{// stupid C language
-					float fDescScale = parent->descScale ? parent->descScale : 1;
-					float fDescScaleCopy = fDescScale;
-					int iYadj = 0;
-					while (1)
-					{
-						textWidth = DC->textWidth(textPtr,fDescScale, FONT_SMALL2);
-
-						if (parent->descAlignment == ITEM_ALIGN_RIGHT)
-						{
-							xPos = parent->descX - textWidth;	// Right justify
-						}
-						else if (parent->descAlignment == ITEM_ALIGN_CENTER)
-						{
-							xPos = parent->descX - (textWidth/2);	// Center justify
-						}
-						else										// Left justify	
-						{
-							xPos = parent->descX;
-						}
-
-						if (parent->descAlignment == ITEM_ALIGN_CENTER)
-						{
-							// only this one will auto-shrink the scale until we eventually fit...
-							//
-							if (xPos + textWidth > (SCREEN_WIDTH-4)) {
-								fDescScale -= 0.001f;
-								continue;
-							}
-						}
-
-						// Try to adjust it's y placement if the scale has changed...
-						//
-						if (fDescScale != fDescScaleCopy)
-						{
-							int iOriginalTextHeight = DC->textHeight(textPtr, fDescScaleCopy, FONT_MEDIUM);
-							iYadj = iOriginalTextHeight - DC->textHeight(textPtr, fDescScale, FONT_MEDIUM);
-						}
-
-						DC->drawText(xPos, parent->descY + iYadj, fDescScale, parent->descColor, textPtr, 0, 0, item->textStyle, FONT_SMALL2);
-						break;
-					}
-				}
+			const char *textPtr = item->descText;
+			char localized[MAX_STRING_CHARS], fitted[MAX_STRING_CHARS];
+			float scale = OBP_UI_DESCRIPTION_SCALE;
+			float width;
+			if (*textPtr == '@') {
+				trap_SP_GetStringTextString(&textPtr[1], localized, sizeof(localized));
+				textPtr = localized;
 			}
+			if (parent->descAlignment == ITEM_ALIGN_CENTER) {
+				width = 2 * (parent->descX < SCREEN_WIDTH - parent->descX ?
+					parent->descX : SCREEN_WIDTH - parent->descX) - 8;
+			} else if (parent->descAlignment == ITEM_ALIGN_RIGHT) {
+				width = parent->descX - 4;
+			} else {
+				width = SCREEN_WIDTH - parent->descX - 4;
+			}
+			Item_FitFixedText(textPtr, fitted, sizeof(fitted), width, scale, FONT_SMALL2);
+			textWidth = DC->textWidth(fitted, scale, FONT_SMALL2);
+			xPos = parent->descX;
+			if (parent->descAlignment == ITEM_ALIGN_RIGHT) xPos -= textWidth;
+			else if (parent->descAlignment == ITEM_ALIGN_CENTER) xPos -= textWidth / 2;
+			DC->drawText(xPos, parent->descY, scale, parent->descColor, fitted, 0, 0, item->textStyle, FONT_SMALL2);
 		}
 	}
 
@@ -6868,6 +7033,9 @@ menuDef_t *Menus_ActivateByName(const char *p) {
   int i;
   menuDef_t *m = NULL;
 	menuDef_t *focus = Menu_GetFocused();
+	if (Menu_RestrictedInSingleplayer(p)) {
+		return NULL;
+	}
   for (i = 0; i < menuCount; i++) {
     if (Q_stricmp(Menus[i].window.name, p) == 0) {
 	    m = &Menus[i];
@@ -6890,7 +7058,7 @@ menuDef_t *Menus_ActivateByName(const char *p) {
 
 void Item_Init(itemDef_t *item) {
 	memset(item, 0, sizeof(itemDef_t));
-	item->textscale = 0.55f;
+	item->textscale = OBP_UI_CONTROL_SCALE;
 	Window_Init(&item->window);
 }
 
@@ -7335,7 +7503,8 @@ qboolean ItemParse_asset_model_go( itemDef_t *item, const char *name,int *runTim
 	modelPtr = (modelDef_t*)item->typeData;
 	*runTimeLength =0.0f;
 
-	if (!Q_stricmp(&name[strlen(name) - 4], ".glm"))
+	modelPtr->g2PreviewModel[0] = modelPtr->g2PreviewSkin[0] = 0;
+	if (strlen(name) >= 4 && !Q_stricmp(&name[strlen(name) - 4], ".glm"))
 	{ //it's a ghoul2 model then
 		if ( item->ghoul2 )
 		{
@@ -7349,6 +7518,8 @@ qboolean ItemParse_asset_model_go( itemDef_t *item, const char *name,int *runTim
 		{
 			UI_InsertG2Pointer(item->ghoul2); //remember it so we can free it when the ui shuts down.
 			item->flags |= ITF_G2VALID;
+			Q_strncpyz(modelPtr->g2PreviewModel, name, sizeof(modelPtr->g2PreviewModel));
+			modelPtr->g2PreviewAnim = modelPtr->g2anim;
 
 			if (modelPtr->g2anim)
 			{ //does the menu request this model be playing an animation?
@@ -7634,6 +7805,7 @@ qboolean ItemParse_model_g2skin_go( itemDef_t *item, const char *skinName )
 	Item_ValidateTypeData(item);
 	modelPtr = (modelDef_t*)item->typeData;
 
+	modelPtr->g2PreviewSkin[0] = 0;
 	if (!skinName || !skinName[0])
 	{ //it was parsed correctly so still return true.
 		modelPtr->g2skin = 0;
@@ -7647,6 +7819,7 @@ qboolean ItemParse_model_g2skin_go( itemDef_t *item, const char *skinName )
 	{
 		defSkin = trap_R_RegisterSkin(skinName);
 		trap_G2API_SetSkin(item->ghoul2, 0, defSkin, defSkin);
+		if (defSkin) Q_strncpyz(modelPtr->g2PreviewSkin, skinName, sizeof(modelPtr->g2PreviewSkin));
 	}
 
 	return qtrue;

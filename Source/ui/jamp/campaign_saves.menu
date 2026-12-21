@@ -1,0 +1,743 @@
+// OBP framing, fonts, sounds and blinking word overlays. Rows select; actions remain explicit.
+{
+    menuDef {
+        name "sp_savegame" visible 0 fullScreen 0 rect 0 45 640 440
+        outOfBoundsClick
+        focusColor 1 1 1 1 disableColor .82 .84 .88 1 style 1 border 1
+        descX 320 descY 421 descScale 0.75 descColor 1 1 1 1 descAlignment ITEM_ALIGN_CENTER
+        onOpen { hide obp_word_hover ; exec "sp_saves" ; }
+        onESC { hide obp_word_hover ; uiScript closeCampaignSaves ; }
+        itemDef { name background_pic group none style WINDOW_STYLE_FILLED rect 0 3 639 437
+            backcolor .1 .1 .1 .5 forecolor 1 1 1 1 border 1 bordercolor .33 .33 .33 1 visible 1 decoration }
+        itemDef { name playerconfigtitle style WINDOW_STYLE_FILLED text "@OBP_UI_SAVE_GAME_D64F623D89"
+            rect 3 6 633 21 textalign ITEM_ALIGN_CENTER textalignx 316 textaligny -2
+            outlinecolor .5 .5 .5 .5 backcolor .1 .1 .1 .5 font 4 textscale 1.25
+            forecolor 1 1 1 1 border 0 bordercolor .33 .33 .33 1 visible 1 decoration }
+        itemDef { name setup_background2 group none style WINDOW_STYLE_FILLED
+            rect 134 45 478 330 backcolor .1 .1 .1 .5 forecolor 1 1 1 1
+            border 1 bordercolor .33 .33 .33 1 visible 1 decoration }
+        itemDef { name slot0_selected style WINDOW_STYLE_FILLED rect 176 54 430 31
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "0" } }
+        itemDef {
+            name slot0 text "@OBP_UI_SLOT_1_EBF2B9CF28"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 176 54 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot0_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 0 ; }
+        }
+        itemDef {
+            name slot0_hover group obp_word_hover text "@OBP_UI_SLOT_1_EBF2B9CF28"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 176 54 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail0 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay0"
+            rect 296 57 300 23 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name slot1_selected style WINDOW_STYLE_FILLED rect 176 85 430 31
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "1" } }
+        itemDef {
+            name slot1 text "@OBP_UI_SLOT_2_BC23E19E71"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 176 85 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot1_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 1 ; }
+        }
+        itemDef {
+            name slot1_hover group obp_word_hover text "@OBP_UI_SLOT_2_BC23E19E71"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 176 85 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail1 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay1"
+            rect 296 88 300 23 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name slot2_selected style WINDOW_STYLE_FILLED rect 176 116 430 31
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "2" } }
+        itemDef {
+            name slot2 text "@OBP_UI_SLOT_3_BDCCC708D9"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 176 116 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot2_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 2 ; }
+        }
+        itemDef {
+            name slot2_hover group obp_word_hover text "@OBP_UI_SLOT_3_BDCCC708D9"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 176 116 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail2 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay2"
+            rect 296 119 300 23 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name slot3_selected style WINDOW_STYLE_FILLED rect 176 147 430 31
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "3" } }
+        itemDef {
+            name slot3 text "@OBP_UI_SLOT_4_EB93D06BC3"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 176 147 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot3_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 3 ; }
+        }
+        itemDef {
+            name slot3_hover group obp_word_hover text "@OBP_UI_SLOT_4_EB93D06BC3"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 176 147 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail3 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay3"
+            rect 296 150 300 23 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name slot4_selected style WINDOW_STYLE_FILLED rect 176 178 430 31
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "4" } }
+        itemDef {
+            name slot4 text "@OBP_UI_SLOT_5_0351452F25"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 176 178 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot4_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 4 ; }
+        }
+        itemDef {
+            name slot4_hover group obp_word_hover text "@OBP_UI_SLOT_5_0351452F25"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 176 178 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail4 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay4"
+            rect 296 181 300 23 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name slot5_selected style WINDOW_STYLE_FILLED rect 176 209 430 31
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "5" } }
+        itemDef {
+            name slot5 text "@OBP_UI_SLOT_6_EED3EE73CA"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 176 209 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot5_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 5 ; }
+        }
+        itemDef {
+            name slot5_hover group obp_word_hover text "@OBP_UI_SLOT_6_EED3EE73CA"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 176 209 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail5 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay5"
+            rect 296 212 300 23 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name slot6_selected style WINDOW_STYLE_FILLED rect 176 240 430 31
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "6" } }
+        itemDef {
+            name slot6 text "@OBP_UI_QUICK_SAVE_8907F64B9A"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 176 240 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot6_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 6 ; }
+        }
+        itemDef {
+            name slot6_hover group obp_word_hover text "@OBP_UI_QUICK_SAVE_8907F64B9A"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 176 240 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail6 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay6"
+            rect 296 243 300 23 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef {
+            name primary text "@OBP_UI_SAVE_GAME_D64F623D89"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 458 305 126 20
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 63 textaligny 0
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            cvarTest "ui_spSaveSelectedWritable" enableCvar { "1" }
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show primary_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript saveSelectedCampaignSlot ; }
+        }
+        itemDef {
+            name primary_hover group obp_word_hover text "@OBP_UI_SAVE_GAME_D64F623D89"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 458 305 126 20
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 63 textaligny 0
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+            cvarTest "ui_spSaveSelectedWritable" showCvar { "1" }
+        }
+        itemDef { name status type ITEM_TYPE_TEXT cvar "ui_spSaveStatus" autowrapped
+            rect 158 344 430 26 font 4 textscale 0.75 textalignx 215 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        
+        
+    }
+
+    menuDef {
+        name "sp_loadgame" visible 0 fullScreen 0 rect 0 45 640 440
+        outOfBoundsClick
+        focusColor 1 1 1 1 disableColor .82 .84 .88 1 style 1 border 1
+        descX 320 descY 421 descScale 0.75 descColor 1 1 1 1 descAlignment ITEM_ALIGN_CENTER
+        onOpen { hide obp_word_hover ; exec "sp_saves" ; }
+        onESC { hide obp_word_hover ; uiScript closeCampaignSaves ; }
+        itemDef { name background_pic group none style WINDOW_STYLE_FILLED rect 0 3 639 437
+            backcolor .1 .1 .1 .5 forecolor 1 1 1 1 border 1 bordercolor .33 .33 .33 1 visible 1 decoration }
+        itemDef { name playerconfigtitle style WINDOW_STYLE_FILLED text "@OBP_UI_LOAD_GAME_DC415DBD4B"
+            rect 3 6 633 21 textalign ITEM_ALIGN_CENTER textalignx 316 textaligny -2
+            outlinecolor .5 .5 .5 .5 backcolor .1 .1 .1 .5 font 4 textscale 1.25
+            forecolor 1 1 1 1 border 0 bordercolor .33 .33 .33 1 visible 1 decoration }
+        itemDef { name setup_background2 group none style WINDOW_STYLE_FILLED
+            rect 134 45 478 330 backcolor .1 .1 .1 .5 forecolor 1 1 1 1
+            border 1 bordercolor .33 .33 .33 1 visible 1 decoration }
+        itemDef { name slot0_selected style WINDOW_STYLE_FILLED rect 176 54 430 31
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "0" } }
+        itemDef {
+            name slot0 text "@OBP_UI_SLOT_1_EBF2B9CF28"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 176 54 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot0_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 0 ; }
+        }
+        itemDef {
+            name slot0_hover group obp_word_hover text "@OBP_UI_SLOT_1_EBF2B9CF28"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 176 54 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail0 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay0"
+            rect 296 57 300 23 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name slot1_selected style WINDOW_STYLE_FILLED rect 176 85 430 31
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "1" } }
+        itemDef {
+            name slot1 text "@OBP_UI_SLOT_2_BC23E19E71"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 176 85 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot1_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 1 ; }
+        }
+        itemDef {
+            name slot1_hover group obp_word_hover text "@OBP_UI_SLOT_2_BC23E19E71"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 176 85 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail1 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay1"
+            rect 296 88 300 23 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name slot2_selected style WINDOW_STYLE_FILLED rect 176 116 430 31
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "2" } }
+        itemDef {
+            name slot2 text "@OBP_UI_SLOT_3_BDCCC708D9"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 176 116 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot2_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 2 ; }
+        }
+        itemDef {
+            name slot2_hover group obp_word_hover text "@OBP_UI_SLOT_3_BDCCC708D9"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 176 116 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail2 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay2"
+            rect 296 119 300 23 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name slot3_selected style WINDOW_STYLE_FILLED rect 176 147 430 31
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "3" } }
+        itemDef {
+            name slot3 text "@OBP_UI_SLOT_4_EB93D06BC3"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 176 147 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot3_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 3 ; }
+        }
+        itemDef {
+            name slot3_hover group obp_word_hover text "@OBP_UI_SLOT_4_EB93D06BC3"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 176 147 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail3 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay3"
+            rect 296 150 300 23 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name slot4_selected style WINDOW_STYLE_FILLED rect 176 178 430 31
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "4" } }
+        itemDef {
+            name slot4 text "@OBP_UI_SLOT_5_0351452F25"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 176 178 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot4_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 4 ; }
+        }
+        itemDef {
+            name slot4_hover group obp_word_hover text "@OBP_UI_SLOT_5_0351452F25"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 176 178 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail4 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay4"
+            rect 296 181 300 23 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name slot5_selected style WINDOW_STYLE_FILLED rect 176 209 430 31
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "5" } }
+        itemDef {
+            name slot5 text "@OBP_UI_SLOT_6_EED3EE73CA"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 176 209 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot5_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 5 ; }
+        }
+        itemDef {
+            name slot5_hover group obp_word_hover text "@OBP_UI_SLOT_6_EED3EE73CA"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 176 209 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail5 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay5"
+            rect 296 212 300 23 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name slot6_selected style WINDOW_STYLE_FILLED rect 176 240 430 31
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "6" } }
+        itemDef {
+            name slot6 text "@OBP_UI_QUICK_SAVE_8907F64B9A"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 176 240 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot6_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 6 ; }
+        }
+        itemDef {
+            name slot6_hover group obp_word_hover text "@OBP_UI_QUICK_SAVE_8907F64B9A"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 176 240 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail6 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay6"
+            rect 296 243 300 23 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name slot7_selected style WINDOW_STYLE_FILLED rect 176 271 430 31
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "7" } }
+        itemDef {
+            name slot7 text "@OBP_UI_AUTOSAVE_97D14FF6A6"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 176 271 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot7_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 7 ; }
+        }
+        itemDef {
+            name slot7_hover group obp_word_hover text "@OBP_UI_AUTOSAVE_97D14FF6A6"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 176 271 430 31
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail7 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay7"
+            rect 296 274 300 23 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef {
+            name delete text "@OBP_UI_REMOVE_C3812FC4AC"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 163 305 120 20
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 60 textaligny 0
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            cvarTest "ui_spSaveSelectedPresent" enableCvar { "1" }
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show delete_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript deleteCampaignSave ; }
+        }
+        itemDef {
+            name delete_hover group obp_word_hover text "@OBP_UI_REMOVE_C3812FC4AC"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 163 305 120 20
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 60 textaligny 0
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+            cvarTest "ui_spSaveSelectedPresent" showCvar { "1" }
+        }
+        itemDef {
+            name primary text "@OBP_UI_LOAD_GAME_DC415DBD4B"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 458 305 126 20
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 63 textaligny 0
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            cvarTest "ui_spSaveSelectedValid" enableCvar { "1" }
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show primary_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript loadSelectedCampaignSlot ; }
+        }
+        itemDef {
+            name primary_hover group obp_word_hover text "@OBP_UI_LOAD_GAME_DC415DBD4B"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 458 305 126 20
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 63 textaligny 0
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+            cvarTest "ui_spSaveSelectedValid" showCvar { "1" }
+        }
+        itemDef { name status type ITEM_TYPE_TEXT cvar "ui_spSaveStatus" autowrapped
+            rect 158 344 430 26 font 4 textscale 0.75 textalignx 215 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        
+        
+    }
+
+    menuDef {
+        name "sp_loadgame_front" visible 0 fullScreen 1 rect 0 0 640 480
+        focusColor 1 1 1 1 disableColor .82 .84 .88 1
+        descX 320 descY 421 descScale 0.75 descColor 1 1 1 1 descAlignment ITEM_ALIGN_CENTER
+        onOpen { hide obp_word_hover ; exec "sp_saves" ; }
+        onESC { hide obp_word_hover ; uiScript closeCampaignSaves ; }
+        // Same framing as the existing Play/Multiplayer menu.
+        itemDef { name really_background style WINDOW_STYLE_FILLED rect 156 154 320 240 backcolor 0 0 0 1 visible 1 decoration }
+        itemDef { name background style WINDOW_STYLE_FILLED rect 0 0 640 480 backcolor 0 0 0 1 visible 1 decoration }
+        itemDef { name background_text style WINDOW_STYLE_FILLED rect 0 0 160 480 backcolor 0 0 0 1 visible 1 decoration }
+        itemDef { name background_text_b style WINDOW_STYLE_FILLED rect 480 0 160 480 backcolor 0 0 0 1 visible 1 decoration }
+        itemDef { name bgpic style WINDOW_STYLE_SHADER rect 0 127 640 314 background "obp/menu/byss" forecolor 1 1 1 1 visible 1 decoration }
+        itemDef { name mainbackground style WINDOW_STYLE_FILLED rect 0 127 640 314 backcolor 0 0 0 0.8 visible 1 decoration }
+        itemDef { name lowbar style WINDOW_STYLE_SHADER rect 0 428 640 18 background "obp/menu/lowbar" forecolor 1 1 1 1 visible 1 decoration }
+        itemDef { name topbar style WINDOW_STYLE_SHADER rect 0 85 640 18 background "obp/menu/topbar" forecolor 1 1 1 1 visible 1 decoration }
+        itemDef { name topbar2 style WINDOW_STYLE_SHADER rect 0 114 640 18 background "obp/menu/topbar" forecolor 1 1 1 1 visible 1 decoration }
+        itemDef { name obplogo style WINDOW_STYLE_SHADER rect 220 0 200 90 background "obp/menu/obplogo" forecolor 1 1 1 1 visible 1 decoration }
+
+
+                itemDef {
+            name nav_newgame text "@OBP_UI_NEW_GAME_28F9044138"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 4 100 124 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 62 textaligny 0
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show nav_newgame_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; close sp_loadgame_front ; open newgame_sp ; }
+        }
+        itemDef {
+            name nav_newgame_hover group obp_word_hover text "@OBP_UI_NEW_GAME_28F9044138"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 4 100 124 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 62 textaligny 0
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+            
+        }
+        itemDef {
+            name nav_loadgame text "@OBP_UI_LOAD_GAME_DC415DBD4B"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 512 100 124 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 62 textaligny 0
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show nav_loadgame_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; exec "sp_saves" ; }
+        }
+        itemDef {
+            name nav_loadgame_hover group obp_word_hover text "@OBP_UI_LOAD_GAME_DC415DBD4B"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 512 100 124 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 62 textaligny 0
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+            
+        }
+        itemDef { name setup_background2 group none style WINDOW_STYLE_FILLED
+            rect 55 150 530 262 backcolor .1 .1 .1 .5 forecolor 1 1 1 1
+            border 1 bordercolor .33 .33 .33 1 visible 1 decoration }
+        itemDef { name slot0_selected style WINDOW_STYLE_FILLED rect 105 155 430 24
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "0" } }
+        itemDef {
+            name slot0 text "@OBP_UI_SLOT_1_EBF2B9CF28"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 105 155 430 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot0_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 0 ; }
+        }
+        itemDef {
+            name slot0_hover group obp_word_hover text "@OBP_UI_SLOT_1_EBF2B9CF28"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 105 155 430 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail0 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay0"
+            rect 225 158 300 21 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name slot1_selected style WINDOW_STYLE_FILLED rect 105 180 430 24
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "1" } }
+        itemDef {
+            name slot1 text "@OBP_UI_SLOT_2_BC23E19E71"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 105 180 430 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot1_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 1 ; }
+        }
+        itemDef {
+            name slot1_hover group obp_word_hover text "@OBP_UI_SLOT_2_BC23E19E71"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 105 180 430 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail1 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay1"
+            rect 225 183 300 21 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name slot2_selected style WINDOW_STYLE_FILLED rect 105 205 430 24
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "2" } }
+        itemDef {
+            name slot2 text "@OBP_UI_SLOT_3_BDCCC708D9"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 105 205 430 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot2_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 2 ; }
+        }
+        itemDef {
+            name slot2_hover group obp_word_hover text "@OBP_UI_SLOT_3_BDCCC708D9"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 105 205 430 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail2 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay2"
+            rect 225 208 300 21 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name slot3_selected style WINDOW_STYLE_FILLED rect 105 230 430 24
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "3" } }
+        itemDef {
+            name slot3 text "@OBP_UI_SLOT_4_EB93D06BC3"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 105 230 430 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot3_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 3 ; }
+        }
+        itemDef {
+            name slot3_hover group obp_word_hover text "@OBP_UI_SLOT_4_EB93D06BC3"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 105 230 430 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail3 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay3"
+            rect 225 233 300 21 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name slot4_selected style WINDOW_STYLE_FILLED rect 105 255 430 24
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "4" } }
+        itemDef {
+            name slot4 text "@OBP_UI_SLOT_5_0351452F25"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 105 255 430 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot4_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 4 ; }
+        }
+        itemDef {
+            name slot4_hover group obp_word_hover text "@OBP_UI_SLOT_5_0351452F25"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 105 255 430 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail4 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay4"
+            rect 225 258 300 21 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name slot5_selected style WINDOW_STYLE_FILLED rect 105 280 430 24
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "5" } }
+        itemDef {
+            name slot5 text "@OBP_UI_SLOT_6_EED3EE73CA"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 105 280 430 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot5_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 5 ; }
+        }
+        itemDef {
+            name slot5_hover group obp_word_hover text "@OBP_UI_SLOT_6_EED3EE73CA"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 105 280 430 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail5 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay5"
+            rect 225 283 300 21 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name slot6_selected style WINDOW_STYLE_FILLED rect 105 305 430 24
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "6" } }
+        itemDef {
+            name slot6 text "@OBP_UI_QUICK_SAVE_8907F64B9A"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 105 305 430 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot6_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 6 ; }
+        }
+        itemDef {
+            name slot6_hover group obp_word_hover text "@OBP_UI_QUICK_SAVE_8907F64B9A"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 105 305 430 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail6 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay6"
+            rect 225 308 300 21 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name slot7_selected style WINDOW_STYLE_FILLED rect 105 330 430 24
+            backcolor .25 .25 .25 .6 visible 1 decoration
+            cvarTest "ui_spSaveSelected" showCvar { "7" } }
+        itemDef {
+            name slot7 text "@OBP_UI_AUTOSAVE_97D14FF6A6"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 105 330 430 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show slot7_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript selectCampaignSaveSlot 7 ; }
+        }
+        itemDef {
+            name slot7_hover group obp_word_hover text "@OBP_UI_AUTOSAVE_97D14FF6A6"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 105 330 430 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_LEFT textalignx 12 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef { name slotdetail7 type ITEM_TYPE_TEXT cvar "ui_spSaveDisplay7"
+            rect 225 333 300 21 font 4 textscale 1.0 textalignx 0 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef {
+            name delete text "@OBP_UI_REMOVE_C3812FC4AC"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 110 360 120 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 60 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            cvarTest "ui_spSaveSelectedPresent" enableCvar { "1" }
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show delete_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript deleteCampaignSave ; }
+        }
+        itemDef {
+            name delete_hover group obp_word_hover text "@OBP_UI_REMOVE_C3812FC4AC"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 110 360 120 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 60 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+            cvarTest "ui_spSaveSelectedPresent" showCvar { "1" }
+        }
+        itemDef {
+            name primary text "@OBP_UI_LOAD_GAME_DC415DBD4B"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 405 360 126 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 63 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            cvarTest "ui_spSaveSelectedValid" enableCvar { "1" }
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show primary_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript loadSelectedCampaignSlot ; }
+        }
+        itemDef {
+            name primary_hover group obp_word_hover text "@OBP_UI_LOAD_GAME_DC415DBD4B"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 405 360 126 24
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 63 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+            cvarTest "ui_spSaveSelectedValid" showCvar { "1" }
+        }
+        itemDef { name status type ITEM_TYPE_TEXT cvar "ui_spSaveStatus" autowrapped
+            rect 105 385 430 20 font 4 textscale 0.75 textalignx 215 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef {
+            name back text "@OBP_UI_BACK_76900F1BFD"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 4 449 124 28
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 62 textaligny 0
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show back_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript closeCampaignSaves ; }
+        }
+        itemDef {
+            name back_hover group obp_word_hover text "@OBP_UI_BACK_76900F1BFD"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 4 449 124 28
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 62 textaligny 0
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+    }
+
+    menuDef {
+        name "sp_delete_confirm" visible 0 fullScreen 0 rect 120 145 400 180
+        popup style WINDOW_STYLE_FILLED border 1 bordercolor .33 .33 .33 1
+        backcolor .1 .1 .1 .95 focusColor 1 1 1 1
+        onOpen { hide obp_word_hover ; setfocus cancel ; }
+        onESC { hide obp_word_hover ; uiScript cancelCampaignDelete ; }
+        onClose { setcvar "ui_spSaveDeleteSlot" "-1" ; }
+        itemDef { name title type ITEM_TYPE_TEXT text "@OBP_UI_REMOVE_SAVE_4EE01EDCF9"
+            rect 3 6 394 24 font 4 textscale 1.25 textalign ITEM_ALIGN_CENTER textalignx 197 textaligny 0
+            forecolor 1 1 1 1 visible 1 decoration }
+        itemDef { name question type ITEM_TYPE_TEXT text "@OBP_UI_REMOVE_THIS_SAVED_GAME_DE991DBEE9"
+            rect 20 42 360 22 font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 180 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef { name slotlabel type ITEM_TYPE_TEXT cvar "ui_spSaveDeleteLabel"
+            rect 20 69 360 22 font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 180 textaligny 0
+            forecolor 1 1 1 1 visible 1 decoration }
+        itemDef { name slotinfo type ITEM_TYPE_TEXT cvar "ui_spSaveDeleteInfo"
+            rect 20 94 360 22 font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 180 textaligny 0
+            forecolor .8 .8 .8 1 visible 1 decoration }
+        itemDef {
+            name cancel text "@OBP_UI_CANCEL_19766ED6CC"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 35 136 130 28
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 65 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show cancel_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript cancelCampaignDelete ; }
+        }
+        itemDef {
+            name cancel_hover group obp_word_hover text "@OBP_UI_CANCEL_19766ED6CC"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 35 136 130 28
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 65 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+        itemDef {
+            name confirm text "@OBP_UI_REMOVE_C3812FC4AC"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 235 136 130 28
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 65 textaligny 3
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show confirm_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript confirmCampaignDelete ; }
+        }
+        itemDef {
+            name confirm_hover group obp_word_hover text "@OBP_UI_REMOVE_C3812FC4AC"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 235 136 130 28
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 65 textaligny 3
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+        }
+    }
+}

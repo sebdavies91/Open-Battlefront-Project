@@ -121,3 +121,11 @@ void NPC_PlayConfusionSound( gentity_t *self )
 	}
 
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_sounds
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_sounds
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

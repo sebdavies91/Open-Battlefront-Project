@@ -25,8 +25,8 @@ int G_WeaponLogFrags[MAX_CLIENTS][MAX_CLIENTS];
 int G_WeaponLogTime[MAX_CLIENTS][WP_NUM_WEAPONS];
 int G_WeaponLogLastTime[MAX_CLIENTS];
 qboolean G_WeaponLogClientTouch[MAX_CLIENTS];
-int G_WeaponLogPowerups[MAX_CLIENTS][HI_NUM_HOLDABLE];
-int	G_WeaponLogItems[MAX_CLIENTS][PW_NUM_POWERUPS];
+int G_WeaponLogPowerups[MAX_CLIENTS][PW_NUM_POWERUPS];
+int	G_WeaponLogItems[MAX_CLIENTS][HI_NUM_HOLDABLE];
 
 extern vmCvar_t	g_statLog;
 extern vmCvar_t	g_statLogFile;
@@ -155,6 +155,9 @@ void G_LogWeaponInit(void) {
 void QDECL G_LogWeaponPickup(int client, int weaponid)
 {
 #ifdef LOGGING_WEAPONS
+	/* NPC entity numbers do not index the player statistics arrays. */
+	if (client < 0 || client >= MAX_CLIENTS || weaponid < 0 || weaponid >= WP_NUM_WEAPONS)
+		return;
 	G_WeaponLogPickups[client][weaponid]++;
 	G_WeaponLogClientTouch[client] = qtrue;
 #endif //_LOGGING_WEAPONS
@@ -164,6 +167,12 @@ void QDECL G_LogWeaponFire(int client, int weaponid)
 {
 #ifdef LOGGING_WEAPONS
 	int dur;
+
+	/* FireWeapon is also called for NPCs, including IDs above MAX_CLIENTS.
+	 * Reject them even when output logging is disabled: these counters are
+	 * maintained during play for awards and must never corrupt adjacent data. */
+	if (client < 0 || client >= MAX_CLIENTS || weaponid < 0 || weaponid >= WP_NUM_WEAPONS)
+		return;
 
 	G_WeaponLogFired[client][weaponid]++;
 	dur = level.time - G_WeaponLogLastTime[client];
@@ -179,7 +188,7 @@ void QDECL G_LogWeaponFire(int client, int weaponid)
 void QDECL G_LogWeaponDamage(int client, int mod, int amount)
 {
 #ifdef LOGGING_WEAPONS
-	if (client>=MAX_CLIENTS)
+	if (client < 0 || client >= MAX_CLIENTS || mod < 0 || mod >= MOD_MAX)
 		return;
 	G_WeaponLogDamage[client][mod] += amount;
 	G_WeaponLogClientTouch[client] = qtrue;
@@ -189,7 +198,7 @@ void QDECL G_LogWeaponDamage(int client, int mod, int amount)
 void QDECL G_LogWeaponKill(int client, int mod)
 {
 #ifdef LOGGING_WEAPONS
-	if (client>=MAX_CLIENTS)
+	if (client < 0 || client >= MAX_CLIENTS || mod < 0 || mod >= MOD_MAX)
 		return;
 	G_WeaponLogKills[client][mod]++;
 	G_WeaponLogClientTouch[client] = qtrue;
@@ -199,7 +208,7 @@ void QDECL G_LogWeaponKill(int client, int mod)
 void QDECL G_LogWeaponFrag(int attacker, int deadguy)
 {
 #ifdef LOGGING_WEAPONS
-	if ( (attacker>=MAX_CLIENTS) || (deadguy>=MAX_CLIENTS) )
+	if (attacker < 0 || attacker >= MAX_CLIENTS || deadguy < 0 || deadguy >= MAX_CLIENTS)
 		return;
 	G_WeaponLogFrags[attacker][deadguy]++;
 	G_WeaponLogClientTouch[attacker] = qtrue;
@@ -209,7 +218,7 @@ void QDECL G_LogWeaponFrag(int attacker, int deadguy)
 void QDECL G_LogWeaponDeath(int client, int weaponid)
 {
 #ifdef LOGGING_WEAPONS
-	if (client>=MAX_CLIENTS)
+	if (client < 0 || client >= MAX_CLIENTS || weaponid < 0 || weaponid >= WP_NUM_WEAPONS)
 		return;
 	G_WeaponLogDeaths[client][weaponid]++;
 	G_WeaponLogClientTouch[client] = qtrue;
@@ -219,7 +228,7 @@ void QDECL G_LogWeaponDeath(int client, int weaponid)
 void QDECL G_LogWeaponPowerup(int client, int powerupid)
 {
 #ifdef LOGGING_WEAPONS
-	if (client>=MAX_CLIENTS)
+	if (client < 0 || client >= MAX_CLIENTS || powerupid < 0 || powerupid >= PW_NUM_POWERUPS)
 		return;
 	G_WeaponLogPowerups[client][powerupid]++;
 	G_WeaponLogClientTouch[client] = qtrue;
@@ -229,7 +238,7 @@ void QDECL G_LogWeaponPowerup(int client, int powerupid)
 void QDECL G_LogWeaponItem(int client, int itemid)
 {
 #ifdef LOGGING_WEAPONS
-	if (client>=MAX_CLIENTS)
+	if (client < 0 || client >= MAX_CLIENTS || itemid < 0 || itemid >= HI_NUM_HOLDABLE)
 		return;
 	G_WeaponLogItems[client][itemid]++;
 	G_WeaponLogClientTouch[client] = qtrue;
@@ -983,19 +992,19 @@ qboolean CalculateLogistics(gentity_t *ent, int *stuffUsed)
 			continue;
 		for (j = HI_NONE+1; j < HI_NUM_HOLDABLE; j++)
 		{
-			if (G_WeaponLogPowerups[i][j])
-			{
-				nDifferent++;
-			}
-			nStuffUsed += G_WeaponLogPowerups[i][j];
-		}
-		for (j = PW_BATTLESUIT; j < PW_NUM_POWERUPS+1; j++)
-		{
 			if (G_WeaponLogItems[i][j])
 			{
 				nDifferent++;
 			}
 			nStuffUsed += G_WeaponLogItems[i][j];
+		}
+		for (j = PW_BATTLESUIT; j < PW_NUM_POWERUPS; j++)
+		{
+			if (G_WeaponLogPowerups[i][j])
+			{
+				nDifferent++;
+			}
+			nStuffUsed += G_WeaponLogPowerups[i][j];
 		}
 		if ( (nDifferent >= 4) && (nDifferent >= nMostDifferent) )
 		{
@@ -1618,7 +1627,7 @@ void CalculateAwards(gentity_t* ent, char* msg)
 		Com_sprintf(buf1 + len, AWARDS_MSG_LENGTH - len, " %d", streak);
 		len = strlen(buf1);
 	}
-	if (g_gametype.integer >= GT_TEAM)
+	if (BG_IsTeamGametype(g_gametype.integer))
 	{
 		teamAwards = CalculateTeamAward(ent);
 		if (teamAwards)
@@ -1760,6 +1769,9 @@ void QDECL G_ClearClientLog(int client)
 {
 	int i = 0;
 
+	if (client < 0 || client >= MAX_CLIENTS)
+		return;
+
 	for (i = 0; i < WP_NUM_WEAPONS; i++)
 	{
 		G_WeaponLogPickups[client][i] = 0;
@@ -1794,13 +1806,20 @@ void QDECL G_ClearClientLog(int client)
 	}
 	G_WeaponLogLastTime[client] = 0;
 	G_WeaponLogClientTouch[client] = qfalse;
-	for (i = 0; i < HI_NUM_HOLDABLE; i++)
+	for (i = 0; i < PW_NUM_POWERUPS; i++)
 	{
 		G_WeaponLogPowerups[client][i] = 0;
 	}
-	for (i = 0; i < PW_NUM_POWERUPS; i++)
+	for (i = 0; i < HI_NUM_HOLDABLE; i++)
 	{
 		G_WeaponLogItems[client][i] = 0;
 	}
 }
 
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_log
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_log
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

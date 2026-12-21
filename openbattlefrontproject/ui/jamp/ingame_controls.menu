@@ -10,30 +10,32 @@
 		fullscreen				0
 		outOfBoundsClick									// this closes the window if it gets a click out of the rectangle
 		rect					0 45 640 440
-		focusColor			0.82 0.84 0.88 1
+		focusColor			1 1 1 1
 		style					1
 		border					1
 		descX					320
 		descY					421
-		descScale				1
-		descColor			0.82 0.84 0.88 1
+		descScale				0.75
+		descColor			1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER		
 
 		onClose 
 		{
-			hide				highlights ;
+				hide obp_word_hover ;
+				hide				highlights ;
 			uiScript			saveControls
-		}
+			}
 
 		onESC 
-		{ 
-			
-			close				ingame_controls
-		}
+		{
+				hide obp_word_hover ;
+				close				ingame_controls
+			}
 
 		onopen 
-		{ 
-			hide				grpControls ; 
+		{
+				hide obp_word_hover ;
+				hide				grpControls ; 
 			show				look ; 
 			uiScript			loadControls 
 
@@ -45,14 +47,14 @@
 			hide			forcecontrols2 ;
 			hide			joycontrols ;
 			hide			othercontrols ;
-			setitemcolor		movementcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-			setitemcolor		attackcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-			setitemcolor		weaponscontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-			setitemcolor		forcecontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-			setitemcolor		forcecontrolbutton2	forecolor 0.82 0.84 0.88 1 ;
-			setitemcolor		mousejoystickcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-			setitemcolor		othercontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-		}
+			setitemcolor		movementcontrolbutton	forecolor 1 1 1 1 ;
+			setitemcolor		attackcontrolbutton	forecolor 1 1 1 1 ;
+			setitemcolor		weaponscontrolbutton	forecolor 1 1 1 1 ;
+			setitemcolor		forcecontrolbutton	forecolor 1 1 1 1 ;
+			setitemcolor		forcecontrolbutton2	forecolor 1 1 1 1 ;
+			setitemcolor		mousejoystickcontrolbutton	forecolor 1 1 1 1 ;
+			setitemcolor		othercontrolbutton	forecolor 1 1 1 1 ;
+			}
 
 		// Overall window backdrop
 		itemDef 
@@ -64,7 +66,7 @@
 			border				1
 			bordercolor			.33 .33 .33 1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -73,16 +75,16 @@
 		{
 			name				playerconfigtitle
 			style				WINDOW_STYLE_FILLED
-			text				@MENUS_CONFIGURE_CONTROLS
+			text				"@OBP_UI_CONTROLS_799C269135"
 			rect				3 6 633 21
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			316
 			textaligny			-2
 			outlinecolor		.5 .5 .5 .5
 			backcolor			0.1 0.1 0.1 0.5
-			font				3
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.25
+			forecolor			1 1 1 1
 			border				0
 			bordercolor			.33 .33 .33 1
 			visible				1 
@@ -93,31 +95,37 @@
 		{
 			name				movementcontrolbutton
 			group				none
-			text				@MENUS_MOVEMENT
+			text				"@OBP_UI_MOVEMENT_49BA63E89A"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				5 75 170 30 
-			font				3
-			textscale			0.8
-			textalignx			170
+			rect				5 75 119 30 
+			font				4
+			textscale			1.0
+			textalignx			107
 			textaligny			5
 			textalign			ITEM_ALIGN_RIGHT
 			textstyle			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible			1
 			descText			@MENUS_CONFIGURE_MOVEMENT_KEYS
 
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	5 75 170 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_2 ;
 			}
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				show			setup_background ;
@@ -128,13 +136,13 @@
 				hide			forcecontrols2 ;
 				hide			joycontrols ;
 				hide			othercontrols ;
-				setitemcolor		movementcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		attackcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		weaponscontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		forcecontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		forcecontrolbutton2	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		mousejoystickcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		othercontrolbutton	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		movementcontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		attackcontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		weaponscontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		forcecontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		forcecontrolbutton2	forecolor 1 1 1 1 ;
+				setitemcolor		mousejoystickcontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		othercontrolbutton	forecolor 1 1 1 1 ;
 			}
 		}
 
@@ -143,31 +151,37 @@
 		{
 			name				attackcontrolbutton
 			group				none
-			text				@MENUS_INTERACTION
+			text				"@OBP_UI_INTERACTION_B7D2863247"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				5 105 170 30
-			font				3
-			textscale			0.8
-			textalignx			170
+			rect				5 105 119 30
+			font				4
+			textscale			1.0
+			textalignx			107
 			textaligny			5
 			textalign			ITEM_ALIGN_RIGHT
 			textstyle			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible			1
 			descText			@MENUS_INTERACTION_DESC
 
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	5 105 170 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_3 ;
 			}
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				show			setup_background ;
@@ -178,13 +192,13 @@
 				hide			forcecontrols2 ;
 				hide			joycontrols ;
 				hide			othercontrols ;
-				setitemcolor		movementcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		attackcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		weaponscontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		forcecontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		forcecontrolbutton2	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		mousejoystickcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		othercontrolbutton	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		movementcontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		attackcontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		weaponscontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		forcecontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		forcecontrolbutton2	forecolor 1 1 1 1 ;
+				setitemcolor		mousejoystickcontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		othercontrolbutton	forecolor 1 1 1 1 ;
 			}
 		}
 
@@ -193,31 +207,37 @@
 		{
 			name				weaponscontrolbutton
 			group				none
-			text				@MENUS_WEAPONS
+			text				"@OBP_UI_WEAPONS_AAFC7B0E9B"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				5 135 170 30
-			font				3
-			textscale			0.8
-			textalignx			170
+			rect				5 135 119 30
+			font				4
+			textscale			1.0
+			textalignx			107
 			textaligny			5
 			textalign			ITEM_ALIGN_RIGHT
 			textstyle			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			descText			@MENUS_CONFIGURE_WEAPON_CONTROLS
 
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	5 135 170 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_4 ;
 			}
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				show			setup_background ;
@@ -228,13 +248,13 @@
 				hide			forcecontrols2 ;
 				hide			joycontrols ;
 				hide			othercontrols ;
-				setitemcolor		movementcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		attackcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		weaponscontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		forcecontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		forcecontrolbutton2	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		mousejoystickcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		othercontrolbutton	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		movementcontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		attackcontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		weaponscontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		forcecontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		forcecontrolbutton2	forecolor 1 1 1 1 ;
+				setitemcolor		mousejoystickcontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		othercontrolbutton	forecolor 1 1 1 1 ;
 			}
 		}
 
@@ -243,31 +263,37 @@
 		{
 			name				forcecontrolbutton
 			group				none
-			text				@MENUS_FORCE_POWERS_1
+			text				"@OBP_UI_FORCE_CFDA1755FF"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				5 165 170 30
-			font				3
-			textscale			0.8
-			textalignx			170
+			rect				5 165 119 30
+			font				4
+			textscale			1.0
+			textalignx			107
 			textaligny			5
 			textalign			ITEM_ALIGN_RIGHT
 			textstyle			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible			1
 			descText			@MENUS_CONFIGURE_FORCE_POWER
 
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	5 165 170 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_5 ;
 			}
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				show			setup_background ;
@@ -278,13 +304,13 @@
 				hide			forcecontrols2 ;
 				hide			joycontrols ;
 				hide			othercontrols ;
-				setitemcolor		movementcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		attackcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		weaponscontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		forcecontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		forcecontrolbutton2	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		mousejoystickcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		othercontrolbutton	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		movementcontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		attackcontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		weaponscontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		forcecontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		forcecontrolbutton2	forecolor 1 1 1 1 ;
+				setitemcolor		mousejoystickcontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		othercontrolbutton	forecolor 1 1 1 1 ;
 			}
 		}
 
@@ -292,31 +318,37 @@
 		itemDef 
 		{
 			name				forcecontrolbutton2
-			text				@MENUS_FORCE_POWERS_2
+			text				"@OBP_UI_OTHER_FORCE_F15718E11A"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				5 195 170 30
-			font				3
-			textscale			0.8
-			textalignx			170
+			rect				5 195 119 30
+			font				4
+			textscale			1.0
+			textalignx			107
 			textaligny			5
 			textalign			ITEM_ALIGN_RIGHT
 			textstyle			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			descText			@MENUS_CONFIGURE_FORCE_POWER
 
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	5 195 170 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_6 ;
 			}
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				show			setup_background ;
@@ -327,13 +359,13 @@
 				show			forcecontrols2 ;
 				hide			joycontrols ;
 				hide			othercontrols ;
-				setitemcolor		movementcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		attackcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		weaponscontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		forcecontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		forcecontrolbutton2	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		mousejoystickcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		othercontrolbutton	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		movementcontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		attackcontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		weaponscontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		forcecontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		forcecontrolbutton2	forecolor 1 1 1 1 ;
+				setitemcolor		mousejoystickcontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		othercontrolbutton	forecolor 1 1 1 1 ;
 			}
 		}
 
@@ -342,31 +374,37 @@
 		{
 			name				mousejoystickcontrolbutton
 			group				none
-			text				@MENUS_MOUSE_JOYSTICK
+			text				"@OBP_UI_MOUSE_JOYSTICK_FA1399B431"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				5 225 170 30
-			font				3
-			textscale			0.8
-			textalignx			170
+			rect				5 225 119 30
+			font				4
+			textscale			1.0
+			textalignx			107
 			textaligny			5
 			textalign			ITEM_ALIGN_RIGHT
 			textstyle			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible			1
 			descText			@MENUS_CONFIGURE_MOUSE_AND_JOYSTICK
 
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	5 225 170 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_7 ;
 			}
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				show			setup_background ;
@@ -377,13 +415,13 @@
 				hide			forcecontrols2 ;
 				show			joycontrols ;
 				hide			othercontrols ;
-				setitemcolor		movementcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		attackcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		weaponscontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		forcecontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		forcecontrolbutton2	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		mousejoystickcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		othercontrolbutton	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		movementcontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		attackcontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		weaponscontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		forcecontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		forcecontrolbutton2	forecolor 1 1 1 1 ;
+				setitemcolor		mousejoystickcontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		othercontrolbutton	forecolor 1 1 1 1 ;
 			}
 		}
 
@@ -392,31 +430,37 @@
 		{
 			name				othercontrolbutton
 			group				none
-			text				@MENUS_OTHER
+			text				"@OBP_UI_OTHER_F97E9DA0E3"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				5 255 170 30
-			font				3
-			textscale			0.8
-			textalignx			170
+			rect				5 255 119 30
+			font				4
+			textscale			1.0
+			textalignx			107
 			textaligny			5
 			textalign			ITEM_ALIGN_RIGHT
 			textstyle			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible			1
 			descText			@MENUS_CONFIGURE_ADDITIONAL
 
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	5 255 170 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_8 ;
 			}
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				show			setup_background ;
@@ -427,24 +471,26 @@
 				hide			forcecontrols2 ;
 				hide			joycontrols ;
 				show			othercontrols ;
-				setitemcolor		movementcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		attackcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		weaponscontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		forcecontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		forcecontrolbutton2	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		mousejoystickcontrolbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		othercontrolbutton	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		movementcontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		attackcontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		weaponscontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		forcecontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		forcecontrolbutton2	forecolor 1 1 1 1 ;
+				setitemcolor		mousejoystickcontrolbutton	forecolor 1 1 1 1 ;
+				setitemcolor		othercontrolbutton	forecolor 1 1 1 1 ;
 			}
 		}
 		
 		itemDef 
 		{
+			bordersize 1
+
 			name				setup_background
 			group				none
 			style				WINDOW_STYLE_FILLED
-			rect				195 45 360 330	
+			rect				134 45 478 330	
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				1
 			bordercolor			.33 .33 .33 1
 			visible				0
@@ -462,21 +508,28 @@
 			name				movement1
 			group				movecontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_WALK_FORWARD
+			text				"@OBP_UI_WALK_FORWARD_8C84500038"
 			cvar				"+forward"
-			rect				220 75 300 20
+			rect				144 75 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151 
+			textalignx			241 
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			// appearance_slot		1
 			descText			@MENUS_MOVES_PLAYER_FORWARD
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_10 ;
 			}
 
 			action
@@ -484,13 +537,11 @@
 				
 			}
 
-			mouseenter 
-			{
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -500,21 +551,28 @@
 			name				movement2
 			group				movecontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_BACKPEDAL
+			text				"@OBP_UI_BACKPEDAL_A01A2F6565"
 			cvar				"+back"
-			rect				220 95 300 20
+			rect				144 95 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151 
+			textalignx			241 
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		2
 			descText			@MENUS_MOVES_PLAYER_BACKWARD
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_11 ;
 			}
 
 			action
@@ -522,13 +580,11 @@
 				
 			}
 
-			mouseenter 
-			{
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -537,21 +593,28 @@
 			name				movement3
 			group				movecontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_TURN_LEFT
+			text				"@OBP_UI_TURN_LEFT_97BB5F214A"
 			cvar				"+left"
-			rect				220 115 300 20
+			rect				144 115 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151 
+			textalignx			241 
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		3
 			descText			@MENUS_ROTATES_PLAYER_LEFT
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_12 ;
 			}
 
 			action
@@ -559,13 +622,11 @@
 				
 			}
 
-			mouseenter 
-			{
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -574,21 +635,28 @@
 			name				movement4
 			group				movecontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_TURN_RIGHT
+			text				"@OBP_UI_TURN_RIGHT_50AC438BE8"
 			cvar				"+right"
-			rect				220 135 300 20
+			rect				144 135 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151 
+			textalignx			241 
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0 
 			// appearance_slot		4
 			descText			@MENUS_ROTATES_PLAYER_RIGHT
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_13 ;
 			}
 
 			action
@@ -596,13 +664,11 @@
 				
 			}
 
-			mouseenter 
-			{
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -611,21 +677,28 @@
 			name				movement
 			group				movecontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_RUN_WALK
+			text				"@OBP_UI_RUN_WALK_C0105D66AE"
 			cvar				"+speed"
-			rect				220 155 300 20
+			rect				144 155 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151 
+			textalignx			241 
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0 
 			// appearance_slot		5
 			descText			@MENUS_IF_HELD_TOGGLES_BETWEEN
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_14 ;
 			}
 
 			action
@@ -633,13 +706,11 @@
 				
 			}
 
-			mouseenter 
-			{
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -648,21 +719,28 @@
 			name				movement
 			group				movecontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_STEP_LEFT
+			text				"@OBP_UI_STEP_LEFT_D25C002E4B"
 			cvar				"+moveleft"
-			rect				220 175 300 20
+			rect				144 175 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151 
+			textalignx			241 
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		6
 			descText			@MENUS_STEPS_PLAYER_TO_THE_LEFT
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_15 ;
 			}
 
 			action
@@ -670,13 +748,11 @@
 				
 			}
 
-			mouseenter 
-			{
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -685,21 +761,28 @@
 			name				movement
 			group				movecontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_STEP_RIGHT
+			text				"@OBP_UI_STEP_RIGHT_5249046943"
 			cvar				"+moveright"
-			rect				220 195 300 20
+			rect				144 195 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151 
+			textalignx			241 
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		7
 			descText			@MENUS_STEPS_PLAYER_TO_THE_RIGHT
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_16 ;
 			}
 
 			action
@@ -707,13 +790,11 @@
 				
 			}
 
-			mouseenter 
-			{
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -722,21 +803,28 @@
 			name				movement
 			group				movecontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_SIDESTEP
+			text				"@OBP_UI_SIDESTEP_B8288A4705"
 			cvar				"+strafe"
-			rect				220 215 300 20
+			rect				144 215 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151 
+			textalignx			241 
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0 
 			// appearance_slot		8
 			descText			@MENUS_HELD_ALLOWS_PLAYER_TO
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_17 ;
 			}
 
 			action
@@ -744,13 +832,11 @@
 				
 			}
 
-			mouseenter 
-			{
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -759,21 +845,28 @@
 			name				movement
 			group				movecontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_UP_JUMP
+			text				"@OBP_UI_UP_JUMP_BA80E090E9"
 			cvar				"+moveup"
-			rect				220 235 300 20
+			rect				144 235 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151 
+			textalignx			241 
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		9
 			descText			@MENUS_MAKES_PLAYER_JUMP_IF
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_18 ;
 			}
 
 			action
@@ -781,13 +874,11 @@
 				
 			}
 
-			mouseenter 
-			{
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -796,21 +887,28 @@
 			name				movement
 			group				movecontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_DOWN_CROUCH
+			text				"@OBP_UI_DOWN_CROUCH_9FFA4DFE96"
 			cvar				"+movedown"
-			rect				220 255 300 20
+			rect				144 255 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151 
+			textalignx			241 
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		10
 			descText			@MENUS_MAKES_PLAYER_CROUCH_TO
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_19 ;
 			}
 
 			action
@@ -818,13 +916,11 @@
 				
 			}
 
-			mouseenter 
-			{
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -838,21 +934,28 @@
 			name				attacklook1
 			group				attackcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_ATTACK
+			text				"@OBP_UI_ATTACK_9B5CF50AED"
 			cvar				"+attack"
-			rect				220 75 300 20
+			rect				144 75 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1        
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0        
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		1
 			descText			@MENUS_ATTACKS_WITH_READIED
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_20 ;
 			}
 
 			action
@@ -860,13 +963,11 @@
 				
 			}
 
-			mouseenter 
-			{
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -875,21 +976,28 @@
 			name				attacklook2
 			group				attackcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_ALT_ATTACK
+			text				"@OBP_UI_ALT_ATTACK_59E29298DA"
 			cvar				"+altattack"
-			rect				220 95 300 20
+			rect				144 95 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1       
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0       
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		2
 			descText			@MENUS_ATTACKS_WITH_ALTERNATE
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_21 ;
 			}
 
 			action
@@ -897,13 +1005,11 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -912,21 +1018,28 @@
 			name				attacksaber
 			group				attackcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_LIGHTSABER_STYLE
+			text				"@OBP_UI_LIGHTSABER_STYLE_BA6321B8CE"
 			cvar				"saberAttackCycle"
-			rect				220 115 300 20
+			rect				144 115 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1        
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0        
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		2
 			descText			@MENUS_CYCLES_BETWEEN_AVAILABLE
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_22 ;
 			}
 
 			action
@@ -934,13 +1047,11 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -949,21 +1060,28 @@
 			name				attacksaber
 			group				attackcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_USE
+			text				"@OBP_UI_USE_A33BD90ED1"
 			cvar				"+use"
-			rect				220 135 300 20
+			rect				144 135 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1       
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0       
+			forecolor			0.8 0.8 0.8 1
 			visible			0 
 			// appearance_slot		3
 			descText			@MENUS_ACTIVATES_WORLD_DEVICES
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_23 ;
 			}
 
 			action
@@ -971,13 +1089,11 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 		
@@ -986,21 +1102,28 @@
 			name				attacksaber
 			group				attackcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_USE_HELD_ITEM
+			text				"@OBP_UI_USE_HELD_ITEM_D7F2F8DCD9"
 			cvar				"+button2"
-			rect				220 155 300 20
+			rect				144 155 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1 
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0 
+			forecolor			0.8 0.8 0.8 1
 			visible				0 
 			// appearance_slot		6
 			descText			@MENUS_ACTIVATES_CURRENTLY_SELECTED
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_24 ;
 			}
 
 			action
@@ -1008,13 +1131,11 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -1023,21 +1144,28 @@
 			name				attacksaber
 			group				attackcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_INV_NEXT
+			text				"@OBP_UI_INV_NEXT_A32FCD39EE"
 			cvar				"invnext"
-			rect				220 175 300 20
+			rect				144 175 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0 
 			// appearance_slot		6
 			descText			@MENUS_SELECTS_NEXT_USABLE_ITEM
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_25 ;
 			}
 
 			action
@@ -1045,13 +1173,11 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -1060,21 +1186,28 @@
 			name				attacksaber
 			group				attackcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_INV_PREV
+			text				"@OBP_UI_INV_PREV_F7D6B7A869"
 			cvar				"invprev"
-			rect				220 195 300 20
+			rect				144 195 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0 
 			// appearance_slot		6
 			descText			@MENUS_SELECTS_PREVIOUS_USABLE
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_26 ;
 			}
 
 			action
@@ -1082,13 +1215,11 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 		itemDef 
@@ -1096,21 +1227,28 @@
 			name				attacklook
 			group				attackcontrols
 			type				ITEM_TYPE_BIND
-			text				@OBP_MENUS_QUICK_PARRY_HOLDBUTTON
+			text				"@OBP_UI_GRAPPLE_HOOK_770BB4C040"
 			cvar				"+button14"
-			rect				220 215 300 20
+			rect				144 215 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1       
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0       
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		6
 			descText			@OBP_MENUS_ALLOWS_FOR_QUICK_PARRY
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_27 ;
 			}
 
 			action
@@ -1118,13 +1256,11 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 		itemDef 
@@ -1132,21 +1268,28 @@
 			name				attacklook4
 			group				attackcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_LOOK_UP
+			text				"@OBP_UI_LOOK_UP_8268CF9297"
 			cvar				"+lookup"
-			rect				220 235 300 20
+			rect				144 235 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1       
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0       
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		4
 			descText			@MENUS_TILTS_VIEW_UPWARDS
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_28 ;
 			}
 
 			action
@@ -1154,13 +1297,11 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -1170,21 +1311,28 @@
 			name				attacklook5
 			group				attackcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_LOOK_DOWN
+			text				"@OBP_UI_LOOK_DOWN_00D6D54D40"
 			cvar				"+lookdown"
-			rect				220 255 300 20
+			rect				144 255 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1       
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0       
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		5
 			descText			@MENUS_TILTS_VIEW_DOWNWARDS
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_29 ;
 			}
 
 			action
@@ -1192,13 +1340,11 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -1207,21 +1353,28 @@
 			name				attacklook
 			group				attackcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_MOUSE_LOOK
+			text				"@OBP_UI_MOUSE_LOOK_F5036C634D"
 			cvar				"+mlook"
-			rect				220 275 300 20
+			rect				144 275 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1        
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0        
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		6
 			descText			@MENUS_IF_HELD_ALLOWS_PLAYER
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_30 ;
 			}
 
 			action
@@ -1229,13 +1382,11 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -1244,21 +1395,28 @@
 			name				attacklook
 			group				attackcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_CENTER_VIEW
+			text				"@OBP_UI_CENTER_VIEW_6C342B5BEC"
 			cvar				"centerview"
-			rect				220 295 300 20
+			rect				144 295 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1       
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0       
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		6
 			descText			@MENUS_RETURNS_VIEW_TO_HORIZONTAL
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_31 ;
 			}
 
 			action
@@ -1266,13 +1424,11 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -1288,33 +1444,38 @@
 			name				weapon1
 			group				weaponcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_MELEE_LIGHTSABER
+			text				"@OBP_UI_MELEE_LIGHTSABER_B33283E86D"
 			cvar				"weapon 1"
-			rect				220 75 300 20
+			rect				144 75 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			descText			@MENUS_READIES_LIGHTSABER
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_32 ;
 			}
 
 			action
 			{
 				
 			}
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			} 
 		}
 
@@ -1323,33 +1484,38 @@
 			name				weapon3
 			group				weaponcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_PISTOL
+			text				"@OBP_UI_BLASTER_PISTOL_CA53A2E4A1"
 			cvar				"weapon 2"
-			rect				220 95 300 20
+			rect				144 95 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			descText			@MENUS_READIES_THE_BLASTER_PISTOL
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_33 ;
 			}
 
 			action
 			{
 				
 			}
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -1358,33 +1524,38 @@
 			name				none
 			group				weaponcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_RIFLE
+			text				"@OBP_UI_BLASTER_RIFLE_CACE88E164"
 			cvar				"weapon 3"
-			rect				220 115 300 20
+			rect				144 115 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			descText			@MENUS_READIES_THE_E_11_BLASTER
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_34 ;
 			}
 
 			action
 			{
 				
 			}
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -1393,20 +1564,27 @@
 			name				none
 			group				weaponcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_DISRUPTOR_RIFLE
+			text				"@OBP_UI_SNIPER_RIFLE_70582A8600"
 			cvar				"weapon 4"
-			rect				220 135 300 20
+			rect				144 135 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			descText			@MENUS_READIES_THE_TENLOSS_DXR_6
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_35 ;
 			}
 
 			action
@@ -1414,13 +1592,11 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -1429,20 +1605,27 @@
 			name				none
 			group				weaponcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_BOWCASTER
+			text				"@OBP_UI_BLASTER_CARBINE_7CD6C55D39"
 			cvar				"weapon 5"
-			rect				220 155 300 20
+			rect				144 155 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			descText			@MENUS_READIES_THE_WOOKIEE_BOWCASTER
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_36 ;
 			}
 
 			action
@@ -1450,13 +1633,11 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -1465,20 +1646,27 @@
 			name				none
 			group				weaponcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_HEAVY_REPEATER
+			text				"@OBP_UI_REPEATER_RIFLE_FC8CBA660E"
 			cvar				"weapon 6"
-			rect				220 175 300 20
+			rect				144 175 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			descText			@MENUS_READIES_THE_IMPERIAL
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_37 ;
 			}
 
 			action
@@ -1486,13 +1674,11 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 		itemDef 
@@ -1500,21 +1686,28 @@
 			name				none
 			group				weaponcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_DEMP_2
+			text				"@OBP_UI_ION_FLAME_ICE_CARBINE_BBC791F8BB"
 			cvar				"weapon 7"
-			rect				220 195 300 20
+			rect				144 195 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		7
 			descText			@MENUS_READIES_THE_DEMP2_GUN
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_38 ;
 			}
 
 			action
@@ -1522,13 +1715,11 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 		itemDef 
@@ -1536,21 +1727,28 @@
 			name				none
 			group				weaponcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_FLECHETTE
+			text				"@OBP_UI_SHOT_ARRAY_GUN_B6863695F5"
 			cvar				"weapon 8"
-			rect				220 215 300 20
+			rect				144 215 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		8
 			descText			@MENUS_READIES_THE_GOLAN_ARMS
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_39 ;
 			}
 
 			action
@@ -1558,13 +1756,10 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
-				hide			highlight8
+			{
+				hide obp_word_hover ;
 			} 
 		}
 		itemDef 
@@ -1572,21 +1767,28 @@
 			name				none
 			group				weaponcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_CONC_RIFLE_SETUP
+			text				"@OBP_UI_CONC_ROTARY_CANNON_8035702822"
 			cvar				"weapon 13"
-			rect				220 235 300 20
+			rect				144 235 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		8
 			descText			@MENUS_READIES_THE_CONC_RIFLE
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_40 ;
 			}
 
 			action
@@ -1594,13 +1796,10 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
-				hide			highlight9
+			{
+				hide obp_word_hover ;
 			} 
 		}
 		itemDef 
@@ -1608,21 +1807,28 @@
 			name				none
 			group				weaponcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_MERR_SONN
+			text				"@OBP_UI_ROCKET_GRENADE_D09E77D019"
 			cvar				"weapon 9"
-			rect				220 255 300 20
+			rect				144 255 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		9
 			descText			@MENUS_READIES_THE_MERR_SONN
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_41 ;
 			}
 
 			action
@@ -1630,13 +1836,11 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			} 
 		}
 		itemDef 
@@ -1644,21 +1848,28 @@
 			name				none
 			group				weaponcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_THROWABLE_WEAPONS
+			text				"@OBP_UI_THROWABLE_WEAPONS_0374F4763B"
 			cvar				"weapon 10"
-			rect				220 275 300 20
+			rect				144 275 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		10
 			descText			@MENUS_TOGGLES_BETWEEN_DETONATORS
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_42 ;
 			}
 
 			action
@@ -1666,13 +1877,11 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			} 
 		}
 
@@ -1681,21 +1890,28 @@
 			name				none
 			group				weaponcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_NEXT_WEAPON
+			text				"@OBP_UI_NEXT_WEAPON_8655DB6530"
 			cvar				"weapnext"
-			rect				220 295 300 20
+			rect				144 295 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			// appearance_slot		10
 			descText			@MENUS_SELECTS_THE_NEXT_WEAPON
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_43 ;
 			}
 
 			action
@@ -1703,13 +1919,11 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			} 
 		}
 
@@ -1718,21 +1932,28 @@
 			name				none
 			group				weaponcontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_PREVIOUS_WEAPON
+			text				"@OBP_UI_PREVIOUS_WEAPON_19DB4A6705"
 			cvar				"weapprev"
-			rect				220 315 300 20
+			rect				144 315 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			// appearance_slot		11
 			descText			@MENUS_SELECTS_THE_PREVIOUS
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_44 ;
 			}
 
 			action
@@ -1740,13 +1961,11 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			} 
 		}
 itemDef 
@@ -1755,21 +1974,28 @@ itemDef
 			group				weaponcontrols
 			type				ITEM_TYPE_BIND
 			text			
-@OBP_MENUS_THERMAL_DETONATOR_THROW
+"@OBP_UI_GRENADE_AUTOTHROW_24E5E99ABE"
 			cvar				"+button13"
-			rect				220 335 300 20
+			rect				144 335 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			// appearance_slot		11
 			descText			@OBP_MENUS_THERMAL_DETONATOR_THROW_AVAILABLE
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_45 ;
 			}
 
 			action
@@ -1777,13 +2003,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			} 
 		}
 //----------------------------------------------------------------------------------------------
@@ -1796,21 +2020,28 @@ itemDef
 			name				force2
 			group				forcecontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_FORCE_PUSH
+			text				"@OBP_UI_REPULSION_A05B7A8800"
 			cvar				"force_throw"
-			rect				220 75 300 20
+			rect				144 75 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		1
 			descText			@MENUS_USES_FORCE_PUSH_ABILITY
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_46 ;
 			}
 
 			action
@@ -1818,13 +2049,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -1833,21 +2062,28 @@ itemDef
 			name				force3
 			group				forcecontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_FORCE_PULL
+			text				"@OBP_UI_ATTRACTION_FDA110BD75"
 			cvar				"force_pull"
-			rect				220 95 300 20
+			rect				144 95 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0 
 			// appearance_slot		2
 			descText			@MENUS_USES_FORCE_PULL_ABILITY
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_47 ;
 			}
 
 			action
@@ -1855,13 +2091,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -1870,21 +2104,28 @@ itemDef
 			name				force4
 			group				forcecontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_FORCE_SPEED
+			text				"@OBP_UI_SPEED_6B23717A37"
 			cvar				"force_speed"
-			rect				220 115 300 20
+			rect				144 115 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		3
 			descText			@MENUS_USES_FORCE_SPEED_ABILITY
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_48 ;
 			}
 
 			action
@@ -1892,13 +2133,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -1907,20 +2146,27 @@ itemDef
 			name				force4
 			group				forcecontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_FORCE_SIGHT
+			text				"@OBP_UI_SIGHT_60520A3D00"
 			cvar				"force_seeing"
-			rect				220 135 300 20
+			rect				144 135 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			descText			@MENUS_USES_FORCE_SIGHT_ABILITY
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_49 ;
 			}
 
 			action
@@ -1928,13 +2174,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -1944,30 +2188,35 @@ itemDef
 			name				force4
 			group				forcecontrols
 			type				ITEM_TYPE_BIND
-			text				@OBP_MENUS_FORCE_SABERTHROW
+			text				"@OBP_UI_SABER_THROW_6092E7BA37"
 			cvar				"+button12"
-			rect				220 155 300 20
+			rect				144 155 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			descText			@OBP_MENUS_USES_FORCE_SABERTHROW_ABILITY
 
 			mouseenter 
-			{ 
+			{
+				hide obp_word_hover ;
+
 				show			keybindstatus
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_50 ;
 			}
 			mouseexit 
-			{ 
-				hide			keybindstatus
-			}
-			mouseEnter
 			{
-				
+				hide			keybindstatus
+				hide obp_word_hover ;
 			}
+			
 
 			action 
 			{ 
@@ -1981,21 +2230,28 @@ itemDef
 			name				forcekeys
 			group				forcecontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_USE_FORCE_POWER
+			text				"@OBP_UI_USE_FORCE_POWER_6F869B6B21"
 			cvar				"+useforce"
-			rect				220 175 300 20
+			rect				144 175 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0 
 			// appearance_slot		8
 			descText			@MENUS_USES_CURRENTLY_SELECTED
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_51 ;
 			}
 
 			action
@@ -2003,13 +2259,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -2018,21 +2272,28 @@ itemDef
 			name				forcekeys
 			group				forcecontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_FORCE_NEXT
+			text				"@OBP_UI_FORCE_NEXT_84B93FF784"
 			cvar				"forcenext"
-			rect				220 195 300 20
+			rect				144 195 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0 
 			// appearance_slot		9
 			descText			@MENUS_SELECTS_NEXT_AVAILABLE
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_52 ;
 			}
 
 			action
@@ -2040,13 +2301,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -2055,21 +2314,28 @@ itemDef
 			name				forcekeys
 			group				forcecontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_FORCE_PREVIOUS
+			text				"@OBP_UI_FORCE_PREVIOUS_1023DE2691"
 			cvar				"forceprev"
-			rect				220 215 300 20
+			rect				144 215 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0 
 			// appearance_slot		10
 			descText			@MENUS_SELECTS_PREVIOUS_AVAILABLE
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_53 ;
 			}
 
 			action
@@ -2077,13 +2343,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -2096,20 +2360,27 @@ itemDef
 		{
 			group				forcecontrols2
 			type				ITEM_TYPE_BIND
-			text				@MENUS_FORCE_PROTECT
+			text				"@OBP_UI_DAMAGE_IMMUNITY_F181AB9916"
 			cvar				"force_protect"
-			rect				220 75 300 20
+			rect				144 75 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			descText			@MENUS_USES_FORCE_PROTECT_ABILITY
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_54 ;
 			}
 
 			action
@@ -2117,13 +2388,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -2131,20 +2400,27 @@ itemDef
 		{
 			group				forcecontrols2
 			type				ITEM_TYPE_BIND
-			text				@MENUS_FORCE_ABSORB
+			text				"@OBP_UI_FORCE_IMMUNITY_0BF14E665B"
 			cvar				"force_absorb"
-			rect				220 95 300 20
+			rect				144 95 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			descText			@MENUS_USE_ABSORB
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_55 ;
 			}
 
 			action
@@ -2152,13 +2428,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -2166,20 +2440,27 @@ itemDef
 		{
 			group				forcecontrols2
 			type				ITEM_TYPE_BIND
-			text				@MENUS_FORCE_HEAL
+			text				"@OBP_UI_RECOVERY_A812F4B201"
 			cvar				"force_heal"
-			rect				220 115 300 20
+			rect				144 115 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			descText			@MENUS_USES_FORCE_HEAL_ABILITY
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_56 ;
 			}
 
 			action
@@ -2187,13 +2468,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -2201,20 +2480,27 @@ itemDef
 		{
 			group				forcecontrols2
 			type				ITEM_TYPE_BIND
-			text				@MENUS_HEAL_OTHER
+			text				"@OBP_UI_INCAPACITATION_8EFDFA51CA"
 			cvar				"force_healother"
-			rect				220 135 300 20
+			rect				144 135 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			descText			@MENUS_USE_HEAL_OTHER
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_57 ;
 			}
 
 			action
@@ -2222,13 +2508,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -2236,20 +2520,27 @@ itemDef
 		{
 			group				forcecontrols2
 			type				ITEM_TYPE_BIND
-			text				@MENUS_FORCE_MINDTRICK
+			text				"@OBP_UI_TELEPATHY_7AF4D5A468"
 			cvar				"force_distract"
-			rect				220 155 300 20
+			rect				144 155 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			descText			@MENUS_USES_MIND_TRICK_ABILITY
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_58 ;
 			}
 
 			action
@@ -2257,13 +2548,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -2271,20 +2560,27 @@ itemDef
 		{
 			group				forcecontrols2
 			type				ITEM_TYPE_BIND
-			text				@MENUS_FORCE_GRIP
+			text				"@OBP_UI_TELEKINESIS_1732750DB6"
 			cvar				"+force_grip"
-			rect				220 175 300 20
+			rect				144 175 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			descText			@MENUS_USES_GRIP_FORCE_ABILITY
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_59 ;
 			}
 
 			action
@@ -2292,13 +2588,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -2306,20 +2600,27 @@ itemDef
 		{
 			group				forcecontrols2
 			type				ITEM_TYPE_BIND
-			text				@MENUS_FORCE_DRAIN
+			text				"@OBP_UI_CONSUMPTION_37B2F42341"
 			cvar				"+force_drain"
-			rect				220 195 300 20
+			rect				144 195 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			descText			@MENUS_USES_DRAIN_FORCE_ABILITY
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_60 ;
 			}
 
 			action
@@ -2327,13 +2628,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -2341,20 +2640,27 @@ itemDef
 		{
 			group				forcecontrols2
 			type				ITEM_TYPE_BIND
-			text				@MENUS_FORCE_LIGHTNING
+			text				"@OBP_UI_ELECTRICITY_736B716AF9"
 			cvar				"+force_lightning"
-			rect				220 215 300 20
+			rect				144 215 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			descText			@MENUS_USES_LIGHTNING_FORCE
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_61 ;
 			}
 
 			action
@@ -2362,13 +2668,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -2376,20 +2680,27 @@ itemDef
 		{
 			group				forcecontrols2
 			type				ITEM_TYPE_BIND
-			text				@MENUS_RAGE
+			text				"@OBP_UI_ENHANCEMENT_0ABC7C40D3"
 			cvar				"force_rage"
-			rect				220 235 300 20
+			rect				144 235 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			descText			@MENUS_USES_RAGE_FORCE_ABILITY
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_62 ;
 			}
 
 			action
@@ -2397,13 +2708,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -2411,20 +2720,27 @@ itemDef
 		{
 			group				forcecontrols2
 			type				ITEM_TYPE_BIND
-			text				@MENUS_TEAM_POWER
+			text				"@OBP_UI_FOCUS_05910ABCCA"
 			cvar				"force_forcepowerother"
-			rect				220 255 300 20
+			rect				144 255 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			descText			@MENUS_USES_TEAM_POWER_FORCE
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_63 ;
 			}
 
 			action
@@ -2432,13 +2748,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -2452,21 +2766,27 @@ itemDef
 			name				mousejoystick1
 			group				joycontrols
 			type				ITEM_TYPE_YESNO
-			text				@MENUS_FREE_LOOK
+			text				"@OBP_UI_FREE_LOOK_7403D840B6"
 			cvar				"cl_freelook"
-			rect				220 75 300 20
+			rect				144 75 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		1
 			descText			@MENUS_TOGGLE_TO_ALLOW_PLAYER
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_64 ;
 			}
 
 			action
@@ -2474,12 +2794,11 @@ itemDef
 				
 			}
 		
-			mouseenter 
-			{ 
-			}
+			
 
 			mouseexit 
-			{ 
+			{
+				hide obp_word_hover ;
 			}			
 		}
 
@@ -2488,21 +2807,27 @@ itemDef
 			name				mousejoystick
 			group				joycontrols
 			type				ITEM_TYPE_SLIDER
-			text				@MENUS_SENSITIVITY
+			text				"@OBP_UI_SENSITIVITY_DDEA500DF2"
 			cvarfloat			"sensitivity" 5 2 30
-			rect				220 95 300 20
+			rect				144 95 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0 
 			// appearance_slot		2
 			descText			@MENUS_ADJUSTS_CHARACTER_REACTION
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_65 ;
 			}
 
 			action
@@ -2510,11 +2835,10 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-			}
+			
 			mouseexit 
-			{ 
+			{
+				hide obp_word_hover ;
 			} 
 		}
 
@@ -2523,21 +2847,27 @@ itemDef
 			name				mousejoystick
 			group				joycontrols
 			type				ITEM_TYPE_YESNO
-			text				@MENUS_INVERT_PITCH
+			text				"@OBP_UI_INVERT_PITCH_01EE53C3ED"
 			cvar				"ui_mousePitch"
-			rect				220 115 300 20
+			rect				144 115 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		3
 			descText			@MENUS_TOGGLE_TO_TILT_VIEW_IN
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_66 ;
 			}
 
 
@@ -2545,12 +2875,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-			}
+			
 
 			mouseexit 
-			{ 
+			{
+				hide obp_word_hover ;
 			}			
 		}
 
@@ -2559,21 +2888,27 @@ itemDef
 			name				mousejoystick
 			group				joycontrols
 			type				ITEM_TYPE_YESNO
-			text				@MENUS_SMOOTH_MOUSE
+			text				"@OBP_UI_SMOOTH_MOUSE_03A0F471C5"
 			cvar				"m_filter"
-			rect				220 135 300 20
+			rect				144 135 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0 
 			// appearance_slot		4
 			descText			@MENUS_WHEN_TURNED_ON_MOUSE
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_67 ;
 			}
 
 			action
@@ -2581,12 +2916,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-			}
+			
 
 			mouseexit 
-			{ 
+			{
+				hide obp_word_hover ;
 			}			
 		}
 
@@ -2598,21 +2932,27 @@ itemDef
 			name				mousejoystick
 			group				joycontrols_obsolete
 			type				ITEM_TYPE_YESNO
-			text				@MENUS_FORCE_FEEDBACK
+			text				"@OBP_UI_FORCE_FEEDBACK_87ACFD895A"
 			cvar				"use_ff"
-			rect				220 155 300 20
+			rect				144 155 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0 
 			// appearance_slot		5
 			descText			@MENUS_WHEN_TURNED_ON_GAME
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_68 ;
 			}
 
 			action
@@ -2620,12 +2960,11 @@ itemDef
 				
 			}
 		
-			mouseenter 
-			{ 
-			}
+			
 
 			mouseexit 
-			{ 
+			{
+				hide obp_word_hover ;
 			}			
 		}
 
@@ -2634,21 +2973,27 @@ itemDef
 			name				mousejoystick
 			group				joycontrols
 			type				ITEM_TYPE_YESNO
-			text				@MENUS_ENABLE_JOYSTICK
+			text				"@OBP_UI_ENABLE_JOYSTICK_8F0F33D6FA"
 			cvar				"in_joystick"
-			rect				220 195 300 20
+			rect				144 195 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0 
 			// appearance_slot		6
 			descText			@MENUS_TURNED_ON_GAME_SEARCHES
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_69 ;
 			}
 
 			action
@@ -2657,12 +3002,11 @@ itemDef
 				exec			in_restart
 			}
 
-			mouseenter 
-			{ 
-			}
+			
 
 			mouseexit 
-			{ 
+			{
+				hide obp_word_hover ;
 			}			
 		}
 
@@ -2671,21 +3015,27 @@ itemDef
 			name				mousejoystick
 			group				joycontrols
 			type				ITEM_TYPE_SLIDER
-			text				@MENUS_JOYSTICK_THRESHOLD
+			text				"@OBP_UI_THRESHOLD_FDC8FAE66D"
 			cvarfloat			"joy_threshold" .15 .05 .75
-			rect				220 215 300 20
+			rect				144 215 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0 
 			// appearance_slot		7
 			descText			@MENUS_ADJUSTS_THE_SIZE_OF_THE
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_70 ;
 			}
 
 			action
@@ -2693,11 +3043,10 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-			}
+			
 			mouseexit 
-			{ 
+			{
+				hide obp_word_hover ;
 			} 
 		}
 
@@ -2706,21 +3055,27 @@ itemDef
 			name				mousejoystick
 			group				joycontrols
 			type				ITEM_TYPE_YESNO
-			text				@MENUS_X_AXIS_AS_BUTTONS
+			text				"@OBP_UI_X_AXIS_AS_BUTTONS_8B18803EDE"
 			cvar				"joy_xbutton"
-			rect				220 235 300 20
+			rect				144 235 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		8
 			descText			@MENUS_WHEN_OFF_HORIZONTAL
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_71 ;
 			}
 
 			action
@@ -2728,12 +3083,11 @@ itemDef
 				
 			}
 		
-			mouseenter 
-			{ 
-			}
+			
 
 			mouseexit 
-			{ 
+			{
+				hide obp_word_hover ;
 			}			
 		}
 
@@ -2742,21 +3096,27 @@ itemDef
 			name				mousejoystick
 			group				joycontrols
 			type				ITEM_TYPE_YESNO
-			text				@MENUS_Y_AXIS_AS_BUTTONS
+			text				"@OBP_UI_Y_AXIS_AS_BUTTONS_6DF11E447F"
 			cvar				"joy_ybutton"
-			rect				220 255 300 20
+			rect				144 255 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0 
 			// appearance_slot		9
 			descText			@MENUS_WHEN_OFF_VERTICAL_STICK
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_72 ;
 			}
 
 			action
@@ -2764,12 +3124,11 @@ itemDef
 				
 			}
 		
-			mouseenter 
-			{ 
-			}
+			
 
 			mouseexit 
-			{ 
+			{
+				hide obp_word_hover ;
 			}			
 		}
 
@@ -2783,21 +3142,27 @@ itemDef
 			name				other1
 			group				othercontrols
 			type				ITEM_TYPE_YESNO
-			text				@MENUS_ALWAYS_RUN
+			text				"@OBP_UI_ALWAYS_RUN_204F219211"
 			cvar				"cl_run"
-			rect				220 75 300 20
+			rect				144 75 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		1
 			descText			@MENUS_WHEN_ON_PLAYER_ALWAYS
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_73 ;
 			}
 
 			action
@@ -2805,12 +3170,11 @@ itemDef
 				
 			}
 		
-			mouseenter 
-			{ 
-			}
+			
 
 			mouseexit 
-			{ 
+			{
+				hide obp_word_hover ;
 			}			
 		}
 
@@ -2819,27 +3183,33 @@ itemDef
 			name				other2
 			group				othercontrols
 	      		type				ITEM_TYPE_MULTI
-			text				@MENUS_AUTO_SWITCH
+			text				"@OBP_UI_AUTO_SWITCH_CC9FCE5817"
 			cvar				"cg_autoswitch"
 			cvarFloatList		
 			{ 
-				@MENUS_DON_T_SWITCH 		0  
-				@MENUS_BEST_SAFE_WEAPON 	1 
-				@MENUS_ALWAYS_BEST_WEAPON 	2
+				"@OBP_OPTIONS_DON_T_SWITCH_50E2B5AB89" 		0  
+				"@OBP_OPTIONS_HIGHER_IF_SAFE_C2AC0B95FD" 	1 
+				"@OBP_OPTIONS_ALWAYS_HIGHER_F747F75D27" 	2
 			}
-			rect				220 95 300 20
+			rect				144 95 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0
 			// appearance_slot		1
 			descText			@MENUS_CHOOSE_WHETHER_TO_SWITCH
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_74 ;
 			}
 
 			action
@@ -2847,12 +3217,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-			}
+			
 
 			mouseexit 
-			{ 
+			{
+				hide obp_word_hover ;
 			}			
 
 		}
@@ -2861,20 +3230,27 @@ itemDef
 		{
 			group				othercontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_CHAT
+			text				"@OBP_UI_CHAT_F3E498534B"
 			cvar				"messagemode"
-			rect				220 115 300 20
+			rect				144 115 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0 
 			descText			@MENUS_SENDS_A_CHAT_MESSAGE
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_75 ;
 			}
 
 			action
@@ -2882,13 +3258,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -2896,20 +3270,27 @@ itemDef
 		{
 			group				othercontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_TEAM_CHAT
+			text				"@OBP_UI_TEAM_CHAT_F7FB7BB691"
 			cvar				"messagemode2"
-			rect				220 135 300 20
+			rect				144 135 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0 
 			descText			@MENUS_A_CHAT_MESSAGE_TO_EVERYONE
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_76 ;
 			}
 
 			action
@@ -2917,13 +3298,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -2931,20 +3310,27 @@ itemDef
 		{
 			group				othercontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_VC_CONTROLS
+			text				"@OBP_UI_VOICE_CHAT_177B9C53D1"
 			cvar				"voicechat"
-			rect				220 155 300 20
+			rect				144 155 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1 
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0 
+			forecolor			0.8 0.8 0.8 1
 			visible				0 
 			descText			@MENUS_VC_CONTROLS_DESC
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_77 ;
 			}
 
 			action
@@ -2952,13 +3338,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -2966,20 +3350,27 @@ itemDef
 		{
 			group				othercontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_AUTOMAP
+			text				"@OBP_UI_RADAR_FD2ECFC276"
 			cvar				"automap_toggle"
-			rect				220 175 300 20
+			rect				144 175 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible			0 
 			descText			@MENUS_AUTOMAP_DESC
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_78 ;
 			}
 
 			action
@@ -2987,13 +3378,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -3001,20 +3390,27 @@ itemDef
 		{
 			group				othercontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_SHOW_SCORES
+			text				"@OBP_UI_SHOW_SCORES_747B8F0B28"
 			cvar				"+scores"
-			rect				220 195 300 20
+			rect				144 195 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0 
 			descText			@MENUS_SHOWS_THE_CURRENT_SCORES
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_79 ;
 			}
 
 			action
@@ -3022,13 +3418,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -3036,20 +3430,27 @@ itemDef
 		{
 			group				othercontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_SABER_CHALLENGE
+			text				"@OBP_UI_SABER_CHALLENGE_FBF073D653"
 			cvar				"engage_duel"
-			rect				220 215 300 20
+			rect				144 215 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1 
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0 
+			forecolor			0.8 0.8 0.8 1
 			visible				0 
 			descText			@MENUS_INFO_SABER_CHALLENGE
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_80 ;
 			}
 
 			action
@@ -3057,13 +3458,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -3071,20 +3470,27 @@ itemDef
 		{
 			group				othercontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_3RD_PERSON
+			text				"@OBP_UI_3RD_PERSON_8A67F05883"
 			cvar				"cg_thirdperson !"
-			rect				220 235 300 20
+			rect				144 235 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1       
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0       
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			descText			@MENUS_CHANGES_VIEW_BETWEEN
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+				show			keybindstatus
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_81 ;
 			}
 
 			action
@@ -3092,13 +3498,11 @@ itemDef
 				
 			}
 
-			mouseenter 
-			{ 
-				show			keybindstatus
-			}
+			
 			mouseexit 
-			{ 
+			{
 				hide			keybindstatus
+				hide obp_word_hover ;
 			}
 		}
 
@@ -3106,30 +3510,35 @@ itemDef
 		{
 			group				othercontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_TAUNT
+			text				"@OBP_UI_TAUNT_BE55955ED1"
 			cvar				"taunt"
-			rect				220 255 300 20
+			rect				144 255 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			descText			@MENUS_TAUNT_DESC
 
 			mouseenter 
-			{ 
+			{
+				hide obp_word_hover ;
+
 				show			keybindstatus
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_82 ;
 			}
 			mouseexit 
-			{ 
-				hide			keybindstatus
-			}
-			mouseEnter
 			{
-				
+				hide			keybindstatus
+				hide obp_word_hover ;
 			}
+			
 
 			action 
 			{ 
@@ -3141,30 +3550,35 @@ itemDef
 		{
 			group				othercontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_BOW
+			text				"@OBP_UI_BOW_C992BC4338"
 			cvar				"bow"
-			rect				220 275 300 20
+			rect				144 275 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			descText			@MENUS_BOW_DESC
 
 			mouseenter 
-			{ 
+			{
+				hide obp_word_hover ;
+
 				show			keybindstatus
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_83 ;
 			}
 			mouseexit 
-			{ 
-				hide			keybindstatus
-			}
-			mouseEnter
 			{
-				
+				hide			keybindstatus
+				hide obp_word_hover ;
 			}
+			
 
 			action 
 			{ 
@@ -3176,30 +3590,35 @@ itemDef
 		{
 			group				othercontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_MEDITATE
+			text				"@OBP_UI_MEDITATE_BAC08A8396"
 			cvar				"meditate"
-			rect				220 295 300 20
+			rect				144 295 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			descText			@MENUS_MEDITATE_DESC
 
 			mouseenter 
-			{ 
+			{
+				hide obp_word_hover ;
+
 				show			keybindstatus
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_84 ;
 			}
 			mouseexit 
-			{ 
-				hide			keybindstatus
-			}
-			mouseEnter
 			{
-				
+				hide			keybindstatus
+				hide obp_word_hover ;
 			}
+			
 
 			action 
 			{ 
@@ -3211,30 +3630,35 @@ itemDef
 		{
 			group				othercontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_FLOURISH
+			text				"@OBP_UI_FLOURISH_EDDE29B745"
 			cvar				"flourish"
-			rect				220 315 300 20
+			rect				144 315 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			descText			@MENUS_FLOURISH_DESC
 
 			mouseenter 
-			{ 
+			{
+				hide obp_word_hover ;
+
 				show			keybindstatus
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_85 ;
 			}
 			mouseexit 
-			{ 
-				hide			keybindstatus
-			}
-			mouseEnter
 			{
-				
+				hide			keybindstatus
+				hide obp_word_hover ;
 			}
+			
 
 			action 
 			{ 
@@ -3246,30 +3670,35 @@ itemDef
 		{
 			group				othercontrols
 			type				ITEM_TYPE_BIND
-			text				@MENUS_GLOAT
+			text				"@OBP_UI_GLOAT_1AAE9D5F57"
 			cvar				"gloat"
-			rect				220 335 300 20
+			rect				144 335 458 20
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
+			textalignx			241
 			textaligny			0
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			descText			@MENUS_GLOAT_DESC
 
 			mouseenter 
-			{ 
+			{
+				hide obp_word_hover ;
+
 				show			keybindstatus
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_86 ;
 			}
 			mouseexit 
-			{ 
-				hide			keybindstatus
-			}
-			mouseEnter
 			{
-				
+				hide			keybindstatus
+				hide obp_word_hover ;
 			}
+			
 
 			action 
 			{ 
@@ -3288,12 +3717,12 @@ itemDef
 			group				none
 			ownerdraw			250		// UI_KEYBINDSTATUS
 			text				""
-			rect				275 322 0 0
+			rect				373 360 0 0
 			textStyle			0
-			font				2
-			textscale			.7
+			font				4
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration 
 		}
@@ -3303,10 +3732,10 @@ itemDef
 			name				slider_message
 			group				none
 			text				@MENUS_MOVE_THE_SLIDER_TO_INCREASE      
-			rect				275 310 0 0
+			rect				373 360 0 0
 			textStyle			0
-			font				2
-			textscale			.7
+			font				4
+			textscale			0.75
 			textalign			ITEM_ALIGN_CENTER
 			visible				0
 			decoration 
@@ -3317,10 +3746,10 @@ itemDef
 			name				yesno_message
 			group				none
 			text				@MENUS_CLICK_ON_FIELD_TO_TOGGLE  
-			rect				275 310 0 0
+			rect				373 360 0 0
 			textStyle			0
-			font				2
-			textscale			.7
+			font				4
+			textscale			0.75
 			textalign			ITEM_ALIGN_CENTER
 			visible				0
 			decoration 
@@ -3331,10 +3760,10 @@ itemDef
 			name				multi_message
 			group				none
 			text				@MENUS_CLICK_ON_FIELD_TO_CHANGE
-			rect				275 310 0 0
+			rect				373 360 0 0
 			textStyle			0
-			font				2
-			textscale			.7
+			font				4
+			textscale			0.75
 			textalign			ITEM_ALIGN_CENTER
 			visible				0
 			decoration 
@@ -3342,18 +3771,1754 @@ itemDef
 	
 
 		// Shared hover glow for text buttons that use dynamic setitemrect.
+		
+
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
 		itemDef
 		{
-			name				button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				0 0 0 0
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
+			name obp_word_2
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 5 75 119 30
+			text "@OBP_UI_MOVEMENT_49BA63E89A"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 107
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
 			decoration
 		}
-}
+		itemDef
+		{
+			name obp_word_3
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 5 105 119 30
+			text "@OBP_UI_INTERACTION_B7D2863247"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 107
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_4
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 5 135 119 30
+			text "@OBP_UI_WEAPONS_AAFC7B0E9B"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 107
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_5
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 5 165 119 30
+			text "@OBP_UI_FORCE_CFDA1755FF"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 107
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_6
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 5 195 119 30
+			text "@OBP_UI_OTHER_FORCE_F15718E11A"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 107
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_7
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 5 225 119 30
+			text "@OBP_UI_MOUSE_JOYSTICK_FA1399B431"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 107
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_8
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 5 255 119 30
+			text "@OBP_UI_OTHER_F97E9DA0E3"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 107
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+		name obp_word_10
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 75 458 20
+		text "@OBP_UI_WALK_FORWARD_8C84500038"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+forward"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_11
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 95 458 20
+		text "@OBP_UI_BACKPEDAL_A01A2F6565"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+back"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_12
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 115 458 20
+		text "@OBP_UI_TURN_LEFT_97BB5F214A"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+left"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_13
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 135 458 20
+		text "@OBP_UI_TURN_RIGHT_50AC438BE8"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+right"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_14
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 155 458 20
+		text "@OBP_UI_RUN_WALK_C0105D66AE"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+speed"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_15
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 175 458 20
+		text "@OBP_UI_STEP_LEFT_D25C002E4B"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+moveleft"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_16
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 195 458 20
+		text "@OBP_UI_STEP_RIGHT_5249046943"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+moveright"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_17
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 215 458 20
+		text "@OBP_UI_SIDESTEP_B8288A4705"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+strafe"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_18
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 235 458 20
+		text "@OBP_UI_UP_JUMP_BA80E090E9"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+moveup"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_19
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 255 458 20
+		text "@OBP_UI_DOWN_CROUCH_9FFA4DFE96"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+movedown"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_20
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 75 458 20
+		text "@OBP_UI_ATTACK_9B5CF50AED"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+attack"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_21
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 95 458 20
+		text "@OBP_UI_ALT_ATTACK_59E29298DA"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+altattack"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_22
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 115 458 20
+		text "@OBP_UI_LIGHTSABER_STYLE_BA6321B8CE"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "saberAttackCycle"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_23
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 135 458 20
+		text "@OBP_UI_USE_A33BD90ED1"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+use"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_24
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 155 458 20
+		text "@OBP_UI_USE_HELD_ITEM_D7F2F8DCD9"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+button2"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_25
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 175 458 20
+		text "@OBP_UI_INV_NEXT_A32FCD39EE"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "invnext"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_26
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 195 458 20
+		text "@OBP_UI_INV_PREV_F7D6B7A869"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "invprev"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_27
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 215 458 20
+		text "@OBP_UI_GRAPPLE_HOOK_770BB4C040"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+button14"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_28
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 235 458 20
+		text "@OBP_UI_LOOK_UP_8268CF9297"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+lookup"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_29
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 255 458 20
+		text "@OBP_UI_LOOK_DOWN_00D6D54D40"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+lookdown"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_30
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 275 458 20
+		text "@OBP_UI_MOUSE_LOOK_F5036C634D"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+mlook"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_31
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 295 458 20
+		text "@OBP_UI_CENTER_VIEW_6C342B5BEC"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "centerview"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_32
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 75 458 20
+		text "@OBP_UI_MELEE_LIGHTSABER_B33283E86D"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "weapon 1"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_33
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 95 458 20
+		text "@OBP_UI_BLASTER_PISTOL_CA53A2E4A1"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "weapon 2"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_34
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 115 458 20
+		text "@OBP_UI_BLASTER_RIFLE_CACE88E164"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "weapon 3"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_35
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 135 458 20
+		text "@OBP_UI_SNIPER_RIFLE_70582A8600"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "weapon 4"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_36
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 155 458 20
+		text "@OBP_UI_BLASTER_CARBINE_7CD6C55D39"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "weapon 5"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_37
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 175 458 20
+		text "@OBP_UI_REPEATER_RIFLE_FC8CBA660E"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "weapon 6"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_38
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 195 458 20
+		text "@OBP_UI_ION_FLAME_ICE_CARBINE_BBC791F8BB"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "weapon 7"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_39
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 215 458 20
+		text "@OBP_UI_SHOT_ARRAY_GUN_B6863695F5"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "weapon 8"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_40
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 235 458 20
+		text "@OBP_UI_CONC_ROTARY_CANNON_8035702822"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "weapon 13"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_41
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 255 458 20
+		text "@OBP_UI_ROCKET_GRENADE_D09E77D019"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "weapon 9"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_42
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 275 458 20
+		text "@OBP_UI_THROWABLE_WEAPONS_0374F4763B"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "weapon 10"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_43
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 295 458 20
+		text "@OBP_UI_NEXT_WEAPON_8655DB6530"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "weapnext"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_44
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 315 458 20
+		text "@OBP_UI_PREVIOUS_WEAPON_19DB4A6705"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "weapprev"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_45
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 335 458 20
+		text "@OBP_UI_GRENADE_AUTOTHROW_24E5E99ABE"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+button13"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_46
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 75 458 20
+		text "@OBP_UI_REPULSION_A05B7A8800"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "force_throw"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_47
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 95 458 20
+		text "@OBP_UI_ATTRACTION_FDA110BD75"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "force_pull"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_48
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 115 458 20
+		text "@OBP_UI_SPEED_6B23717A37"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "force_speed"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_49
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 135 458 20
+		text "@OBP_UI_SIGHT_60520A3D00"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "force_seeing"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_50
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 155 458 20
+		text "@OBP_UI_SABER_THROW_6092E7BA37"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+button12"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_51
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 175 458 20
+		text "@OBP_UI_USE_FORCE_POWER_6F869B6B21"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+useforce"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_52
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 195 458 20
+		text "@OBP_UI_FORCE_NEXT_84B93FF784"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "forcenext"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_53
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 215 458 20
+		text "@OBP_UI_FORCE_PREVIOUS_1023DE2691"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "forceprev"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_54
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 75 458 20
+		text "@OBP_UI_DAMAGE_IMMUNITY_F181AB9916"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "force_protect"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_55
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 95 458 20
+		text "@OBP_UI_FORCE_IMMUNITY_0BF14E665B"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "force_absorb"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_56
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 115 458 20
+		text "@OBP_UI_RECOVERY_A812F4B201"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "force_heal"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_57
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 135 458 20
+		text "@OBP_UI_INCAPACITATION_8EFDFA51CA"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "force_healother"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_58
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 155 458 20
+		text "@OBP_UI_TELEPATHY_7AF4D5A468"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "force_distract"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_59
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 175 458 20
+		text "@OBP_UI_TELEKINESIS_1732750DB6"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+force_grip"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_60
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 195 458 20
+		text "@OBP_UI_CONSUMPTION_37B2F42341"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+force_drain"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_61
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 215 458 20
+		text "@OBP_UI_ELECTRICITY_736B716AF9"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+force_lightning"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_62
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 235 458 20
+		text "@OBP_UI_ENHANCEMENT_0ABC7C40D3"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "force_rage"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_63
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 255 458 20
+		text "@OBP_UI_FOCUS_05910ABCCA"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "force_forcepowerother"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_64
+		group obp_word_hover
+		type ITEM_TYPE_YESNO
+		style WINDOW_STYLE_EMPTY
+		rect 144 75 458 20
+		text "@OBP_UI_FREE_LOOK_7403D840B6"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "cl_freelook"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			name obp_word_65
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 144 95 458 20
+			text "@OBP_UI_SENSITIVITY_DDEA500DF2"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 241
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+		name obp_word_66
+		group obp_word_hover
+		type ITEM_TYPE_YESNO
+		style WINDOW_STYLE_EMPTY
+		rect 144 115 458 20
+		text "@OBP_UI_INVERT_PITCH_01EE53C3ED"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "ui_mousePitch"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_67
+		group obp_word_hover
+		type ITEM_TYPE_YESNO
+		style WINDOW_STYLE_EMPTY
+		rect 144 135 458 20
+		text "@OBP_UI_SMOOTH_MOUSE_03A0F471C5"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "m_filter"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_68
+		group obp_word_hover
+		type ITEM_TYPE_YESNO
+		style WINDOW_STYLE_EMPTY
+		rect 144 155 458 20
+		text "@OBP_UI_FORCE_FEEDBACK_87ACFD895A"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "use_ff"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_69
+		group obp_word_hover
+		type ITEM_TYPE_YESNO
+		style WINDOW_STYLE_EMPTY
+		rect 144 195 458 20
+		text "@OBP_UI_ENABLE_JOYSTICK_8F0F33D6FA"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "in_joystick"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			name obp_word_70
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 144 215 458 20
+			text "@OBP_UI_THRESHOLD_FDC8FAE66D"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 241
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+		name obp_word_71
+		group obp_word_hover
+		type ITEM_TYPE_YESNO
+		style WINDOW_STYLE_EMPTY
+		rect 144 235 458 20
+		text "@OBP_UI_X_AXIS_AS_BUTTONS_8B18803EDE"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "joy_xbutton"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_72
+		group obp_word_hover
+		type ITEM_TYPE_YESNO
+		style WINDOW_STYLE_EMPTY
+		rect 144 255 458 20
+		text "@OBP_UI_Y_AXIS_AS_BUTTONS_6DF11E447F"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "joy_ybutton"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_73
+		group obp_word_hover
+		type ITEM_TYPE_YESNO
+		style WINDOW_STYLE_EMPTY
+		rect 144 75 458 20
+		text "@OBP_UI_ALWAYS_RUN_204F219211"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "cl_run"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_74
+		group obp_word_hover
+		type ITEM_TYPE_MULTI
+		style WINDOW_STYLE_EMPTY
+		rect 144 95 458 20
+		text "@OBP_UI_AUTO_SWITCH_CC9FCE5817"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "cg_autoswitch"
+		cvarfloatlist {  
+				"@OBP_OPTIONS_DON_T_SWITCH_50E2B5AB89" 		0  
+				"@OBP_OPTIONS_HIGHER_IF_SAFE_C2AC0B95FD" 	1 
+				"@OBP_OPTIONS_ALWAYS_HIGHER_F747F75D27" 	2
+			 }
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_75
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 115 458 20
+		text "@OBP_UI_CHAT_F3E498534B"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "messagemode"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_76
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 135 458 20
+		text "@OBP_UI_TEAM_CHAT_F7FB7BB691"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "messagemode2"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_77
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 155 458 20
+		text "@OBP_UI_VOICE_CHAT_177B9C53D1"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "voicechat"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_78
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 175 458 20
+		text "@OBP_UI_RADAR_FD2ECFC276"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "automap_toggle"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_79
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 195 458 20
+		text "@OBP_UI_SHOW_SCORES_747B8F0B28"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "+scores"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_80
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 215 458 20
+		text "@OBP_UI_SABER_CHALLENGE_FBF073D653"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "engage_duel"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_81
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 235 458 20
+		text "@OBP_UI_3RD_PERSON_8A67F05883"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "cg_thirdperson !"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_82
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 255 458 20
+		text "@OBP_UI_TAUNT_BE55955ED1"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "taunt"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_83
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 275 458 20
+		text "@OBP_UI_BOW_C992BC4338"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "bow"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_84
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 295 458 20
+		text "@OBP_UI_MEDITATE_BAC08A8396"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "meditate"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_85
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 315 458 20
+		text "@OBP_UI_FLOURISH_EDDE29B745"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "flourish"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+		name obp_word_86
+		group obp_word_hover
+		type ITEM_TYPE_BIND
+		style WINDOW_STYLE_EMPTY
+		rect 144 335 458 20
+		text "@OBP_UI_GLOAT_1AAE9D5F57"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 0
+		cvar "gloat"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+	}
 }
 //[/NewMenus]
 

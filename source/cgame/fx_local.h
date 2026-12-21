@@ -8,6 +8,12 @@
 
 
 
+// Requested Pulse Cannon / Geonosian firing events.
+void FX_PulseCannonBeam(vec3_t start, vec3_t end);
+void FX_GeonosianShockwave(vec3_t start, vec3_t direction, qboolean altFire);
+void FX_GeonosianShockwaveOnce(int shooter, vec3_t start, vec3_t direction, qboolean altFire);
+void FX_ResetGeonosianShockwaves(void);
+
 // Bryar
 void FX_BryarProjectileThink(  centity_t *cent, const struct weaponInfo_s *weapon );
 void FX_BryarAltProjectileThink(  centity_t *cent, const struct weaponInfo_s *weapon );
@@ -55,6 +61,7 @@ void FX_DisruptorAltShot6( vec3_t start, vec3_t end, qboolean fullCharge );
 void FX_DisruptorAltMiss( vec3_t origin, vec3_t normal );
 void FX_DisruptorAltHit( vec3_t origin, vec3_t normal );
 void FX_DisruptorHitWall( vec3_t origin, vec3_t normal );
+void FX_PSGProjectileThink(centity_t *cent, const struct weaponInfo_s *weapon);
 void FX_DisruptorHitPlayer( vec3_t origin, vec3_t normal, qboolean humanoid );
 
 // Bowcaster

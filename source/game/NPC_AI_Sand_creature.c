@@ -3,12 +3,14 @@
 #include "g_headers.h"
    
 #include "b_local.h"
+#include "g_campaign.h"
 
 extern void G_Knockdown( gentity_t *self, gentity_t *attacker, const vec3_t pushDir, float strength, qboolean breakSaberLock );
 extern void G_SoundOnEnt(gentity_t *ent, int channel, const char *soundPath);
-extern int Q_flrand(float min, float max);
+extern float Q_flrand(float min, float max);
 extern void G_GetBoltPosition(gentity_t *self, int boltIndex, vec3_t pos, int modelIndix);
 extern void Rancor_DropVictim( gentity_t *self );//wahoo - :p
+extern void ClearNPCGlobals( void );
 
 #define MIN_ATTACK_DIST_SQ	128
 #define MIN_MISS_DIST		100
@@ -16,6 +18,148 @@ extern void Rancor_DropVictim( gentity_t *self );//wahoo - :p
 #define MAX_MISS_DIST		500
 #define MAX_MISS_DIST_SQ	(MAX_MISS_DIST*MAX_MISS_DIST)
 #define MIN_SCORE			-37500 //speed of (50*50) - dist of (200*200)
+
+/* Sand-creature-owned, serialized hold snapshot (no entity-layout change):
+ * genericValue11 = victim generation, 12 = contents, 13 = clipmask,
+ * 14 = client spawn count, 15 = victim number + 1 (negative while completing).
+ * These fields are unused by the shared NPC/script code for this class. */
+static void SandCreature_ClearHold( gentity_t *self )
+{
+	self->genericValue11 = self->genericValue12 = self->genericValue13 = 0;
+	self->genericValue14 = self->genericValue15 = 0;
+}
+
+static gentity_t *SandCreature_HeldVictim( gentity_t *self )
+{
+	int number = self->genericValue15;
+	gentity_t *victim;
+	if (number < 0) number = -number;
+	if (number <= 0 || number > MAX_GENTITIES) return NULL;
+	victim = &g_entities[number - 1];
+	if (!victim->inuse || victim->s.userInt2 != self->genericValue11 ||
+		self->activator != victim || victim->activator != self) return NULL;
+	if (victim->client)
+	{
+		if (victim->client->ps.persistant[PERS_SPAWN_COUNT] != self->genericValue14 ||
+			!(victim->client->ps.eFlags2 & EF2_HELD_BY_MONSTER)) return NULL;
+	}
+	else if (!(victim->s.eFlags2 & EF2_HELD_BY_MONSTER)) return NULL;
+	return victim;
+}
+
+static qboolean SandCreature_CanConsume( gentity_t *self, gentity_t *victim, qboolean held )
+{
+	if (!self || !self->inuse || self->health <= 0 || !self->client ||
+		self->client->ps.duelInProgress || !victim || !victim->inuse || victim == self)
+		return qfalse;
+	if (!victim->client)
+		return victim->s.eType == ET_MISSILE && victim->s.weapon == WP_THERMAL &&
+			(held || !(victim->s.eFlags2 & EF2_HELD_BY_MONSTER));
+	if (victim->health <= 0 || !victim->takedamage ||
+		(victim->flags & (FL_GODMODE | FL_UNDYING | FL_DONT_SHOOT |
+		 FL_DMG_BY_SABER_ONLY | FL_DMG_BY_HEAVY_WEAP_ONLY)) ||
+		victim->damageRedirect || victim->client->noclip || victim->m_pVehicle ||
+		victim->client->ps.m_iVehicleNum || victim->client->NPC_class == CLASS_VEHICLE ||
+		victim->client->ps.duelInProgress || G_IsSpecialCharacterPilot(victim) ||
+		(!victim->NPC && victim->client->sess.sessionTeam == TEAM_SPECTATOR) ||
+		(!held && (victim->client->ps.eFlags2 & EF2_HELD_BY_MONSTER))) return qfalse;
+	return qtrue;
+}
+
+/* Also used by the sand creature's death path. A protected or interrupted
+ * live victim regains its original collision, instead of escaping as a ghost.
+ * A reused entity slot must never receive the old victim's release state. */
+void SandCreature_ReleaseVictim( gentity_t *self )
+{
+	gentity_t *victim;
+	gclient_t *victimClient;
+	int generation, spawnCount, contents, clipmask;
+	if (!self) return;
+	victim = SandCreature_HeldVictim(self);
+	contents = self->genericValue12;
+	clipmask = self->genericValue13;
+	SandCreature_ClearHold(self);
+	if (victim)
+	{
+		victimClient = victim->client;
+		generation = victim->s.userInt2;
+		spawnCount = victimClient ? victimClient->ps.persistant[PERS_SPAWN_COUNT] : 0;
+		Rancor_DropVictim(self);
+		if (victim->inuse && victim->client == victimClient &&
+			victim->s.userInt2 == generation && victim->activator == self &&
+			(!victimClient || victimClient->ps.persistant[PERS_SPAWN_COUNT] == spawnCount))
+		{
+			victim->activator = NULL;
+			victim->s.eFlags2 &= ~EF2_HELD_BY_MONSTER;
+			if (victim->health > 0 || !victimClient)
+			{
+				victim->r.contents = contents;
+				victim->clipmask = clipmask;
+				trap_LinkEntity(victim);
+			}
+		}
+	}
+	self->activator = self->enemy = NULL;
+	if (self->NPC) self->NPC->goalEntity = NULL;
+	if (self->client) self->client->ps.eFlags2 &= ~EF2_GENERIC_NPC_FLAG;
+}
+
+/* G_Damage runs authored death callbacks. Preserve this actor's identity and
+ * command across nested AI, and stop if a callback removes/replaces it. */
+static qboolean SandCreature_FinishVictim( void )
+{
+	gentity_t *self = NPC;
+	gentity_t *victim = SandCreature_HeldVictim(self);
+	gclient_t *victimClient = victim ? victim->client : NULL;
+	const int victimGeneration = victim ? victim->s.userInt2 : 0;
+	const int victimSpawn = victimClient ? victimClient->ps.persistant[PERS_SPAWN_COUNT] : 0;
+	gclient_t *selfClient = self->client;
+	gNPC_t *selfInfo = self->NPC;
+	const int generation = self->s.userInt2;
+	const int marker = self->genericValue15;
+	usercmd_t command = ucmd;
+	if (!victim || !SandCreature_CanConsume(self, victim, qtrue))
+	{
+		SandCreature_ReleaseVictim(self);
+		return qtrue;
+	}
+	/* Mutual ownership remains intact for the validated damage path. The
+	 * negative marker prevents reentrant behavior from completing it twice. */
+	self->genericValue15 = -marker;
+	if (victim->client)
+		G_Damage(victim, self, self, NULL, victim->r.currentOrigin, 1,
+			DAMAGE_SAND_SWALLOW, MOD_MELEE);
+	else
+		G_Damage(victim, self, self, NULL, victim->r.currentOrigin,
+			victim->health > 0 ? victim->health : 1,
+			DAMAGE_NO_PROTECTION | DAMAGE_NO_KNOCKBACK, MOD_MELEE);
+	if (!self->inuse || self->client != selfClient || self->NPC != selfInfo ||
+		self->s.userInt2 != generation || self->health <= 0)
+	{
+		ClearNPCGlobals();
+		return qfalse;
+	}
+	NPC = self;
+	NPCInfo = selfInfo;
+	client = selfClient;
+	ucmd = command;
+	/* A death script may explicitly release the old hold or begin a new one. */
+	if (self->genericValue15 == -marker && self->activator == victim)
+	{
+		self->genericValue15 = marker;
+		if (!victim->inuse || victim->s.userInt2 != victimGeneration ||
+			victim->client != victimClient || (victimClient &&
+			victimClient->ps.persistant[PERS_SPAWN_COUNT] != victimSpawn))
+		{
+			/* Discard the old snapshot without editing a replacement body. */
+			SandCreature_ClearHold(self);
+			self->activator = self->enemy = selfInfo->goalEntity = NULL;
+			selfClient->ps.eFlags2 &= ~EF2_GENERIC_NPC_FLAG;
+		}
+		else SandCreature_ReleaseVictim(self);
+	}
+	return qtrue;
+}
 
 void SandCreature_Precache( void )
 {
@@ -34,12 +178,13 @@ void SandCreature_Precache( void )
 
 void SandCreature_ClearTimers( gentity_t *ent )
 {
-	TIMER_Set( NPC, "speaking", -level.time );
-	TIMER_Set( NPC, "breaching", -level.time );
-	TIMER_Set( NPC, "breachDebounce", -level.time );
-	TIMER_Set( NPC, "pain", -level.time );
-	TIMER_Set( NPC, "attacking", -level.time );
-	TIMER_Set( NPC, "missDebounce", -level.time );
+	SandCreature_ClearHold(ent);
+	TIMER_Set( ent, "speaking", -level.time );
+	TIMER_Set( ent, "breaching", -level.time );
+	TIMER_Set( ent, "breachDebounce", -level.time );
+	TIMER_Set( ent, "pain", -level.time );
+	TIMER_Set( ent, "attacking", -level.time );
+	TIMER_Set( ent, "missDebounce", -level.time );
 }
 
 /* SP NUAM
@@ -179,7 +324,7 @@ qboolean SandCreature_CheckAhead( vec3_t end )
 	if ( ( trace.allsolid == qfalse ) && ( trace.startsolid == qfalse ) && ( trace.fraction == 1.0f ) )
 		return qtrue;
 
-	if ( trace.plane.normal[2] >= .7f )
+	if ( !trace.startsolid && !trace.allsolid && trace.plane.normal[2] >= .7f )
 	{
 		return qtrue;
 	}
@@ -187,9 +332,10 @@ qboolean SandCreature_CheckAhead( vec3_t end )
 	//This is a work around
 	radius = ( NPC->r.maxs[0] > NPC->r.maxs[1] ) ? NPC->r.maxs[0] : NPC->r.maxs[1];
 	dist = Distance( NPC->r.currentOrigin, end );
+	if ( dist <= 0.125f ) return qfalse;
 	tFrac = 1.0f - ( radius / dist );
 
-	if ( trace.fraction >= tFrac )
+	if ( !trace.startsolid && !trace.allsolid && trace.fraction >= tFrac )
 		return qtrue;
 
 	return qfalse;
@@ -198,32 +344,60 @@ qboolean SandCreature_CheckAhead( vec3_t end )
 qboolean SandCreature_Move( void )
 {
 	qboolean moved = qfalse;
-	//FIXME should ignore doors..?
-	vec3_t dest;
+	vec3_t dest, dir;
+	float distance;
+	if ( !NPCInfo->goalEntity || !NPCInfo->goalEntity->inuse )
+	{
+		VectorClear( NPC->client->ps.moveDir );
+		ucmd.forwardmove = ucmd.rightmove = 0;
+		return qfalse;
+	}
 	VectorCopy( NPCInfo->goalEntity->r.currentOrigin, dest );
-	//Sand Creatures look silly using waypoints when they can go straight to the goal
+	// Prefer a direct route over waypoints on open sand.
 	if ( SandCreature_CheckAhead( dest ) )
-	{//use our temp move straight to goal check
-		VectorSubtract( dest, NPC->r.currentOrigin, NPC->client->ps.moveDir );
-		NPC->client->ps.speed = VectorNormalize( NPC->client->ps.moveDir );
-		if ( (ucmd.buttons&BUTTON_WALKING) && NPC->client->ps.speed > NPCInfo->stats.walkSpeed )
+	{
+		VectorSubtract( dest, NPC->r.currentOrigin, dir );
+		dir[2] = 0.0f; // terrain height is handled by pmove, not the chase heading
+		distance = VectorNormalize( dir );
+		if ( distance <= 0.125f )
 		{
-			NPC->client->ps.speed = NPCInfo->stats.walkSpeed;
+			NPCInfo->distToGoal = 0;
+			NPC->client->ps.speed = 0;
+			VectorClear( NPC->client->ps.moveDir );
+			ucmd.forwardmove = ucmd.rightmove = 0;
+			return qfalse;
 		}
-		else
+		VectorCopy( dir, NPC->client->ps.moveDir );
+		NPCInfo->distToGoal = distance;
+		vectoangles( dir, NPCInfo->lastPathAngles );
+		NPCInfo->desiredPitch = 0.0f;
+		NPCInfo->desiredYaw = AngleNormalize360( NPCInfo->lastPathAngles[YAW] );
+		NPC->client->ps.speed = (ucmd.buttons & BUTTON_WALKING) ?
+			NPCInfo->stats.walkSpeed : NPCInfo->stats.runSpeed;
+		// ClientThink slows or stops NPCs until they face desiredYaw. Without
+		// that heading update worms could never advance toward their target.
+		ucmd.forwardmove = 127;
+		ucmd.rightmove = 0;
+		if (!trap_ICARUS_TaskIDPending(NPC, TID_MOVE_NAV))
 		{
-			if ( NPC->client->ps.speed < NPCInfo->stats.walkSpeed )
-			{
-				NPC->client->ps.speed = NPCInfo->stats.walkSpeed;
-			}
-			if ( !(ucmd.buttons&BUTTON_WALKING) && NPC->client->ps.speed < NPCInfo->stats.runSpeed )
-			{
-				NPC->client->ps.speed = NPCInfo->stats.runSpeed;
-			}
-			else if ( NPC->client->ps.speed > NPCInfo->stats.runSpeed )
-			{
-				NPC->client->ps.speed = NPCInfo->stats.runSpeed;
-			}
+			/* Bound the closing speed at the behavior cadence. Full run input
+			 * can cross the small grab window, reverse desiredYaw, and repeat
+			 * while ClientThink brakes for the turn. Keep a closing allowance
+			 * above a freshly heard prey's radial speed so runners remain
+			 * catchable. Never read a silent/airborne target's new velocity. */
+			float preySpeed = 0.0f;
+			float maxSpeed = (float)((int)(NPCInfo->stats.runSpeed * 1.3f));
+			float approachSpeed;
+			if (maxSpeed < NPCInfo->stats.walkSpeed) maxSpeed = NPCInfo->stats.walkSpeed;
+			if (NPC->enemy && NPC->enemy->inuse && NPC->enemy->client &&
+				NPC->enemy->client->ps.groundEntityNum == ENTITYNUM_WORLD &&
+				NPCInfo->enemyLastSeenTime == level.time &&
+				VectorCompare(NPCInfo->enemyLastSeenLocation, NPC->enemy->r.currentOrigin))
+				preySpeed = DotProduct(NPC->enemy->client->ps.velocity, dir);
+			approachSpeed = preySpeed + 80.0f + distance / 0.25f;
+			if (approachSpeed < 60.0f) approachSpeed = 60.0f;
+			if (maxSpeed > approachSpeed)
+				ucmd.forwardmove = (signed char)(127.0f * approachSpeed / maxSpeed);
 		}
 		moved = qtrue;
 	}
@@ -256,6 +430,9 @@ void SandCreature_Attack( qboolean miss )
 	//float playerDist;
 	vec3_t shakePos;
 	int i;
+	if (!NPC || !NPC->enemy || !NPC->enemy->inuse ||
+		(!miss && (NPC->activator || !SandCreature_CanConsume(NPC, NPC->enemy, qfalse))))
+		return;
 	//FIXME: make it able to grab a thermal detonator, take it down, 
 	//		then have it explode inside them, killing them 
 	//		(or, do damage, making them stick half out of the ground and
@@ -342,7 +519,13 @@ void SandCreature_Attack( qboolean miss )
 	}
 	else
 	{
-		NPC->enemy->activator = NPC; // kind of dumb, but when we are locked to the Rancor, we are owned by it.
+		NPC->genericValue11 = NPC->enemy->s.userInt2;
+		NPC->genericValue12 = NPC->enemy->r.contents;
+		NPC->genericValue13 = NPC->enemy->clipmask;
+		NPC->genericValue14 = NPC->enemy->client ?
+			NPC->enemy->client->ps.persistant[PERS_SPAWN_COUNT] : 0;
+		NPC->genericValue15 = NPC->enemy->s.number + 1;
+		NPC->enemy->activator = NPC; // ownership is validated again at swallow completion.
 		NPC->activator = NPC->enemy;//remember him
 		//this guy isn't going anywhere anymore
 		NPC->enemy->r.contents = 0;
@@ -358,7 +541,6 @@ void SandCreature_Attack( qboolean miss )
 				G_AddEvent( NPC->activator, Q_irand(EV_DEATH1, EV_DEATH3), 0 );
 				NPC_SetAnim(NPC->activator, SETANIM_LEGS, BOTH_SWIM_IDLE1, SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD);
 				NPC_SetAnim(NPC->activator, SETANIM_TORSO, BOTH_FALLDEATH1, SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD);
-				TossClientItems( NPC );
 				if ( NPC->activator->NPC )
 				{//no more thinking for you
 					NPC->activator->NPC->nextBStateThink = Q3_INFINITE;
@@ -410,15 +592,16 @@ void SandCreature_SeekEnt( gentity_t *bestEnt, float score )
 
 void SandCreature_CheckMovingEnts( void )
 {
-	gentity_t	*radiusEnts[ 128 ];
+	gentity_t	*radiusEnt;
+	gentity_t	*bestEnt = NULL;
 	int			numEnts;
 	const float	radius = NPCInfo->stats.earshot;
 	int			i;
 	vec3_t		mins, maxs;
-	int bestEnt = -1;
-	float bestScore = 0;
+	float bestScore = MIN_SCORE;
 	float checkScore;
-	int			iradiusEnts[ 128 ];
+	int			*iradiusEnts;
+	const int queryBytes = OBP_MAX_SPATIAL_QUERY_ENTITIES * sizeof(*iradiusEnts);
 
 	for ( i = 0; i < 3; i++ )
 	{
@@ -426,113 +609,140 @@ void SandCreature_CheckMovingEnts( void )
 		maxs[i] = NPC->r.currentOrigin[i] + radius;
 	}
 
-	numEnts = trap_EntitiesInBox( mins, maxs, /*radiusEnts*/iradiusEnts, 128 );
+	iradiusEnts = (int *)BG_TempAlloc(queryBytes);
+	if (!iradiusEnts) return;
+	numEnts = trap_EntitiesInBox( mins, maxs, iradiusEnts, OBP_MAX_SPATIAL_QUERY_ENTITIES );
 
 	for ( i = 0; i < numEnts; i++ )
 	{
-		radiusEnts[ i ] = &g_entities[iradiusEnts[i]];
-			/*continue;//wahoo fix*/
+		radiusEnt = &g_entities[iradiusEnts[i]];
 
-		if ( !radiusEnts[i]->inuse )
+		if ( !radiusEnt->inuse )
 		{
 			continue;
 		}
 		
-		if ( radiusEnts[i] == NPC )
+		if ( radiusEnt == NPC )
 		{//Skip the itself
 			continue;
 		}
 		
-		if ( radiusEnts[i]->client == NULL )
+		if ( radiusEnt->client == NULL )
 		{//must be a client
-			if ( radiusEnts[i]->s.eType != ET_MISSILE
-				|| radiusEnts[i]->s.weapon != WP_THERMAL )
+			if ( radiusEnt->s.eType != ET_MISSILE
+				|| radiusEnt->s.weapon != WP_THERMAL )
 			{//not a thermal detonator
 				continue;
 			}
 		}
 		else
 		{
-			if ( (radiusEnts[i]->client->ps.eFlags2&EF2_HELD_BY_MONSTER) )
+			if ( radiusEnt->health <= 0 ||
+				(!radiusEnt->NPC && radiusEnt->client->sess.sessionTeam == TEAM_SPECTATOR) )
+				continue;
+			if ( (radiusEnt->client->ps.eFlags2&EF2_HELD_BY_MONSTER) )
 			{//can't be one being held
 				continue;
 			}
 
-			/*if ( (radiusEnts[i]->client->ps.eFlags&EF_HELD_BY_WAMPA) )
+			/*if ( (radiusEnt->client->ps.eFlags&EF_HELD_BY_WAMPA) )
 			{//can't be one being held
 				continue;
 			}
 
-			if ( (radiusEnts[i]->client->ps.eFlags&EF_HELD_BY_SAND_CREATURE) )
+			if ( (radiusEnt->client->ps.eFlags&EF_HELD_BY_SAND_CREATURE) )
 			{//can't be one being held
 				continue;
 			}*/
 
-			if ( (radiusEnts[i]->s.eFlags&EF_NODRAW) )
+			if ( (radiusEnt->s.eFlags&EF_NODRAW) )
 			{//not if invisible
 				continue;
 			}
 
-			if ( radiusEnts[i]->client->ps.groundEntityNum != ENTITYNUM_WORLD )
+			if ( radiusEnt->client->ps.groundEntityNum != ENTITYNUM_WORLD )
 			{//not on the ground
 				continue;
 			}
 
-			if ( radiusEnts[i]->client->NPC_class == CLASS_SAND_CREATURE )
+			if ( radiusEnt->client->NPC_class == CLASS_SAND_CREATURE )
 			{
 				continue;
 			}
 		}
 
-		if ( (radiusEnts[i]->flags&FL_NOTARGET) )
+		if ( (radiusEnt->flags&FL_NOTARGET) )
 		{
 			continue;
 		}
 		/*
-		if ( radiusEnts[i]->client && (radiusEnts[i]->client->NPC_class == CLASS_RANCOR || radiusEnts[i]->client->NPC_class == CLASS_ATST ) )
+		if ( radiusEnt->client && (radiusEnt->client->NPC_class == CLASS_RANCOR || radiusEnt->client->NPC_class == CLASS_ATST ) )
 		{//can't grab rancors or atst's
 			continue;
 		}
 		*/
-		checkScore = SandCreature_EntScore( radiusEnts[i] );
+		// A negative distance-weighted score can still be audible. Do not
+		// promote stationary players/thermal detonators to movement targets.
+		if ( radiusEnt->client ?
+			VectorLengthSquared(radiusEnt->client->ps.velocity) <= 1.0f :
+			VectorLengthSquared(radiusEnt->s.pos.trDelta) <= 1.0f )
+			continue;
+		checkScore = SandCreature_EntScore( radiusEnt );
 		//FIXME: take mass into account too?  What else?
 		if ( checkScore > bestScore )
 		{
 			bestScore = checkScore;
-			bestEnt = i;
+			bestEnt = radiusEnt;
 		}
 	}
-	if ( bestEnt != -1 )
+	BG_TempFree(queryBytes);
+	if ( bestEnt )
 	{
-		SandCreature_SeekEnt( radiusEnts[bestEnt], bestScore );
+		SandCreature_SeekEnt( bestEnt, bestScore );
 	}
 }
 
 void SandCreature_SeekAlert( int alertEvent )
 {
-	alertEvent_t *alert = &level.alertEvents[alertEvent];
-
-	//FIXME: check for higher alert status or closer than last location?
+	alertEvent_t *alert;
+	if (alertEvent < 0 || alertEvent >= level.numAlertEvents || alertEvent >= MAX_ALERT_EVENTS ||
+		(NPCInfo->scriptFlags & SCF_IGNORE_ALERTS) || (NPCInfo->aiFlags & NPCAI_LOCKEDENEMY) ||
+		trap_ICARUS_TaskIDPending(NPC, TID_MOVE_NAV)) return;
+	alert = &level.alertEvents[alertEvent];
+	if (alert->ID <= NPCInfo->lastAlertID) return;
+	NPCInfo->lastAlertID = alert->ID;
 	NPCInfo->enemyLastSeenTime = level.time;
-	VectorCopy( alert->position, NPCInfo->enemyLastSeenLocation );
-	NPC_SetMoveGoal( NPC, NPCInfo->enemyLastSeenLocation, 0, qfalse, -1, NULL );
+	VectorCopy(alert->position, NPCInfo->enemyLastSeenLocation);
+	NPC_SetMoveGoal(NPC, NPCInfo->enemyLastSeenLocation, 0, qfalse, -1, NULL);
+}
+
+static int SandCreature_NewAlert( void )
+{
+	int i, best = -1;
+	const float earshotSq = NPCInfo->stats.earshot * NPCInfo->stats.earshot;
+	if ((NPCInfo->scriptFlags & SCF_IGNORE_ALERTS) || (NPCInfo->aiFlags & NPCAI_LOCKEDENEMY) ||
+		trap_ICARUS_TaskIDPending(NPC, TID_MOVE_NAV)) return -1;
+	/* The common query excludes only one ID: a louder old event can then
+	 * hide a newer sound, or alternate the worm between old goals. Retain
+	 * its sand-specific ground/earshot rules and priority, but consume each
+	 * vibration once and consider all newer events. Quietness/LOS do not
+	 * affect this class's ground sensing. */
+	for (i = level.numAlertEvents - 1; i >= 0; --i)
+	{
+		alertEvent_t *alert = &level.alertEvents[i];
+		if (alert->ID <= NPCInfo->lastAlertID || alert->owner == NPC || alert->type != AET_SOUND ||
+			!alert->onGround || alert->level < AEL_MINOR ||
+			(best >= 0 && alert->level <= level.alertEvents[best].level) ||
+			DistanceSquared(alert->position, NPC->r.currentOrigin) > earshotSq) continue;
+		best = i;
+	}
+	return best;
 }
 
 void SandCreature_CheckAlerts( void )
 {
-	if ( !(NPCInfo->scriptFlags&SCF_IGNORE_ALERTS) )
-	{
-		int alertEvent = NPC_CheckAlertEvents( qfalse, qtrue, NPCInfo->lastAlertID, qfalse, AEL_MINOR, qtrue );
-
-		//There is an event to look at
-		if ( alertEvent >= 0 )
-		{
-			//if ( level.alertEvents[alertEvent].ID != NPCInfo->lastAlertID )
-			{
-				SandCreature_SeekAlert( alertEvent );
-			}
-		}
-	}
+	const int best = SandCreature_NewAlert();
+	if (best >= 0) SandCreature_SeekAlert(best);
 }
 
 float SandCreature_DistSqToGoal( qboolean goalIsEnemy )
@@ -561,131 +771,138 @@ float SandCreature_DistSqToGoal( qboolean goalIsEnemy )
 	return goalDistSq;
 }
 
+/* Keep the original close horizontal grab range. On a slope, the wide
+ * burrow hull and the narrower victim hull rest at different origin heights.
+ * Compare their support points on the same walkable ground plane instead of
+ * treating that hull-height difference as a gap between the actors. */
+static qboolean SandCreature_CanAttack( gentity_t *enemy )
+{
+	vec3_t delta, bottom;
+	trace_t ground, reach;
+	float supportDelta;
+	int i;
+
+	if (!SandCreature_CanConsume(NPC, enemy, qfalse)) return qfalse;
+	VectorSubtract(enemy->r.currentOrigin, NPC->r.currentOrigin, delta);
+	if (delta[0]*delta[0] + delta[1]*delta[1] >= MIN_ATTACK_DIST_SQ)
+		return qfalse;
+
+	if (VectorLengthSquared(delta) >= MIN_ATTACK_DIST_SQ)
+	{
+		/* The slope correction applies only to grounded clients. It must not
+		 * turn airborne prey or actors on a raised platform into close targets. */
+		if (!enemy->client || enemy->client->ps.groundEntityNum != ENTITYNUM_WORLD ||
+			NPC->client->ps.groundEntityNum != ENTITYNUM_WORLD)
+			return qfalse;
+		VectorCopy(NPC->r.currentOrigin, bottom);
+		bottom[2] -= 2.0f;
+		trap_Trace(&ground, NPC->r.currentOrigin, NPC->r.mins, NPC->r.maxs,
+			bottom, NPC->s.number, NPC->clipmask);
+		if (ground.startsolid || ground.allsolid || ground.fraction == 1.0f ||
+			ground.entityNum != ENTITYNUM_WORLD || ground.plane.normal[2] < 0.7f)
+			return qfalse;
+
+		VectorSubtract(enemy->r.currentOrigin, ground.endpos, delta);
+		supportDelta = DotProduct(delta, ground.plane.normal);
+		for (i = 0; i < 3; ++i)
+		{
+			if (ground.plane.normal[i] >= 0.0f)
+				supportDelta += (enemy->r.mins[i] - NPC->r.mins[i]) * ground.plane.normal[i];
+			else
+				supportDelta += (enemy->r.maxs[i] - NPC->r.maxs[i]) * ground.plane.normal[i];
+		}
+		if (fabs(supportDelta) > 1.0f)
+			return qfalse;
+	}
+
+	/* Even a close target cannot be pulled through a wall or intervening
+	 * world brush. Body collision is excluded because the worm is burrowing. */
+	trap_Trace(&reach, NPC->r.currentOrigin, vec3_origin, vec3_origin,
+		enemy->r.currentOrigin, NPC->s.number, NPC->clipmask);
+	return !reach.startsolid && !reach.allsolid && reach.fraction == 1.0f;
+}
+
 void SandCreature_Chase( void )
 {
-	float enemyDistSq = SandCreature_DistSqToGoal( qtrue );
+	float enemyDistSq;
+	qboolean locked = (NPCInfo->aiFlags & NPCAI_LOCKEDENEMY) != 0;
+	gentity_t *enemy = NPC->enemy;
 
-	if ( !NPC->enemy->inuse )
-	{//freed
+	if (!enemy || !enemy->inuse || (enemy->client &&
+		(enemy->health <= 0 || (enemy->client->ps.eFlags2 & EF2_HELD_BY_MONSTER) ||
+		 (!enemy->NPC && enemy->client->sess.sessionTeam == TEAM_SPECTATOR))))
+	{
 		NPC->enemy = NULL;
+		NPCInfo->goalEntity = NULL;
 		return;
 	}
-	
-	if ( /*wahoo change  r.svFlags&SVF_LOCKEDENEMY*/(NPC->NPC->aiFlags&NPCAI_LOCKEDENEMY) )
-	{//always know where he is
+
+	// The t1_danger/sand_trap script locks border worms onto the player.
+	// They must follow the CURRENT target, even if stationary or airborne.
+	// Normal worms pursue only a remembered vibration, not an omniscient target.
+	if (locked)
+	{
 		NPCInfo->enemyLastSeenTime = level.time;
-	}
-
-	if ( /*wahoo change  r.svFlags&SVF_LOCKEDENEMY*/!(NPC->NPC->aiFlags&NPCAI_LOCKEDENEMY) )
-	{
-		if ( level.time-NPCInfo->enemyLastSeenTime > 10000 )
-		{
-			NPC->enemy = NULL;
-			return;
-		}
-	}
-
-	if ( NPC->enemy->client )
-	{
-		if ( NPC->enemy->client->ps.eFlags2&EF2_HELD_BY_MONSTER)
-			//|| (NPC->enemy->client->ps.eFlags&EF_HELD_BY_RANCOR)
-			//|| (NPC->enemy->client->ps.eFlags&EF_HELD_BY_WAMPA) )
-		{//was picked up by another monster, forget about him
-			NPC->enemy = NULL;
-			//wahoo changeNPC->r.svFlags &= ~SVF_LOCKEDENEMY;
-			NPC->NPC->aiFlags &= ~NPCAI_LOCKEDENEMY;
-			return;
-		}
-	}
-	//chase the enemy
-	if ( NPC->enemy->client 
-		&& NPC->enemy->client->ps.groundEntityNum != ENTITYNUM_WORLD 
-		&& !(/*NPC->r.svFlags&SVF_LOCKEDENEMY wahoo fix*/NPC->NPC->aiFlags&NPCAI_LOCKEDENEMY) )
-	{//off the ground!
-		//FIXME: keep moving in the dir we were moving for a little bit...
+		VectorCopy(enemy->r.currentOrigin, NPCInfo->enemyLastSeenLocation);
+		NPCInfo->goalEntity = enemy;
 	}
 	else
 	{
-		float enemyScore = SandCreature_EntScore( NPC->enemy );
-		if ( enemyScore < MIN_SCORE 
-			&& !(/*NPC->r.svFlags&SVF_LOCKEDENEMY wahoo fix*/NPC->NPC->aiFlags&NPCAI_LOCKEDENEMY) )
-		{//too slow or too far away
-		}
-		else
+		if ((!enemy->client || enemy->client->ps.groundEntityNum == ENTITYNUM_WORLD) &&
+			SandCreature_EntScore(enemy) >= MIN_SCORE &&
+			(enemy->client ? VectorLengthSquared(enemy->client->ps.velocity) :
+			 VectorLengthSquared(enemy->s.pos.trDelta)) > 1.0f)
 		{
-			float moveSpeed;
-			if ( NPC->enemy->client )
-			{
-				moveSpeed = VectorLengthSquared( NPC->enemy->client->ps.velocity );
-			}
-			else
-			{
-				moveSpeed = VectorLengthSquared( NPC->enemy->s.pos.trDelta );
-			}
-			if ( moveSpeed )
-			{//he's still moving, update my goalEntity's origin
-				SandCreature_SeekEnt( NPC->enemy, 0 );
-				NPCInfo->enemyLastSeenTime = level.time;
-			}
+			SandCreature_SeekEnt(enemy, 0);
+		}
+		if (level.time - NPCInfo->enemyLastSeenTime > 10000)
+		{
+			NPC->enemy = NULL;
+			NPCInfo->goalEntity = NULL;
+			return;
+		}
+		if (level.time - NPCInfo->enemyLastSeenTime > 5000)
+		{
+			SandCreature_CheckAlerts();
+			SandCreature_CheckMovingEnts();
+			enemy = NPC->enemy;
+			if (!enemy || !enemy->inuse) return;
 		}
 	}
 
-	if ( (level.time-NPCInfo->enemyLastSeenTime) > 5000 
-		&& !(/*NPC->r.svFlags&SVF_LOCKEDENEMY wahoo fix*/NPC->NPC->aiFlags&NPCAI_LOCKEDENEMY) )
-	{//enemy hasn't moved in about 5 seconds, see if there's anything else of interest
-		SandCreature_CheckAlerts();
-		SandCreature_CheckMovingEnts();
-	}
-
-
-
-	//FIXME: keeps chasing goalEntity even when it's already reached it...?
-	if ( enemyDistSq >= MIN_ATTACK_DIST_SQ//NPCInfo->goalEntity &&
-		&& (level.time-NPCInfo->enemyLastSeenTime) <= 3000 )
-	{//sensed enemy (or something) less than 3 seconds ago
+	// Do not replace the remembered goal with the live enemy just to measure
+	// attack distance; that silently breaks the vibration-based hunt state.
+	enemyDistSq = DistanceSquared(NPC->r.currentOrigin, enemy->r.currentOrigin);
+	if (NPCInfo->goalEntity && SandCreature_DistSqToGoal(qfalse) >= MIN_ATTACK_DIST_SQ &&
+		(level.time - NPCInfo->enemyLastSeenTime) <= 3000)
+	{
 		ucmd.buttons &= ~BUTTON_WALKING;
-		if ( SandCreature_Move() )
-		{
-			SandCreature_MoveEffect();
-		}
+		if (SandCreature_Move()) SandCreature_MoveEffect();
 	}
-	else if ( (level.time-NPCInfo->enemyLastSeenTime) <= 5000 
-		&& !(/*NPC->r.svFlags&SVF_LOCKEDENEMY wahoo fix*/NPC->NPC->aiFlags&NPCAI_LOCKEDENEMY) )
-	{//NOTE: this leaves a 2-second dead zone in which they'll just sit there unless their enemy moves
-		//If there is an event we might be interested in if we weren't still interested in our enemy
-		if ( NPC_CheckAlertEvents( qfalse, qtrue, NPCInfo->lastAlertID, qfalse, AEL_MINOR, qtrue ) >= 0 )
-		{//just stir
-			SandCreature_MoveEffect();
-		}
+	else if (!locked && (level.time - NPCInfo->enemyLastSeenTime) <= 5000 &&
+		SandCreature_NewAlert() >= 0)
+	{
+		SandCreature_MoveEffect();
 	}
 
-	if ( enemyDistSq < MIN_ATTACK_DIST_SQ )
+	if (TIMER_Done(NPC, "breaching") && SandCreature_CanAttack(enemy))
 	{
-		if ( NPC->enemy->client )
+		if (enemy->client)
 		{
-			NPC->client->ps.viewangles[YAW] = NPC->enemy->client->ps.viewangles[YAW];
+			NPCInfo->desiredYaw = enemy->client->ps.viewangles[YAW];
+			NPC->client->ps.viewangles[YAW] = NPCInfo->desiredYaw;
 		}
-		if ( TIMER_Done( NPC, "breaching" ) )
-		{
-			//okay to attack
-			SandCreature_Attack( qfalse );
-		}
+		ucmd.forwardmove = ucmd.rightmove = 0;
+		VectorClear(NPC->client->ps.moveDir);
+		SandCreature_Attack(qfalse);
 	}
-	else if ( enemyDistSq < MAX_MISS_DIST_SQ 
-		&& enemyDistSq > MIN_MISS_DIST_SQ
-		&& NPC->enemy->client 
-		&& TIMER_Done( NPC, "breaching" )
-		&& TIMER_Done( NPC, "missDebounce" )
-		&& !VectorCompare( NPC->pos1, NPC->r.currentOrigin ) //so we don't come up again in the same spot
-		&& !Q_irand( 0, 10 ) )
+	else if (!locked && enemyDistSq < MAX_MISS_DIST_SQ && enemyDistSq > MIN_MISS_DIST_SQ &&
+		enemy->client && TIMER_Done(NPC, "breaching") && TIMER_Done(NPC, "missDebounce") &&
+		!VectorCompare(NPC->pos1, NPC->r.currentOrigin) && !Q_irand(0, 10))
 	{
-		if ( !(/*NPC->r.svFlags&SVF_LOCKEDENEMY wahoo fix*/NPC->NPC->aiFlags&NPCAI_LOCKEDENEMY) )
-		{
-			//miss them
-			SandCreature_Attack( qtrue );
-			VectorCopy( NPC->r.currentOrigin, NPC->pos1 );
-			TIMER_Set( NPC, "missDebounce", Q_irand( 3000, 10000 ) );
-		}
+		SandCreature_Attack(qtrue);
+		VectorCopy(NPC->r.currentOrigin, NPC->pos1);
+		TIMER_Set(NPC, "missDebounce", Q_irand(3000, 10000));
 	}
 }
 
@@ -744,13 +961,14 @@ void SandCreature_Sleep( void )
 void	SandCreature_PushEnts()
 {
   	int			numEnts;
-	gentity_t*	radiusEnts[128];
+	gentity_t*	radiusEnt;
 	const float	radius = 70;
 	vec3_t		mins, maxs;
 	vec3_t		smackDir;
 	float		smackDist;
 	int			i, entIndex;
-	int			iradiusEnts[ 128 ];
+	int			*iradiusEnts;
+	const int queryBytes = OBP_MAX_SPATIAL_QUERY_ENTITIES * sizeof(*iradiusEnts);
 
 	for (i = 0; i < 3; i++ )
 	{
@@ -758,33 +976,46 @@ void	SandCreature_PushEnts()
 		maxs[i] = NPC->r.currentOrigin[i] + radius;
 	}
 
-	numEnts = trap_EntitiesInBox(mins, maxs, /*radiusEnts*/iradiusEnts, 128);
+	iradiusEnts = (int *)BG_TempAlloc(queryBytes);
+	if (!iradiusEnts) return;
+	numEnts = trap_EntitiesInBox(mins, maxs, iradiusEnts, OBP_MAX_SPATIAL_QUERY_ENTITIES);
 	for (entIndex=0; entIndex<numEnts; entIndex++)
 	{
-		radiusEnts[ entIndex ] = &g_entities[iradiusEnts[entIndex]];
-			/*continue;//wahoo fix*/
+		radiusEnt = &g_entities[iradiusEnts[entIndex]];
 
 		// Only Clients
 		//--------------
-		if (!radiusEnts[entIndex] || !radiusEnts[entIndex]->client || radiusEnts[entIndex]==NPC)
+		if (!radiusEnt || !radiusEnt->client || radiusEnt==NPC)
 		{
 			continue;
 		}
 
 		// Do The Vector Distance Test
 		//-----------------------------
-		VectorSubtract(radiusEnts[entIndex]->r.currentOrigin, NPC->r.currentOrigin, smackDir);
+		VectorSubtract(radiusEnt->r.currentOrigin, NPC->r.currentOrigin, smackDir);
 		smackDist = VectorNormalize(smackDir);
 		if (smackDist<radius)
 		{
- 			G_Throw(radiusEnts[entIndex], smackDir, 90);
+ 			G_Throw(radiusEnt, smackDir, 90);
 		}
 	}
+	BG_TempFree(queryBytes);
 }
 
 void NPC_BSSandCreature_Default( void )
 {
 	qboolean visible = qfalse;
+	gentity_t *held;
+	/* An authored protection/vehicle/duel change can happen during the
+	 * animation. Release immediately, before pain or attack timers delay it. */
+	if (NPC->genericValue15 < 0) return;
+	if (NPC->genericValue15 > 0)
+	{
+		held = SandCreature_HeldVictim(NPC);
+		if (!held || !SandCreature_CanConsume(NPC, held, qtrue))
+			SandCreature_ReleaseVictim(NPC);
+	}
+	if (NPC->health <= 0) return;
 	
 	//clear it every frame, will be set if we actually move this frame...
 	NPC->s.loopSound = 0;
@@ -847,22 +1078,24 @@ void NPC_BSSandCreature_Default( void )
 	}
 	else
 	{
-		if ( NPC->activator )
-		{//kill and remove the guy we ate
-			//FIXME: want to play ...?  What was I going to say?
-			G_Damage(NPC->activator, NPC, NPC, NULL, NPC->activator->s.origin, NPC->activator->health*2, DAMAGE_NO_PROTECTION|DAMAGE_NO_KNOCKBACK, MOD_MELEE);
-			if ( NPC->activator->client )
-			{//racc - picked up an NPC or client, make them non-visible and then drop them.
-				NPC->client->ps.eFlags |= EF_NODRAW;//wahoofix - fix so that the person doesn't just jump out of the game entirely
-				Rancor_DropVictim(NPC);//wahoo - drop the dude after you go back down
-			}
-
-			NPC->activator = NPC->enemy = NPCInfo->goalEntity = NULL;
+		if (NPC->activator && NPC->genericValue15 > 0)
+		{
+			if (!SandCreature_FinishVictim()) return;
+			if (NPC->activator) return;
 		}
 
+		if (!NPC->enemy && (NPCInfo->aiFlags & NPCAI_LOCKEDENEMY) &&
+			BG_IsCooperativeGametype(g_gametype.integer))
+		{
+			gentity_t *player = G_CampaignPlayer();
+			if (player && !(player->client->ps.eFlags2 & EF2_HELD_BY_MONSTER) &&
+				!(player->flags & FL_NOTARGET))
+				NPC->enemy = player;
+		}
 		if ( NPC->enemy )
 		{
 			SandCreature_Chase();
+			if (!NPC) return;
 		}
 		else if ( (level.time - NPCInfo->enemyLastSeenTime) < 5000 )//FIXME: should make this able to be variable
 		{//we were alerted recently, move towards there and look for footsteps, etc.
@@ -893,3 +1126,10 @@ void NPC_BSSandCreature_Default( void )
 //FIXME: need death anim like pain, but flopping aside and staying above ground...
 //[/NPCSandCreature]
 
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_AI_Sand_creature
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_AI_Sand_creature
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

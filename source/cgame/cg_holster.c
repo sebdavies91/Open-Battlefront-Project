@@ -1,7 +1,7 @@
 //[VisualWeapons]
 #include "cg_local.h"
 
-extern int BG_SiegeGetPairedValue(char *buf, char *key, char *outbuf);
+extern int BG_SiegeGetPairedValue(char *buf, const char *key, char *outbuf);
 extern int BG_SiegeGetValueGroup(char *buf, char *group, char *outbuf);
 
 stringID_table_t holsterTypeTable[] =
@@ -23,7 +23,9 @@ stringID_table_t holsterTypeTable[] =
 	ENUM2STRING(HLR_REPEATER),		//repeater
 	ENUM2STRING(HLR_FLECHETTE),		//flechette
 	ENUM2STRING(HLR_DISRUPTOR),		//disruptor
-	ENUM2STRING(MAX_HOLSTER)	
+	// GetIDForString requires a terminated table. MAX_HOLSTER is a count,
+	// not a valid holster index, so it must not be exposed as a lookup ID.
+	{ NULL, -1 }
 };
 
 stringID_table_t holsterBoneTable[] =
@@ -32,7 +34,9 @@ stringID_table_t holsterBoneTable[] =
 	ENUM2STRING(HOLSTER_UPPERBACK),	
 	ENUM2STRING(HOLSTER_LOWERBACK),
 	ENUM2STRING(HOLSTER_LEFTHIP),
-	ENUM2STRING(HOLSTER_RIGHTHIP)
+	ENUM2STRING(HOLSTER_RIGHTHIP),
+	// GetIDForString requires a terminated table.
+	{ NULL, -1 }
 };
 
 /*
@@ -143,6 +147,7 @@ extern char *BG_GetNextValueGroup(char *inbuf, char *outbuf);
 void CG_LoadHolsterData(clientInfo_t* ci)
 {
     int i;
+    int boneIndex;
     fileHandle_t f;
     int fLen = 0;
     char* fileBuffer = NULL;
@@ -189,6 +194,7 @@ void CG_LoadHolsterData(clientInfo_t* ci)
     }
 
     trap_FS_Read(fileBuffer, fLen, f);
+    fileBuffer[fLen] = '\0';
     trap_FS_FCloseFile(f);
 
     s = fileBuffer;
@@ -210,7 +216,14 @@ void CG_LoadHolsterData(clientInfo_t* ci)
                 ci->holsterData[i].boneIndex = HOLSTER_NONE;
             }
             else {
-                ci->holsterData[i].boneIndex = GetIDForString(holsterBoneTable, holsterTypeValue);
+                boneIndex = GetIDForString(holsterBoneTable, holsterTypeValue);
+                if (boneIndex == -1) {
+                    CG_Printf("Error: The holster.cfg for %s has a bad boneIndex '%s'.\n", ci->modelName, holsterTypeValue);
+                    ci->holsterData[i].boneIndex = HOLSTER_NONE;
+                }
+                else {
+                    ci->holsterData[i].boneIndex = boneIndex;
+                }
             }
         }
 

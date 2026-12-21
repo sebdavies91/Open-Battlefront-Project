@@ -648,3 +648,11 @@ void NPC_BSDroid_Default( void )
 		Droid_Run();
 	}
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_AI_Droid
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_AI_Droid
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

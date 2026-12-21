@@ -8,7 +8,7 @@
 		fullscreen				0
 		outOfBoundsClick									// this closes the window if it gets a click out of the rectangle
 		rect					0 45 640 440
-		focusColor			0.82 0.84 0.88 1
+		focusColor			1 1 1 1
 		style					1
 		border					1
 		descX					320
@@ -16,12 +16,13 @@
 		descY					421
 		//descY					210
 		//[/AdminSys]
-		descScale				1
-		descColor			0.82 0.84 0.88 1
+		descScale				0.75
+		descColor			1 1 1 1
 		descAlignment			ITEM_ALIGN_CENTER		
 		onopen 
-		{ 
-			uiscript 			clearmouseover	map ;
+		{
+				hide obp_word_hover ;
+				uiscript 			clearmouseover	map ;
 			uiscript 			clearmouseover	type ;
 			uiscript 			clearmouseover	kick ;
 			//[AdminSys]
@@ -31,10 +32,10 @@
 			hide				grpcallVote ; 
 			show				misc ; 
 			uiScript			loadArenas ;
-			setitemcolor		grpbutton	forecolor 0.82 0.84 0.88 1 ;
-			setitemcolor		miscbutton	forecolor 0.82 0.84 0.88 1 ;
+			setitemcolor		grpbutton	forecolor 1 1 1 1 ;
+			setitemcolor		miscbutton	forecolor 1 1 1 1 ;
 			uiscript			resetmaplist ;
-		}
+			}
 
 		
 	// Overall window backdrop
@@ -47,7 +48,7 @@
 			border				1
 			bordercolor			.33 .33 .33 1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -56,16 +57,16 @@
 		{
 			name				playerconfigtitle
 			style				WINDOW_STYLE_FILLED
-			text				"Call Vote"
+			text				"@OBP_UI_CALL_VOTE_F601836D88"
 			rect				3 6 633 21
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			316
 			textaligny			-2
 			outlinecolor		.5 .5 .5 .5
 			backcolor			0.1 0.1 0.1 0.5
-			font				3
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.25
+			forecolor			1 1 1 1
 			border				0
 			bordercolor			.33 .33 .33 1
 			visible				1 
@@ -78,7 +79,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				112 45 245 135	
 			background			"gfx/menus/menu_box1"					// Frame
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -87,12 +88,14 @@
 	
 		itemDef 
 		{
+			bordersize 1
+
 			name				setup_background2
 			group				none
 			style				WINDOW_STYLE_FILLED
-			rect				195 45 360 330
+			rect				134 45 478 330
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				1
 			bordercolor			.33 .33 .33 1
 			visible				1
@@ -107,36 +110,42 @@
 		{
 			name				miscbutton
 			group				grpbutton
-			text				@MENUS_GENERAL
+			text				"@OBP_UI_GENERAL_C910D474DC"
 			descText			@MENUS_ADJUST_GAME_OPTIONS
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				75 75 103 30
-			font				3
-			textscale			0.8
-			textalignx			100
+			rect				5 75 119 30
+			font				4
+			textscale			1.0
+			textalignx			107
 			textaligny			5
 			textstyle			0
 			textalign			ITEM_ALIGN_RIGHT
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				hide			grpCallVote ; 
 				show			misc ;
-				setitemcolor		grpbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		miscbutton	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		grpbutton	forecolor 1 1 1 1 ;
+				setitemcolor		miscbutton	forecolor 1 1 1 1 ;
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	75 75 103 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_3 ;
 			}
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}	  	  
 		}
 
@@ -144,77 +153,89 @@
 		{
 			name				gametypebutton
 			group				grpbutton
-			text				@MENUS_GAMETYPE
+			text				"@OBP_UI_GAMETYPE_7FDABD9CBB"
 			descText			@MENUS_START_A_DIFFERENT_TYPE
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				75 105 103 30
-			font				3
-			textscale			0.8
-			textalignx			100
+			rect				5 105 119 30
+			font				4
+			textscale			1.0
+			textalignx			107
 			textaligny			5
 			textstyle			0
 			textalign			ITEM_ALIGN_RIGHT
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				hide			grpCallVote ; 
 				show			type ;
-				setitemcolor		grpbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		gametypebutton	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		grpbutton	forecolor 1 1 1 1 ;
+				setitemcolor		gametypebutton	forecolor 1 1 1 1 ;
 			}
 			
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	75 105 103 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_4 ;
 			}
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}	  	  
 		}
 
 		itemDef 
 		{
 			name				changemapbutton
-			text				@MENUS_MAP
+			text				"@OBP_UI_MAP_BE176B0015"
 			descText			@MENUS_CHANGE_TO_A_NEW_MAP
 			group				grpbutton
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				75 135 103 30
-			font				3
-			textscale			0.8
-			textalignx			100
+			rect				5 135 119 30
+			font				4
+			textscale			1.0
+			textalignx			107
 			textaligny			5
 			textstyle			0
 			textalign			ITEM_ALIGN_RIGHT
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				hide			grpCallVote ; 
 				show			maplist ;
 				show			map ;
-				setitemcolor		grpbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		changemapbutton	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		grpbutton	forecolor 1 1 1 1 ;
+				setitemcolor		changemapbutton	forecolor 1 1 1 1 ;
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	75 135 103 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_5 ;
 			}
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}	  	  
 		}
 
@@ -222,85 +243,88 @@
 		{
 			name				kickbutton
 			group				grpbutton
-			text				@MENUS_KICK
+			text				"@OBP_UI_KICK_37CA3CFB5D"
 			descText			@MENUS_BANISH_A_PLAYER_FROM
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				75 165 103 30
-			font				3
-			textscale			0.8
-			textalignx			100
+			rect				5 165 119 30
+			font				4
+			textscale			1.0
+			textalignx			107
 			textaligny			5
 			textstyle			0
 			textalign			ITEM_ALIGN_RIGHT
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				hide			grpCallVote ; 
 				show			kick ;
-				setitemcolor		grpbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		kickbutton	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		grpbutton	forecolor 1 1 1 1 ;
+				setitemcolor		kickbutton	forecolor 1 1 1 1 ;
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	75 165 103 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_6 ;
 			}
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}	  	  
 		}
 
 		//[AdminSys]
-		itemDef
-		{
-			name				kickally_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				75 195 103 30
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				kickallybutton
 			group				grpbutton
-			text				@OBP_MENUS_KICKALLY
+			text				"@OBP_UI_KICK_ALLY_706080CC82"
 			descText			@OBP_MENUS_BANISH_AN_ALLY_FROM
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				75 195 103 30
-			font				3
-			textscale			0.8
-			textalignx			100
+			rect				5 195 119 30
+			font				4
+			textscale			1.0
+			textalignx			107
 			textaligny			5
 			textstyle			0
 			textalign			ITEM_ALIGN_RIGHT
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				hide			grpCallVote ; 
 				show			kickally ;
-				setitemcolor		grpbutton	forecolor 0.82 0.84 0.88 1 ;
-				setitemcolor		kickallybutton	forecolor 0.82 0.84 0.88 1 ;
+				setitemcolor		grpbutton	forecolor 1 1 1 1 ;
+				setitemcolor		kickallybutton	forecolor 1 1 1 1 ;
 			}
 			mouseEnter 
-			{  
-				show			kickally_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_8 ;
 			}
 			mouseExit 
-			{ 
-				hide			kickally_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 		}
 		//[/AdminSys]
@@ -311,29 +335,41 @@
 		itemDef 
 		{
 			name				misc
-			text				@MENUS_RESTART_MAP
+			text				"@OBP_UI_RESTART_MAP_83DE9B02A4"
 			descText			@MENUS_BEGIN_VOTE_TO_RESTART
 			group				grpCallVote
-			rect				285 73 245 30
+			rect				144 73 458 30
 			type				1
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			122
+			textalign			ITEM_ALIGN_CENTER
+			textalignx			229
 			textaligny			2
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_9 ;
 			}
 
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"cmd callvote map_restart" ; 
-				uiScript		closeingame 
+				uiScript		closeingame
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
 			}
 		}
 
@@ -341,28 +377,40 @@
 		{
 			name				misc
 			group				grpCallVote
-			text				@MENUS_NEXT_MAP
+			text				"@OBP_UI_NEXT_MAP_769D3D4301"
 			descText			@MENUS_BEGIN_VOTE_TO_CYCLE_TO
-			rect				285 103 245 30
+			rect				144 103 458 30
 			type				1
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			122
+			textalign			ITEM_ALIGN_CENTER
+			textalignx			229
 			textaligny			2
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_10 ;
 			}
 
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec 			"cmd callvote nextmap" ; 
-				uiScript 		closeingame 
+				uiScript 		closeingame
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
 			}
 		}
 
@@ -370,28 +418,40 @@
 		{
 			name				misc
 			group				grpCallVote
-			text				@MENUS_WARMUP
+			text				"@OBP_UI_DO_WARMUP_F8A1E27CFC"
 			descText			@MENUS_BEGIN_VOTE_TO_DO_A_WARMUP
-			rect				285 133 245 30
+			rect				144 133 458 30
 			type				1
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			122
+			textalign			ITEM_ALIGN_CENTER
+			textalignx			229
 			textaligny			2
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_11 ;
 			}
 
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec 			"cmd callvote g_doWarmup 1" ; 
-				uiScript 		closeingame 
+				uiScript 		closeingame
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
 			}
 		}
 
@@ -402,56 +462,72 @@
 		{
 			name				type
 			group				grpCallVote
-			text				@MENUS_GAME_TYPE
+			text				"@OBP_UI_TYPE_6CC5AD2E47"
 			descText			@MENUS_SELECT_A_NEW_GAME_TYPE
 			style				0
 			ownerdraw			UI_NETGAMETYPE
-			rect				320 73 230 30
+			rect				144 73 458 30
 			textalign			ITEM_ALIGN_RIGHT
-			textalignx			50
+			textalignx			241
 			textaligny			2
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			1 1 1 1
 			visible				0
-		}
+		
+mouseenter {
+hide obp_word_hover ;
+
+show obp_dynamic_11 ;
+play "sound/interface/button2.wav" ;
+}
+
+mouseexit {
+
+hide obp_word_hover ;
+}
+}
 
 
 		itemDef 
 		{
 			name				type
 			group				grpCallVote
-			text				@MENUS_OKAY
+			text				"@OBP_UI_OKAY_16584052FD"
 			descText			@MENUS_BEGIN_VOTE_FOR_THIS_GAME
 			type				1
 			style				WINDOW_STYLE_FILLED
-			rect				285 305 80 30
-			textalign			ITEM_ALIGN_RIGHT
+			rect				333 305 80 30
+			textalign			ITEM_ALIGN_CENTER
 			textalignx			40
 			textaligny			0
-			font				3
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	285 305 80 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_13 ;
 			}
 
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				uiScript voteGame ; 
-				uiScript closeingame 
+				uiScript closeingame
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}	  	  
 		}
 
@@ -463,15 +539,15 @@
 		{
 			name				map
 			group				grpCallVote
-			text				@MENUS_NEW_MAP
+			text				"@OBP_UI_NEW_MAP_F33BD7A0BA"
 			ownerdraw			UI_ALLMAPS_SELECTION 
-			rect				285 75 230 20
+			rect				144 75 458 20
 			textalign			0
 			textalignx			5
 			textaligny			-2
-			font				2
-			textscale			.7 
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0 
+			forecolor			1 1 1 1
 			decoration
 			visible				0
 			mouseEnter
@@ -490,11 +566,11 @@
 			name				maplist
 			group				grpCallVote
 			descText			@MENUS_SELECT_DESIRED_MAP
-			rect				275 95 200 200
+			rect				144 95 458 202
 			type				ITEM_TYPE_LISTBOX
 			style				WINDOW_STYLE_FILLED
 			elementwidth		120
-			elementheight		15
+			elementheight		20
 			elementtype			LISTBOX_TEXT
 			feeder				FEEDER_ALLMAPS
 			border				1
@@ -502,24 +578,24 @@
 			backcolor			0.1 0.1 0.1 0.5
 			outlinecolor		.5 .5 .5 .5
 			visible				0
-			font				2
-			textaligny			12
-			textscale			.8
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textaligny			2
+			textscale			1.0
+			forecolor			1 1 1 1
 			mouseEnter 
-			{ 
+			{
 				fadein message_arena ; 
 				setitemcolor map bordercolor .33 .33 .33 1 ;
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
 			} 
 			mouseExit 
-			{ 
+			{
 				fadeout message_arena ; 
 				setitemcolor map bordercolor .33 .33 .33 1 ;
+				hide obp_word_hover ;
 			} 
-			mouseEnter
-			{
-				
-			}
+			
 
 			action
 			{
@@ -533,38 +609,42 @@
 		itemDef 
 		{
 			name				map
-			text				@MENUS_OKAY
+			text				"@OBP_UI_OKAY_16584052FD"
 			descText			@MENUS_BEGIN_VOTE_TO_SWITCH
 			type				1
 			group				grpCallVote
 			style				WINDOW_STYLE_FILLED
-			rect				285 305 80 30
-			textalign			ITEM_ALIGN_RIGHT
+			rect				333 305 80 30
+			textalign			ITEM_ALIGN_CENTER
 			textalignx			40
 			textaligny			0
-			font				3
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	285 305 80 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_16 ;
 			}
 
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				uiScript voteMap ; 
-				uiScript closeingame 
+				uiScript closeingame
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}	  	  
 		}
 
@@ -578,15 +658,15 @@
 		{
 			name				kick
 			group				grpCallVote
-			text				@MENUS_KICK_PLAYER
+			text				"@OBP_UI_KICK_PLAYER_43F64498C4"
 			ownerdraw			UI_PLAYERNAME
-			rect				285 75 230 20
+			rect				144 75 458 20
 			textalign			0
 			textalignx			5
 			textaligny			-2
-			font				2
-			textscale			.7 
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0 
+			forecolor			0.8 0.8 0.8 1
 			decoration
 			visible				0
 			mouseEnter
@@ -605,36 +685,40 @@
 			name				kick
 			group				grpCallVote
 			descText			@MENUS_SELECT_PLAYER_TO_KICK
-			rect				275 95 200 200
+			rect				144 95 458 202
 			style				WINDOW_STYLE_FILLED
 			type				ITEM_TYPE_LISTBOX
 			elementwidth		120
-			elementheight		15
+			elementheight		20
 			elementtype			LISTBOX_TEXT
 			feeder				FEEDER_PLAYER_LIST
 			border				1
 			bordercolor			.33 .33 .33 1
 			backcolor			0.1 0.1 0.1 0.5
 			outlinecolor		.5 .5 .5 .5
-			font				2
-			textaligny			12
-			textscale			.8
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textaligny			2
+			textscale			1.0
+			forecolor			1 1 1 1
 			visible				0
 			mouseEnter 
-			{ 
+			{
+				hide obp_word_hover ;
+
 				fadein message_arena ; 
 				setitemcolor kick bordercolor .33 .33 .33 1 ;
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_18 ;
 			} 
 			mouseExit 
-			{ 
+			{
 				fadeout message_arena ; 
 				setitemcolor kick bordercolor .33 .33 .33 1 ;
+				hide obp_word_hover ;
 			}
-			mouseEnter
-			{
-				
-			}
+			
 
 			action
 			{
@@ -646,38 +730,42 @@
 		itemDef 
 		{
 			name				kick
-			text				@MENUS_OKAY
+			text				"@OBP_UI_OKAY_16584052FD"
 			descText			@MENUS_BEGIN_VOTE_TO_BANISH
 			type				1
 			group				grpCallVote
 			style				WINDOW_STYLE_FILLED
-			rect				285 305 80 30
-			textalign			ITEM_ALIGN_RIGHT
+			rect				333 305 80 30
+			textalign			ITEM_ALIGN_CENTER
 			textalignx			40
 			textaligny			0
-			font				3
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	285 305 80 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_19 ;
 			}
 
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				uiScript voteKick ; 
-				uiScript closeingame 
+				uiScript closeingame
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}	  	  
 		}
 
@@ -690,15 +778,15 @@
 		{
 			name				kickally
 			group				grpCallVote
-			text				@OBP_MENUS_KICK_ALLY
+			text				"@OBP_UI_KICK_ALLY_60BDFE843E"
 			ownerdraw			UI_PLAYERNAME
-			rect				285 75 230 20
+			rect				144 75 458 20
 			textalign			0
 			textalignx			5
 			textaligny			-2
-			font				2
-			textscale			.7 
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0 
+			forecolor			0.8 0.8 0.8 1
 			decoration
 			visible				0
 			mouseEnter
@@ -718,36 +806,40 @@
 			name				kickally
 			group				grpCallVote
 			descText			@OBP_MENUS_SELECT_ALLY_TO_KICK
-			rect				275 95 200 200
+			rect				144 95 458 202
 			style				WINDOW_STYLE_FILLED
 			type				ITEM_TYPE_LISTBOX
 			elementwidth			120
-			elementheight			15
+			elementheight			20
 			elementtype			LISTBOX_TEXT
 			feeder				FEEDER_PLAYER_LIST
 			border				1
 			bordercolor			.33 .33 .33 1
 			backcolor			0.1 0.1 0.1 0.5
 			outlinecolor		.5 .5 .5 .5
-			font				2
-			textaligny			12
-			textscale			.8
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textaligny			2
+			textscale			1.0
+			forecolor			1 1 1 1
 			visible				0
 			mouseEnter 
-			{ 
+			{
+				hide obp_word_hover ;
+
 				fadein message_arena ; 
 				setitemcolor kickally bordercolor .33 .33 .33 1 ;
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_21 ;
 			} 
 			mouseExit 
-			{ 
+			{
 				fadeout message_arena ; 
 				setitemcolor kickally bordercolor .33 .33 .33 1 ;
+				hide obp_word_hover ;
 			}
-			mouseEnter
-			{
-				
-			}
+			
 
 			action
 			{
@@ -759,54 +851,326 @@
 		itemDef 
 		{
 			name				kickally
-			text				@MENUS_OKAY
+			text				"@OBP_UI_OKAY_16584052FD"
 			descText			@OBP_MENUS_BEGIN_VOTE_TO_BANISH_ALLY
 			type				1
 			group				grpCallVote
 			style				WINDOW_STYLE_FILLED
-			rect				285 305 80 30
-			textalign			ITEM_ALIGN_RIGHT
+			rect				333 305 80 30
+			textalign			ITEM_ALIGN_CENTER
 			textalignx			40
 			textaligny			0
-			font				3
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	285 305 80 30 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_22 ;
 			}
 
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				uiScript voteTeamKick ; 
-				uiScript closeingame 
+				uiScript closeingame
 			}
-			mouseEnter 
-			{ 
-			}
+			
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}	  	  
 		}
 		//[/AdminSys]
 	
 
 		// Shared hover glow for text buttons that use dynamic setitemrect.
+		
+
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
 		itemDef
 		{
-			name				button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				0 0 0 0
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
+			name obp_word_3
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 5 75 119 30
+			text "@OBP_UI_GENERAL_C910D474DC"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 107
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
 			decoration
+		}
+		itemDef
+		{
+			name obp_word_4
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 5 105 119 30
+			text "@OBP_UI_GAMETYPE_7FDABD9CBB"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 107
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_5
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 5 135 119 30
+			text "@OBP_UI_MAP_BE176B0015"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 107
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_6
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 5 165 119 30
+			text "@OBP_UI_KICK_37CA3CFB5D"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 107
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_8
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 5 195 119 30
+			text "@OBP_UI_KICK_ALLY_706080CC82"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 107
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_9
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 144 73 458 30
+			text "@OBP_UI_RESTART_MAP_83DE9B02A4"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 229
+			textaligny 2
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_10
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 144 103 458 30
+			text "@OBP_UI_NEXT_MAP_769D3D4301"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 229
+			textaligny 2
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_11
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 144 133 458 30
+			text "@OBP_UI_DO_WARMUP_F8A1E27CFC"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 229
+			textaligny 2
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_13
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 333 305 80 30
+			text "@OBP_UI_OKAY_16584052FD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 40
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_16
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 333 305 80 30
+			text "@OBP_UI_OKAY_16584052FD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 40
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_18
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 144 75 458 20
+			text "@OBP_UI_KICK_PLAYER_43F64498C4"
+			font 4
+			textscale 1.0
+			textalign 0
+			textalignx 5
+			textaligny -2
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_19
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 333 305 80 30
+			text "@OBP_UI_OKAY_16584052FD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 40
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_21
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 144 75 458 20
+			text "@OBP_UI_KICK_ALLY_60BDFE843E"
+			font 4
+			textscale 1.0
+			textalign 0
+			textalignx 5
+			textaligny -2
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_22
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 333 305 80 30
+			text "@OBP_UI_OKAY_16584052FD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 40
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+	
+itemDef
+		{
+		name obp_dynamic_11
+		group obp_word_hover
+		type ITEM_TYPE_OWNERDRAW
+		style WINDOW_STYLE_EMPTY
+		rect 144 73 458 30
+		text "@OBP_UI_TYPE_6CC5AD2E47"
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_RIGHT
+		textalignx 241
+		textaligny 2
+		ownerdraw UI_NETGAMETYPE
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
 		}
 }
 }

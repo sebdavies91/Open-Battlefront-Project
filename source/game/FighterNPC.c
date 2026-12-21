@@ -1969,6 +1969,71 @@ static void AnimateVehicle( Vehicle_t *pVeh )
 		isLanded    = FighterIsLanded( pVeh, parentPS );
 		isLaunching = FighterIsLaunching( pVeh, parentPS );
 
+		// Boarding/ejecting is a rider-state transition, not a flight-state transition.
+		// Fighter Board() sets m_iBoarding while the rider gets in, and generic Eject()
+		// keeps it set briefly after the rider gets out.  During those windows the
+		// pilot pointer, speed, gravity and ground contact can change for a frame even
+		// though the fighter itself has not initiated takeoff or landing.  Letting those
+		// transient values drive this state machine caused the wings/gears to open and
+		// close when simply getting on or off a parked fighter.
+		//
+		// Preserve the already-established wing/gear configuration until the rider
+		// transition is complete.  Real takeoff/landing input is intentionally ignored
+		// while boarding because vehicle control is locked during m_iBoarding anyway.
+		if ( pVeh->m_iBoarding != 0 )
+		{
+			return;
+		}
+
+		// Physical ground contact always wins over the heuristic landing/launching
+		// state.  A boarded fighter can have a nonzero idle speed, which used to make
+		// it enter flight configuration and deploy its wings while it was still
+		// sitting on the ground.  On the ground only the landing gear may be deployed.
+		// Treat both playerState ground contact and a near-zero valid landing trace
+		// as physical ground contact.  Fighters use a dedicated landing trace and
+		// some vehicle frames can transiently report groundEntityNum == NONE while
+		// still sitting on the landing surface (notably around rider eject/board).
+		// The landing trace prevents that one-frame gap from ever opening wings or
+		// retracting the gear on the ground.
+		if ( parentPS->groundEntityNum != ENTITYNUM_NONE
+			|| ( FighterOverValidLandingSurface( pVeh )
+				&& pVeh->m_LandTrace.fraction <= 0.05f ) )
+		{
+			pVeh->m_ulFlags |= VEH_LANDING;
+			pVeh->m_ulFlags |= VEH_LANDCFG;
+			pVeh->m_ulFlags &= ~VEH_TAKEOFF_SND;
+
+			if ( pVeh->m_ulFlags & VEH_WINGSOPEN )
+			{
+				pVeh->m_ulFlags &= ~VEH_WINGSOPEN;
+				if ( wingsAnimMissing )
+				{
+					pVeh->m_ulFlags |= VEH_GEARSOPEN;
+					Anim = BOTH_GEARS_OPEN;
+				}
+				else
+				{
+					Anim = BOTH_WINGS_CLOSE;
+				}
+			}
+			else if ( !( pVeh->m_ulFlags & VEH_GEARSOPEN ) )
+			{
+				pVeh->m_ulFlags |= VEH_GEARSOPEN;
+				Anim = BOTH_GEARS_OPEN;
+			}
+
+			if ( Anim != -1 )
+			{
+#ifdef _JK2MP
+				BG_SetAnim(pVeh->m_pParentEntity->playerState, bgAllAnims[pVeh->m_pParentEntity->localAnimIndex].anims,
+					SETANIM_BOTH, Anim, iFlags, iBlend);
+#else
+				NPC_SetAnim(pVeh->m_pParentEntity, SETANIM_BOTH, Anim, iFlags);
+#endif
+			}
+			return;
+		}
+
 		//-------------------------------------------------------------------------
 		// Empty fighters should not instantly "snap" their wings/gears just because
 		// the pilot pressed +use to eject.
@@ -2008,6 +2073,14 @@ static void AnimateVehicle( Vehicle_t *pVeh )
 		if ( isLanding || isLanded )
 		{
 			pVeh->m_ulFlags |= VEH_LANDING;
+
+			// Once the pilot deliberately initiates a landing, enter landing
+			// configuration immediately instead of waiting until the fighter is
+			// almost touching the ground.  This starts wing closure and landing-gear
+			// deployment at the beginning of the landing approach.  Ground contact
+			// below remains the hard override, so wings can never deploy while landed.
+			pVeh->m_ulFlags |= VEH_LANDCFG;
+
 			pVeh->m_ulFlags &= ~VEH_TAKEOFF_SND;
 			pVeh->m_ulFlags &= ~VEH_LAND_SND;
 		}
@@ -2030,7 +2103,14 @@ static void AnimateVehicle( Vehicle_t *pVeh )
 				( pVeh->m_LandTrace.fraction >= FIGHTER_MIN_TAKEOFF_FRACTION ) ||
 				( pVeh->m_LandTrace.fraction >= 1.0f ); // trace lost / no ground
 
-			if ( offGroundEnough )
+			// An empty fighter must never leave landing configuration because of
+			// residual velocity from the pilot's last frame.  That was the source of
+			// the dismount blip: Eject() clears m_pPilot, but the craft can still have
+			// upward/forward velocity for a frame or two, which used to clear VEH_LANDING
+			// and briefly command wings-open / gears-closed before the ground branch
+			// restored the correct landed pose.  Only an occupied fighter can initiate
+			// a real takeoff transition.
+			if ( pVeh->m_pPilot && offGroundEnough )
 			{
 				const qboolean hasPilotIntent =
 					( pVeh->m_ucmd.upmove > 0 ) ||
@@ -2050,9 +2130,10 @@ static void AnimateVehicle( Vehicle_t *pVeh )
 		}
 
 		//-----------------------------------------------------------------------------
-		// If we're in landing mode, switch to "landing configuration" (wings closed,
-		// gears open) once we get close enough to the ground, then NEVER revert until
-		// we actually take off again.
+		// Landing mode uses landing configuration (wings closed, gears open) as soon
+		// as FighterIsLanding() becomes true, then NEVER reverts until a real takeoff.
+		// The additional checks below preserve old/loaded state safely and make actual
+		// ground contact a hard landing-config invariant.
 		//-----------------------------------------------------------------------------
 		if ( pVeh->m_ulFlags & VEH_LANDING )
 		{

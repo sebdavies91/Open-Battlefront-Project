@@ -3,6 +3,8 @@
 #ifndef __Q_SHARED_H__
 #define __Q_SHARED_H__
 
+#include "../shared/qcommon/obp_clientmask.h"
+
 // q_shared.h -- included first by ALL program modules.
 // A user mod should never modify this file
 
@@ -444,6 +446,7 @@ void Com_Memcpy (void* dest, const void* src, const size_t count);
 #define	CIN_hold	4
 #define CIN_silent	8
 #define CIN_shader	16
+#define CIN_obpRealtime 32 // full-screen campaign playback, unscaled real-time clock
 
 /*
 ==============================================================
@@ -611,7 +614,7 @@ typedef enum
 	SK_STRENGTH,
 	SK_BACKPACKROCKET,	
 	SK_BACKPACKROCKETA,
-	SK_SPECIALCHARACTER,
+	SK_SPECIALCHARACTERA, // original special-character slot; do not renumber later skills
 	SK_JETPACKA,
 	SK_JETPACKB,
 	SK_JETPACKC,
@@ -657,10 +660,65 @@ typedef enum
 	SK_PULLA,	
 	SK_POWER,	
 	SK_RESISTANCE,
+
+	// [FactionVehicleSkills]
+	// A/B keep their original IDs. C-F are appended so existing skill IDs remain stable.
+	// A = Republic, B = Confederacy, C = Rebellion, D = Empire,
+	// E = Mandalorians, F = Bounty Hunters/Pirates.
+	SK_LIGHTVEHICLEC,
+	SK_MEDIUMVEHICLEC,
+	SK_HEAVYVEHICLEC,
+	SK_FIGHTERSHIPC,
+	SK_BOMBERSHIPC,
+	SK_TRANSPORTSHIPC,
+	SK_LIGHTVEHICLED,
+	SK_MEDIUMVEHICLED,
+	SK_HEAVYVEHICLED,
+	SK_FIGHTERSHIPD,
+	SK_BOMBERSHIPD,
+	SK_TRANSPORTSHIPD,
+	SK_LIGHTVEHICLEE,
+	SK_MEDIUMVEHICLEE,
+	SK_HEAVYVEHICLEE,
+	SK_FIGHTERSHIPE,
+	SK_BOMBERSHIPE,
+	SK_TRANSPORTSHIPE,
+	SK_LIGHTVEHICLEF,
+	SK_MEDIUMVEHICLEF,
+	SK_HEAVYVEHICLEF,
+	SK_FIGHTERSHIPF,
+	SK_BOMBERSHIPF,
+	SK_TRANSPORTSHIPF,
+
+	// [SquadTeamFactionSkills]
+	// A-C keep their existing IDs. D-L are appended so all previous skill IDs stay stable.
+	// A = Old Republic, B = Sith Empire, C = Mandalorians, D = Republic,
+	// E = Confederacy, F = Bounty Hunters, G = Rebellion, H = Empire,
+	// I = Pirates, J = Resistance, K = First Order, L = Civilians.
+	SK_SQUADTEAMD,
+	SK_SQUADTEAME,
+	SK_SQUADTEAMF,
+	SK_SQUADTEAMG,
+	SK_SQUADTEAMH,
+	SK_SQUADTEAMI,
+	SK_SQUADTEAMJ,
+	SK_SQUADTEAMK,
+	SK_SQUADTEAML,
+	// [/SquadTeamFactionSkills]
+	SK_RADAR, // appended: keep saved loadout indices stable
+	// Added after all old IDs to preserve persistent skill IDs.
+	SK_JETPACKD,
+	SK_JETPACKE,
+	SK_JETPACKF,
+	// Special-character parent and second selection are appended for profile compatibility.
+	SK_SPECIALCHARACTER,
+	SK_SPECIALCHARACTERB,
 	NUM_SKILLS
 } skills_t;
 
 #define NUM_TOTAL_SKILLS	(NUM_FORCE_POWERS+NUM_SKILLS)
+#define MAX_TOTAL_SKILLS	1024
+typedef char obp_total_skill_capacity_check[(NUM_TOTAL_SKILLS <= MAX_TOTAL_SKILLS) ? 1 : -1];
 //[/ExpSys]
 
 typedef enum
@@ -1040,7 +1098,7 @@ typedef enum //# material_e
 } material_t;
 
 //rww - bot stuff that needs to be shared
-#define MAX_WPARRAY_SIZE 4096
+#define MAX_WPARRAY_SIZE 8192
 #define MAX_NEIGHBOR_SIZE 32
 
 #define MAX_NEIGHBOR_LINK_DISTANCE 128
@@ -1852,26 +1910,19 @@ typedef enum {
 //
 // per-level limits
 //
-#define	MAX_CLIENTS			32		// absolute limit
+#define	MAX_CLIENTS			OBP_MAX_CLIENTS		// OBP absolute limit
 #define MAX_RADAR_ENTITIES	MAX_GENTITIES
 #define MAX_TERRAINS		1//32 //rwwRMG: inserted
 #define MAX_LOCATIONS		64
 
-#define	GENTITYNUM_BITS	10		// don't need to send any more
-#define	MAX_GENTITIES	(1<<GENTITYNUM_BITS)
+#define	GENTITYNUM_BITS	OBP_GENTITYNUM_BITS
+#define	MAX_GENTITIES	OBP_MAX_GENTITIES
 
-//I am reverting. I guess. For now.
 /*
-#define	GENTITYNUM_BITS		11
-							//rww - I am raising this 1 bit. SP actually has room for 1024 ents - none - world - 1 client.
-							//Which means 1021 useable entities. However we have 32 clients.. so if we keep our limit
-							//at 1024 we are not going to be able to load any SP levels at the edge of the ent limit.
-#define		MAX_GENTITIES	(1024+(MAX_CLIENTS-1))
-							//rww - we do have enough room to send over 2048 ents now. However, I cannot live with the guilt of
-							//actually increasing the entity limit to 2048 (as it would slow down countless things, and
-							//there are tons of ent list traversals all over the place). So I am merely going to give enough
-							//to compensate for our larger maxclients.
-*/
+ * OBP keeps the original 1021 non-client entity slots in addition to the
+ * expanded 64-client range.  The 11-bit wire representation is protocol
+ * facing, so all engine and module binaries must use the same values.
+ */
 
 // entitynums are communicated with GENTITY_BITS, so any reserved
 // values thatare going to be communcated over the net need to
@@ -1882,24 +1933,24 @@ typedef enum {
 
 
 // these are also in be_aas_def.h - argh (rjr)
-#define	MAX_MODELS			512		// these are sent over the net as -12 bits
-#define	MAX_SOUNDS			256		// so they cannot be blindly increased
-#define MAX_ICONS			64		// max registered icons you can have per map 
-#define MAX_FX				64	// max effects strings, I'm hoping that 64 will be plenty
+#define	MAX_MODELS			OBP_MAX_MODELS	// OBP networked model configstrings
+#define	MAX_SOUNDS			OBP_MAX_SOUNDS	// OBP networked sound configstrings
+#define MAX_ICONS OBP_MAX_ICONS
+#define MAX_FX				OBP_MAX_FX	// OBP server-registered effect configstrings
 
 #define MAX_SUB_BSP			32 //rwwRMG - added
 
 /*
 Ghoul2 Insert Start
 */
-#define	MAX_G2BONES		64		//rww - changed from MAX_CHARSKINS to MAX_G2BONES. value still equal.
+#define	MAX_G2BONES OBP_MAX_G2BONES
 /*
 Ghoul2 Insert End
 */
 
 #define MAX_AMBIENT_SETS		256 //rww - ambient soundsets must be sent over in config strings.
 
-#define	MAX_CONFIGSTRINGS	1700 //this is getting pretty high. Try not to raise it anymore than it already is.
+#define	MAX_CONFIGSTRINGS	OBP_MAX_CONFIGSTRINGS
 
 // these are the only configstrings that the system reserves, all the
 // other ones are strictly for servergame to clientgame communication
@@ -1908,7 +1959,7 @@ Ghoul2 Insert End
 
 #define	RESERVED_CONFIGSTRINGS	2	// game can't modify below this, only the system can
 
-#define	MAX_GAMESTATE_CHARS	65536
+#define	MAX_GAMESTATE_CHARS	OBP_MAX_GAMESTATE_CHARS
 typedef struct {
 	int			stringOffsets[MAX_CONFIGSTRINGS];
 	char		stringData[MAX_GAMESTATE_CHARS];
@@ -1958,10 +2009,7 @@ typedef struct forcedata_s {
 	int			forceHealAmount;
 
 	//This hurts me somewhat to do, but there's no other real way to allow completely "dynamic" mindtricking.
-	int			forceMindtrickTargetIndex; //0-15
-	int			forceMindtrickTargetIndex2; //16-32
-	int			forceMindtrickTargetIndex3; //33-48
-	int			forceMindtrickTargetIndex4; //49-64
+	int		mindTrickTargets[OBP_CLIENT_BITSET_WORDS];
 
 	int			forceRageRecoveryTime;
 	int			forceDrainEntNum;
@@ -2086,7 +2134,7 @@ typedef struct playerState_s {
 	int			externalEventParm;
 	int			externalEventTime;
 
-	int			clientNum;		// ranges from 0 to MAX_CLIENTS-1
+	int			clientNum;		// player client slot; NPC player states may use an entity number >= MAX_CLIENTS
 	int			weapon;			// copied to entityState_t->weapon
 	int			weaponstate;
 
@@ -2108,6 +2156,7 @@ typedef struct playerState_s {
 	qboolean	pitching;		// NOT sent across the network
 
 	int			stats[MAX_STATS];
+	int			readyClients[OBP_CLIENT_BITSET_WORDS];
 	int			persistant[MAX_PERSISTANT];	// stats that aren't cleared on death
 	int			powerups[MAX_POWERUPS];	// level.time that the powerup runs out
 	int			ammo[MAX_WEAPONS];
@@ -2428,6 +2477,9 @@ typedef struct siegePers_s
 #define LOCK_MOVEBACK		128
 #define LOCK_MOVEUP			256
 #define LOCK_MOVEDOWN		512
+// Only these ten low bits may restrict view/movement. Upper userInt1 bits
+// belong to the independent FLAG2_JETPACK choices and must never stop movement.
+#define LOCK_ALL_MASK (LOCK_RIGHT | LOCK_LEFT | LOCK_UP | LOCK_DOWN | LOCK_MOVERIGHT | LOCK_MOVELEFT | LOCK_MOVEFORWARD | LOCK_MOVEBACK | LOCK_MOVEUP | LOCK_MOVEDOWN)
 //[/SaberSys]
 
 //entitystate/playerstate userint3
@@ -2493,10 +2545,6 @@ typedef enum {
 	//[DodgeSys]
 //	, FLAG_DODGE_LIGHT
 //	, FLAG_DODGE_CRITICAL
-	, FLAG_JETPACK2
-	, FLAG_JETPACK3
-	, FLAG_JETPACK4
-	, FLAG_JETPACK5
 	, FLAG_LIGHTNING2
 	, FLAG_DRAIN2
 	, FLAG_ABSORB2
@@ -2505,8 +2553,58 @@ typedef enum {
 	, FLAG_PUSH2
 	, FLAG_PULL2
 	, FLAG_DESTRUCTION2
+	// New independent third-stage thrower flags; original FLAG_ family retained.
+	, FLAG_THROWER3
+	, FLAG_ADVANCEDTHROWER3
 	//[/DodgeSys]
 } userInt3Flags_t;
+
+/* R209: the existing 32-bit userInt3 netfield carries these two skill flags
+ * to shared weapon prediction.  Bits 1..29 above retain their meanings. */
+#define FLAG3_FLECHETTE_SKILL3 (1u << 30)
+#define FLAG3_ROCKET_SKILL3    (1u << 31)
+#define FLAG3_BURST_SKILL_MASK (FLAG3_FLECHETTE_SKILL3 | FLAG3_ROCKET_SKILL3)
+
+// Each thrower mode has one independent userInt3 flag. Never combine flags
+// to encode the third mode. These masks clear a family atomically.
+#define FLAG_THROWER_MASK ((1u << FLAG_THROWER) | (1u << FLAG_THROWER2) | (1u << FLAG_THROWER3))
+#define FLAG_ADVANCEDTHROWER_MASK ((1u << FLAG_ADVANCEDTHROWER) | (1u << FLAG_ADVANCEDTHROWER2) | (1u << FLAG_ADVANCEDTHROWER3))
+
+// Independent jetpack choice flags. Placed in playerState_t/entityState_t.userInt1,
+// not userInt3. Lower bits 0-9 of userInt1 belong to LOCK_* movement controls.
+// Slot 1 (Z-6 Metal) remains the default: NO jetpack selection flag is set.
+// Only slots 2..18 each have an independent flag, preserving their prior bit positions.
+typedef enum {
+	FLAG2_JETPACK2 = 11,
+	FLAG2_JETPACK3 = 12,
+	FLAG2_JETPACK4 = 13,
+	FLAG2_JETPACK5 = 14,
+	FLAG2_JETPACK6 = 15,
+	FLAG2_JETPACK7 = 16,
+	FLAG2_JETPACK8 = 17,
+	FLAG2_JETPACK9 = 18,
+	FLAG2_JETPACK10 = 19,
+	FLAG2_JETPACK11 = 20,
+	FLAG2_JETPACK12 = 21,
+	FLAG2_JETPACK13 = 22,
+	FLAG2_JETPACK14 = 23,
+	FLAG2_JETPACK15 = 24,
+	FLAG2_JETPACK16 = 25,
+	FLAG2_JETPACK17 = 26,
+	FLAG2_JETPACK18 = 27,
+} userInt1JetpackFlags_t;
+#define FLAG2_JETPACK_MASK (0x0FFFF800u) // Slots 2..18: bits 11-27; bit 10 now unused.
+#define OBP_JETPACK_CHOICES 18
+
+// Replicated on the droid body so other clients keep its authoritative small hull.
+// Outside the movement locks and jetpack-selection masks.
+#define FLAG2_SPECIAL_CHARACTER_BODY (1u << 28)
+/* Predicted next hand, independent of jetpack and movement locks. */
+#define FLAG2_DUAL_NEXT_LEFT (1u << 29)
+#define OBP_FIRE_RIGHT 0x41
+#define OBP_FIRE_LEFT  0x42
+#define OBP_FIRE_BOTH  0x43
+
 
 //[SaberLockSys]
 #define SABERLOCK_DIR_FLAG_MASK	((1 << FLAG_SABERLOCK_UP) | (1 << FLAG_SABERLOCK_DOWN) | (1 << FLAG_SABERLOCK_LEFT) | (1 << FLAG_SABERLOCK_RIGHT))
@@ -2729,10 +2827,7 @@ typedef struct entityState_s {
 	int		bolt2;
 
 	//rww - this is necessary for determining player visibility during a jedi mindtrick
-	int		trickedentindex; //0-15
-	int		trickedentindex2; //16-32
-	int		trickedentindex3; //33-48
-	int		trickedentindex4; //49-64
+	int		trickedentindex[OBP_CLIENT_BITSET_WORDS];
 
 	float	speed;
 
@@ -2759,7 +2854,7 @@ typedef struct entityState_s {
 	int		g2radius;
 	int		modelindex;
 	int		modelindex2;
-	int		clientNum;		// 0 to (MAX_CLIENTS - 1), for players and corpses
+	int		clientNum;		// player/corpse client slot; NPCs may use a non-client entity number
 	int		frame;
 
 	qboolean	saberInFlight;

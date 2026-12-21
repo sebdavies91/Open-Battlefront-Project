@@ -1,4 +1,4 @@
-﻿//[NewMenus]
+//[NewMenus]
 //-----------------------------------
 // SETUP MENU 
 //-----------------------------------
@@ -17,27 +17,30 @@
 		fullscreen					0
 //		outOfBoundsClick									// this closes the window if it gets a click out of the rectangle
 		rect						120 45 570 400
-		focusColor					0.82 0.84 0.88 1								// Focus color for text and items
+		focusColor					1 1 1 1								// Focus color for text and items
 		style						1
 		border						1
 		descX						320
 		descY						421
-		descScale					1
-		descColor					0.82 0.84 0.88 1
+		descScale					0.75
+		descColor					1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER		
 		onOpen  
-		{ 
-			uiScript setForce "none"
-		}
+		{
+				hide obp_word_hover ;
+				uiScript setForce "none"
+			}
 		onClose 
-		{ 
-			uiScript setForce "none"
-		//	open			ingame_player 
-		}
+		{
+				hide obp_word_hover ;
+				uiScript setForce "none"
+		//	open			ingame_player
+			}
 		onEsc
 		{
-			close ingame_playerforce1 ;
-		}
+				hide obp_word_hover ;
+				close ingame_playerforce1 ;
+			}
 		
 //------------------------------------------------------------------------------------------------
 // The Force
@@ -48,16 +51,16 @@
 		{
 			name 				forcetitle
 			style				WINDOW_STYLE_FILLED
-			text				"Choose Your Force"
-			rect				5 0 520 25
+			text				"@OBP_UI_CHOOSE_YOUR_FORCE_74B0B16EEB"
+			rect				8 6 508 21
 			textalign			ITEM_ALIGN_CENTER		
-			textalignx			255
-			textaligny			0
+			textalignx			254
+			textaligny			-2
 			outlinecolor		.5 .5 .5 .5
 			backcolor			0.1 0.1 0.1 0.5
-			font				3
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.25
+			forecolor			1 1 1 1
 			border				0
 			bordercolor			.33 .33 .33 1
 			visible				1 
@@ -69,7 +72,7 @@
 			style				0
 			rect				5 390 520 20
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				0
 			visible				1
 		}
@@ -80,15 +83,15 @@
 			name				siderank
 			group				"playersettingforcegroup"
 			style				WINDOW_STYLE_EMPTY	
-			text				@MENUS_FORCE_MASTERY
+			text				"@OBP_UI_FORCE_MASTERY_ED2EB5C310"
 			ownerdraw			UI_FORCE_RANK
 			rect				205 30 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			0
 			textaligny			0
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			1 1 1 1
 			backcolor			0 0 0 0
 			visible				1 
 			decoration
@@ -100,15 +103,15 @@
 			name				siderank
 			group				"playersettingforcegroup"
 			style				WINDOW_STYLE_EMPTY	
-			text				@MENUS_POINTS_REMAINING
+			text				"@OBP_UI_POINTS_REMAINING_0290BF4E21"
 			ownerdraw			UI_FORCE_POINTS
 			rect				180 45 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			0
 			textaligny			0
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			1 1 1 1
 			outlinecolor		.5 .5 .5 .5
 			backcolor			0 0 0 0
 			border				0
@@ -127,16 +130,16 @@
 			name				forceranktitle
 			group				"playersettingforcegroup"
 			style				0	
-			text				"Basic Powers"
+			text				"@OBP_UI_BASIC_POWERS_DB77D8D308"
 			rect				180 75 0 0
 			textalign			ITEM_ALIGN_RIGHT		
 			textalignx			0
 			textaligny			0
 			font					4
-			textscale				1
+			textscale				1.0
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible				1 
@@ -148,16 +151,16 @@
 			name				forceranktitle2
 			group				"playersettingforcegroup"
 			style				0	
-			text				@MENUS_1_2_3
+			text				" 1     2     3"
 			rect				130 75 175 15
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			115
 			textaligny			0
 			font					4
-			textscale				1
+			textscale				1.0
 						outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible				1 
@@ -177,10 +180,10 @@
 			textalignx			65
 			textaligny			0
 			font				4
-			textscale			1
+			textscale			0.75
 						outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			descText			@OBP_MENUS_DESC_NOTFORCESENSITIVE
@@ -195,7 +198,7 @@
 			group				"playersettinggroup"
 			style				0
 			rect				230 150 175 34
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			decoration
 			descText			@OBP_MENUS_DESC_NOTFORCESENSITIVE
 			visible				0
@@ -212,47 +215,23 @@
 			group					neutralpowers
 			//[/ExpSys]
 			style					0	
-			text					@MENUS_FORCE_JUMP
+			text					"@OBP_UI_JUMP_FBB40812F4"
 			//descText				@MENUS_DESCRIPTION_OF_A_FORCE
 			rect					180 90 110 15
 			textalign				ITEM_ALIGN_RIGHT		
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
+			textscale				1.0
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				0.8 0.8 0.8 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setfp_jump_labelblink
-			//[ExpSys]
-			//Made Force Seeing Level 1 a pre-req to taking any additional force powers, except in the case of free sabers.
-			group					"forcehoverblink"
-			//[/ExpSys]
-			style					0	
-			text					@MENUS_FORCE_JUMP
-			//descText				@MENUS_DESCRIPTION_OF_A_FORCE
-			rect					180 90 110 15
-			textalign				ITEM_ALIGN_RIGHT		
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 	
 		// Force Jump Dots
@@ -273,55 +252,36 @@
 			textscale				.25        
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			descText				@MENUS_LEAP_TO_AMAZING_HEIGHTS
 			visible				1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				play "sound/interface/button2.wav" ;
+			
+show obp_word_10 ;
 			}
 
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
 			}
 
-			mouseenter 
-			{ 
-				show			setfp_jump_blink
-				show			setfp_jump_labelblink
-				setitemcolor	setfp_jump forecolor 0.82 0.84 0.88 1
-			}
+			
 			mouseexit 
-			{ 
-				hide			setfp_jump_blink
-				hide			setfp_jump_labelblink
-				setitemcolor	setfp_jump forecolor 0.82 0.84 0.88 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setfp_jump_blink
-			group				"forcehoverblink"
-			style				0
-			ownerdraw			UI_FORCE_RANK_LEVITATION
-			rect				80 90 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 
 		// Force Speed Title
@@ -333,47 +293,23 @@
 			group					neutralpowers
 			//[/ExpSys]
 			style					0	
-			text					@MENUS_FORCE_SPEED
+			text					"@OBP_UI_SPEED_6B23717A37"
 			//descText				@MENUS_DESCRIPTION_OF_A_FORCE
 			rect					180 105 110 15
 			textalign				ITEM_ALIGN_RIGHT
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
+			textscale				1.0
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				0.8 0.8 0.8 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setfp_speed_labelblink
-			//[ExpSys]
-			//Made Force Seeing Level 1 a pre-req to taking any additional force powers, except in the case of free sabers.
-			group					"forcehoverblink"
-			//[/ExpSys]
-			style					0	
-			text					@MENUS_FORCE_SPEED
-			//descText				@MENUS_DESCRIPTION_OF_A_FORCE
-			rect					180 105 110 15
-			textalign				ITEM_ALIGN_RIGHT
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 
 		// Force Speed Assign
@@ -394,55 +330,36 @@
 			textscale				.25        
 				outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			descText				@MENUS_MOVE_AT_AN_ACCELERATED
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				play "sound/interface/button2.wav" ;
+			
+show obp_word_14 ;
 			}
 
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
 			}
 
-			mouseenter 
-			{ 
-				show			setfp_speed_blink
-				show			setfp_speed_labelblink
-				setitemcolor	setfp_speed forecolor 0.82 0.84 0.88 1
-			}
+			
 			mouseexit 
-			{ 
-				hide			setfp_speed_blink
-				hide			setfp_speed_labelblink
-				setitemcolor	setfp_speed forecolor 0.82 0.84 0.88 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setfp_speed_blink
-			group				"forcehoverblink"
-			style				0
-			ownerdraw			UI_FORCE_RANK_SPEED
-			rect				80 105 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 
 		// Force Sight title
@@ -451,42 +368,22 @@
 			name					setfp_see
 			group					"playersettingforcegroup"
 			style					0	
-			text					@MENUS_FORCE_SIGHT
+			text					"@OBP_UI_SIGHT_60520A3D00"
 			rect					180 120 110 15
 			textalign				ITEM_ALIGN_RIGHT	
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
+			textscale				1.0
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				0.8 0.8 0.8 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setfp_see_labelblink
-			group					"forcehoverblink"
-			style					0	
-			text					@MENUS_FORCE_SIGHT
-			rect					180 120 110 15
-			textalign				ITEM_ALIGN_RIGHT	
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 
 		// Force Sight assign
@@ -504,55 +401,36 @@
 			textscale				.25        
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			descText				@MENUS_SEE_ENEMIES_AT_ALL_TIMES
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				play "sound/interface/button2.wav" ;
+			
+show obp_word_18 ;
 			}
 
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
 			}
 
-			mouseenter 
-			{ 
-				show			setfp_see_blink
-				show			setfp_see_labelblink
-				setitemcolor	setfp_see forecolor 0.82 0.84 0.88 1
-			}
+			
 			mouseexit 
-			{ 
-				hide			setfp_see_blink
-				hide			setfp_see_labelblink
-				setitemcolor	setfp_see forecolor 0.82 0.84 0.88 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setfp_see_blink
-			group				"forcehoverblink"
-			style				0
-			ownerdraw			UI_FORCE_RANK_SEE
-			rect				80 120 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 
 
@@ -562,16 +440,16 @@
 			name				forceranktitleA
 			group				"playersettingforcegroup"
 			style				0	
-			text				"Kinetic Powers"
+			text				"@OBP_UI_KINETIC_POWERS_AE76F7BBBB"
 			rect				430 75 0 0
 			textalign			ITEM_ALIGN_RIGHT		
 			textalignx			0
 			textaligny			0
 			font					4
-			textscale				1
+			textscale				1.0
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible				1 
@@ -583,16 +461,16 @@
 			name				forceranktitle2A
 			group				"playersettingforcegroup"
 			style				0	
-			text				@MENUS_1_2_3
+			text				" 1     2     3"
 			rect				380 75 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			115
 			textaligny			0
 			font					4
-			textscale				1
+			textscale				1.0
 						outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible				1 
@@ -607,47 +485,23 @@
 			group					neutralpowers
 			//[/ExpSys]
 			style					0	
-			text					"Repulsion Power:"
+			text					"@OBP_UI_REPULSION_POWER_84C04F1D1B"
 			//descText				@MENUS_DESCRIPTION_OF_A_FORCE
 			rect					430 90 110 15
 			textalign				ITEM_ALIGN_RIGHT	
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
+			textscale				1.0
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				0.8 0.8 0.8 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible				1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setfp_push_labelblink
-			//[ExpSys]
-			//Made Force Seeing Level 1 a pre-req to taking any additional force powers, except in the case of free sabers.
-			group					"forcehoverblink"
-			//[/ExpSys]
-			style					0	
-			text					"Repulsion Power:"
-			//descText				@MENUS_DESCRIPTION_OF_A_FORCE
-			rect					430 90 110 15
-			textalign				ITEM_ALIGN_RIGHT	
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 
 		// Force Push Assign
@@ -668,55 +522,36 @@
 			textscale				.25        
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Repulsion Power"
+			descText				"@OBP_DESC_REPULSION_POWER_14C885020B"
 			visible				1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				play "sound/interface/button2.wav" ;
+			
+show obp_word_24 ;
 			}
 
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
 			}
 
-			mouseenter 
-			{ 
-				show			setfp_push_blink
-				show			setfp_push_labelblink
-				setitemcolor	setfp_push forecolor 0.82 0.84 0.88 1
-			}
+			
 			mouseexit 
-			{ 
-				hide			setfp_push_blink
-				hide			setfp_push_labelblink
-				setitemcolor	setfp_push forecolor 0.82 0.84 0.88 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setfp_push_blink
-			group				"forcehoverblink"
-			style				0
-			ownerdraw			UI_FORCE_RANK_PUSH
-			rect				330 90 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 		// Force Pusha title
 		itemDef 
@@ -724,42 +559,22 @@
 			name					setsk_pusha
 			group					neutralpowers
 			style					0	
-			text					"Push / Explode / ..:"
+			text					"@OBP_UI_PUSH_EXPLODE_AB2E4A1F72"
 			rect					430 105 110 15
 			textalign				ITEM_ALIGN_RIGHT	
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
+			textscale				1.0
 					outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				0.8 0.8 0.8 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_pusha_labelblink
-			group					"forceblinkremoved"
-			style					0	
-			text					"Push / Explode / ..:"
-			rect					430 105 110 15
-			textalign				ITEM_ALIGN_RIGHT	
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-					outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 
 		// Force Pusha assign
@@ -778,56 +593,36 @@
 			textscale				1
 						outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Force Push / Force Explode / .."
+			descText				"@OBP_DESC_FORCE_PUSH_FORCE_EXPLODE_E13F97F022"
 			visible				1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				play "sound/interface/button2.wav" ;
+			
+show obp_word_28 ;
 			}
 
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_pusha_blink
-				show			setsk_pusha_labelblink
-				setitemcolor	setsk_pusha forecolor 0.82 0.84 0.88 1
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_pusha_blink
-				hide			setsk_pusha_labelblink
-				setitemcolor	setsk_pusha forecolor 0.82 0.84 0.88 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_pusha_blink
-			group				"forceblinkremoved"
-			style				0
-			ownerdraw			UI_FORCE_RANK_PUSHA
-			rect				330 105 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			1
-			font				4
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 			
 		// Force Pull title
 		itemDef 
@@ -838,47 +633,23 @@
 			group					neutralpowers
 			//[/ExpSys]
 			style					0	
-			text					"Attraction Power:"
+			text					"@OBP_UI_ATTRACTION_POWER_112B252AAE"
 			//descText				@MENUS_DESCRIPTION_OF_A_FORCE
 			rect					430 120 110 15 
 			textalign				ITEM_ALIGN_RIGHT	
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
+			textscale				1.0
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				0.8 0.8 0.8 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible				1 
 			decoration	
 		}
-		itemDef 
-		{
-			name					setfp_pull_labelblink
-			//[ExpSys]
-			//Made Force Seeing Level 1 a pre-req to taking any additional force powers, except in the case of free sabers.
-			group					"forcehoverblink"
-			//[/ExpSys]
-			style					0	
-			text					"Attraction Power:"
-			//descText				@MENUS_DESCRIPTION_OF_A_FORCE
-			rect					430 120 110 15 
-			textalign				ITEM_ALIGN_RIGHT	
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration	
-		}
+		
 
 
 		// Force Pull assign
@@ -899,55 +670,36 @@
 			textscale				.25        
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Attraction Power"
+			descText				"@OBP_DESC_ATTRACTION_POWER_411677EEF6"
 			visible				1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				play "sound/interface/button2.wav" ;
+			
+show obp_word_32 ;
 			}
 
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
 			}
 
-			mouseenter 
-			{ 
-				show			setfp_pull_blink
-				show			setfp_pull_labelblink
-				setitemcolor	setfp_pull forecolor 0.82 0.84 0.88 1
-			}
+			
 			mouseexit 
-			{ 
-				hide			setfp_pull_blink
-				hide			setfp_pull_labelblink
-				setitemcolor	setfp_pull forecolor 0.82 0.84 0.88 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setfp_pull_blink
-			group				"forcehoverblink"
-			style				0
-			ownerdraw			UI_FORCE_RANK_PULL
-			rect				330 120 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 		
 		
 
@@ -957,42 +709,22 @@
 			name					setsk_pulla
 			group					neutralpowers
 			style					0	
-			text					"Pull / Implode / ..:"
+			text					"@OBP_UI_PULL_IMPLODE_F2199BABFD"
 			rect					430 135 110 15
 			textalign				ITEM_ALIGN_RIGHT	
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
+			textscale				1.0
 					outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				0.8 0.8 0.8 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_pulla_labelblink
-			group					"forceblinkremoved"
-			style					0	
-			text					"Pull / Implode / ..:"
-			rect					430 135 110 15
-			textalign				ITEM_ALIGN_RIGHT	
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-					outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 
 		// Force Pulla assign
@@ -1011,56 +743,36 @@
 			textscale				1
 						outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Force Pull / Force Implode / .."
+			descText				"@OBP_DESC_FORCE_PULL_FORCE_IMPLODE_DB85515D3A"
 			visible				1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				play "sound/interface/button2.wav" ;
+			
+show obp_word_36 ;
 			}
 
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_pulla_blink
-				show			setsk_pulla_labelblink
-				setitemcolor	setsk_pulla forecolor 0.82 0.84 0.88 1
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_pulla_blink
-				hide			setsk_pulla_labelblink
-				setitemcolor	setsk_pulla forecolor 0.82 0.84 0.88 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_pulla_blink
-			group				"forceblinkremoved"
-			style				0
-			ownerdraw			UI_FORCE_RANK_PULLA
-			rect				330 135 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			1
-			font				4
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 							
 		////////////////////////////////////////////////////////////////////////////////
 		// The Lightsaber Skills
@@ -1072,16 +784,16 @@
 			name				forceranktitleB
 			group				"playersettingforcegroup"
 			style				0	
-			text				"Lightsaber Skills"
+			text				"@OBP_UI_LIGHTSABER_SKILLS_2B4D489E0A"
 			rect				180 180 0 0
 			textalign			ITEM_ALIGN_RIGHT		
 			textalignx			0
 			textaligny			0
 			font					4
-			textscale				1
+			textscale				1.0
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible				1 
@@ -1093,16 +805,16 @@
 			name				forceranktitle2B
 			group				"playersettingforcegroup"
 			style				0	
-			text				@MENUS_1_2_3
+			text				" 1     2     3"
 			rect				130 180 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			115
 			textaligny			0
 			font					4
-			textscale				1
+			textscale				1.0
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible				1 
@@ -1115,16 +827,16 @@
 			name				forceranktitleC
 			group				"playersettingforcegroup"
 			style				0	
-			text				"Lightsaber Powers"
+			text				"@OBP_UI_LIGHTSABER_POWERS_A687103B16"
 			rect				430 180 0 0
 			textalign			ITEM_ALIGN_RIGHT		
 			textalignx			0
 			textaligny			0
 			font					4
-			textscale				1
+			textscale				1.0
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible				1 
@@ -1136,16 +848,16 @@
 			name				forceranktitle2C
 			group				"playersettingforcegroup"
 			style				0	
-			text				@MENUS_1_2_3
+			text				" 1     2     3"
 			rect				380 180 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			115
 			textaligny			0
 			font					4
-			textscale				1
+			textscale				1.0
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible				1 
@@ -1166,10 +878,10 @@
 			textalignx			65
 			textaligny			0
 			font				4
-			textscale			1
+			textscale			0.75
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			descText				@MENUS_MUST_ACQUIRE_A_MINIMUM
@@ -1185,7 +897,7 @@
 			group					"playersettinggroup"
 			style					0
 			rect					230 245 175 34
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			decoration
 			descText				@MENUS_MUST_ACQUIRE_A_MINIMUM
 			visible					0
@@ -1198,7 +910,7 @@
 			group					"playersettingforcegroup"
 			style					0	
 			//[StanceSelection]
-			text					"Medium/Shii-Cho:"
+			text					"@OBP_UI_MEDIUM_SHII_CHO_D02FE61A33"
 			//text					@MENUS_SABER_ATTACK
 			//[/StanceSelection]
 			//descText				@MENUS_DESCRIPTION_OF_A_FORCE
@@ -1207,40 +919,16 @@
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
+			textscale				1.0
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				0.8 0.8 0.8 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setfp_saberattack_labelblink
-			group					"forcehoverblink"
-			style					0	
-			//[StanceSelection]
-			text					"Medium/Shii-Cho:"
-			//text					@MENUS_SABER_ATTACK
-			//[/StanceSelection]
-			//descText				@MENUS_DESCRIPTION_OF_A_FORCE
-			rect					180 195 110 15
-			textalign				ITEM_ALIGN_RIGHT		
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 
 		// Saber attack assign
@@ -1258,7 +946,7 @@
 			textscale				.25        
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			//[StanceSelection]
@@ -1268,48 +956,29 @@
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				play "sound/interface/button2.wav" ;
+			
+show obp_word_46 ;
 			}
 
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
 			}
 
-			mouseenter 
-			{ 
-				show			setfp_saberattack_blink
-				show			setfp_saberattack_labelblink
-				setitemcolor	setfp_saberattack forecolor 0.82 0.84 0.88 1
-			}
+			
 			mouseexit 
-			{ 
-				hide			setfp_saberattack_blink
-				hide			setfp_saberattack_labelblink
-				setitemcolor	setfp_saberattack forecolor  0.82 0.84 0.88 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setfp_saberattack_blink
-			group				"forcehoverblink"
-			style				0
-			ownerdraw			UI_FORCE_RANK_SABERATTACK
-			rect				80 195 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 		
 		//[StanceSelection]
@@ -1319,42 +988,22 @@
 			name					setfp_bluestyle
 			group					"playersettingforcegroup"
 			style					0	
-			text					"Fast/Soresu:"
+			text					"@OBP_UI_FAST_SORESU_6B7797A074"
 			rect					180 210 110 15
 			textalign				ITEM_ALIGN_RIGHT		
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
+			textscale				1.0
 						outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				0.8 0.8 0.8 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setfp_bluestyle_labelblink
-			group					"forcehoverblink"
-			style					0	
-			text					"Fast/Soresu:"
-			rect					180 210 110 15
-			textalign				ITEM_ALIGN_RIGHT		
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-						outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 
 		// Saber Blue Style assign
@@ -1373,55 +1022,36 @@
 			background				"forcecirclegray"					
 						outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			descText				@OBP_MENUS_DESC_SKILL_BLUESTYLE
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				play "sound/interface/button2.wav" ;
+			
+show obp_word_50 ;
 			}
 
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
 			}
 
-			mouseenter 
-			{ 
-				show			setfp_bluestyle_blink
-				show			setfp_bluestyle_labelblink
-				setitemcolor	setfp_bluestyle forecolor 0.82 0.84 0.88 1
-			}
+			
 			mouseexit 
-			{ 
-				hide			setfp_bluestyle_blink
-				hide			setfp_bluestyle_labelblink
-				setitemcolor	setfp_bluestyle forecolor 0.82 0.84 0.88 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setfp_bluestyle_blink
-			group				"forcehoverblink"
-			style				0
-			ownerdraw			UI_FORCE_RANK_BLUESTYLE
-			rect				80 210 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 
 		// Saber Red Style title
@@ -1430,42 +1060,22 @@
 			name					setfp_redstyle
 			group					"playersettingforcegroup"
 			style					0	
-			text					"Strong/Djem-So:"
+			text					"@OBP_UI_STRONG_DJEM_SO_9BABE27AB9"
 			rect					180 225 110 15
 			textalign				ITEM_ALIGN_RIGHT		
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
+			textscale				1.0
 						outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				0.8 0.8 0.8 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setfp_redstyle_labelblink
-			group					"forcehoverblink"
-			style					0	
-			text					"Strong/Djem-So:"
-			rect					180 225 110 15
-			textalign				ITEM_ALIGN_RIGHT		
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-						outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 
 		// Saber Red Style assign
@@ -1484,55 +1094,36 @@
 			background				"forcecirclegray"					
 						outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			descText				@OBP_MENUS_DESC_SKILL_REDSTYLE
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				play "sound/interface/button2.wav" ;
+			
+show obp_word_54 ;
 			}
 
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
 			}
 
-			mouseenter 
-			{ 
-				show			setfp_redstyle_blink
-				show			setfp_redstyle_labelblink
-				setitemcolor	setfp_redstyle forecolor 0.82 0.84 0.88 1
-			}
+			
 			mouseexit 
-			{ 
-				hide			setfp_redstyle_blink
-				hide			setfp_redstyle_labelblink
-				setitemcolor	setfp_redstyle forecolor 0.82 0.84 0.88 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setfp_redstyle_blink
-			group				"forcehoverblink"
-			style				0
-			ownerdraw			UI_FORCE_RANK_REDSTYLE
-			rect				80 225 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 
 		// Saber Green Style title
@@ -1541,42 +1132,22 @@
 			name					setfp_greenstyle
 			group					"playersettingforcegroup"
 			style					0	
-			text					"Fast-Medium/Makashi:"
+			text					"@OBP_UI_FAST_MEDIUM_MAKASHI_EC9A6B0042"
 			rect					180 240 110 15
 			textalign				ITEM_ALIGN_RIGHT		
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
+			textscale				1.0
 					outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				0.8 0.8 0.8 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setfp_greenstyle_labelblink
-			group					"forcehoverblink"
-			style					0	
-			text					"Fast-Medium/Makashi:"
-			rect					180 240 110 15
-			textalign				ITEM_ALIGN_RIGHT		
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-					outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 
 		// Saber Green Style assign
@@ -1595,55 +1166,36 @@
 			background				"forcecirclegray"					
 						outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			descText				@OBP_MENUS_DESC_SKILL_GREENSTYLE
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				play "sound/interface/button2.wav" ;
+			
+show obp_word_58 ;
 			}
 
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
 			}
 
-			mouseenter 
-			{ 
-				show			setfp_greenstyle_blink
-				show			setfp_greenstyle_labelblink
-				setitemcolor	setfp_greenstyle forecolor 0.82 0.84 0.88 1
-			}
+			
 			mouseexit 
-			{ 
-				hide			setfp_greenstyle_blink
-				hide			setfp_greenstyle_labelblink
-				setitemcolor	setfp_greenstyle forecolor 0.82 0.84 0.88 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setfp_greenstyle_blink
-			group				"forcehoverblink"
-			style				0
-			ownerdraw			UI_FORCE_RANK_GREENSTYLE
-			rect				80 240 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 
 		// Saber Purple Style title
@@ -1652,42 +1204,22 @@
 			name					setfp_purplestyle
 			group					"playersettingforcegroup"
 			style					0	
-			text					"Medium-Strong/Juyo:"
+			text					"@OBP_UI_MEDIUM_STRONG_JUYO_544D9FB3E5"
 			rect					180 255 110 15
 			textalign				ITEM_ALIGN_RIGHT		
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
+			textscale				1.0
 						outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				0.8 0.8 0.8 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setfp_purplestyle_labelblink
-			group					"forcehoverblink"
-			style					0	
-			text					"Medium-Strong/Juyo:"
-			rect					180 255 110 15
-			textalign				ITEM_ALIGN_RIGHT		
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-						outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 
 		// Saber Purple Style assign
@@ -1706,55 +1238,36 @@
 			background				"forcecirclegray"					
 						outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			descText				@OBP_MENUS_DESC_SKILL_PURPLESTYLE
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				play "sound/interface/button2.wav" ;
+			
+show obp_word_62 ;
 			}
 
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
 			}
 
-			mouseenter 
-			{ 
-				show			setfp_purplestyle_blink
-				show			setfp_purplestyle_labelblink
-				setitemcolor	setfp_purplestyle forecolor 0.82 0.84 0.88 1
-			}
+			
 			mouseexit 
-			{ 
-				hide			setfp_purplestyle_blink
-				hide			setfp_purplestyle_labelblink
-				setitemcolor	setfp_purplestyle forecolor 0.82 0.84 0.88 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setfp_purplestyle_blink
-			group				"forcehoverblink"
-			style				0
-			ownerdraw			UI_FORCE_RANK_PURPLESTYLE
-			rect				80 255 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 
 		// Saber Dual Style title
@@ -1763,42 +1276,22 @@
 			name					setfp_dualstyle
 			group					"playersettingforcegroup"
 			style					0	
-			text					@OBP_MENUS_SKILL_DUALSTYLE
+			text					"@OBP_UI_DUAL_JAR_KAI_424411F483"
 			rect					180 270 110 15
 			textalign				ITEM_ALIGN_RIGHT		
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
+			textscale				1.0
 						outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				0.8 0.8 0.8 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setfp_dualstyle_labelblink
-			group					"forcehoverblink"
-			style					0	
-			text					@OBP_MENUS_SKILL_DUALSTYLE
-			rect					180 270 110 15
-			textalign				ITEM_ALIGN_RIGHT		
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-						outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 
 		// Saber Dual Style assign
@@ -1817,55 +1310,36 @@
 			background				"forcecirclegray"					
 						outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			descText				@OBP_MENUS_DESC_SKILL_DUALSTYLE
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				play "sound/interface/button2.wav" ;
+			
+show obp_word_66 ;
 			}
 
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
 			}
 
-			mouseenter 
-			{ 
-				show			setfp_dualstyle_blink
-				show			setfp_dualstyle_labelblink
-				setitemcolor	setfp_dualstyle forecolor 0.82 0.84 0.88 1
-			}
+			
 			mouseexit 
-			{ 
-				hide			setfp_dualstyle_blink
-				hide			setfp_dualstyle_labelblink
-				setitemcolor	setfp_dualstyle forecolor 0.82 0.84 0.88 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setfp_dualstyle_blink
-			group				"forcehoverblink"
-			style				0
-			ownerdraw			UI_FORCE_RANK_DUALSTYLE
-			rect				80 270 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 
 		// Saber Staff Style title
@@ -1874,42 +1348,22 @@
 			name					setfp_staffstyle
 			group					"playersettingforcegroup"
 			style					0	
-			text					@OBP_MENUS_SKILL_STAFFSTYLE
+			text					"@OBP_UI_STAFF_NIMAN_F5826AB097"
 			rect					180 285 110 15
 			textalign				ITEM_ALIGN_RIGHT		
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
+			textscale				1.0
 						outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				0.8 0.8 0.8 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setfp_staffstyle_labelblink
-			group					"forcehoverblink"
-			style					0	
-			text					@OBP_MENUS_SKILL_STAFFSTYLE
-			rect					180 285 110 15
-			textalign				ITEM_ALIGN_RIGHT		
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-						outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 
 		// Saber Staff Style assign
@@ -1928,55 +1382,36 @@
 			background				"forcecirclegray"					
 					outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			descText				@OBP_MENUS_DESC_SKILL_STAFFSTYLE
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				play "sound/interface/button2.wav" ;
+			
+show obp_word_70 ;
 			}
 
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
 			}
 
-			mouseenter 
-			{ 
-				show			setfp_staffstyle_blink
-				show			setfp_staffstyle_labelblink
-				setitemcolor	setfp_staffstyle forecolor 0.82 0.84 0.88 1
-			}
+			
 			mouseexit 
-			{ 
-				hide			setfp_staffstyle_blink
-				hide			setfp_staffstyle_labelblink
-				setitemcolor	setfp_staffstyle forecolor 0.82 0.84 0.88 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setfp_staffstyle_blink
-			group				"forcehoverblink"
-			style				0
-			ownerdraw			UI_FORCE_RANK_STAFFSTYLE
-			rect				80 285 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 		//[/StanceSelection]
 		
@@ -1986,44 +1421,23 @@
 			name					setfp_saberdefend
 			group					"lightsaberpowers"
 			style					0	
-			text					@MENUS_SABER_DEFEND
+			text					"@OBP_UI_SABER_DEFEND_1FA7607188"
 			//descText				@MENUS_DESCRIPTION_OF_A_FORCE
 			rect					430 195 110 15
 			textalign				ITEM_ALIGN_RIGHT		
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
+			textscale				1.0
 					outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				0.8 0.8 0.8 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible					0
 			decoration
 		}
-		itemDef 
-		{
-			name					setfp_saberdefend_labelblink
-			group					"forcehoverblink"
-			style					0	
-			text					@MENUS_SABER_DEFEND
-			//descText				@MENUS_DESCRIPTION_OF_A_FORCE
-			rect					430 195 110 15
-			textalign				ITEM_ALIGN_RIGHT		
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-					outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 
 		// Saber Defend assign
@@ -2041,55 +1455,36 @@
 			textscale				.25        
 						outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			descText				@MENUS_USE_THE_LIGHTSABER_TO
 			visible					0
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				play "sound/interface/button2.wav" ;
+			
+show obp_word_74 ;
 			}
 
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
 			}
 
-			mouseenter 
-			{ 
-				show			setfp_saberdefend_blink
-				show			setfp_saberdefend_labelblink
-				setitemcolor	setfp_saberdefend forecolor 0.82 0.84 0.88 1
-			}
+			
 			mouseexit 
-			{ 
-				hide			setfp_saberdefend_blink
-				hide			setfp_saberdefend_labelblink
-				setitemcolor	setfp_saberdefend forecolor   0.82 0.84 0.88 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setfp_saberdefend_blink
-			group				"forcehoverblink"
-			style				0
-			ownerdraw			UI_FORCE_RANK_SABERDEFEND
-			rect					330 195 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 		
 		// Saber Throw title
@@ -2098,44 +1493,23 @@
 			name					setfp_saberthrow
 			group					"lightsaberpowers"
 			style					0	
-			text					@MENUS_SABER_THROW
+			text					"@OBP_UI_SABER_THROW_6092E7BA37"
 			//descText				@MENUS_DESCRIPTION_OF_A_FORCE
 			rect					430 210 110 15
 			textalign				ITEM_ALIGN_RIGHT		
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
+			textscale				1.0
 					outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				0.8 0.8 0.8 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			visible					0
 			decoration
 		}
-		itemDef 
-		{
-			name					setfp_saberthrow_labelblink
-			group					"forcehoverblink"
-			style					0	
-			text					@MENUS_SABER_THROW
-			//descText				@MENUS_DESCRIPTION_OF_A_FORCE
-			rect					430 210 110 15
-			textalign				ITEM_ALIGN_RIGHT		
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-					outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 
 		// Saber Throw assign
@@ -2154,58 +1528,331 @@
 			background				"forcecirclegray"					
 						outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
-			forecolor				0.82 0.84 0.88 1
+			forecolor				1 1 1 1
 			border					0
 			bordercolor				.33 .33 .33 1
 			descText				@MENUS_THROW_YOUR_LIGHTSABER
 			visible					0
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				play "sound/interface/button2.wav" ;
+			
+show obp_word_78 ;
 			}
 
 			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
 			}
 
-			mouseenter 
-			{ 
-				show			setfp_saberthrow_blink
-				show			setfp_saberthrow_labelblink
-				setitemcolor	setfp_saberthrow forecolor 0.82 0.84 0.88 1
-			}
+			
 			mouseexit 
-			{ 
-				hide			setfp_saberthrow_blink
-				hide			setfp_saberthrow_labelblink
-				setitemcolor	setfp_saberthrow forecolor 0.82 0.84 0.88 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setfp_saberthrow_blink
-			group				"forcehoverblink"
-			style				0
-			ownerdraw			UI_FORCE_RANK_SABERTHROW
-			rect					330 210 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 
 	
+	
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+			name obp_word_10
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 90 110 15
+			text "@OBP_UI_JUMP_FBB40812F4"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_14
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 105 110 15
+			text "@OBP_UI_SPEED_6B23717A37"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_18
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 120 110 15
+			text "@OBP_UI_SIGHT_60520A3D00"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_24
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 90 110 15
+			text "@OBP_UI_REPULSION_POWER_84C04F1D1B"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_28
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 105 110 15
+			text "@OBP_UI_PUSH_EXPLODE_AB2E4A1F72"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_32
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 120 110 15
+			text "@OBP_UI_ATTRACTION_POWER_112B252AAE"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_36
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 135 110 15
+			text "@OBP_UI_PULL_IMPLODE_F2199BABFD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_46
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 195 110 15
+			text "@OBP_UI_MEDIUM_SHII_CHO_D02FE61A33"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_50
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 210 110 15
+			text "@OBP_UI_FAST_SORESU_6B7797A074"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_54
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 225 110 15
+			text "@OBP_UI_STRONG_DJEM_SO_9BABE27AB9"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_58
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 240 110 15
+			text "@OBP_UI_FAST_MEDIUM_MAKASHI_EC9A6B0042"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_62
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 255 110 15
+			text "@OBP_UI_MEDIUM_STRONG_JUYO_544D9FB3E5"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_66
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 270 110 15
+			text "@OBP_UI_DUAL_JAR_KAI_424411F483"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_70
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 285 110 15
+			text "@OBP_UI_STAFF_NIMAN_F5826AB097"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_74
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 195 110 15
+			text "@OBP_UI_SABER_DEFEND_1FA7607188"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_78
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 210 110 15
+			text "@OBP_UI_SABER_THROW_6092E7BA37"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
 	}
 }
 

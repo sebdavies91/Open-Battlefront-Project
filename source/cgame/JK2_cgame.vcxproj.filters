@@ -131,6 +131,9 @@
     <ClCompile Include="..\game\FighterNPC.c">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\game\FloaterNPC.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="fx_blaster.c">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -171,9 +174,6 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\game\WalkerNPC.c">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="cg_g2trace.c">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
@@ -220,7 +220,7 @@
     <ClInclude Include="fx_local.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="..\ghoul2\G2.h">
+    <ClInclude Include="..\ghoul2\g2.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="holocronicons.h">
@@ -255,6 +255,8 @@
     <None Include="JK2_cgame.def">
       <Filter>Header Files</Filter>
     </None>
-    <None Include="C:\Program Files (x86)\Windows Kits\10\Source\10.0.19041.0\ucrt\string\i386\strcat.asm" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="cg_campaign.c" />
   </ItemGroup>
 </Project>

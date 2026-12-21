@@ -1,4 +1,4 @@
-﻿// Copyright (C) 1999-2000 Id Software, Inc.
+// Copyright (C) 1999-2000 Id Software, Inc.
 //
 /*
 =======================================================================
@@ -13,11 +13,15 @@ USER INTERFACE MAIN
 
 #include "../ghoul2/g2.h"
 #include "ui_local.h"
+#include "../game/obp_localization.h"
+#include "../game/obp_loading_map.h"
 #include "../qcommon/qfiles.h"
+#include "../qcommon/obp_ui_typography.h"
 #include "../qcommon/game_version.h"
 #include "ui_force.h"
 #include "../cgame/animtable.h" //we want this to be compiled into the module because we access it in the shared module.
 #include "../game/bg_saga.h"
+#include "../game/bg_campaign.h"
 
 #include "../cgame/holocronicons.h"
 
@@ -100,10 +104,10 @@ uiRank_t uiRank[NUM_TOTAL_SKILLS] =
 	{3,UI_FORCE_RANK_STRENGTH,NUM_FORCE_POWERS+SK_STRENGTH,0,qfalse,0},	
 	{3,UI_FORCE_RANK_BACKPACKROCKET,NUM_FORCE_POWERS+SK_BACKPACKROCKET,0,qfalse,0},
 	{3,UI_FORCE_RANK_BACKPACKROCKETA,NUM_FORCE_POWERS+SK_BACKPACKROCKETA,0,qfalse,0},
-	{2,UI_FORCE_RANK_SPECIALCHARACTER,NUM_FORCE_POWERS+SK_SPECIALCHARACTER,0,qfalse,0},
+	{3,UI_FORCE_RANK_SPECIALCHARACTERA,NUM_FORCE_POWERS+SK_SPECIALCHARACTERA,0,qfalse,0},
 	{3,UI_FORCE_RANK_JETPACKA,NUM_FORCE_POWERS+SK_JETPACKA,0,qfalse,0},
 	{3,UI_FORCE_RANK_JETPACKB,NUM_FORCE_POWERS+SK_JETPACKB,0,qfalse,0},	
-	{3,UI_FORCE_RANK_JETPACKC,NUM_FORCE_POWERS+SK_JETPACKC,0,qfalse,0},	
+	{3,UI_FORCE_RANK_JETPACKC,NUM_FORCE_POWERS+SK_JETPACKC,0,qfalse,0},
 	{3,UI_FORCE_RANK_PISTOLA,NUM_FORCE_POWERS+SK_PISTOLA,0,qfalse,0},
 	{3,UI_FORCE_RANK_PISTOLB,NUM_FORCE_POWERS+SK_PISTOLB,0,qfalse,0},
 	{3,UI_FORCE_RANK_BLASTERA,NUM_FORCE_POWERS+SK_BLASTERA,0,qfalse,0},
@@ -146,6 +150,45 @@ uiRank_t uiRank[NUM_TOTAL_SKILLS] =
 	{2,UI_FORCE_RANK_PULLA,NUM_FORCE_POWERS+SK_PULLA,0,qfalse,0},
 	{3,UI_FORCE_RANK_POWER,NUM_FORCE_POWERS+SK_POWER,0,qfalse,0},
 	{3,UI_FORCE_RANK_RESISTANCE,NUM_FORCE_POWERS+SK_RESISTANCE,0,qfalse,0},
+	{3,UI_FORCE_RANK_LIGHTVEHICLEC,NUM_FORCE_POWERS+SK_LIGHTVEHICLEC,0,qfalse,0},
+	{3,UI_FORCE_RANK_MEDIUMVEHICLEC,NUM_FORCE_POWERS+SK_MEDIUMVEHICLEC,0,qfalse,0},
+	{3,UI_FORCE_RANK_HEAVYVEHICLEC,NUM_FORCE_POWERS+SK_HEAVYVEHICLEC,0,qfalse,0},
+	{3,UI_FORCE_RANK_FIGHTERSHIPC,NUM_FORCE_POWERS+SK_FIGHTERSHIPC,0,qfalse,0},
+	{3,UI_FORCE_RANK_BOMBERSHIPC,NUM_FORCE_POWERS+SK_BOMBERSHIPC,0,qfalse,0},
+	{3,UI_FORCE_RANK_TRANSPORTSHIPC,NUM_FORCE_POWERS+SK_TRANSPORTSHIPC,0,qfalse,0},
+	{3,UI_FORCE_RANK_LIGHTVEHICLED,NUM_FORCE_POWERS+SK_LIGHTVEHICLED,0,qfalse,0},
+	{3,UI_FORCE_RANK_MEDIUMVEHICLED,NUM_FORCE_POWERS+SK_MEDIUMVEHICLED,0,qfalse,0},
+	{3,UI_FORCE_RANK_HEAVYVEHICLED,NUM_FORCE_POWERS+SK_HEAVYVEHICLED,0,qfalse,0},
+	{3,UI_FORCE_RANK_FIGHTERSHIPD,NUM_FORCE_POWERS+SK_FIGHTERSHIPD,0,qfalse,0},
+	{3,UI_FORCE_RANK_BOMBERSHIPD,NUM_FORCE_POWERS+SK_BOMBERSHIPD,0,qfalse,0},
+	{3,UI_FORCE_RANK_TRANSPORTSHIPD,NUM_FORCE_POWERS+SK_TRANSPORTSHIPD,0,qfalse,0},
+	{3,UI_FORCE_RANK_LIGHTVEHICLEE,NUM_FORCE_POWERS+SK_LIGHTVEHICLEE,0,qfalse,0},
+	{3,UI_FORCE_RANK_MEDIUMVEHICLEE,NUM_FORCE_POWERS+SK_MEDIUMVEHICLEE,0,qfalse,0},
+	{3,UI_FORCE_RANK_HEAVYVEHICLEE,NUM_FORCE_POWERS+SK_HEAVYVEHICLEE,0,qfalse,0},
+	{3,UI_FORCE_RANK_FIGHTERSHIPE,NUM_FORCE_POWERS+SK_FIGHTERSHIPE,0,qfalse,0},
+	{3,UI_FORCE_RANK_BOMBERSHIPE,NUM_FORCE_POWERS+SK_BOMBERSHIPE,0,qfalse,0},
+	{3,UI_FORCE_RANK_TRANSPORTSHIPE,NUM_FORCE_POWERS+SK_TRANSPORTSHIPE,0,qfalse,0},
+	{3,UI_FORCE_RANK_LIGHTVEHICLEF,NUM_FORCE_POWERS+SK_LIGHTVEHICLEF,0,qfalse,0},
+	{3,UI_FORCE_RANK_MEDIUMVEHICLEF,NUM_FORCE_POWERS+SK_MEDIUMVEHICLEF,0,qfalse,0},
+	{3,UI_FORCE_RANK_HEAVYVEHICLEF,NUM_FORCE_POWERS+SK_HEAVYVEHICLEF,0,qfalse,0},
+	{3,UI_FORCE_RANK_FIGHTERSHIPF,NUM_FORCE_POWERS+SK_FIGHTERSHIPF,0,qfalse,0},
+	{3,UI_FORCE_RANK_BOMBERSHIPF,NUM_FORCE_POWERS+SK_BOMBERSHIPF,0,qfalse,0},
+	{3,UI_FORCE_RANK_TRANSPORTSHIPF,NUM_FORCE_POWERS+SK_TRANSPORTSHIPF,0,qfalse,0},
+	{3,UI_FORCE_RANK_SQUADTEAMD,NUM_FORCE_POWERS+SK_SQUADTEAMD,0,qfalse,0},
+	{3,UI_FORCE_RANK_SQUADTEAME,NUM_FORCE_POWERS+SK_SQUADTEAME,0,qfalse,0},
+	{3,UI_FORCE_RANK_SQUADTEAMF,NUM_FORCE_POWERS+SK_SQUADTEAMF,0,qfalse,0},
+	{3,UI_FORCE_RANK_SQUADTEAMG,NUM_FORCE_POWERS+SK_SQUADTEAMG,0,qfalse,0},
+	{3,UI_FORCE_RANK_SQUADTEAMH,NUM_FORCE_POWERS+SK_SQUADTEAMH,0,qfalse,0},
+	{3,UI_FORCE_RANK_SQUADTEAMI,NUM_FORCE_POWERS+SK_SQUADTEAMI,0,qfalse,0},
+	{3,UI_FORCE_RANK_SQUADTEAMJ,NUM_FORCE_POWERS+SK_SQUADTEAMJ,0,qfalse,0},
+	{3,UI_FORCE_RANK_SQUADTEAMK,NUM_FORCE_POWERS+SK_SQUADTEAMK,0,qfalse,0},
+	{3,UI_FORCE_RANK_SQUADTEAML,NUM_FORCE_POWERS+SK_SQUADTEAML,0,qfalse,0},
+	{3,UI_FORCE_RANK_RADAR,NUM_FORCE_POWERS+SK_RADAR,0,qfalse,0},
+	{3,UI_FORCE_RANK_JETPACKD,NUM_FORCE_POWERS+SK_JETPACKD,0,qfalse,0},
+	{3,UI_FORCE_RANK_JETPACKE,NUM_FORCE_POWERS+SK_JETPACKE,0,qfalse,0},
+	{3,UI_FORCE_RANK_JETPACKF,NUM_FORCE_POWERS+SK_JETPACKF,0,qfalse,0},	
+	{3,UI_FORCE_RANK_SPECIALCHARACTER,NUM_FORCE_POWERS+SK_SPECIALCHARACTER,0,qfalse,0},
+	{3,UI_FORCE_RANK_SPECIALCHARACTERB,NUM_FORCE_POWERS+SK_SPECIALCHARACTERB,0,qfalse,0},
 	//Add new skills here
 };
 
@@ -402,6 +445,17 @@ char *BG_GetUIPortraitFile(const int team, const short classIndex, const short c
 
 siegeClass_t *BG_GetClassOnBaseClass(const int team, const short classIndex, const short cntIndex);
 
+
+/*
+ * Native module ABI/capacity signature checked by the OBP engine before the
+ * module is allowed to initialise. This prevents stale DLLs from an older
+ * executable or OBPS_Engine.pk3 from corrupting shared state.
+ */
+Q_EXPORT const char *QDECL OBP_GetModuleCompatibility( void )
+{
+	return OBP_MODULE_COMPATIBILITY_SIGNATURE;
+}
+
 Q_EXPORT intptr_t vmMain( int command, int arg0, intptr_t arg1, intptr_t arg2, intptr_t arg3, intptr_t arg4, intptr_t arg5, intptr_t arg6, intptr_t arg7, intptr_t arg8, intptr_t arg9, intptr_t arg10, intptr_t arg11  ) {
   //char buffer[MAX_QPATH]="";//[AutoUpdate]
 	switch ( command ) {
@@ -531,49 +585,24 @@ void siege_Cvar_Set(const char* cvarName, const char* value)
 
 void siege_Cvar_VariableStringBuffer(char* var_name, char* buffer, int bufsize)
 {
-	char** tmp;
-	char ui_siegeInfo[MAX_STRING_CHARS];
-	if (!ui_siegeStruct[0])
-	{
-		trap_Cvar_VariableStringBuffer("ui_siegeInfo", ui_siegeInfo, MAX_STRING_CHARS);
-
-		// Minimal fix: check sscanf return value before assigning
-		if (sscanf(ui_siegeInfo, "%p", &ui_siegeStruct) != 1)
-			return;
-
-		if (!ui_siegeStruct)
-			return;
-	}
-	for (tmp = ui_siegeStruct; *tmp; tmp += 2)
-	{
-		if (*tmp && !strcmp(*tmp, var_name))
-		{
-			Q_strncpyz(buffer, *(tmp + 1), bufsize);
-			return;
-		}
-	}
-	trap_Cvar_VariableStringBuffer(var_name, buffer, bufsize);
+    char **tmp;
+    if (bufsize <= 0) return;
+    buffer[0] = 0;
+    // The UI owns this array. Never sscanf a pointer into its first entry.
+    for (tmp = ui_siegeStruct; tmp < ui_siegeStruct + 1022 && *tmp; tmp += 2) {
+        if (!strcmp(*tmp, var_name)) {
+            Q_strncpyz(buffer, *(tmp+1), bufsize);
+            return;
+        }
+    }
+    trap_Cvar_VariableStringBuffer(var_name, buffer, bufsize);
 }
-
 
 int siege_Cvar_VariableValue(char* var_name)
 {
-	char** tmp;
-	char ui_siegeInfo[MAX_STRING_CHARS];
-	if (!ui_siegeStruct)
-	{
-		trap_Cvar_VariableStringBuffer("ui_siegeInfo", ui_siegeInfo, MAX_STRING_CHARS);
-		if (sscanf(ui_siegeInfo, "%p", &ui_siegeStruct) != 1) {
-			return trap_Cvar_VariableValue(var_name);
-		}
-	}
-	for (tmp = ui_siegeStruct; *tmp; tmp += 2)
-	{
-		if (*tmp && !strcmp(*tmp, var_name)) {
-			return atoi(*(tmp + 1));
-		}
-	}
-	return trap_Cvar_VariableValue(var_name);
+    char value[256];
+    siege_Cvar_VariableStringBuffer(var_name, value, sizeof(value));
+    return atoi(value);
 }
 //[/SIEGECVARFIX]
 
@@ -861,14 +890,26 @@ static qboolean uiSkinFactionAvailable[OBP_SKIN_FACTION_MAX];
 
 static const serverFilter_t serverFilters[] = {
 	//[SERVERFILTERS]
-	//since Open Battlefront Project only works with Open Battlefront Project servers, only show them.
+	// Game=All requests the standard public list; the OBP option requests
+	// the protocol-34 Open Battlefront Project list. Connection validation is
+	// unchanged and remains the responsibility of the normal handshake.
 	{"MENUS_ALL", "" },
 	{"OBP_MENUS_OPENBATTLEFRONTPROJECT", "openbattlefrontproject"},
-	//{"MENUS_ALL", "" },
-	//{"MENUS_JEDI_ACADEMY", "" },
 	//[/SERVERFILTERS]
 };
 static const int numServerFilters = sizeof(serverFilters) / sizeof(serverFilter_t);
+
+#define UI_JA_STANDARD_PROTOCOL 26
+
+static int UI_ServerBrowserProtocol( void )
+{
+	if ( ui_serverFilterType.integer > 0 && ui_serverFilterType.integer < numServerFilters &&
+		!Q_stricmp( serverFilters[ui_serverFilterType.integer].basedir, "openbattlefrontproject" ) ) {
+		return (int)trap_Cvar_VariableValue( "protocol" );
+	}
+
+	return UI_JA_STANDARD_PROTOCOL;
+}
 
 static const char *skillLevels[] = {
   "SKILL1",//"I Can Win",
@@ -882,17 +923,17 @@ static const int numSkillLevels = sizeof(skillLevels) / sizeof(const char*);
 
 
 static const char *teamArenaGameTypes[] = {
+	"Singleplayer",
 	"FFA",
 	"Holocron",
 	"JediMaster",
 	"Duel",
 	"PowerDuel",
-	"SP",
+	"Cooperative",
 	"Team FFA",
 	"Siege",
 	"CTF",
-	"CTY",
-	"TeamTournament"
+	"CTY"
 };
 static int const numTeamArenaGameTypes = sizeof(teamArenaGameTypes) / sizeof(const char*);
 
@@ -1090,7 +1131,7 @@ void Text_Paint(float x, float y, float scale, vec4_t color, const char *text, f
 	//
 	// kludge.. convert JK2 menu styles to SOF2 printstring ctrl codes...
 	//	
-	switch (style)
+	switch (style & ~STYLE_TOP_ALIGN)
 	{
 	case  ITEM_TEXTSTYLE_NORMAL:			iStyleOR = 0;break;					// JK2 normal text
 	case  ITEM_TEXTSTYLE_BLINK:				iStyleOR = (int)STYLE_BLINK;break;		// JK2 fast blinking
@@ -1100,6 +1141,8 @@ void Text_Paint(float x, float y, float scale, vec4_t color, const char *text, f
 	case  ITEM_TEXTSTYLE_OUTLINESHADOWED:	iStyleOR = (int)STYLE_DROPSHADOW;break;	// JK2 drop shadow
 	case  ITEM_TEXTSTYLE_SHADOWEDMORE:		iStyleOR = (int)STYLE_DROPSHADOW;break;	// JK2 drop shadow
 	}
+
+	iStyleOR |= style & STYLE_TOP_ALIGN;
 
 	memcpy( currentColor, color, sizeof( currentColor ) );
 	segmentStart = text;
@@ -1267,6 +1310,7 @@ int frameCount = 0;
 int startTime;
 
 vmCvar_t	ui_rankChange;
+vmCvar_t	ui_loadoutReset;
 static void UI_BuildPlayerList();
 //[UITweaks]
 /* not used in basejka code
@@ -1287,6 +1331,166 @@ const char *UI_GetStringEdString(const char *refSection, const char *refName)
 }
 
 #define	UI_FPS_FRAMES	4
+static void UI_UpdateCampaignSaves(void);
+static void UI_UpdateCampaignFailure(void);
+static void UI_UpdateCampaignComplete(void);
+
+static qboolean UI_CampaignCheckpointProfilePending(void)
+{
+	uiClientState_t state;
+	trap_GetClientState(&state);
+	return state.connState == CA_ACTIVE &&
+		trap_Cvar_VariableValue("g_gametype") == GT_SINGLEPLAYER &&
+		!trap_Cvar_VariableValue("ui_demoPlayback") &&
+		trap_Cvar_VariableValue("ui_campaignCheckpointProfile") == 1;
+}
+
+/* A checkpoint load keeps the player in spectator while the server retains
+ * the saved actor/world. The profile uses the restored skill-point allowance.
+ * Consume this once before opening or painting the menu; repeated spSync and
+ * Escape/reopen must preserve the selections currently being edited. */
+static void UI_PrepareCheckpointProfile(void)
+{
+	if (!UI_CampaignCheckpointProfilePending() ||
+		!trap_Cvar_VariableValue("ui_campaignCheckpointReset")) return;
+	trap_Cvar_Update(&ui_rankChange);
+	uiMaxRank = uiForceRank = ui_rankChange.integer;
+	trap_Cvar_Set("ui_campaignCheckpointReset", "0");
+	trap_Cvar_Set("ui_loadoutReset", "0");
+	ui_loadoutReset.integer = 0;
+	UI_ReloadCheckpointLoadout();
+}
+
+static void UI_UpdateCheckpointProfile(void)
+{
+	if (!UI_CampaignCheckpointProfilePending()) return;
+	UI_PrepareCheckpointProfile();
+	/* Match Restart Mission's spectator flow. Escape and the ordinary ingame
+	 * shell own navigation while the world continues. The player remains a
+	 * spectator until an explicit Join. Do not reopen a profile-only menu after closing
+	 * settings, character, saber or skill pages. */
+}
+
+/* The UI loads before cgame receives obpmapreset on an initial connection.
+ * Clear the profile before menu initialization as well as on map_restart.
+ * A normal in-game vid_restart initializes the UI in CA_ACTIVE, so it keeps
+ * this map's selections. Saved games and demo playback also keep their profile. */
+static qboolean UI_InitMapLoadout(qboolean inGameLoad)
+{
+	uiClientState_t state;
+
+	if (!inGameLoad)
+	{
+		return qfalse;
+	}
+	if (trap_Cvar_VariableValue("g_campaignLoading") ||
+		trap_Cvar_VariableValue("ui_demoPlayback"))
+	{
+		trap_Cvar_Set("ui_loadoutReset", "0");
+		ui_loadoutReset.integer = 0;
+		return qfalse;
+	}
+	trap_GetClientState(&state);
+	if (state.connState != CA_LOADING)
+	{
+		return qfalse;
+	}
+	trap_Cvar_Set("ui_loadoutReset", "0");
+	ui_loadoutReset.integer = 0;
+	UI_ResetMapLoadout();
+	return qtrue;
+}
+
+// Only the Siege Mission panel is affected. Its authored mappos values are
+// in the original map canvas (90,42,180,348); translate to the right panel.
+static void UI_SiegeMissionImage(menuDef_t *menu, const char *itemName, const char *cvarName, const char *positionCvar)
+{
+	itemDef_t *item = Menu_FindItemByName(menu, itemName);
+	char path[MAX_QPATH], position[128], extra;
+	float x, y, w, h;
+	qhandle_t shader = 0;
+	if (!item) return;
+	trap_Cvar_VariableStringBuffer(cvarName, path, sizeof(path));
+	if (path[0] && Q_stricmp(path, "UNSPECIFIED")) shader = trap_R_RegisterShaderNoMip(path);
+	if (positionCvar) {
+		itemDef_t *map = Menu_FindItemByName(menu, "mappic");
+		trap_Cvar_VariableStringBuffer(positionCvar, position, sizeof(position));
+		if (!map || !map->window.background || sscanf(position, "%f %f %f %f %c", &x, &y, &w, &h, &extra) != 4 ||
+			!(x >= 90 && y >= 42 && w > 0 && h > 0 && x+w <= 270 && y+h <= 390)) shader = 0;
+		else {
+			item->window.rectClient.x = map->window.rectClient.x + (x - 90) * map->window.rectClient.w / 180;
+			item->window.rectClient.y = map->window.rectClient.y + (y - 42) * map->window.rectClient.h / 348;
+			item->window.rectClient.w = w * map->window.rectClient.w / 180;
+			item->window.rectClient.h = h * map->window.rectClient.h / 348;
+			item->window.rect = item->window.rectClient;
+			item->window.rect.x += menu->window.rect.x + (menu->window.border ? menu->window.borderSize : 0);
+			item->window.rect.y += menu->window.rect.y + (menu->window.border ? menu->window.borderSize : 0);
+		}
+	}
+	item->window.background = shader;
+	item->window.style = shader ? WINDOW_STYLE_SHADER : WINDOW_STYLE_EMPTY;
+	// No default white/missing texture, including when an action later shows it.
+	item->window.border = shader && !positionCvar ? WINDOW_BORDER_FULL : 0;
+}
+
+static void UI_RefreshSiegeMission(void)
+{
+	static menuDef_t *lastMenu;
+	static int lastRevision = -1;
+	menuDef_t *menu = Menus_FindByName("ingame_siegeobjectives");
+	int i, revision;
+	if (!menu || !(menu->window.flags & WINDOW_VISIBLE) || (int)trap_Cvar_VariableValue("g_gametype") != GT_SIEGE) {
+		lastMenu = NULL; return;
+	}
+	revision = (int)trap_Cvar_VariableValue("ui_siegeMissionRevision");
+	if (lastMenu == menu && lastRevision == revision) return;
+	lastMenu = menu; lastRevision = revision;
+	UI_SiegeMissionImage(menu, "mappic", "siege_mapgraphic", NULL);
+	UI_SiegeMissionImage(menu, "primepic", "siege_primobj_gfx", NULL);
+	UI_SiegeMissionImage(menu, "primeicon", "siege_primobj_mapicon", "siege_primobj_mappos");
+	for (i = 0; i < 7; ++i) {
+		char item[MAX_QPATH], cvar[MAX_QPATH], pos[MAX_QPATH];
+		Com_sprintf(item, sizeof(item), "secondpic%c", 'A'+i);
+		Com_sprintf(cvar, sizeof(cvar), "siege_objective%d_gfx", i+1);
+		UI_SiegeMissionImage(menu, item, cvar, NULL);
+		Com_sprintf(item, sizeof(item), "secondicon%c", 'A'+i);
+		Com_sprintf(cvar, sizeof(cvar), "siege_objective%d_mapicon", i+1);
+		Com_sprintf(pos, sizeof(pos), "siege_objective%d_mappos", i+1);
+		UI_SiegeMissionImage(menu, item, cvar, pos);
+	}
+}
+
+static qboolean UI_CampaignProfileWorldLive(void)
+{
+    uiClientState_t state;
+    trap_GetClientState(&state);
+    if (state.connState != CA_ACTIVE ||
+        !BG_IsCooperativeGametype((int)trap_Cvar_VariableValue("g_gametype")) ||
+        trap_Cvar_VariableValue("ui_demoPlayback")) return qfalse;
+    return trap_Cvar_VariableValue("g_campaignProfileSelecting") ||
+        trap_Cvar_VariableValue("ui_myteam") == TEAM_SPECTATOR ||
+        UI_CampaignCheckpointProfilePending();
+}
+
+static void UI_KeepCampaignProfileLive(void)
+{
+    menuDef_t *menu;
+    if (!BG_IsCooperativeGametype((int)trap_Cvar_VariableValue("g_gametype"))) return;
+    // Shell, settings, objectives, closing a page and stale local pause latches
+    // must not freeze a world being observed before Join Game.
+    if (UI_CampaignProfileWorldLive()) {
+        if (trap_Cvar_VariableValue("cl_paused")) trap_Cvar_Set("cl_paused", "0");
+        return;
+    }
+    if (!(trap_Key_GetCatcher() & KEYCATCH_UI)) return;
+    menu = Menu_GetFocused();
+    if (menu && menu->window.name &&
+        (!Q_stricmpn(menu->window.name, "ingame_player", sizeof("ingame_player") - 1) ||
+         !Q_stricmpn(menu->window.name, "ingame_saber", sizeof("ingame_saber") - 1)) &&
+        trap_Cvar_VariableValue("cl_paused"))
+        trap_Cvar_Set("cl_paused", "0");
+}
+
 void _UI_Refresh( int realtime )
 {
 	static int index;
@@ -1321,8 +1525,25 @@ void _UI_Refresh( int realtime )
 
 
 	UI_UpdateCvars();
+	UI_UpdateCheckpointProfile();
+	UI_KeepCampaignProfileLive();
+
+	/* cgame raises this once when a human client enters a new map or
+	 * map_restart. map_restart does not necessarily recreate the UI VM, so the
+	 * old uiRank[] array must be explicitly rebuilt from the cleared cvar. */
+	if (ui_loadoutReset.integer)
+	{
+		trap_Cvar_Set("ui_loadoutReset", "0");
+		ui_loadoutReset.integer = 0;
+		if (!UI_CampaignCheckpointProfilePending() && !trap_Cvar_VariableValue("g_campaignLoading"))
+			UI_ResetMapLoadout();
+	}
 
 	if (Menu_Count() > 0) {
+		UI_UpdateCampaignSaves();
+		UI_UpdateCampaignFailure();
+		UI_UpdateCampaignComplete();
+		UI_RefreshSiegeMission();
 		// paint all the menus
 		Menu_PaintAll();
 		// refresh server browser list
@@ -1380,10 +1601,10 @@ void _UI_Refresh( int realtime )
 	char info[MAX_INFO_VALUE];
 	int wDisable = 0;
 	int	gametype = 0;
-	
-	gametype = atoi(Info_ValueForKey(info, "g_gametype"));	
-	
+
+	info[0] = '\0';
 	trap_GetConfigString( CS_SERVERINFO, info, sizeof(info) );
+	gametype = atoi(Info_ValueForKey(info, "g_gametype"));
 
 	if (gametype == GT_DUEL || gametype == GT_POWERDUEL)
 	{
@@ -1979,10 +2200,54 @@ static void UI_SetCapFragLimits(qboolean uiVars) {
 	}
 }
 
+/* Multiplayer selector indices are independent of the network gametype enum.
+ * Singleplayer has no entry in gameinfo.txt and is launched only by New Game. */
+static int UI_GameTypeIndexForEnum(int gametype)
+{
+	int i;
+	for (i = 0; i < uiInfo.numGameTypes; i++) {
+		if (uiInfo.gameTypes[i].gtEnum == gametype) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+/* These temporary launch overrides must not become the next multiplayer
+ * server's settings after returning from a one-player game. */
+static void UI_SaveMultiplayerSettings(void)
+{
+	if (!trap_Cvar_VariableValue("ui_spServerSettingsSaved")) {
+		trap_Cvar_Set("ui_spSavedMaxClients", UI_Cvar_VariableString("sv_maxclients"));
+		trap_Cvar_Set("ui_spSavedBotMinPlayers", UI_Cvar_VariableString("bot_minplayers"));
+		trap_Cvar_Set("ui_spSavedBotEnable", UI_Cvar_VariableString("bot_enable"));
+		trap_Cvar_Set("ui_spServerSettingsSaved", "1");
+	}
+}
+
+static void UI_RestoreMultiplayerSettings(void)
+{
+	if (trap_Cvar_VariableValue("ui_spServerSettingsSaved")) {
+		const int clients = (int)trap_Cvar_VariableValue("ui_spSavedMaxClients");
+		trap_Cvar_Set("sv_maxclients", va("%d", (int)Com_Clamp(2, MAX_CLIENTS, clients)));
+		trap_Cvar_Set("bot_minplayers", UI_Cvar_VariableString("ui_spSavedBotMinPlayers"));
+		trap_Cvar_Set("bot_enable", UI_Cvar_VariableString("ui_spSavedBotEnable"));
+		trap_Cvar_Set("ui_spServerSettingsSaved", "0");
+	}
+}
+
 static const char* UI_GetGameTypeName(int gtEnum)
 {
 	switch ( gtEnum ) 
 	{
+	case -1:
+		return UI_GetStringEdString("MENUS", "ALL");
+	case GT_SINGLEPLAYER:
+	{
+		const char *label = UI_GetStringEdString("OBP_MENUS", "SINGLEPLAYER");
+		/* Older asset packs do not define this newly separated mode. */
+		return label[0] ? label : "Singleplayer";
+	}
 	case GT_FFA:
 		return UI_GetStringEdString("MENUS", "FREE_FOR_ALL");//"Free For All";
 	case GT_HOLOCRON:
@@ -1992,7 +2257,7 @@ static const char* UI_GetGameTypeName(int gtEnum)
 		//return UI_GetStringEdString("MENUS", "SAGA");//"Jedi Master";??
 		return UI_GetStringEdString("OBP_MENUS", "JEDIMASTER");//"Jedi Master";??
 		//[/OLDGAMETYPES]
-	case GT_SINGLE_PLAYER:
+	case GT_COOPERATIVE:
 		//[CoOp]
 		return UI_GetStringEdString("OBP_MENUS", "COOP");
 		//return UI_GetStringEdString("MENUS", "SAGA");//"Team FFA";
@@ -2010,15 +2275,58 @@ static const char* UI_GetGameTypeName(int gtEnum)
 	case GT_CTY:
 		return UI_GetStringEdString("MENUS", "CAPTURE_THE_YSALIMARI");//"Capture the Ysalamiri";
 	}
-	return UI_GetStringEdString("MENUS", "SAGA");//"Team FFA";
+	return "Unknown";
+}
+
+/* Gametype IDs are full decimal enum values, not selector indices or a
+ * single digit. Validate before using them in labels, bitsets or arrays. */
+static qboolean UI_ParseGameTypeEnum(const char *text, int *gtEnum)
+{
+	int value = 0;
+	if (!text || !text[0]) {
+		return qfalse;
+	}
+	while (*text) {
+		if (*text < '0' || *text > '9') {
+			return qfalse;
+		}
+		value = value * 10 + (*text++ - '0');
+		if (value >= GT_MAX_GAME_TYPE) {
+			return qfalse;
+		}
+	}
+	*gtEnum = value;
+	return qtrue;
+}
+
+const char *UI_GetCurrentGameTypeName(void)
+{
+	char info[MAX_INFO_STRING] = {0};
+	char gameType[MAX_CVAR_VALUE_STRING] = {0};
+	const char *serverGameType;
+	int gtEnum;
+
+	trap_GetConfigString(CS_SERVERINFO, info, sizeof(info));
+	serverGameType = Info_ValueForKey(info, "g_gametype");
+	if (!serverGameType[0]) {
+		/* A local game can open its menus before serverinfo arrives. */
+		trap_Cvar_VariableStringBuffer("g_gametype", gameType, sizeof(gameType));
+		serverGameType = gameType;
+	}
+	if (!UI_ParseGameTypeEnum(serverGameType, &gtEnum)) {
+		return "Unknown";
+	}
+	return UI_GetGameTypeName(gtEnum);
 }
 
 
 
-// ui_gameType assumes gametype 0 is -1 ALL and will not show
+// ui_gameType is a multiplayer selector index, not a gametype enum.
 static void UI_DrawGameType(rectDef_t *rect, float scale, vec4_t color, int textStyle, int iMenuFont) 
 {
-  Text_Paint(rect->x, rect->y, scale, color, UI_GetGameTypeName(uiInfo.gameTypes[ui_gameType.integer].gtEnum), 0, 0, textStyle, iMenuFont);
+	if (ui_gameType.integer >= 0 && ui_gameType.integer < uiInfo.numGameTypes) {
+		Text_Paint(rect->x, rect->y, scale, color, UI_GetGameTypeName(uiInfo.gameTypes[ui_gameType.integer].gtEnum), 0, 0, textStyle, iMenuFont);
+	}
 }
 
 static void UI_DrawNetGameType(rectDef_t* rect, float scale, vec4_t color, int textStyle, int iMenuFont)
@@ -2026,8 +2334,10 @@ static void UI_DrawNetGameType(rectDef_t* rect, float scale, vec4_t color, int t
 	// Ensure ui_netGameType.integer is within valid range before using it
 	if (ui_netGameType.integer < 0 || ui_netGameType.integer >= uiInfo.numGameTypes)
 	{
+		ui_netGameType.integer = 0;
+		ui_actualNetGameType.integer = uiInfo.numGameTypes > 0 ? uiInfo.gameTypes[0].gtEnum : GT_FFA;
 		trap_Cvar_Set("ui_netGameType", "0");
-		trap_Cvar_Set("ui_actualNetGameType", "0");
+		trap_Cvar_Set("ui_actualNetGameType", va("%d", ui_actualNetGameType.integer));
 	}
 
 	// Ensure the index is valid before accessing the game type name
@@ -2070,6 +2380,7 @@ static void UI_DrawJoinGameType(rectDef_t* rect, float scale, vec4_t color, int 
 {
 	if (ui_joinGameType.integer < 0 || ui_joinGameType.integer >= uiInfo.numJoinGameTypes)
 	{
+		ui_joinGameType.integer = 0;
 		trap_Cvar_Set("ui_joinGameType", "0");
 	}
 
@@ -2104,48 +2415,47 @@ static int UI_TeamIndexFromName(const char *name) {
 // Historically the UI used a few separate numeric ranges for these ownerDraw
 // IDs (1-5, 6-8, etc). This helper keeps that legacy layout while allowing us
 // to extend the list without relying on brittle arithmetic hacks.
-static int UI_TeamMemberSlotFromOwnerDraw(int ownerDraw, qboolean blue) {
-	if (blue) {
-		switch (ownerDraw) {
-			case UI_BLUETEAM1:  return 1;
-			case UI_BLUETEAM2:  return 2;
-			case UI_BLUETEAM3:  return 3;
-			case UI_BLUETEAM4:  return 4;
-			case UI_BLUETEAM5:  return 5;
-			case UI_BLUETEAM6:  return 6;
-			case UI_BLUETEAM7:  return 7;
-			case UI_BLUETEAM8:  return 8;
-			case UI_BLUETEAM9:  return 9;
-			case UI_BLUETEAM10: return 10;
-			case UI_BLUETEAM11: return 11;
-			case UI_BLUETEAM12: return 12;
-			case UI_BLUETEAM13: return 13;
-			case UI_BLUETEAM14: return 14;
-			case UI_BLUETEAM15: return 15;
-			case UI_BLUETEAM16: return 16;
-			default: return 0;
+static int UI_TeamMemberDrawType(int ownerDraw, int *slot)
+{
+	static const int firstBlue[] = {
+		UI_BLUETEAM1, UI_BLUETEAM2, UI_BLUETEAM3, UI_BLUETEAM4,
+		UI_BLUETEAM5, UI_BLUETEAM6, UI_BLUETEAM7, UI_BLUETEAM8,
+		UI_BLUETEAM9, UI_BLUETEAM10, UI_BLUETEAM11, UI_BLUETEAM12,
+		UI_BLUETEAM13, UI_BLUETEAM14, UI_BLUETEAM15, UI_BLUETEAM16
+	};
+	static const int firstRed[] = {
+		UI_REDTEAM1, UI_REDTEAM2, UI_REDTEAM3, UI_REDTEAM4,
+		UI_REDTEAM5, UI_REDTEAM6, UI_REDTEAM7, UI_REDTEAM8,
+		UI_REDTEAM9, UI_REDTEAM10, UI_REDTEAM11, UI_REDTEAM12,
+		UI_REDTEAM13, UI_REDTEAM14, UI_REDTEAM15, UI_REDTEAM16
+	};
+	int i;
+
+	if (ownerDraw >= UI_BLUETEAM33 && ownerDraw <= UI_REDTEAM64) {
+		if (ownerDraw >= UI_REDTEAM33) {
+			*slot = 33 + ownerDraw - UI_REDTEAM33;
+			return UI_REDTEAM1;
 		}
-	} else {
-		switch (ownerDraw) {
-			case UI_REDTEAM1:  return 1;
-			case UI_REDTEAM2:  return 2;
-			case UI_REDTEAM3:  return 3;
-			case UI_REDTEAM4:  return 4;
-			case UI_REDTEAM5:  return 5;
-			case UI_REDTEAM6:  return 6;
-			case UI_REDTEAM7:  return 7;
-			case UI_REDTEAM8:  return 8;
-			case UI_REDTEAM9:  return 9;
-			case UI_REDTEAM10: return 10;
-			case UI_REDTEAM11: return 11;
-			case UI_REDTEAM12: return 12;
-			case UI_REDTEAM13: return 13;
-			case UI_REDTEAM14: return 14;
-			case UI_REDTEAM15: return 15;
-			case UI_REDTEAM16: return 16;
-			default: return 0;
+		*slot = 33 + ownerDraw - UI_BLUETEAM33;
+		return UI_BLUETEAM1;
+	}
+	if (ownerDraw >= UI_BLUETEAM17 && ownerDraw <= UI_REDTEAM32) {
+		if (ownerDraw >= UI_REDTEAM17) {
+			*slot = 17 + ownerDraw - UI_REDTEAM17;
+			return UI_REDTEAM1;
+		}
+		*slot = 17 + ownerDraw - UI_BLUETEAM17;
+		return UI_BLUETEAM1;
+	}
+	if (ownerDraw >= UI_BLUETEAM1 && ownerDraw <= UI_REDTEAM16) {
+		for (i = 0; i < 16; ++i) {
+			if (ownerDraw == firstBlue[i] || ownerDraw == firstRed[i]) {
+				*slot = i + 1;
+				return ownerDraw == firstBlue[i] ? UI_BLUETEAM1 : UI_REDTEAM1;
+			}
 		}
 	}
+	return ownerDraw;
 }
 
 static void UI_DrawClanLogo(rectDef_t *rect, float scale, vec4_t color) {
@@ -2550,14 +2860,14 @@ qboolean UI_HasSetSaberOnly( void )
 	int wDisable = 0;
 	int	gametype = 0;
 
+	info[0] = '\0';
+	trap_GetConfigString( CS_SERVERINFO, info, sizeof(info) );
 	gametype = atoi(Info_ValueForKey(info, "g_gametype"));
 
 	if ( gametype == GT_JEDIMASTER )
 	{ //set to 0 
 		return qfalse;
 	}
-
-	trap_GetConfigString( CS_SERVERINFO, info, sizeof(info) );
 
 	if (gametype == GT_DUEL || gametype == GT_POWERDUEL)
 	{
@@ -2694,36 +3004,74 @@ static void UI_DrawTeamName(rectDef_t *rect, float scale, vec4_t color, qboolean
   }
 }
 
-static void UI_DrawTeamMember(rectDef_t *rect, float scale, vec4_t color, qboolean blue, int num, int textStyle, int iMenuFont) 
+
+/* Fixed typography, measured width: long display strings must not overlap.
+ * Callers choose the text colour independently of this colour-stripping fitter. */
+static void UI_FitMenuLine(const char *text, char *out, int size, float width, float scale, int font)
 {
-	// 0 - None
-	// 1 - Human
-	// 2..NumCharacters - Bot
-	int value = trap_Cvar_VariableValue(va(blue ? "ui_blueteam%i" : "ui_redteam%i", num));
-	const char *text;
-	vec4_t finalColor;
-
-	finalColor[0] = color[0];
-	finalColor[1] = color[1];
-	finalColor[2] = color[2];
-	finalColor[3] = color[3];
-
-	// Do not gray out team slots based on the old alternating client-index
-	// formula (blue=1,3,5... red=2,4,6...). That logic was fine for the
-	// vanilla 16-total layout but breaks once the pregame team list is
-	// extended, causing higher slots to look closed or behave inconsistently.
-	if (value <= 1) {
-		text = UI_GetStringEdString("MENUS", "HUMAN");
-	} else {
-		value -= 2;
-		if (value < 0 || value >= UI_GetNumBots()) {
-			text = UI_GetStringEdString("MENUS", "HUMAN");
-		} else {
-			text = UI_GetBotNameByNumber(value);
-		}
+	char clean[1024];
+	const char *scan;
+	int used = 0;
+	Q_StripColorStrings(text ? text : "", clean, sizeof(clean));
+	for (scan = clean; *scan; ++scan)
+		if (*scan == '\n' || *scan == '\r' || *scan == '\t') ((char *)scan)[0] = ' ';
+	if (Text_Width(clean, scale, font) <= width) {
+		Q_strncpyz(out, clean, size);
+		return;
 	}
+	out[0] = 0;
+	if (Text_Width("...", scale, font) > width) return;
+	scan = clean;
+	while (*scan) {
+		int advance = 0;
+		trap_AnyLanguage_ReadCharFromString(scan, &advance, NULL);
+		if (advance < 1 || advance > 4 || advance > (int)strlen(scan)) advance = 1;
+		if (used + advance + 4 >= size) break;
+		memcpy(out + used, scan, advance);
+		memcpy(out + used + advance, "...", 4);
+		if (Text_Width(out, scale, font) > width) break;
+		used += advance;
+		scan += advance;
+	}
+	memcpy(out + used, "...", 4);
+}
+static void UI_DrawTeamMember(rectDef_t *rect, float scale, vec4_t color, qboolean blue, int num, int textStyle, int iMenuFont)
+{
+    // Values 0/1 are human slots; valid bot indices start at 2.
+    int value = trap_Cvar_VariableValue(va(blue ? "ui_blueteam%i" : "ui_redteam%i", num));
+    const char *text;
+    char fitted[1024];
+    vec4_t finalColor;
 
-  Text_Paint(rect->x, rect->y, scale, finalColor, text, 0, 0, textStyle, iMenuFont);
+    // The menu paints the slot number in a neutral colour. Only the HUMAN
+    // value uses the assigned team hue. Never apply the team hue to a bot.
+    memcpy(finalColor, color, sizeof(finalColor));
+    if (value <= 1 || value - 2 >= UI_GetNumBots()) {
+        text = UI_GetStringEdString("MENUS", "HUMAN");
+        finalColor[0] = blue ? 0.25f : 1.0f;
+        finalColor[1] = blue ? 0.35f : 0.25f;
+        finalColor[2] = blue ? 1.0f : 0.25f;
+    } else {
+        const char *rawName = UI_GetBotNameByNumber(value - 2);
+        const char *prefix = rawName;
+        int codeLength;
+        // The bot definition's leading colour code is its faction identity.
+        // Resolve it before localization and before fitting removes colour codes.
+        // The shared parser also recognizes the extended faction codes ^10..^13.
+        while (prefix && (codeLength = Q_ColorStringLength(prefix)) > 0) {
+            Q_ColorStringColor(prefix, finalColor);
+            prefix += codeLength;
+        }
+        // Preserve the item's opacity; the faction code controls RGB only.
+        finalColor[3] = color[3];
+        text = OBP_LocalName("BOT", rawName);
+    }
+
+    /* Shared ownerdraw passes the original width after the number label.
+     * Reserve the widest slot prefix and a margin from the next column. */
+    UI_FitMenuLine(text, fitted, sizeof(fitted),
+        rect->w - Text_Width("128.", scale, iMenuFont) - 12, scale, iMenuFont);
+    Text_Paint(rect->x, rect->y, scale, finalColor, fitted, 0, 0, textStyle, iMenuFont);
 }
 
 static void UI_DrawEffects(rectDef_t *rect, float scale, vec4_t color) 
@@ -2859,29 +3207,59 @@ static void UI_SetForceDisabled(int force)
 		}
 	}
 }
-// The game type on create server has changed - make the HUMAN/BOTS fields active 
-void UpdateBotButtons(void)
+#include "ui_botarmies.inc"
+
+// Show one 16-slot page while preserving the existing Siege human-only mode.
+static void UI_SetBotRosterPage(int page)
 {
 	menuDef_t *menu;
+	int i;
+	qboolean siege;
 
-	menu = Menu_GetFocused();	
-
+	menu = Menu_GetFocused();
 	if (!menu)
 	{
 		return;
 	}
 
-	if (uiInfo.gameTypes[ui_netGameType.integer].gtEnum == GT_SIEGE)
+	if (page < 1 || page > MAX_CLIENTS / 16)
 	{
-		Menu_ShowItemByName(menu, "humanbotfield", qfalse);
-		Menu_ShowItemByName(menu, "humanbotnonfield", qtrue);
+		page = 1;
+	}
+	trap_Cvar_Set("ui_botRosterPage", va("%i", page));
+	siege = qfalse;
+	if (ui_netGameType.integer >= 0 && ui_netGameType.integer < uiInfo.numGameTypes)
+	{
+		siege = (uiInfo.gameTypes[ui_netGameType.integer].gtEnum == GT_SIEGE);
+	}
+
+	Menu_ShowItemByName(menu, "armyselectors", siege ? qfalse : qtrue);
+
+	for (i = 1; i <= MAX_CLIENTS / 16; i++)
+	{
+		Menu_ShowItemByName(menu, va("botpage%i_field", i), qfalse);
+		Menu_ShowItemByName(menu, va("botpage%i_nonfield", i), qfalse);
+		Menu_ShowItemByName(menu, va("botpage%i_selected", i), (i == page));
+	}
+
+	if (Menu_ItemsMatchingGroup(menu, va("botpage%i_field", page)) > 0 ||
+		Menu_ItemsMatchingGroup(menu, va("botpage%i_nonfield", page)) > 0)
+	{
+		Menu_ShowItemByName(menu, va(siege ? "botpage%i_nonfield" : "botpage%i_field", page), qtrue);
 	}
 	else
 	{
-		Menu_ShowItemByName(menu, "humanbotfield", qtrue);
-		Menu_ShowItemByName(menu, "humanbotnonfield", qfalse);
+		// Compatibility fallback for an older assets package.
+		Menu_ShowItemByName(menu, "humanbotfield", siege ? qfalse : qtrue);
+		Menu_ShowItemByName(menu, "humanbotnonfield", siege ? qtrue : qfalse);
 	}
+}
 
+// The game type on create server has changed - refresh the visible roster page.
+void UpdateBotButtons(void)
+{
+	int page = trap_Cvar_VariableValue("ui_botRosterPage");
+	UI_SetBotRosterPage(page);
 }
 
 void UpdateForceStatus()
@@ -2986,22 +3364,19 @@ void UpdateForceStatus()
 		*/
 		//[/ExpSys]
 
-		/*
-		 * In-game Profile lower buttons are controlled by gametype, not by
-		 * whether the player is already spawned.  A live player must still see
-		 * Join Game in every non-Siege gametype; Siege remains class-based and
-		 * uses its own class join menu instead of the generic Join Game button.
-		 */
+		/* All non-Siege modes share the Join Game control. In Singleplayer,
+		 * setForce "free" joins a spectator, but only updates an active player's
+		 * profile. The campaign faction/checkpoint rules remain server-owned. */
 		{
 			const int gametype = atoi(Info_ValueForKey(info, "g_gametype"));
+			const qboolean singleplayer = (gametype == GT_SINGLEPLAYER);
 			const qboolean showTeamButtons =
-				(gametype == GT_TEAM || gametype == GT_CTF || gametype == GT_CTY);
-
+				(BG_IsTeamGametype(gametype) && gametype != GT_SIEGE && !singleplayer);
 			Menu_ShowItemByName(menu, "playerapply", qfalse);
-			Menu_ShowItemByName(menu, "playerforcejoin", (gametype != GT_SIEGE));
+			Menu_ShowItemByName(menu, "playerforcejoin", gametype != GT_SIEGE);
 			Menu_ShowItemByName(menu, "playerforcered", showTeamButtons);
 			Menu_ShowItemByName(menu, "playerforceblue", showTeamButtons);
-			Menu_ShowItemByName(menu, "playerforcespectate", qtrue);
+			Menu_ShowItemByName(menu, "playerforcespectate", !singleplayer);
 		}
 	}
 
@@ -3016,36 +3391,37 @@ void UpdateForceStatus()
 
 		gametype = atoi(Info_ValueForKey(info, "g_gametype"));
 
-		if (gametype == GT_SINGLE_PLAYER)
-		{//even thou players are on a team for CoOp, they act like they're not
-			uiSkinColor = uiHoldSkinColor;
-		}
-		else
+		if (gametype == GT_SINGLEPLAYER)
 		{
-			switch((int)(trap_Cvar_VariableValue("ui_myteam")))
-			{
-			case TEAM_RED:
-				uiSkinColor = TEAM_RED;
-				uiInfo.effectsColor = SABER_RED;
-				break;
-			case TEAM_BLUE:
-				uiSkinColor = TEAM_BLUE;
-				uiInfo.effectsColor = SABER_BLUE;
-				break;
-			default:
-				//trap_GetConfigString( CS_SERVERINFO, info, sizeof(info) );
+			/* Campaign alliances must not replace the chosen profile colors. */
+			uiSkinColor = uiHoldSkinColor;
+			uiInfo.effectsColor = (int)trap_Cvar_VariableValue("color1");
+			return;
+		}
 
-				if(gametype >= GT_TEAM)
-				//if (atoi(Info_ValueForKey(info, "g_gametype")) >= GT_TEAM)
-				{
-					uiSkinColor = TEAM_FREE;
-				}
-				else	// A bit of a hack so non-team games will remember which skin set you chose in the player menu
-				{
-					uiSkinColor = uiHoldSkinColor;
-				}
-				break;
+		switch((int)(trap_Cvar_VariableValue("ui_myteam")))
+		{
+		case TEAM_RED:
+			uiSkinColor = TEAM_RED;
+			uiInfo.effectsColor = SABER_RED;
+			break;
+		case TEAM_BLUE:
+			uiSkinColor = TEAM_BLUE;
+			uiInfo.effectsColor = SABER_BLUE;
+			break;
+		default:
+			//trap_GetConfigString( CS_SERVERINFO, info, sizeof(info) );
+
+			if(BG_IsTeamGametype(gametype))
+			//if (atoi(Info_ValueForKey(info, "g_gametype")) >= GT_TEAM)
+			{
+				uiSkinColor = TEAM_FREE;
 			}
+			else	// A bit of a hack so non-team games will remember which skin set you chose in the player menu
+			{
+				uiSkinColor = uiHoldSkinColor;
+			}
+			break;
 		}
 
 		/* basejka code
@@ -3120,7 +3496,7 @@ static void UI_DrawNetMapCinematic(rectDef_t *rect, float scale, vec4_t color) {
 static void UI_DrawNetFilter(rectDef_t *rect, float scale, vec4_t color, int textStyle, int iMenuFont) 
 {
 
-	if (ui_serverFilterType.integer < 0 || ui_serverFilterType.integer > numServerFilters) 
+	if (ui_serverFilterType.integer < 0 || ui_serverFilterType.integer >= numServerFilters) 
 	{
 		ui_serverFilterType.integer = 0;
 	}
@@ -3140,7 +3516,7 @@ static void UI_DrawTier(rectDef_t *rect, float scale, vec4_t color, int textStyl
   if (i < 0 || i >= uiInfo.tierCount) {
     i = 0;
   }
-  Text_Paint(rect->x, rect->y, scale, color, va("Tier: %s", uiInfo.tierList[i].tierName),0, 0, textStyle, iMenuFont);
+  Text_Paint(rect->x, rect->y, scale, color, va((char *)OBP_LocalText("OBP_RUNTIME_TIER_S_A74972BD2D", "Tier: %s"), uiInfo.tierList[i].tierName),0, 0, textStyle, iMenuFont);
 }
 
 static void UI_DrawTierMap(rectDef_t *rect, int index) {
@@ -3178,7 +3554,7 @@ static void UI_DrawTierMapName(rectDef_t *rect, float scale, vec4_t color, int t
 		j = 0;
 	}
 
-  Text_Paint(rect->x, rect->y, scale, color, UI_EnglishMapName(uiInfo.tierList[i].maps[j]), 0, 0, textStyle, iMenuFont);
+  Text_Paint(rect->x, rect->y, scale, color, OBP_LocalName("MAP", UI_EnglishMapName(uiInfo.tierList[i].maps[j])), 0, 0, textStyle, iMenuFont);
 }
 
 static void UI_DrawTierGameType(rectDef_t *rect, float scale, vec4_t color, int textStyle, int iMenuFont) {
@@ -3350,7 +3726,7 @@ static void	UI_DrawOpponentLogoName(rectDef_t *rect, vec3_t color) {
 static void UI_DrawAllMapsSelection(rectDef_t *rect, float scale, vec4_t color, int textStyle, qboolean net, int iMenuFont) {
 	int map = (net) ? ui_currentNetMap.integer : ui_currentMap.integer;
 	if (map >= 0 && map < uiInfo.mapCount) {
-	  Text_Paint(rect->x, rect->y, scale, color, uiInfo.mapList[map].mapName, 0, 0, textStyle, iMenuFont);
+	  Text_Paint(rect->x, rect->y, scale, color, OBP_LocalName("MAP", uiInfo.mapList[map].mapName), 0, 0, textStyle, iMenuFont);
 	}
 }
 
@@ -3366,14 +3742,7 @@ static int UI_OwnerDrawWidth(int ownerDraw, float scale) {
 	//[NewUI]
 	if(IsForceRank(ownerDraw))
 	{
-				if(ownerDraw < UI_FORCE_RANK_JETPACK)
-		{
-			findex = (ownerDraw - UI_FORCE_RANK)-1;
-		}
-		else
-		{//use a different index shift for the addition skills
-			findex = (ownerDraw - UI_FORCE_RANK_JETPACK)+(UI_FORCE_RANK_SABERTHROW-UI_FORCE_RANK);
-		}
+				findex = UI_ForceRankIndexForOwnerDraw(ownerDraw);
 		//findex = (ownerDraw - UI_FORCE_RANK)-1;
 	//[/ExpSys]
 		//this will give us the index as long as UI_FORCE_RANK is always one below the first force rank index
@@ -3390,7 +3759,10 @@ static int UI_OwnerDrawWidth(int ownerDraw, float scale) {
 	else
 	{
 
-  switch (ownerDraw) {
+  switch (UI_TeamMemberDrawType(ownerDraw, &iUse)) {
+    case UI_ARMIES:
+      s = UI_BotArmyLabel();
+      break;
     case UI_HANDICAP:
 			  h = Com_Clamp( 5, 100, trap_Cvar_VariableValue("handicap") );
 				i = 20 - h / 5;
@@ -3483,22 +3855,6 @@ static int UI_OwnerDrawWidth(int ownerDraw, float scale) {
 			  }
       break;
 	case UI_BLUETEAM1:
-	case UI_BLUETEAM2:
-	case UI_BLUETEAM3:
-	case UI_BLUETEAM4:
-	case UI_BLUETEAM5:
-	case UI_BLUETEAM6:
-	case UI_BLUETEAM7:
-	case UI_BLUETEAM8:
-	case UI_BLUETEAM9:
-	case UI_BLUETEAM10:
-	case UI_BLUETEAM11:
-	case UI_BLUETEAM12:
-	case UI_BLUETEAM13:
-	case UI_BLUETEAM14:
-	case UI_BLUETEAM15:
-	case UI_BLUETEAM16:
-			iUse = UI_TeamMemberSlotFromOwnerDraw(ownerDraw, qtrue);
 			value = trap_Cvar_VariableValue(va("ui_blueteam%i", iUse));
 			if (value <= 1) {
 				text = "Human";
@@ -3512,22 +3868,6 @@ static int UI_OwnerDrawWidth(int ownerDraw, float scale) {
 			s = va("%i. %s", iUse, text);
       break;
 	case UI_REDTEAM1:
-	case UI_REDTEAM2:
-	case UI_REDTEAM3:
-	case UI_REDTEAM4:
-	case UI_REDTEAM5:
-	case UI_REDTEAM6:
-	case UI_REDTEAM7:
-	case UI_REDTEAM8:
-	case UI_REDTEAM9:
-	case UI_REDTEAM10:
-	case UI_REDTEAM11:
-	case UI_REDTEAM12:
-	case UI_REDTEAM13:
-	case UI_REDTEAM14:
-	case UI_REDTEAM15:
-	case UI_REDTEAM16:
-			iUse = UI_TeamMemberSlotFromOwnerDraw(ownerDraw, qfalse);
 			value = trap_Cvar_VariableValue(va("ui_redteam%i", iUse));
 			if (value <= 1) {
 				text = "Human";
@@ -3548,7 +3888,7 @@ static int UI_OwnerDrawWidth(int ownerDraw, float scale) {
 			s = va("%s %s", holdSPString, GetNetSourceString(ui_netSource.integer));
 			break;
 		case UI_NETFILTER:
-			if (ui_serverFilterType.integer < 0 || ui_serverFilterType.integer > numServerFilters) {
+			if (ui_serverFilterType.integer < 0 || ui_serverFilterType.integer >= numServerFilters) {
 				ui_serverFilterType.integer = 0;
 			}
 			trap_SP_GetStringTextString("MENUS_GAME", holdSPString, sizeof(holdSPString));
@@ -3604,7 +3944,7 @@ static void UI_DrawBotName(rectDef_t *rect, float scale, vec4_t color, int textS
 	if (value >= UI_GetNumBots()) {
 		value = 0;
 	}
-	text = UI_GetBotNameByNumber(value);
+	text = OBP_LocalName("BOT", UI_GetBotNameByNumber(value));
 	Text_Paint(rect->x, rect->y, scale, color, text, 0, 0, textStyle,iMenuFont);
 }
 
@@ -3619,8 +3959,8 @@ static void UI_DrawBotSkill(rectDef_t *rect, float scale, vec4_t color, int text
 static void UI_DrawRedBlue(rectDef_t *rect, float scale, vec4_t color, int textStyle,int iMenuFont) 
 {
 	//[CoOp]
-	if (trap_Cvar_VariableValue( "g_gametype" ) == GT_SINGLE_PLAYER)
-	{//print different team names for CoOp
+	if ((int)trap_Cvar_VariableValue("g_gametype") == GT_SINGLEPLAYER)
+	{// Cooperative uses the same Red/Blue selector labels as other team games.
 		Text_Paint(rect->x, rect->y, scale, color, (uiInfo.redBlue == 0) ? UI_GetStringEdString("OBP_MENUS","ENEMYTEAM") : UI_GetStringEdString("OBP_MENUS","PLAYERTEAM"), 0, 0, textStyle,iMenuFont);
 	}
 	else
@@ -3657,6 +3997,7 @@ static void UI_BuildPlayerList() {
 	team = atoi(Info_ValueForKey(info, "t"));
 	trap_GetConfigString( CS_SERVERINFO, info, sizeof(info) );
 	count = atoi( Info_ValueForKey( info, "sv_maxclients" ) );
+	if (count > MAX_CLIENTS) count = MAX_CLIENTS;
 	uiInfo.playerCount = 0;
 	uiInfo.myTeamCount = 0;
 	playerTeamNumber = 0;
@@ -3718,6 +4059,34 @@ static void UI_DrawSelectedPlayer(rectDef_t *rect, float scale, vec4_t color, in
 
 static void UI_DrawServerRefreshDate(rectDef_t *rect, float scale, vec4_t color, int textStyle, int iMenuFont) 
 {
+	/* R13: the server-filter sidebar is narrower than the date and label
+	 * combined. Its taller refresh item opts into two fitted lines. */
+	if (rect->h >= 32.0f && rect->w > 0.0f)
+	{
+		char fitted[256], buff[64];
+		float lineHeight = Text_Height("Ag", scale, iMenuFont) + 3.0f;
+		if (uiInfo.serverStatus.refreshActive)
+		{
+			vec4_t lowLight, newColor;
+			int i;
+			for (i = 0; i < 4; ++i) lowLight[i] = 0.8f * color[i];
+			LerpColor(color, lowLight, newColor, 0.5+0.5*sin((float)(uiInfo.uiDC.realTime / PULSE_DIVISOR)));
+			trap_SP_GetStringTextString("MP_INGAME_GETTINGINFOFORSERVERS", holdSPString, sizeof(holdSPString));
+			UI_FitMenuLine(va((char *)holdSPString, trap_LAN_GetServerCount(ui_netSource.integer)),
+				fitted, sizeof(fitted), rect->w - 2, scale, iMenuFont);
+			Text_Paint(rect->x, rect->y, scale, newColor, fitted, 0, 0, textStyle | STYLE_TOP_ALIGN, iMenuFont);
+		}
+		else
+		{
+			Q_strncpyz(buff, UI_Cvar_VariableString(va("ui_lastServerRefresh_%i", ui_netSource.integer)), sizeof(buff));
+			trap_SP_GetStringTextString("MP_INGAME_SERVER_REFRESHTIME", holdSPString, sizeof(holdSPString));
+			UI_FitMenuLine(va("%s:", holdSPString), fitted, sizeof(fitted), rect->w - 2, scale, iMenuFont);
+			Text_Paint(rect->x, rect->y, scale, color, fitted, 0, 0, textStyle | STYLE_TOP_ALIGN, iMenuFont);
+			UI_FitMenuLine(buff, fitted, sizeof(fitted), rect->w - 2, scale, iMenuFont);
+			Text_Paint(rect->x, rect->y + lineHeight, scale, color, fitted, 0, 0, textStyle | STYLE_TOP_ALIGN, iMenuFont);
+		}
+		return;
+	}
 	if (uiInfo.serverStatus.refreshActive) 
 	{
 		vec4_t lowLight, newColor;
@@ -3816,9 +4185,9 @@ static void UI_DrawGLInfo(rectDef_t *rect, float scale, vec4_t color, int textSt
 	const char *lines[128];
 	int y, numLines, i;
 
-	Text_Paint(rect->x + 2, rect->y, scale, color, va("GL_VENDOR: %s", uiInfo.uiDC.glconfig.vendor_string), 0, rect->w, textStyle,iMenuFont);
-	Text_Paint(rect->x + 2, rect->y + 15, scale, color, va("GL_VERSION: %s: %s", uiInfo.uiDC.glconfig.version_string,uiInfo.uiDC.glconfig.renderer_string), 0, rect->w, textStyle,iMenuFont);
-	Text_Paint(rect->x + 2, rect->y + 30, scale, color, va ("GL_PIXELFORMAT: color(%d-bits) Z(%d-bits) stencil(%d-bits)", uiInfo.uiDC.glconfig.colorBits, uiInfo.uiDC.glconfig.depthBits, uiInfo.uiDC.glconfig.stencilBits), 0, rect->w, textStyle,iMenuFont);
+	Text_Paint(rect->x + 2, rect->y, scale, color, va((char *)OBP_LocalText("OBP_RUNTIME_GL_VENDOR_S_6628E843F2", "GL_VENDOR: %s"), uiInfo.uiDC.glconfig.vendor_string), 0, rect->w, textStyle,iMenuFont);
+	Text_Paint(rect->x + 2, rect->y + 15, scale, color, va((char *)OBP_LocalText("OBP_RUNTIME_GL_VERSION_S_S_DF76165F26", "GL_VERSION: %s: %s"), uiInfo.uiDC.glconfig.version_string,uiInfo.uiDC.glconfig.renderer_string), 0, rect->w, textStyle,iMenuFont);
+	Text_Paint(rect->x + 2, rect->y + 30, scale, color, va ((char *)OBP_LocalText("OBP_RUNTIME_GL_PIXELFORMAT_COLOR_D_BITS_Z_D_BITS_STENCIL_D_BITS_D0914F0C5F", "GL_PIXELFORMAT: color(%d-bits) Z(%d-bits) stencil(%d-bits)"), uiInfo.uiDC.glconfig.colorBits, uiInfo.uiDC.glconfig.depthBits, uiInfo.uiDC.glconfig.stencilBits), 0, rect->w, textStyle,iMenuFont);
 
 	// build null terminated extension strings
 	Q_strncpyz(buff, uiInfo.uiDC.glconfig.extensions_string, 4096);
@@ -3879,6 +4248,169 @@ UI_OwnerDraw
 */
 // FIXME: table drive
 //
+/* Consume one font-measured objective line. Wrapping belongs to the UI font and
+ * panel, rather than the unrelated cgame caption font or a fixed character count. */
+static const char *UI_CampaignObjectiveLine(const char *text, char *line, int size,
+    float width, float scale, int font, char *color)
+{
+    const char *wordBreak = NULL;
+    char breakColor[16] = "";
+    int used, breakUsed = 0, prefix;
+    while (*text == ' ' || *text == '\r') ++text;
+    Q_strncpyz(line, color, size);
+    prefix = used = (int)strlen(line);
+    while (*text && *text != '\n') {
+        int advance = Q_ColorStringLength(text);
+        qboolean isColor = advance > 0;
+        if (!advance) {
+            trap_AnyLanguage_ReadCharFromString(text, &advance, NULL);
+            if (advance < 1 || advance > 4 || advance > (int)strlen(text)) advance = 1;
+        }
+        if (used + advance >= size) break;
+        memcpy(line + used, text, advance);
+        line[used + advance] = 0;
+        if (!isColor && Text_Width(line, scale, font) > width && used > prefix) {
+            line[used] = 0;
+            if (wordBreak) {
+                text = wordBreak;
+                used = breakUsed;
+                Q_strncpyz(color, breakColor, 16);
+            }
+            break;
+        }
+        if (isColor) {
+            int n = advance < 15 ? advance : 15;
+            memcpy(color, text, n); color[n] = 0;
+        }
+        used += advance;
+        text += advance;
+        if (!isColor && (text[-1] == ' ' || !trap_Language_UsesSpaces())) {
+            wordBreak = text;
+            breakUsed = used;
+            Q_strncpyz(breakColor, color, sizeof(breakColor));
+        }
+    }
+    line[used] = 0;
+    if (*text == '\n') ++text;
+    return text;
+}
+
+/* These clues are authored parts of the JK2 objectives, not decorative icons.
+ * Preserve the original texture/aspect ratio from codeJK2/cgame/cg_info.cpp. */
+static const char *UI_CampaignObjectiveGraphic(int id, float *width, float *height)
+{
+    const char *name;
+    if (id < 0 || id >= CAMPAIGN_OBJECTIVE_COUNT) return NULL;
+    name = campaignObjectives[id];
+    *width = *height = 32;
+    if (!strcmp(name, "DOOM_COMM_OBJ4")) {
+        *width = 128;
+        return "textures/system/securitycode";
+    }
+    if (!strcmp(name, "KEJIM_POST_OBJ3")) return "textures/system/securitycode_red";
+    if (!strcmp(name, "KEJIM_POST_OBJ4")) return "textures/system/securitycode_green";
+    if (!strcmp(name, "KEJIM_POST_OBJ5")) return "textures/system/securitycode_blue";
+    return NULL;
+}
+
+static void UI_DrawCampaignObjectives(rectDef_t *rect, float scale, vec4_t color, int style, int font)
+{
+    char states[CAMPAIGN_OBJECTIVE_COUNT + 1], text[4096], entry[4352], line[512];
+    int pass, i, total = 0, pages = 1, page, first, rows;
+    float height = Text_Height("A", scale, font), step;
+    if (!BG_IsCooperativeGametype((int)trap_Cvar_VariableValue("g_gametype"))) return;
+    if (rect->w < 16 || rect->h < 16) return;
+    if (height < 1) height = 14;
+    step = height + 4;
+    rows = (int)(rect->h / step);
+    if (rows < 1) rows = 1;
+    page = (int)trap_Cvar_VariableValue("ui_campaignObjectivePage");
+    if (page < 0) page = 0;
+    states[0] = 0;
+    trap_GetConfigString(CS_CAMPAIGN_OBJECTIVES, states, sizeof(states));
+    // Count before drawing: every visible objective remains reachable, including
+    // long translations and objectives from the end of either campaign's table.
+    for (pass = 0; pass < 2; ++pass) {
+        int index = 0;
+        first = page * rows;
+        for (i = 0; i < CAMPAIGN_OBJECTIVE_COUNT && states[i]; ++i) {
+            const char *cursor, *graphic;
+            float graphicWidth, graphicHeight;
+            char activeColor[16] = "";
+            int state = states[i] - '0';
+            if (state < 1 || state > 5 || !(state & 1)) continue;
+            text[0] = 0;
+            if (!trap_SP_GetStringTextString(va("OBJECTIVES_%s", campaignObjectives[i]), text, sizeof(text)) ||
+                !*text || !strncmp(text, "??", 2)) Q_strncpyz(text, campaignObjectives[i], sizeof(text));
+            Com_sprintf(entry, sizeof(entry), "%s %s", state == 3 ? "^2[+]^7" : state == 5 ? "^1[x]^7" : "[ ]", text);
+            cursor = entry;
+            while (*cursor) {
+                cursor = UI_CampaignObjectiveLine(cursor, line, sizeof(line), rect->w, scale, font, activeColor);
+                if (pass && index >= first && index < first + rows)
+                    Text_Paint(rect->x, rect->y + (index - first) * step, scale, color, line, 0, 0, style, font);
+                ++index;
+            }
+            graphic = UI_CampaignObjectiveGraphic(i, &graphicWidth, &graphicHeight);
+            if (graphic) {
+                /* Start five units after the previous text's measured bottom.
+                 * Reserve complete rows, including a five-unit lower gap, in
+                 * both passes. A clue moves intact to the next page if needed. */
+                const float top = height + 5 - step;
+                float available = rows * step;
+                int graphicRows;
+                if (available > rect->h) available = rect->h;
+                available -= top + 5;
+                if (available <= 0) continue;
+                if (graphicWidth > rect->w) {
+                    graphicHeight *= rect->w / graphicWidth;
+                    graphicWidth = rect->w;
+                }
+                if (graphicHeight > available) {
+                    graphicWidth *= available / graphicHeight;
+                    graphicHeight = available;
+                }
+                graphicRows = (int)ceilf((top + graphicHeight + 5) / step);
+                if (graphicRows > rows) graphicRows = rows;
+                if (index % rows + graphicRows > rows) index += rows - index % rows;
+                if (pass && index >= first && index + graphicRows <= first + rows) {
+                    qhandle_t shader = trap_R_RegisterShaderNoMip(graphic);
+                    if (shader) {
+                        trap_R_SetColor(NULL);
+                        UI_DrawHandlePic(rect->x + (rect->w - graphicWidth) * .5f,
+                            rect->y + (index - first) * step + top,
+                            graphicWidth, graphicHeight, shader);
+                    }
+                }
+                index += graphicRows;
+            }
+        }
+        if (!pass) {
+            total = index;
+            pages = total ? (total + rows - 1) / rows : 1;
+            if (page >= pages) page = pages - 1;
+        }
+    }
+    if (!total) {
+        text[0] = 0;
+        if (!trap_SP_GetStringTextString("SP_INGAME_OBJNONE", text, sizeof(text)) || !*text || !strncmp(text, "??", 2))
+            Q_strncpyz(text, "No mission objectives.", sizeof(text));
+        // An empty-state translation uses the same panel width as an objective.
+        {
+            const char *cursor = text;
+            char activeColor[16] = "";
+            for (i = 0; *cursor && i < rows; ++i) {
+                cursor = UI_CampaignObjectiveLine(cursor, line, sizeof(line), rect->w, scale, font, activeColor);
+                Text_Paint(rect->x, rect->y + i * step, scale, color, line, 0, 0, style, font);
+            }
+        }
+    }
+    trap_Cvar_Set("ui_campaignObjectivePage", va("%d", page));
+    trap_Cvar_Set("ui_campaignObjectivePages", va("%d", pages));
+    trap_Cvar_Set("ui_campaignObjectivePageLabel", va("%d / %d", page + 1, pages));
+    trap_Cvar_Set("ui_campaignObjectivePrevious", page > 0 ? "1" : "0");
+    trap_Cvar_Set("ui_campaignObjectiveNext", page + 1 < pages ? "1" : "0");
+}
+
 static void UI_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y, int ownerDraw, int ownerDrawFlags, int align, float special, float scale, vec4_t color, qhandle_t shader, int textStyle,int iMenuFont) 
 {
 	rectDef_t rect;
@@ -3894,14 +4426,7 @@ static void UI_OwnerDraw(float x, float y, float w, float h, float text_x, float
 	if(IsForceRank(ownerDraw))
 	{
 		//[ExpSys]
-		if(ownerDraw < UI_FORCE_RANK_JETPACK)
-		{
-			findex = (ownerDraw - UI_FORCE_RANK)-1;
-		}
-		else
-		{//use a different index shift for the addition skills
-			findex = (ownerDraw - UI_FORCE_RANK_JETPACK)+(UI_FORCE_RANK_SABERTHROW-UI_FORCE_RANK);
-		}
+		findex = UI_ForceRankIndexForOwnerDraw(ownerDraw);
 		//findex = (ownerDraw - UI_FORCE_RANK)-1;
 		//[/ExpSys]
 		//this will give us the index as long as UI_FORCE_RANK is always one below the first force rank index
@@ -3930,8 +4455,14 @@ static void UI_OwnerDraw(float x, float y, float w, float h, float text_x, float
 	}
 	//[/NewUI]
 
-  switch (ownerDraw) 
+  switch (UI_TeamMemberDrawType(ownerDraw, &iUse)) 
   {
+    case UI_ARMIES:
+      UI_DrawBotArmy(&rect, scale, color, textStyle, iMenuFont);
+      break;
+    case UI_CAMPAIGN_OBJECTIVES:
+      UI_DrawCampaignObjectives(&rect, scale, color, textStyle, iMenuFont);
+      break;
     case UI_HANDICAP:
       UI_DrawHandicap(&rect, scale, color, textStyle, iMenuFont);
       break;
@@ -4009,41 +4540,9 @@ static void UI_OwnerDraw(float x, float y, float w, float h, float text_x, float
       UI_DrawTeamName(&rect, scale, color, qfalse, textStyle, iMenuFont);
       break;
 	case UI_BLUETEAM1:
-	case UI_BLUETEAM2:
-	case UI_BLUETEAM3:
-	case UI_BLUETEAM4:
-	case UI_BLUETEAM5:
-	case UI_BLUETEAM6:
-	case UI_BLUETEAM7:
-	case UI_BLUETEAM8:
-	case UI_BLUETEAM9:
-	case UI_BLUETEAM10:
-	case UI_BLUETEAM11:
-	case UI_BLUETEAM12:
-	case UI_BLUETEAM13:
-	case UI_BLUETEAM14:
-	case UI_BLUETEAM15:
-	case UI_BLUETEAM16:
-		iUse = UI_TeamMemberSlotFromOwnerDraw(ownerDraw, qtrue);
       UI_DrawTeamMember(&rect, scale, color, qtrue, iUse, textStyle, iMenuFont);
       break;
 	case UI_REDTEAM1:
-	case UI_REDTEAM2:
-	case UI_REDTEAM3:
-	case UI_REDTEAM4:
-	case UI_REDTEAM5:
-	case UI_REDTEAM6:
-	case UI_REDTEAM7:
-	case UI_REDTEAM8:
-	case UI_REDTEAM9:
-	case UI_REDTEAM10:
-	case UI_REDTEAM11:
-	case UI_REDTEAM12:
-	case UI_REDTEAM13:
-	case UI_REDTEAM14:
-	case UI_REDTEAM15:
-	case UI_REDTEAM16:
-		iUse = UI_TeamMemberSlotFromOwnerDraw(ownerDraw, qfalse);
       UI_DrawTeamMember(&rect, scale, color, qfalse, iUse, textStyle, iMenuFont);
       break;
 		case UI_NETSOURCE:
@@ -4202,25 +4701,25 @@ static qboolean UI_OwnerDrawVisible(int flags) {
 			flags &= ~UI_SHOW_NOTFAVORITESERVERS;
 		} 
 		if (flags & UI_SHOW_ANYTEAMGAME) {
-			if (uiInfo.gameTypes[ui_gameType.integer].gtEnum <= GT_TEAM ) {
+			if (!BG_IsTeamGametype(uiInfo.gameTypes[ui_gameType.integer].gtEnum)) {
 				vis = qfalse;
 			}
 			flags &= ~UI_SHOW_ANYTEAMGAME;
 		} 
 		if (flags & UI_SHOW_ANYNONTEAMGAME) {
-			if (uiInfo.gameTypes[ui_gameType.integer].gtEnum > GT_TEAM ) {
+			if (BG_IsTeamGametype(uiInfo.gameTypes[ui_gameType.integer].gtEnum)) {
 				vis = qfalse;
 			}
 			flags &= ~UI_SHOW_ANYNONTEAMGAME;
 		} 
 		if (flags & UI_SHOW_NETANYTEAMGAME) {
-			if (uiInfo.gameTypes[ui_netGameType.integer].gtEnum <= GT_TEAM ) {
+			if (!BG_IsTeamGametype(uiInfo.gameTypes[ui_netGameType.integer].gtEnum)) {
 				vis = qfalse;
 			}
 			flags &= ~UI_SHOW_NETANYTEAMGAME;
 		} 
 		if (flags & UI_SHOW_NETANYNONTEAMGAME) {
-			if (uiInfo.gameTypes[ui_netGameType.integer].gtEnum > GT_TEAM ) {
+			if (BG_IsTeamGametype(uiInfo.gameTypes[ui_netGameType.integer].gtEnum)) {
 				vis = qfalse;
 			}
 			flags &= ~UI_SHOW_NETANYNONTEAMGAME;
@@ -4282,9 +4781,12 @@ static qboolean UI_Effects_HandleKey(int flags, float *special, int key) {
 		
 		if ( !UI_TrueJediEnabled() )
 		{
+			char info[MAX_INFO_STRING];
 			int team = (int)(trap_Cvar_VariableValue("ui_myteam"));
-					
-			if (team == TEAM_RED || team==TEAM_BLUE)
+			trap_GetConfigString(CS_SERVERINFO, info, sizeof(info));
+
+			if (atoi(Info_ValueForKey(info, "g_gametype")) != GT_SINGLEPLAYER &&
+				(team == TEAM_RED || team == TEAM_BLUE))
 			{
 				return qfalse;
 			}
@@ -4887,11 +5389,9 @@ static qboolean UI_NetSource_HandleKey(int flags, float *special, int key) {
       ui_netSource.integer = numNetSources - 1;
 		}
 
+		trap_Cvar_Set( "ui_netSource", va("%d", ui_netSource.integer));
+		UI_StartServerRefresh(qtrue);
 		UI_BuildServerDisplayList(qtrue);
-		if (ui_netSource.integer != AS_GLOBAL) {
-			UI_StartServerRefresh(qtrue);
-		}
-  	trap_Cvar_Set( "ui_netSource", va("%d", ui_netSource.integer));
     return qtrue;
   }
   return qfalse;
@@ -4911,6 +5411,8 @@ static qboolean UI_NetFilter_HandleKey(int flags, float *special, int key) {
     } else if (ui_serverFilterType.integer < 0) {
       ui_serverFilterType.integer = numServerFilters - 1;
 		}
+		trap_Cvar_Set( "ui_serverFilterType", va("%d", ui_serverFilterType.integer));
+		UI_StartServerRefresh(qtrue);
 		UI_BuildServerDisplayList(qtrue);
     return qtrue;
   }
@@ -5102,20 +5604,15 @@ static qboolean UI_OwnerDrawHandleKey(int ownerDraw, int flags, float *special, 
 	//[NewUI]
 	if(IsForceRank(ownerDraw))
 	{
-		if(ownerDraw < UI_FORCE_RANK_JETPACK)
-		{
-			findex = (ownerDraw - UI_FORCE_RANK)-1;
-		}
-		else
-		{//use a different index shift for the addition skills
-			findex = (ownerDraw - UI_FORCE_RANK_JETPACK)+(UI_FORCE_RANK_SABERTHROW-UI_FORCE_RANK);
-		}
+		findex = UI_ForceRankIndexForOwnerDraw(ownerDraw);
 		//this will give us the index as long as UI_FORCE_RANK is always one below the first force rank index
 		return UI_ForcePowerRank_HandleKey(flags, special, key, uiRank[findex].uiForcePowersRank, 0, NUM_FORCE_POWER_LEVELS-1, ownerDraw);
 	}
 	//[/NewUI]
 
-  switch (ownerDraw) {
+  switch (UI_TeamMemberDrawType(ownerDraw, &iUse)) {
+    case UI_ARMIES:
+      return UI_BotArmyHandleKey(key);
     case UI_HANDICAP:
       return UI_Handicap_HandleKey(flags, special, key);
       break;
@@ -5180,41 +5677,9 @@ static qboolean UI_OwnerDrawHandleKey(int ownerDraw, int flags, float *special, 
       return UI_TeamName_HandleKey(flags, special, key, qfalse);
       break;
 	case UI_BLUETEAM1:
-	case UI_BLUETEAM2:
-	case UI_BLUETEAM3:
-	case UI_BLUETEAM4:
-	case UI_BLUETEAM5:
-	case UI_BLUETEAM6:
-	case UI_BLUETEAM7:
-	case UI_BLUETEAM8:
-	case UI_BLUETEAM9:
-	case UI_BLUETEAM10:
-	case UI_BLUETEAM11:
-	case UI_BLUETEAM12:
-	case UI_BLUETEAM13:
-	case UI_BLUETEAM14:
-	case UI_BLUETEAM15:
-	case UI_BLUETEAM16:
-		iUse = UI_TeamMemberSlotFromOwnerDraw(ownerDraw, qtrue);
       UI_TeamMember_HandleKey(flags, special, key, qtrue, iUse);
       break;
 	case UI_REDTEAM1:
-	case UI_REDTEAM2:
-	case UI_REDTEAM3:
-	case UI_REDTEAM4:
-	case UI_REDTEAM5:
-	case UI_REDTEAM6:
-	case UI_REDTEAM7:
-	case UI_REDTEAM8:
-	case UI_REDTEAM9:
-	case UI_REDTEAM10:
-	case UI_REDTEAM11:
-	case UI_REDTEAM12:
-	case UI_REDTEAM13:
-	case UI_REDTEAM14:
-	case UI_REDTEAM15:
-	case UI_REDTEAM16:
-		iUse = UI_TeamMemberSlotFromOwnerDraw(ownerDraw, qfalse);
       UI_TeamMember_HandleKey(flags, special, key, qfalse, iUse);
       break;
 		case UI_NETSOURCE:
@@ -5442,8 +5907,14 @@ static void UI_StartSkirmish(qboolean next) {
 	float skill;
 	char buff[MAX_STRING_CHARS];
 
-	temp = trap_Cvar_VariableValue( "g_gametype" );
+	temp = UI_GameTypeIndexForEnum((int)trap_Cvar_VariableValue("g_gametype"));
+	if (temp < 0) {
+		return;
+	}
+	ui_gameType.integer = temp;
 	trap_Cvar_Set("ui_gameType", va("%i", temp));
+	UI_RestoreMultiplayerSettings();
+	trap_Cvar_Set("bot_enable", "1");
 
 	if (next) {
 		int actual;
@@ -5484,7 +5955,7 @@ static void UI_StartSkirmish(qboolean next) {
 	trap_Cvar_Set("ui_doWarmup", va("%i", temp));
 	temp = trap_Cvar_VariableValue( "g_friendlyFire" );
 	trap_Cvar_Set("ui_friendlyFire", va("%i", temp));
-	temp = trap_Cvar_VariableValue( "sv_maxClients" );
+	temp = trap_Cvar_VariableValue( "sv_maxclients" );
 	trap_Cvar_Set("ui_maxClients", va("%i", temp));
 	temp = trap_Cvar_VariableValue( "g_warmup" );
 	trap_Cvar_Set("ui_Warmup", va("%i", temp));
@@ -5510,12 +5981,12 @@ static void UI_StartSkirmish(qboolean next) {
 
 	if (g == GT_DUEL || g == GT_POWERDUEL) {
 		temp = uiInfo.mapList[ui_currentMap.integer].teamMembers * 2;
-		trap_Cvar_Set("sv_maxClients", va("%d", temp));
+		trap_Cvar_Set("sv_maxclients", va("%d", temp));
 		Com_sprintf( buff, sizeof(buff), "wait ; addbot %s %f "", %i \n", uiInfo.mapList[ui_currentMap.integer].opponentName, skill, delay);
 		trap_Cmd_ExecuteText( EXEC_APPEND, buff );
 	} else if (g == GT_HOLOCRON || g == GT_JEDIMASTER) {
 		temp = uiInfo.mapList[ui_currentMap.integer].teamMembers * 2;
-		trap_Cvar_Set("sv_maxClients", va("%d", temp));
+		trap_Cvar_Set("sv_maxclients", va("%d", temp));
 		for (i =0; i < uiInfo.mapList[ui_currentMap.integer].teamMembers; i++) {
 			Com_sprintf( buff, sizeof(buff), "addbot \"%s\" %f %s %i %s\n", UI_AIFromName(uiInfo.teamList[k].teamMembers[i]), skill, (g == GT_HOLOCRON) ? "" : "Blue", delay, uiInfo.teamList[k].teamMembers[i]);
 			trap_Cmd_ExecuteText( EXEC_APPEND, buff );
@@ -5529,7 +6000,7 @@ static void UI_StartSkirmish(qboolean next) {
 		}
 	} else {
 		temp = uiInfo.mapList[ui_currentMap.integer].teamMembers * 2;
-		trap_Cvar_Set("sv_maxClients", va("%d", temp));
+		trap_Cvar_Set("sv_maxclients", va("%d", temp));
 		for (i =0; i < uiInfo.mapList[ui_currentMap.integer].teamMembers; i++) {
 			Com_sprintf( buff, sizeof(buff), "addbot \"%s\" %f %s %i %s\n", UI_AIFromName(uiInfo.teamList[k].teamMembers[i]), skill, (g == GT_FFA) ? "" : "Blue", delay, uiInfo.teamList[k].teamMembers[i]);
 			trap_Cmd_ExecuteText( EXEC_APPEND, buff );
@@ -5542,26 +6013,25 @@ static void UI_StartSkirmish(qboolean next) {
 			delay += 500;
 		}
 	}
-	if (g >= GT_TEAM ) {
+	if (BG_IsTeamGametype(g) ) {
 		trap_Cmd_ExecuteText( EXEC_APPEND, "wait 5; team Red\n" );
 	}
 }
 
-static void UI_Update(const char *name) {
-	int	val = trap_Cvar_VariableValue(name);
-
-	// Resolution dropdown index used by the menus.
-	// Keep this in sync with ui_resPresets[] length in UI_GetVideoSetup section.
-	// (Last entry is represented by UI_RES_CUSTOM_INDEX, i.e. "Custom...".)
+// Resolution dropdown index used by the menus. Keep this in sync with
+// ui_resPresets[] below.  The menu then adds Desktop/Native and Custom.
+#ifndef UI_RES_DESKTOP_INDEX
+#define UI_RES_DESKTOP_INDEX 16
+#endif
 #ifndef UI_RES_CUSTOM_INDEX
-#define UI_RES_CUSTOM_INDEX 16
+#define UI_RES_CUSTOM_INDEX 17
 #endif
 
-	// Forward declarations (defined later in this file).
-	// They are UI-side helpers that translate the dropdown index into r_mode and
-	// r_customwidth/height.
-	static int UI_FindResolutionPresetIndex( int mode, int cw, int ch );
-	static void UI_ApplyResolutionPresetIndex( int idx );
+static int UI_FindResolutionPresetIndex( int mode, int cw, int ch );
+static void UI_ApplyResolutionPresetIndex( int idx );
+
+static void UI_Update(const char *name) {
+	int	val = trap_Cvar_VariableValue(name);
 
 	/*
 	Modern resolution support (UI-side wrapper):
@@ -5643,6 +6113,8 @@ static void UI_Update(const char *name) {
 	} 
 	else if (Q_stricmp(name, "ui_r_glCustom") == 0) 
 	{
+		// A quality preset must not replace the user's selected resolution.
+		// Resolution is owned exclusively by ui_r_resolution/ui_r_mode.
 		switch (val) 
 		{
 			case 0:	// high quality
@@ -5653,7 +6125,6 @@ static void UI_Update(const char *name) {
 				trap_Cvar_SetValue( "ui_r_colorbits", 32 );
 				trap_Cvar_SetValue( "ui_r_depthbits", 24 );
 				trap_Cvar_SetValue( "ui_r_picmip", 0 );
-				trap_Cvar_SetValue( "ui_r_mode", 4 );
 				trap_Cvar_SetValue( "ui_r_texturebits", 32 );
 				trap_Cvar_SetValue( "ui_r_fastSky", 0 );
 				trap_Cvar_SetValue( "ui_r_inGameVideo", 1 );
@@ -5668,7 +6139,6 @@ static void UI_Update(const char *name) {
 				trap_Cvar_SetValue( "ui_r_colorbits", 0 );
 				trap_Cvar_SetValue( "ui_r_depthbits", 24 );
 				trap_Cvar_SetValue( "ui_r_picmip", 1 );
-				trap_Cvar_SetValue( "ui_r_mode", 3 );
 				trap_Cvar_SetValue( "ui_r_texturebits", 0 );
 				trap_Cvar_SetValue( "ui_r_fastSky", 0 );
 				trap_Cvar_SetValue( "ui_r_inGameVideo", 1 );
@@ -5684,7 +6154,6 @@ static void UI_Update(const char *name) {
 				trap_Cvar_SetValue( "ui_r_colorbits", 0 );
 				trap_Cvar_SetValue( "ui_r_depthbits", 0 );
 				trap_Cvar_SetValue( "ui_r_picmip", 2 );
-				trap_Cvar_SetValue( "ui_r_mode", 3 );
 				trap_Cvar_SetValue( "ui_r_texturebits", 0 );
 				trap_Cvar_SetValue( "ui_r_fastSky", 1 );
 				trap_Cvar_SetValue( "ui_r_inGameVideo", 0 );
@@ -5699,7 +6168,6 @@ static void UI_Update(const char *name) {
 				trap_Cvar_SetValue( "ui_r_lodbias", 2 );
 				trap_Cvar_SetValue( "ui_r_colorbits", 16 );
 				trap_Cvar_SetValue( "ui_r_depthbits", 16 );
-				trap_Cvar_SetValue( "ui_r_mode", 3 );
 				trap_Cvar_SetValue( "ui_r_picmip", 3 );
 				trap_Cvar_SetValue( "ui_r_texturebits", 16 );
 				trap_Cvar_SetValue( "ui_r_fastSky", 1 );
@@ -5819,6 +6287,7 @@ void UI_UpdateVideoSetup ( void )
 	trap_Cvar_Set ( "r_inGameVideo", UI_Cvar_VariableString ( "ui_r_inGameVideo" ) );
 	trap_Cvar_Set ( "r_allowExtensions", UI_Cvar_VariableString ( "ui_r_allowExtensions" ) );
 	trap_Cvar_Set ( "cg_shadows", UI_Cvar_VariableString ( "ui_cg_shadows" ) );
+	trap_Cvar_Set ( "cl_renderer", UI_Cvar_VariableString ( "ui_cl_renderer" ) );
 	trap_Cvar_Set ( "ui_r_modified", "0" );
 
 	trap_Cmd_ExecuteText( EXEC_APPEND, "vid_restart;" );
@@ -5854,12 +6323,17 @@ static const uiResolutionPreset_t ui_resPresets[] = {
 	{ 3840, 2160, -1 },
 };
 
-// UI_RES_CUSTOM_INDEX is defined earlier (currently 16). It represents the
-// "Custom..." entry which sits after ui_resPresets[] in the dropdown.
+// Indices 0-15 are ui_resPresets[].  Index 16 is Desktop/Native (r_mode -2)
+// and index 17 is the editable Custom entry (r_mode -1).
 
 static int UI_FindResolutionPresetIndex( int mode, int cw, int ch )
 {
 	int i;
+
+	if ( mode == -2 )
+	{
+		return UI_RES_DESKTOP_INDEX;
+	}
 
 	if (mode != -1)
 	{
@@ -5898,6 +6372,12 @@ static void UI_ApplyResolutionPresetIndex( int idx )
 	if (idx < 0)
 	{
 		idx = 0;
+	}
+
+	if ( idx == UI_RES_DESKTOP_INDEX )
+	{
+		trap_Cvar_SetValue( "ui_r_mode", -2 );
+		return;
 	}
 
 	if (idx >= 0 && idx < (int)(sizeof(ui_resPresets)/sizeof(ui_resPresets[0])))
@@ -5957,6 +6437,7 @@ void UI_GetVideoSetup ( void )
 	trap_Cvar_Register ( NULL, "ui_r_allowExtensions",		"0", CVAR_ROM|CVAR_INTERNAL );
 	trap_Cvar_Register ( NULL, "ui_cg_shadows",				"0", CVAR_ROM|CVAR_INTERNAL );
 	trap_Cvar_Register ( NULL, "ui_r_modified",				"0", CVAR_ROM|CVAR_INTERNAL );
+	trap_Cvar_Register ( NULL, "ui_cl_renderer",			"rd-vanilla", CVAR_ROM|CVAR_INTERNAL );
 	
 	// Copy over the real video cvars into their temporary counterparts
 	trap_Cvar_Set ( "ui_r_mode",		UI_Cvar_VariableString ( "r_mode" ) );
@@ -5977,6 +6458,7 @@ void UI_GetVideoSetup ( void )
 	trap_Cvar_Set ( "ui_r_allowExtensions", UI_Cvar_VariableString ( "r_allowExtensions" ) );
 	trap_Cvar_Set ( "ui_cg_shadows", UI_Cvar_VariableString ( "cg_shadows" ) );
 	trap_Cvar_Set ( "ui_r_modified", "0" );
+	trap_Cvar_Set ( "ui_cl_renderer", UI_Cvar_VariableString ( "cl_renderer" ) );
 
 	// Resolve the current mode into a resolution list index (drives the dropdown).
 	{
@@ -5988,38 +6470,21 @@ void UI_GetVideoSetup ( void )
 	}
 }
 
-// If the game type is siege, hide the addbot button. I would have done a cvar text on that item,
-// but it already had one on it.
-static void UI_SetBotButton ( void )
+/* Singleplayer has no bot, team-chat or voting menus. Re-evaluate on
+ * every open so the same UI VM can return to normal multiplayer controls. */
+static void UI_SetBotButton(void)
 {
-	int gameType = trap_Cvar_VariableValue( "g_gametype" );
-	int server;
-	menuDef_t *menu;
-	itemDef_t *item;
-	char *name = "addBot";
-
-	server = trap_Cvar_VariableValue( "sv_running" );
-
-	// If in siege or a client, don't show add bot button
-	//[BotTweaks]
-	//show the addbot button in all non-team gametypes
-	if (/*(gameType >= GT_TEAM) ||*/ (server==0))
-	//if ((gameType==GT_SIEGE) || (server==0))	// If it's not siege, don't worry about it
-	//[/BotTweaks]
-	{
-		menu = Menu_GetFocused();	// Get current menu (either video or ingame video, I would assume)
-
-		if (!menu)
-		{
-			return;
-		}
-
-		item = Menu_FindItemByName(menu, name);
-		if (item)
-		{
-			Menu_ShowItemByName(menu, name, qfalse);
-		}
+	const int gameType = (int)trap_Cvar_VariableValue("g_gametype");
+	const qboolean singleplayer = (gameType == GT_SINGLEPLAYER);
+	const qboolean server = (trap_Cvar_VariableValue("sv_running") != 0);
+	menuDef_t *menu = Menu_GetFocused();
+	if (!menu) {
+		return;
 	}
+	Menu_ShowItemByName(menu, "addBot", (server && !singleplayer));
+	Menu_ShowItemByName(menu, "chat", !singleplayer);
+	Menu_ShowItemByName(menu, "vote", !singleplayer);
+	Menu_ShowItemByName(menu, "callvote", !singleplayer);
 }
 
 // Update the model cvar and everything is good.
@@ -6138,7 +6603,7 @@ void UI_SetSiegeObjectiveGraphicPos(menuDef_t *menu,const char *itemName,const c
 	{
 		// get cvar data
 		//[SIEGECVARFIX]
-		siege_Cvar_VariableStringBuffer((char *)cvarName, cvarBuf, sizeof((char *)cvarBuf));
+		siege_Cvar_VariableStringBuffer((char *)cvarName, cvarBuf, sizeof(cvarBuf));
 		//trap_Cvar_VariableStringBuffer(cvarName, cvarBuf, sizeof(cvarBuf));
 		//[/SIEGECVARFIX]
 		
@@ -6452,6 +6917,12 @@ static void UI_UpdateSaberHilt(qboolean secondSaber)
 
 	trap_Cvar_VariableStringBuffer(saberCvarName, model, sizeof(model));
 
+	/* R96: publish the selected hilt to the real archived/userinfo saber cvar
+	 * immediately.  Previously it was deferred until the saber submenu closed;
+	 * a Join/Apply/map-start path could therefore spawn once with the old hilt
+	 * and only pick up the selection on the next respawn. */
+	trap_Cvar_Set(secondSaber ? "saber2" : "saber1", model);
+
 	item->text = model;
 
 	// Read this from the sabers.cfg
@@ -6608,6 +7079,9 @@ void UI_UpdateCharacterSkin( void )
 										legs 
 				);
 
+	if (item->ghoul2 && (item->flags & ITF_G2VALID) && item->typeData &&
+		!Q_stricmp(((modelDef_t *)item->typeData)->g2PreviewSkin, skin))
+		return;
 	ItemParse_model_g2skin_go( item, skin );
 }
 
@@ -6686,6 +7160,8 @@ static void UI_UpdateCharacter( qboolean changedModel )
 	itemDef_t *item;
 	char modelPath[MAX_QPATH];
 	int	animRunLength;
+	modelDef_t *preview;
+	qboolean modelChanged;
 
 	menu = Menu_GetFocused();	// Get current menu
 
@@ -6704,9 +7180,18 @@ static void UI_UpdateCharacter( qboolean changedModel )
 	ItemParse_model_g2anim_go( item, ui_char_anim.string );
 
 	Com_sprintf( modelPath, sizeof( modelPath ), "models/players/%s/model.glm", UI_Cvar_VariableString ( "ui_char_model" ) );
-	ItemParse_asset_model_go( item, modelPath, &animRunLength );
+	preview = (modelDef_t *)item->typeData;
+	modelChanged = !item->ghoul2 || !(item->flags & ITF_G2VALID) || !preview ||
+		Q_stricmp(preview->g2PreviewModel, modelPath);
+	if (modelChanged || preview->g2PreviewAnim != preview->g2anim)
+	{
+		int start = trap_Milliseconds();
+		ItemParse_asset_model_go( item, modelPath, &animRunLength );
+		if (trap_Milliseconds() - start >= 100)
+			Com_Printf("OBP character preview load: %s (%d ms)\n", modelPath, trap_Milliseconds() - start);
+	}
 
-	if ( changedModel )
+	if ( changedModel && modelChanged )
 	{//set all skins to first skin since we don't know you always have all skins
 		//FIXME: could try to keep the same spot in each list as you swtich models
 		UI_FeederSelection(FEEDER_PLAYER_SKIN_HEAD, 0, item);	//fixme, this is not really the right item!!
@@ -6717,6 +7202,345 @@ static void UI_UpdateCharacter( qboolean changedModel )
 	UI_UpdateCharacterSkin();
 }
 
+static qboolean UI_CampaignIndex(char **args, int *index, int maximum)
+{
+    const char *text;
+    int value=0;
+    if (!String_Parse(args,&text) || !*text) return qfalse;
+    for (;*text;++text) {
+        if (*text<'0' || *text>'9') return qfalse;
+        value=value*10+(*text-'0');
+        if (value>maximum) return qfalse;
+    }
+    *index=value;
+    return qtrue;
+}
+
+static void UI_OpenCampaignSaves(qboolean saving)
+{
+    uiClientState_t state;
+    trap_GetClientState(&state);
+    if (saving && (state.connState != CA_ACTIVE || trap_Cvar_VariableValue("g_gametype") != GT_SINGLEPLAYER)) return;
+    trap_Cvar_Set("ui_spSaveIngame", state.connState == CA_ACTIVE ? "1" : "0");
+    trap_Cvar_Set("ui_spSaveStatus", "");
+    trap_Cvar_Set("ui_spSaveSelected", "-1");
+    trap_Cvar_Set("ui_spSaveDeleteSlot", "-1");
+    trap_Cmd_ExecuteText(EXEC_APPEND, "sp_saves\n");
+    Menus_CloseAll();
+    if (state.connState == CA_ACTIVE) Menus_ActivateByName("ingame");
+    Menus_ActivateByName(saving ? "sp_savegame" : state.connState == CA_ACTIVE ? "sp_loadgame" : "sp_loadgame_front");
+    UI_UpdateCampaignSaves();
+}
+
+static const char *UI_CampaignSaveName(int slot)
+{
+    static const char *const names[] = {"slot1","slot2","slot3","slot4","slot5","slot6","quick","auto"};
+    return slot >= 0 && slot < (int)(sizeof(names)/sizeof(names[0])) ? names[slot] : NULL;
+}
+
+static menuDef_t *UI_CampaignSaveMenu(void)
+{
+    static const char *const names[] = {"sp_savegame", "sp_loadgame", "sp_loadgame_front"};
+    int i;
+    for (i = 0; i < (int)(sizeof(names)/sizeof(names[0])); ++i) {
+        menuDef_t *menu = Menus_FindByName(names[i]);
+        if (menu && (menu->window.flags & WINDOW_VISIBLE)) return menu;
+    }
+    return NULL;
+}
+
+static int UI_CampaignSelectedSlot(const char *cvar)
+{
+    char value[32], *cursor = value;
+    int slot;
+    trap_Cvar_VariableStringBuffer(cvar, value, sizeof(value));
+    return UI_CampaignIndex(&cursor, &slot, 7) ? slot : -1;
+}
+
+/* Save metadata is read-only text. Fit its single displayed line to the OBP
+ * panel, retaining the timestamp when a map name needs an ellipsis. */
+static void UI_CampaignSaveLabel(const char *raw, char *label, int capacity, int width)
+{
+    char prefix[1024], suffix[128];
+    const char *stamp;
+    int length;
+        if (!strcmp(raw, "Incompatible or damaged save")) raw = OBP_LocalText("OBP_RUNTIME_INCOMPATIBLE_OR_DAMAGED_SAVE_39EED05B2E", raw);
+    if (!strcmp(raw, "Incomplete save")) raw = OBP_LocalText("OBP_RUNTIME_INCOMPLETE_SAVE_F6A54E270E", raw);
+    if (!strcmp(raw, "Empty")) raw = OBP_LocalText("OBP_RUNTIME_EMPTY_C6C094BC00", raw);
+    Q_strncpyz(label, raw, capacity);
+    if (Text_Width(label, .65f, 2) <= width) return;
+    Q_strncpyz(prefix, raw, sizeof(prefix));
+    suffix[0] = 0;
+    stamp = strstr(raw, "  ");
+    if (stamp) {
+        Q_strncpyz(suffix, stamp, sizeof(suffix));
+        prefix[stamp - raw] = 0;
+    }
+    length = strlen(prefix);
+    do {
+        /* Keep whole UTF-8 codepoints if a localized status needs trimming. */
+        if (length) {
+            --length;
+            while (length && ((unsigned char)prefix[length] & 0xc0) == 0x80) --length;
+            prefix[length] = 0;
+        }
+        Com_sprintf(label, capacity, "%s...%s", prefix, suffix);
+    } while (length && Text_Width(label, .65f, 2) > width);
+    if (Text_Width(label, .65f, 2) > width) Q_strncpyz(label, "...", capacity);
+}
+
+static void UI_UpdateCampaignSaves(void)
+{
+    menuDef_t *menu = UI_CampaignSaveMenu();
+    char raw[1024], label[1024], old[1024], cvar[64];
+    int i, selected, width;
+    qboolean saving, selectable;
+    if (!menu) return;
+    saving = !Q_stricmp(menu->window.name, "sp_savegame");
+    width = menu->fullScreen ? 380 : 230;
+    for (i = 0; i < 8; ++i) {
+        trap_Cvar_VariableStringBuffer(va("ui_spSaveSlot%d", i), raw, sizeof(raw));
+        UI_CampaignSaveLabel(raw, label, sizeof(label), width);
+        Com_sprintf(cvar, sizeof(cvar), "ui_spSaveDisplay%d", i);
+        trap_Cvar_VariableStringBuffer(cvar, old, sizeof(old));
+        if (strcmp(old, label)) trap_Cvar_Set(cvar, label);
+    }
+    selected = UI_CampaignSelectedSlot("ui_spSaveSelected");
+    selectable = selected >= 0 && (!saving || selected < 7);
+    trap_Cvar_Set("ui_spSaveSelectedWritable", selectable && saving && trap_Cvar_VariableValue("ui_spCanSave") ? "1" : "0");
+    trap_Cvar_Set("ui_spSaveSelectedValid", selectable && !saving && trap_Cvar_VariableValue(va("ui_spSaveValid%d", selected)) ? "1" : "0");
+    trap_Cvar_Set("ui_spSaveSelectedPresent", selectable && !saving && trap_Cvar_VariableValue(va("ui_spSavePresent%d", selected)) ? "1" : "0");
+}
+
+static void UI_SelectCampaignSaveSlot(char **args)
+{
+    menuDef_t *menu = UI_CampaignSaveMenu();
+    int slot;
+    if (!menu || !UI_CampaignIndex(args, &slot, !Q_stricmp(menu->window.name, "sp_savegame") ? 6 : 7)) return;
+    trap_Cvar_Set("ui_spSaveSelected", va("%d", slot));
+    UI_UpdateCampaignSaves();
+}
+
+static void UI_CampaignSaveSlot(char **args, qboolean saving)
+{
+    int slot;
+    uiClientState_t state;
+    if (!UI_CampaignIndex(args, &slot, 7)) return;
+    trap_GetClientState(&state);
+    if (saving) {
+        if (slot >= 7 || state.connState != CA_ACTIVE || trap_Cvar_VariableValue("g_gametype") != GT_SINGLEPLAYER) return;
+        trap_Cmd_ExecuteText(EXEC_APPEND, va("save %s\n", UI_CampaignSaveName(slot)));
+    } else {
+        if (!trap_Cvar_VariableValue(va("ui_spSaveValid%d",slot))) return;
+        UI_SaveMultiplayerSettings();
+        trap_Key_SetCatcher(trap_Key_GetCatcher() & ~KEYCATCH_UI);
+        trap_Key_ClearStates();
+        trap_Cvar_Set("cl_paused", "0");
+        Menus_CloseAll();
+        trap_Cmd_ExecuteText(EXEC_APPEND, va("load %s\n", UI_CampaignSaveName(slot)));
+    }
+}
+
+static void UI_CampaignSelectedSave(qboolean saving)
+{
+    menuDef_t *menu = UI_CampaignSaveMenu();
+    int slot = UI_CampaignSelectedSlot("ui_spSaveSelected");
+    char value[16], *cursor = value;
+    if (!menu || slot < 0 || saving != !Q_stricmp(menu->window.name, "sp_savegame")) return;
+    if (saving && !trap_Cvar_VariableValue("ui_spCanSave")) return;
+    Com_sprintf(value, sizeof(value), "%d", slot);
+    UI_CampaignSaveSlot(&cursor, saving);
+}
+
+static void UI_CampaignDeleteSave(qboolean confirmed)
+{
+    menuDef_t *menu = UI_CampaignSaveMenu();
+    int slot = UI_CampaignSelectedSlot(confirmed ? "ui_spSaveDeleteSlot" : "ui_spSaveSelected");
+    if (!menu || (Q_stricmp(menu->window.name, "sp_loadgame") && Q_stricmp(menu->window.name, "sp_loadgame_front")) || slot < 0 ||
+        !trap_Cvar_VariableValue(va("ui_spSavePresent%d", slot))) return;
+    if (confirmed) {
+        menuDef_t *popup = Menus_FindByName("sp_delete_confirm");
+        if (!popup || !(popup->window.flags & WINDOW_VISIBLE)) return;
+        trap_Cmd_ExecuteText(EXEC_APPEND, va("sp_delete %s\nsp_saves\n", UI_CampaignSaveName(slot)));
+        trap_Cvar_Set("ui_spSaveDeleteSlot", "-1");
+        Menus_CloseByName("sp_delete_confirm");
+    } else {
+        char raw[1024], label[1024];
+        trap_Cvar_Set("ui_spSaveDeleteSlot", va("%d", slot));
+        trap_Cvar_Set("ui_spSaveDeleteLabel", slot < 6 ? va("@OBP_MENUS_SAVE_SLOT_%d", slot + 1) :
+            slot == 6 ? "@OBP_MENUS_QUICK_SAVE" : "@OBP_MENUS_AUTOSAVE");
+        trap_Cvar_VariableStringBuffer(va("ui_spSaveSlot%d", slot), raw, sizeof(raw));
+        UI_CampaignSaveLabel(raw, label, sizeof(label), 360);
+        trap_Cvar_Set("ui_spSaveDeleteInfo", label);
+        Menus_ActivateByName("sp_delete_confirm");
+    }
+}
+
+static qboolean UI_CampaignFailureActive(void)
+{
+    uiClientState_t state;
+    trap_GetClientState(&state);
+    return state.connState == CA_ACTIVE &&
+        BG_IsCooperativeGametype((int)trap_Cvar_VariableValue("g_gametype")) &&
+        !trap_Cvar_VariableValue("ui_demoPlayback") &&
+        trap_Cvar_VariableValue("ui_campaignMissionFailed") == 1;
+}
+
+static void UI_UpdateCampaignFailure(void)
+{
+    menuDef_t *menu = Menus_FindByName("missionfailed_menu");
+    char reason[4096], line[512], color[16] = "", previous[512], name[64], status[1024];
+    const char *cursor;
+    int i;
+    qboolean ready;
+    if (!menu || !(menu->window.flags & WINDOW_VISIBLE)) return;
+    // The failed-mission overlay captures input, not simulation time. A
+    // previously open pause menu must not leave the live world paused.
+    if (UI_CampaignFailureActive() && trap_Cvar_VariableValue("cl_paused"))
+        trap_Cvar_Set("cl_paused", "0");
+    ready = UI_CampaignFailureActive() && trap_Cvar_VariableValue("ui_campaignChoicesKnown") == 1 &&
+        !trap_Cvar_VariableValue("ui_campaignRetryPending");
+    trap_Cvar_Set("ui_campaignRetryReady", ready && trap_Cvar_VariableValue("ui_campaignRestartAllowed") == 1 ? "1" : "0");
+    trap_Cvar_Set("ui_campaignCheckpointReady", ready &&
+        trap_Cvar_VariableValue("g_gametype") == GT_SINGLEPLAYER &&
+        trap_Cvar_VariableValue("ui_campaignCheckpointAllowed") == 1 &&
+        trap_Cvar_VariableValue("ui_spCheckpointAvailable") ? "1" : "0");
+    trap_Cvar_Set("ui_campaignMissingCheckpoint", trap_Cvar_VariableValue("g_gametype") == GT_SINGLEPLAYER &&
+        !trap_Cvar_VariableValue("ui_spCheckpointAvailable") ? "1" : "0");
+    trap_Cvar_Set("ui_campaignCoopCheckpoint", trap_Cvar_VariableValue("g_gametype") == GT_COOPERATIVE ? "1" : "0");
+    trap_Cvar_VariableStringBuffer("ui_spSaveStatus", status, sizeof(status));
+    if (!*status) trap_Cvar_VariableStringBuffer("ui_campaignChoiceStatus", status, sizeof(status));
+    trap_Cvar_Set("ui_campaignFailureStatus", status);
+    trap_Cvar_VariableStringBuffer("ui_campaignFailureReason", reason, sizeof(reason));
+    cursor = reason;
+    for (i = 0; i < 5; ++i) {
+        line[0] = 0;
+        if (*cursor) cursor = UI_CampaignObjectiveLine(cursor, line, sizeof(line), 336, .65f, 2, color);
+        if (i == 4 && *cursor) {
+            char ending[sizeof(line) + 4];
+            Com_sprintf(ending, sizeof(ending), "%s...", line);
+            UI_CampaignSaveLabel(ending, line, sizeof(line), 336);
+        }
+        Com_sprintf(name, sizeof(name), "ui_campaignFailureLine%d", i);
+        trap_Cvar_VariableStringBuffer(name, previous, sizeof(previous));
+        if (strcmp(previous, line)) trap_Cvar_Set(name, line);
+    }
+}
+
+static void UI_OpenCampaignFailure(void)
+{
+    if (!UI_CampaignFailureActive()) return;
+    if (!Menus_FindByName("missionfailed_menu")) UI_LoadSingleMenuFile("ui/missionfailed.menu");
+    if (!Menus_FindByName("missionfailed_menu")) return;
+    trap_Cvar_Set("ui_spSaveStatus", "");
+    trap_Cvar_Set("ui_spCheckpointAvailable", "0");
+    trap_Cvar_Set("cl_paused", "0");
+    trap_Key_ClearStates();
+    trap_Key_SetCatcher(KEYCATCH_UI);
+    Menus_CloseAll();
+    Menus_ActivateByName("missionfailed_menu");
+    if (trap_Cvar_VariableValue("g_gametype") == GT_SINGLEPLAYER)
+        trap_Cmd_ExecuteText(EXEC_APPEND, "sp_saves\n");
+    UI_UpdateCampaignFailure();
+}
+
+
+// Keep the published millisecond identity as decimal text: cvar float values
+// lose integer precision during a long session. The server validates it again.
+static qboolean UI_CampaignChoiceTime(char *text, int capacity)
+{
+    const unsigned char *p;
+    unsigned int value = 0;
+    trap_Cvar_VariableStringBuffer("ui_campaignChoiceTime", text, capacity);
+    if (!*text) return qfalse;
+    for (p = (const unsigned char *)text; *p; ++p) {
+        unsigned int digit;
+        if (*p < '0' || *p > '9') return qfalse;
+        digit = *p - '0';
+        if (value > (2147483647u - digit) / 10u) return qfalse;
+        value = value * 10u + digit;
+    }
+    return qtrue;
+}
+
+static qboolean UI_CampaignCompleteActive(void)
+{
+    uiClientState_t state;
+    trap_GetClientState(&state);
+    return state.connState == CA_ACTIVE &&
+        trap_Cvar_VariableValue("g_gametype") == GT_SINGLEPLAYER &&
+        !trap_Cvar_VariableValue("ui_demoPlayback") &&
+        trap_Cvar_VariableValue("ui_campaignMissionComplete") == 1;
+}
+
+static void UI_UpdateCampaignComplete(void)
+{
+    menuDef_t *menu = Menus_FindByName("missioncomplete_menu");
+    qboolean ready;
+    if (!menu || !(menu->window.flags & WINDOW_VISIBLE)) return;
+    if (UI_CampaignCompleteActive() && trap_Cvar_VariableValue("cl_paused"))
+        trap_Cvar_Set("cl_paused", "0");
+    ready = UI_CampaignCompleteActive() && trap_Cvar_VariableValue("ui_campaignChoicesKnown") == 1 &&
+        !trap_Cvar_VariableValue("ui_campaignRetryPending");
+    trap_Cvar_Set("ui_campaignNextReady", ready && trap_Cvar_VariableValue("ui_campaignNextAllowed") == 1 ? "1" : "0");
+    trap_Cvar_Set("ui_campaignCompleteRestartReady", ready && trap_Cvar_VariableValue("ui_campaignRestartAllowed") == 1 ? "1" : "0");
+}
+
+static void UI_OpenCampaignComplete(void)
+{
+    if (!UI_CampaignCompleteActive()) return;
+    if (!Menus_FindByName("missioncomplete_menu")) UI_LoadSingleMenuFile("ui/missioncomplete.menu");
+    if (!Menus_FindByName("missioncomplete_menu")) return;
+    trap_Cvar_Set("cl_paused", "0");
+    trap_Key_ClearStates();
+    trap_Key_SetCatcher(KEYCATCH_UI);
+    Menus_CloseAll();
+    Menus_ActivateByName("missioncomplete_menu");
+    UI_UpdateCampaignComplete();
+}
+
+static void UI_CampaignCompleteChoice(char **args)
+{
+    const char *choice;
+    char time[32];
+    menuDef_t *menu = Menus_FindByName("missioncomplete_menu");
+    if (!menu || !(menu->window.flags & WINDOW_VISIBLE) || !UI_CampaignCompleteActive() ||
+        trap_Cvar_VariableValue("ui_campaignChoicesKnown") != 1 ||
+        trap_Cvar_VariableValue("ui_campaignRetryPending") || !String_Parse(args, &choice) ||
+        !UI_CampaignChoiceTime(time, sizeof(time))) return;
+    if (!strcmp(choice, "next")) {
+        if (trap_Cvar_VariableValue("ui_campaignNextAllowed") != 1) return;
+    } else if (!strcmp(choice, "restart")) {
+        if (trap_Cvar_VariableValue("ui_campaignRestartAllowed") != 1) return;
+    } else return;
+    trap_Key_ClearStates();
+    trap_Cvar_Set("cl_paused", "0");
+    // Keep the result visible until the server accepts the exact result/action.
+    trap_Cmd_ExecuteText(EXEC_APPEND, va("cmd spMissionComplete %s %s\n", choice, time));
+}
+
+static void UI_CampaignFailureChoice(char **args)
+{
+    const char *choice;
+    char time[32];
+    menuDef_t *menu = Menus_FindByName("missionfailed_menu");
+    if (!menu || !(menu->window.flags & WINDOW_VISIBLE) || !UI_CampaignFailureActive() ||
+        trap_Cvar_VariableValue("ui_campaignChoicesKnown") != 1 ||
+        trap_Cvar_VariableValue("ui_campaignRetryPending") || !String_Parse(args, &choice) ||
+        !UI_CampaignChoiceTime(time, sizeof(time))) return;
+    if (!strcmp(choice, "checkpoint")) {
+        if (trap_Cvar_VariableValue("g_gametype") != GT_SINGLEPLAYER ||
+            trap_Cvar_VariableValue("ui_campaignCheckpointAllowed") != 1 ||
+            !trap_Cvar_VariableValue("ui_spCheckpointAvailable")) return;
+    } else if (!strcmp(choice, "restart")) {
+        if (trap_Cvar_VariableValue("ui_campaignRestartAllowed") != 1) return;
+    } else return;
+    trap_Cvar_Set("ui_spSaveStatus", "");
+    trap_Key_ClearStates();
+    trap_Cvar_Set("cl_paused", "0");
+    trap_Cmd_ExecuteText(EXEC_APPEND, va("cmd spMissionRetry %s %s\n", choice, time));
+}
+
 static void UI_RunMenuScript(char **args) 
 {
 	const char *name, *name2;
@@ -6724,6 +7548,14 @@ static void UI_RunMenuScript(char **args)
 
 	if (String_Parse(args, &name)) 
 	{
+		if (trap_Cvar_VariableValue("g_gametype") == GT_SINGLEPLAYER &&
+			(!Q_stricmp(name, "addBot") || !Q_stricmp(name, "orders") ||
+			 !Q_stricmp(name, "voiceOrders") || !Q_stricmp(name, "voiceOrdersTeam") ||
+			 !Q_stricmp(name, "voteLeader") || !Q_stricmp(name, "voteTeamKick") ||
+			 !Q_stricmp(name, "voteGame") || !Q_stricmp(name, "voteMap") ||
+			 !Q_stricmp(name, "voteKick") || !Q_stricmp(name, "setsiegeclassandteam"))) {
+			return;
+		}
 		if (Q_stricmp(name, "StartServer") == 0) 
 		{//racc - UI script for starting game.
 			int i, added = 0;
@@ -6731,9 +7563,32 @@ static void UI_RunMenuScript(char **args)
 			int requiredClients = 0;
 			int maxcl = 0;
 			float skill;
+			int reserveLocalClient = 0;
+			int privateClients = 0;
 			int warmupTime = 0;
 			int doWarmup = 0;
+			qboolean useBotList;
 			
+			if (ui_netGameType.integer < 0 || ui_netGameType.integer >= uiInfo.numGameTypes ||
+				ui_currentNetMap.integer < 0 || ui_currentNetMap.integer >= uiInfo.mapCount) {
+				return;
+			}
+			if (uiInfo.gameTypes[ui_netGameType.integer].gtEnum < GT_FFA ||
+				uiInfo.gameTypes[ui_netGameType.integer].gtEnum > GT_CTY) {
+				return;
+			}
+			UI_RestoreMultiplayerSettings();
+			trap_Cvar_Set("bot_enable", "1");
+			ui_actualNetGameType.integer = uiInfo.gameTypes[ui_netGameType.integer].gtEnum;
+			trap_Cvar_Set("ui_actualNetGameType", va("%d", ui_actualNetGameType.integer));
+
+			// Preserve the existing human-only Siege create-menu policy without
+			// touching the roster stored for other gametypes.
+			useBotList = (ui_actualNetGameType.integer != GT_SIEGE &&
+				trap_Cvar_VariableValue("ui_botList") != 0.0f) ? qtrue : qfalse;
+			// An explicitly chosen army is a fixed starting roster, not a random population target.
+			trap_Cvar_Set("g_obpArmyRosterLock", (useBotList && UI_BotArmySelected()) ? "1" : "0");
+
 			trap_Cvar_Set("cg_thirdPerson", "0");
 			trap_Cvar_Set("cg_cameraOrbit", "0");
 			// for Solo games I set this to 1 in the menu and don't want it stomped here,
@@ -6756,29 +7611,52 @@ static void UI_RunMenuScript(char **args)
 			//trap_Cvar_Set("g_redTeam", UI_Cvar_VariableString("ui_teamName"));
 			//trap_Cvar_Set("g_blueTeam", UI_Cvar_VariableString("ui_opponentName"));
 
-			// Count all requested pregame bots first and reserve enough client slots
-			// before the map/addbot commands are queued. When the pregame team list
-			// was extended beyond the vanilla 16-slot setup, the old logic would try
-			// to add bots against the current sv_maxClients and only bump the cvar
-			// after hitting the limit, which truncates or reshuffles the startup
-			// roster in GT_TEAM.
-			for (i = 0; i < PLAYERS_PER_TEAM; i++)
+			// Only inspect the saved bot roster when List is enabled. Turning
+			// List off deliberately leaves every ui_blueteam/ui_redteam slot untouched
+			// so a bot-free map can be launched without rebuilding the roster later.
+			if (useBotList)
 			{
-				if (trap_Cvar_VariableValue(va("ui_blueteam%i", i+1)) > 1)
+				// Count all requested pregame bots first and reserve enough client slots
+				// before the map/addbot commands are queued. When the pregame team list
+				// was extended beyond the vanilla 16-slot setup, the old logic would try
+				// to add bots against the current sv_maxclients and only bump the cvar
+				// after hitting the limit, which truncates or reshuffles the startup
+				// roster in GT_TEAM.
+				for (i = 0; i < PLAYERS_PER_TEAM; i++)
 				{
-					requestedBots++;
-				}
-				if (trap_Cvar_VariableValue(va("ui_redteam%i", i+1)) > 1)
-				{
-					requestedBots++;
+					if (trap_Cvar_VariableValue(va("ui_blueteam%i", i+1)) > 1)
+					{
+						requestedBots++;
+					}
+					if (trap_Cvar_VariableValue(va("ui_redteam%i", i+1)) > 1)
+					{
+						requestedBots++;
+					}
 				}
 			}
 
-			requiredClients = requestedBots;
-			if (!ui_dedicated.integer)
+			/*
+			The solo path forces dedicated off above, even when ui_dedicated still
+			contains an old menu value.  Reserve the listen-server host from the
+			actual launch mode, not only from that cached UI cvar.
+			*/
+			reserveLocalClient =
+				trap_Cvar_VariableValue("ui_singlePlayerActive") || !ui_dedicated.integer;
+
+			/* Private client slots are not available to bots.  They have no useful
+			   purpose in a locally-created listen server and can silently reduce the
+			   number of selected bots that trap_BotAllocateClient can allocate. */
+			if (reserveLocalClient)
 			{
-				requiredClients++; // reserve one slot for the local host
+				trap_Cvar_Set("sv_privateClients", "0");
 			}
+			else
+			{
+				privateClients = trap_Cvar_VariableValue("sv_privateClients");
+				privateClients = Com_Clamp(0, MAX_CLIENTS, privateClients);
+			}
+
+			requiredClients = requestedBots + (reserveLocalClient ? 1 : 0) + privateClients;
 			if (requiredClients < 2)
 			{
 				requiredClients = 2;
@@ -6787,13 +7665,26 @@ static void UI_RunMenuScript(char **args)
 			{
 				requiredClients = MAX_CLIENTS;
 			}
-			if (trap_Cvar_VariableValue("sv_maxClients") < requiredClients)
+			if (trap_Cvar_VariableValue("sv_maxclients") < requiredClients)
 			{
-				trap_Cvar_Set("sv_maxClients", va("%i", requiredClients));
+				trap_Cvar_Set("sv_maxclients", va("%i", requiredClients));
 			}
 
 			/*
-			Use the computed value for this launch. sv_maxClients is latched, so
+			g_maxGameClients is an independent latched cap on active players.
+			A stale archived value of 16 makes every later bot connect as a
+			spectator even when sv_maxclients is higher.  Non-duel matches created
+			from this menu are intentionally uncapped; sv_maxclients remains the
+			only population limit.
+			*/
+			if (uiInfo.gameTypes[ui_netGameType.integer].gtEnum != GT_DUEL &&
+				uiInfo.gameTypes[ui_netGameType.integer].gtEnum != GT_POWERDUEL)
+			{
+				trap_Cvar_Set("g_maxGameClients", "0");
+			}
+
+			/*
+			Use the computed value for this launch. sv_maxclients is latched, so
 			reading it back immediately can still return the previous map's value,
 			which truncates the preloaded team-bot roster even though the new map
 			has been asked to start with a higher client count.
@@ -6829,51 +7720,228 @@ static void UI_RunMenuScript(char **args)
 
 			{
 				int botCapacity = maxcl;
-				int delay = 500;
-				const int delayStep = 500;
+				int delay = 100;
+				const int delayStep = 100;
 
-				if (!ui_dedicated.integer && botCapacity > 0)
+				/* Disarm any transient roster left by an older build. */
+				trap_Cvar_Set("ui_pregameBotCount", "0");
+				trap_Cvar_Set("ui_pregameBotMap", "");
+
+				if (reserveLocalClient && botCapacity > 0)
 				{
-					botCapacity--; // keep one slot for the host
+					botCapacity--;
+				}
+				if (privateClients > 0)
+				{
+					botCapacity -= privateClients;
+					if (botCapacity < 0)
+					{
+						botCapacity = 0;
+					}
 				}
 
-				for (i = 0; i < PLAYERS_PER_TEAM; i++) 
+				if (useBotList)
 				{
-					int bot = trap_Cvar_VariableValue( va("ui_blueteam%i", i+1));
-					const char *botName;
-
-					if (bot > 1 && added < botCapacity) 
+					/*
+					Queue the complete roster immediately, as in the confirmed working
+					pre-eFlags2 build.  G_AddBot allocates and connects every bot through
+					the normal client path at once; only ClientBegin is staggered.
+					*/
+					for (i = 0; i < PLAYERS_PER_TEAM && added < botCapacity; i++)
 					{
-						botName = UI_GetBotNameByNumber(bot-2);
-						if (ui_actualNetGameType.integer >= GT_TEAM) {
-							Com_sprintf( buff, sizeof(buff), "addbot \"%s\" %f %s %i \"%s\"\n", botName, skill, "Blue", delay, botName);
-						} else {
-							Com_sprintf( buff, sizeof(buff), "addbot \"%s\" %f %s %i \"%s\"\n", botName, skill, "", delay, botName);
-						}
-						trap_Cmd_ExecuteText( EXEC_APPEND, buff );
-						added++;
-						delay += delayStep;
-					}
+						int bot = trap_Cvar_VariableValue(va("ui_blueteam%i", i + 1));
+						const char *botName;
 
-					bot = trap_Cvar_VariableValue( va("ui_redteam%i", i+1));
-					if (bot > 1 && added < botCapacity) {
-						botName = UI_GetBotNameByNumber(bot-2);
-						if (ui_actualNetGameType.integer >= GT_TEAM) {
-							Com_sprintf( buff, sizeof(buff), "addbot \"%s\" %f %s %i \"%s\"\n", botName, skill, "Red", delay, botName);
-						} else {
-							Com_sprintf( buff, sizeof(buff), "addbot \"%s\" %f %s %i \"%s\"\n", botName, skill, "", delay, botName);
+						if (bot > 1 && added < botCapacity)
+						{
+							botName = UI_GetBotNameByNumber(bot - 2);
+							if (BG_IsTeamGametype(ui_actualNetGameType.integer))
+							{
+								Com_sprintf(buff, sizeof(buff),
+									"addbot \"%s\" %f Blue %i \"%s\"\n",
+									botName, skill, delay, botName);
+							}
+							else
+							{
+								Com_sprintf(buff, sizeof(buff),
+									"addbot \"%s\" %f \"\" %i \"%s\"\n",
+									botName, skill, delay, botName);
+							}
+							trap_Cmd_ExecuteText(EXEC_APPEND, buff);
+							added++;
+							delay += delayStep;
 						}
-						trap_Cmd_ExecuteText( EXEC_APPEND, buff );
-						added++;
-						delay += delayStep;
-					}
 
-					if (added >= botCapacity)
-					{
-						break;
+						bot = trap_Cvar_VariableValue(va("ui_redteam%i", i + 1));
+						if (bot > 1 && added < botCapacity)
+						{
+							botName = UI_GetBotNameByNumber(bot - 2);
+							if (BG_IsTeamGametype(ui_actualNetGameType.integer))
+							{
+								Com_sprintf(buff, sizeof(buff),
+									"addbot \"%s\" %f Red %i \"%s\"\n",
+									botName, skill, delay, botName);
+							}
+							else
+							{
+								Com_sprintf(buff, sizeof(buff),
+									"addbot \"%s\" %f \"\" %i \"%s\"\n",
+									botName, skill, delay, botName);
+							}
+							trap_Cmd_ExecuteText(EXEC_APPEND, buff);
+							added++;
+							delay += delayStep;
+						}
 					}
 				}
 			}
+
+        } else if (Q_stricmp(name, "openCampaignMission") == 0) {
+            if ((int)trap_Cvar_VariableValue("g_gametype") == GT_SIEGE) {
+                Menus_CloseAll();
+                Menus_ActivateByName("ingame");
+                Menus_ActivateByName("ingame_siegeobjectives");
+                return;
+            }
+            if (trap_Cvar_VariableValue("g_gametype") != GT_SINGLEPLAYER &&
+                trap_Cvar_VariableValue("g_gametype") != GT_COOPERATIVE) return;
+            if (trap_Cvar_VariableValue("ui_campaignSelectionActive")) {
+                Menus_CloseAll();
+                Menus_ActivateByName("ingame");
+                Menus_ActivateByName("ingameMissionSelect");
+            } else {
+                trap_Cvar_Set("ui_campaignObjectivePage", "0");
+                Menus_CloseAll();
+                Menus_ActivateByName("ingame");
+                Menus_ActivateByName("ingame_campaign_objectives");
+            }
+        } else if (Q_stricmp(name, "campaignObjectivesPrevious") == 0) {
+            int page = (int)trap_Cvar_VariableValue("ui_campaignObjectivePage");
+            trap_Cvar_Set("ui_campaignObjectivePage", va("%d", page > 0 ? page - 1 : 0));
+        } else if (Q_stricmp(name, "campaignObjectivesNext") == 0) {
+            int page = (int)trap_Cvar_VariableValue("ui_campaignObjectivePage");
+            int pages = (int)trap_Cvar_VariableValue("ui_campaignObjectivePages");
+            if (page >= 0 && page + 1 < pages) trap_Cvar_Set("ui_campaignObjectivePage", va("%d", page + 1));
+        } else if (Q_stricmp(name, "chooseCampaignMission") == 0) {
+            int choice;
+            if(!UI_CampaignIndex(args,&choice,5) || choice != 5) return;
+            if (trap_Cvar_VariableValue("g_gametype") != GT_SINGLEPLAYER &&
+                trap_Cvar_VariableValue("g_gametype") != GT_COOPERATIVE) return;
+            if (!trap_Cvar_VariableValue("ui_campaignSelectionActive") ||
+                !trap_Cvar_VariableValue("ui_campaignContinue")) return;
+            trap_Key_SetCatcher(trap_Key_GetCatcher() & ~KEYCATCH_UI);
+            trap_Key_ClearStates();
+            trap_Cvar_Set("cl_paused","0");
+            Menus_CloseAll();
+            trap_Cmd_ExecuteText(EXEC_APPEND,va("cmd spMissionChoose %d\n",choice));
+        } else if (Q_stricmp(name, "openSaveGame") == 0) {
+            UI_OpenCampaignSaves(qtrue);
+        } else if (Q_stricmp(name, "openLoadGame") == 0) {
+            UI_OpenCampaignSaves(qfalse);
+        } else if (Q_stricmp(name, "saveCampaignSlot") == 0) {
+            UI_CampaignSaveSlot(args,qtrue);
+        } else if (Q_stricmp(name, "loadCampaignSlot") == 0) {
+            UI_CampaignSaveSlot(args,qfalse);
+        } else if (Q_stricmp(name, "selectCampaignSaveSlot") == 0) {
+            UI_SelectCampaignSaveSlot(args);
+        } else if (Q_stricmp(name, "saveSelectedCampaignSlot") == 0) {
+            UI_CampaignSelectedSave(qtrue);
+        } else if (Q_stricmp(name, "loadSelectedCampaignSlot") == 0) {
+            UI_CampaignSelectedSave(qfalse);
+        } else if (Q_stricmp(name, "deleteCampaignSave") == 0) {
+            UI_CampaignDeleteSave(qfalse);
+        } else if (Q_stricmp(name, "confirmCampaignDelete") == 0) {
+            UI_CampaignDeleteSave(qtrue);
+        } else if (Q_stricmp(name, "cancelCampaignDelete") == 0) {
+            trap_Cvar_Set("ui_spSaveDeleteSlot", "-1");
+            Menus_CloseByName("sp_delete_confirm");
+        } else if (Q_stricmp(name, "refreshCampaignFailure") == 0) {
+            UI_UpdateCampaignFailure();
+        } else if (Q_stricmp(name, "campaignFailureChoice") == 0) {
+            UI_CampaignFailureChoice(args);
+        } else if (Q_stricmp(name, "refreshCampaignComplete") == 0) {
+            UI_UpdateCampaignComplete();
+        } else if (Q_stricmp(name, "campaignCompleteChoice") == 0) {
+            UI_CampaignCompleteChoice(args);
+        } else if (Q_stricmp(name, "closeCampaignSaves") == 0) {
+            trap_Cvar_Set("ui_spSaveDeleteSlot", "-1");
+            Menus_CloseAll();
+            if (trap_Cvar_VariableValue("ui_spSaveIngame")) {
+                Menus_ActivateByName("ingame");
+                Menus_ActivateByName("ingame_about");
+            } else Menus_ActivateByName("singleplayerMenu");
+        } else if (Q_stricmp(name, "loadSingleplayerMaps") == 0) {
+            int i;
+            int count;
+            int selected = -1;
+
+            /* Separate singleplayer selector: do not modify ui_netGameType,
+             * ui_currentNetMap or any of the multiplayer bot roster. */
+            UI_LoadArenas();
+            count = UI_MapCountByGameType(qtrue);
+
+            if (count > 0) {
+                if (ui_currentMap.integer >= 0 &&
+                    ui_currentMap.integer < uiInfo.mapCount &&
+                    uiInfo.mapList[ui_currentMap.integer].active) {
+                    selected = ui_currentMap.integer;
+                } else {
+                    for (i = 0; i < uiInfo.mapCount; i++) {
+                        if (uiInfo.mapList[i].active) {
+                            selected = i;
+                            break;
+                        }
+                    }
+                }
+                if (selected >= 0) {
+                    ui_currentMap.integer = selected;
+                    trap_Cvar_Set("ui_currentMap", va("%d", selected));
+                    ui_mapIndex.integer = UI_GetIndexFromSelection(selected);
+                    trap_Cvar_Set("ui_mapIndex", va("%d", ui_mapIndex.integer));
+                    Menu_SetFeederSelection(NULL, FEEDER_MAPS,
+                                            ui_mapIndex.integer, "newgame_sp");
+                }
+            } else {
+                Com_Printf(S_COLOR_YELLOW "Singleplayer: no maps tagged singleplayer were found.\n");
+            }
+        } else if (Q_stricmp(name, "StartSingleplayerGame") == 0) {
+            const int selected = (int)trap_Cvar_VariableValue("ui_currentMap");
+            const char *mapName = NULL;
+
+            /* Recheck the chosen map against the fixed game type.  Never
+             * launch the multiplayer roster or a map from another mode. */
+            if (UI_MapCountByGameType(qtrue) > 0 &&
+                selected >= 0 && selected < uiInfo.mapCount &&
+                uiInfo.mapList[selected].active) {
+                mapName = uiInfo.mapList[selected].mapLoadName;
+            }
+            if (!mapName || !mapName[0]) {
+                Com_Printf(S_COLOR_YELLOW "Singleplayer: select a compatible map before starting.\n");
+                trap_Cvar_Set("com_errorMessage",
+                    "No Singleplayer-compatible map selected. Install a map with type singleplayer in its arena definition.");
+                Menus_ActivateByName("error_popmenu");
+            } else {
+                trap_Cvar_Set("ui_singlePlayerActive", "1");
+                trap_Cvar_Set("dedicated", "0");
+                UI_SaveMultiplayerSettings();
+                trap_Cvar_Set("g_gametype", va("%d", GT_SINGLEPLAYER));
+                trap_Cvar_Set("sv_maxclients", "1");
+                trap_Cvar_Set("bot_enable", "0");
+                trap_Cvar_Set("bot_minplayers", "0");
+                trap_Cvar_Set("g_obpArmyRosterLock", "0");
+                trap_Cvar_Set("ui_pregameBotCount", "0");
+                trap_Cvar_Set("ui_pregameBotMap", "");
+                trap_Cvar_Set("g_maxGameClients", "0");
+                trap_Cvar_Set("sv_privateClients", "0");
+                trap_Cvar_Set("tiers_complete", "");
+                trap_Cvar_Set("tier_storyinfo", "1");
+                trap_Cvar_Set("g_spCarryMap", "");
+                trap_Cvar_Set("g_spCarrySpawn", "");
+                trap_Cvar_Set("g_spCarryLight", "0");
+                /* No ui_botList or addbot calls: New Game is map-only. */
+                trap_Cmd_ExecuteText(EXEC_APPEND,
+                    va("wait ; wait ; map %s\n", mapName));
+            }
 		} else if (Q_stricmp(name, "updateSPMenu") == 0) {
 			UI_SetCapFragLimits(qtrue);
 			UI_MapCountByGameType(qtrue);
@@ -6921,6 +7989,9 @@ static void UI_RunMenuScript(char **args)
 			}
 #endif // USE_CD_KEY
 		} else if (Q_stricmp(name, "loadArenas") == 0) {
+			if (!uiInfo.inGameLoad) {
+				UI_RestoreMultiplayerSettings();
+			}
 			UI_LoadArenas();
 			UI_MapCountByGameType(qfalse);
 			Menu_SetFeederSelection(NULL, FEEDER_ALLMAPS, gUISelectedMap, "createserver");
@@ -6982,9 +8053,7 @@ static void UI_RunMenuScript(char **args)
 			uiInfo.nextServerStatusRefresh = 0;
 			uiInfo.nextFindPlayerRefresh = 0;
 		} else if (Q_stricmp(name, "UpdateFilter") == 0) {
-			if (ui_netSource.integer == AS_LOCAL) {
-				UI_StartServerRefresh(qtrue);
-			}
+			UI_StartServerRefresh(qtrue);
 			UI_BuildServerDisplayList(qtrue);
 			UI_FeederSelection(FEEDER_SERVERS, 0, NULL );
 
@@ -7027,7 +8096,7 @@ static void UI_RunMenuScript(char **args)
 			trap_Cvar_Set("ui_singlePlayerActive", "0");
 			trap_Cmd_ExecuteText( EXEC_NOW, "quit");
 		} else if (Q_stricmp(name, "Controls") == 0) {
-		  trap_Cvar_Set( "cl_paused", "1" );
+		  trap_Cvar_Set( "cl_paused", UI_CampaignProfileWorldLive() ? "0" : "1" );
 			trap_Key_SetCatcher( KEYCATCH_UI );
 			Menus_CloseAll();
 			Menus_ActivateByName("setup_menu2");
@@ -7111,7 +8180,7 @@ static void UI_RunMenuScript(char **args)
 			int bottype = trap_Cvar_VariableValue("ui_bottype");
 			//[CoOp]
 			//allow team bot selection in CoOp Games.
-			if (trap_Cvar_VariableValue("g_gametype") >= GT_SINGLE_PLAYER) {
+			if (BG_IsTeamGametype((int)trap_Cvar_VariableValue("g_gametype"))) {
 			//if (trap_Cvar_VariableValue("g_gametype") >= GT_TEAM) {
 			//[/CoOp]
 				
@@ -7267,7 +8336,22 @@ static void UI_RunMenuScript(char **args)
 
 			if (String_Parse(args, &teamArg))
 			{
-				if ( Q_stricmp( "none", teamArg ) == 0 )
+				/* R97: publish both selected hilts before forcechanged/team join.
+				 * The command itself also carries them, eliminating the first-spawn
+				 * race between userinfo propagation and ClientSpawn. */
+				UI_UpdateSaberCvars();
+				gTouchedForce = qtrue;
+
+				if (trap_Cvar_VariableValue("g_gametype") == GT_SINGLEPLAYER)
+				{
+					/* Join only after the full profile and both sabers are sent.
+					 * The server chooses the faction; no manual team is exposed. */
+					const qboolean joining =
+						((int)trap_Cvar_VariableValue("ui_myteam") == TEAM_SPECTATOR &&
+						 !Q_stricmp("free", teamArg));
+					UI_UpdateClientForcePowers(joining ? "auto" : NULL);
+				}
+				else if (Q_stricmp("none", teamArg) == 0)
 				{
 					UI_UpdateClientForcePowers(NULL);
 				}
@@ -7362,7 +8446,9 @@ static void UI_RunMenuScript(char **args)
 		else if (Q_stricmp(name, "saveTemplate") == 0) {
 			UI_SaveForceTemplate();
 		} else if (Q_stricmp(name, "refreshForce") == 0) {
-			UI_UpdateForcePowers();
+			/* Reopening a checkpoint's native menu must keep its uncommitted
+			 * choices. UI_PrepareCheckpointProfile restores the saved selection once. */
+			if (!UI_CampaignCheckpointProfilePending()) UI_UpdateForcePowers();
 		} else if (Q_stricmp(name, "glCustom") == 0) {
 			trap_Cvar_Set("ui_r_glCustom", "4");
 		} 
@@ -7578,33 +8664,27 @@ static void UI_RunMenuScript(char **args)
 		} 
 		*/
 		//[/MOREWEAPOPTIONS]
-		// If this is siege, change all the bots to humans, because we faked it earlier 
-		//  swapping humans for bots on the menu
-		else if (Q_stricmp(name, "setSiegeNoBots") == 0) 
+		else if (Q_stricmp(name, "loadBotArmies") == 0)
 		{
-			int blueValue,redValue,i;
-
-			if (uiInfo.gameTypes[ui_netGameType.integer].gtEnum == GT_SIEGE)
-			{
-                //hmm, I guess I'll set bot_minplayers to 0 here too. -rww
-				trap_Cvar_Set("bot_minplayers", "0");
-
-				for (i=1;i<=PLAYERS_PER_TEAM;i++)
-				{
-					blueValue = trap_Cvar_VariableValue(va("ui_blueteam%i",i ));
-					if (blueValue>1)
-					{
-						trap_Cvar_Set(va("ui_blueteam%i",i ), "1");
-					}
-
-					redValue = trap_Cvar_VariableValue(va("ui_redteam%i",i ));
-					if (redValue>1)
-					{
-						trap_Cvar_Set(va("ui_redteam%i",i ), "1");
-					}
-
-				}
+			UI_LoadBotArmies();
+		}
+		// Invoked only by the explicit Default button in the two bot roster menus.
+		else if (Q_stricmp(name, "resetBotRoster") == 0)
+		{
+			int slot;
+			UI_ResetBotArmies();
+			for (slot = 1; slot <= PLAYERS_PER_TEAM; ++slot) {
+				trap_Cvar_Set(va("ui_blueteam%d", slot), "1");
+				trap_Cvar_Set(va("ui_redteam%d", slot), "1");
 			}
+		}
+		// Legacy create-menu hook. Siege settings must never rewrite the saved
+		// roster; StartServer suppresses preselected bots in Siege without clearing it.
+		else if (Q_stricmp(name, "setSiegeNoBots") == 0)
+		{
+			if (ui_netGameType.integer >= 0 && ui_netGameType.integer < uiInfo.numGameTypes &&
+				uiInfo.gameTypes[ui_netGameType.integer].gtEnum == GT_SIEGE)
+				trap_Cvar_Set("bot_minplayers", "0");
 		}
 		else if (Q_stricmp(name, "clearmouseover") == 0) 
 		{
@@ -7630,6 +8710,10 @@ static void UI_RunMenuScript(char **args)
 			}
 
 		}
+        else if (Q_stricmp(name, "updateSpecialCharacter") == 0)
+        {
+            UpdateForceUsed();
+        }
 		else if (Q_stricmp(name, "updateForceStatus") == 0)
 		{
 			UpdateForceStatus();
@@ -7644,6 +8728,13 @@ static void UI_RunMenuScript(char **args)
 		else if (Q_stricmp(name, "setBotButtons") == 0)
 		{
 			UpdateBotButtons();
+		}
+		else if (Q_stricmp(name, "setBotRosterPage") == 0)
+		{
+			if (String_Parse(args, &name2))
+			{
+				UI_SetBotRosterPage(atoi(name2));
+			}
 		}
 		else if (Q_stricmp(name, "getsabercvars") == 0) 
 		{
@@ -8131,25 +9222,25 @@ void UI_ClampMaxPlayers(void)
 	//
 	if( uiInfo.gameTypes[ui_netGameType.integer].gtEnum == GT_DUEL ) //DUEL
 	{
-		if( trap_Cvar_VariableValue("sv_maxClients") < 2 )
+		if( trap_Cvar_VariableValue("sv_maxclients") < 2 )
 		{
-			trap_Cvar_Set("sv_maxClients", "2");
+			trap_Cvar_Set("sv_maxclients", "2");
 		}
 	}
 	else if( uiInfo.gameTypes[ui_netGameType.integer].gtEnum == GT_POWERDUEL ) // POWER DUEL
 	{
-		if( trap_Cvar_VariableValue("sv_maxClients") < 3 )
+		if( trap_Cvar_VariableValue("sv_maxclients") < 3 )
 		{
-			trap_Cvar_Set("sv_maxClients", "3");
+			trap_Cvar_Set("sv_maxclients", "3");
 		}
 	}
 
 	
 	// max check for all game types
-	if( trap_Cvar_VariableValue("sv_maxClients") > MAX_CLIENTS )
+	if( trap_Cvar_VariableValue("sv_maxclients") > MAX_CLIENTS )
 	{
 		Com_sprintf(buf, sizeof(buf), "%d", MAX_CLIENTS);
-		trap_Cvar_Set("sv_maxClients", buf);
+		trap_Cvar_Set("sv_maxclients", buf);
 	}
 
 }
@@ -8195,54 +9286,34 @@ UI_MapCountByGameType
 ==================
 */
 static int UI_MapCountByGameType(qboolean singlePlayer) {
-	int i, c, game;
-	c = 0;
-	game = singlePlayer ? uiInfo.gameTypes[ui_gameType.integer].gtEnum : uiInfo.gameTypes[ui_netGameType.integer].gtEnum;
-	
-	//[CoOp]
-	/* we want CoOp to show up in the menus too.
-	if (game == GT_SINGLE_PLAYER) {
-		game++;
-	} 
-	*/
-	//[/CoOp]
+    int i, c = 0, game = GT_SINGLEPLAYER;
 
-	//[Asteroids]
-	//RACC - Asteroids makes this no longer always true so require seperate tags from now on.
-	/*
-	if (game == GT_TEAM) {
-		game = GT_FFA;
-	}
-	*/
-	//[/Asteroids]
+    /* New Game has a fixed gametype. It does not borrow a Cooperative selector
+     * index, and still works when the multiplayer list is empty or reordered. */
+    if (!singlePlayer) {
+        const int selected = ui_netGameType.integer;
+        if (selected < 0 || selected >= uiInfo.numGameTypes) {
+            for (i = 0; i < uiInfo.mapCount; ++i)
+                uiInfo.mapList[i].active = qfalse;
+            return 0;
+        }
+        game = uiInfo.gameTypes[selected].gtEnum;
+        if (game < 0 || game >= GT_MAX_GAME_TYPE) {
+            for (i = 0; i < uiInfo.mapCount; ++i)
+                uiInfo.mapList[i].active = qfalse;
+            return 0;
+        }
+        /* Preserve the existing Capture the Ysalamiri / CTF map rule. */
+        if (game == GT_CTY)
+            game = GT_CTF;
+    }
 
-	//[OLDGAMETYPES]
-	//Since GT_CTY uses the same entities as CTF, use the same map sets
-	if (game == GT_CTY)
-	{
-		game = GT_CTF;
-	}
-
-	//This isn't true for GT_HOLOCRON and GT_JEDIMASTER.  Require each gametype to be listed in the arena file for them to work.
-	/*
-	if (game == GT_HOLOCRON || game == GT_JEDIMASTER) {
-		game = GT_FFA;
-	*/
-	//[/OLDGAMETYPES]
-
-	for (i = 0; i < uiInfo.mapCount; i++) {
-		uiInfo.mapList[i].active = qfalse;
-		if ( uiInfo.mapList[i].typeBits & (1 << game)) {
-			if (singlePlayer) {
-				if (!(uiInfo.mapList[i].typeBits & (1 << GT_SINGLE_PLAYER))) {
-					continue;
-				}
-			}
-			c++;
-			uiInfo.mapList[i].active = qtrue;
-		}
-	}
-	return c;
+    for (i = 0; i < uiInfo.mapCount; ++i) {
+        uiInfo.mapList[i].active = (uiInfo.mapList[i].typeBits & (1 << game)) != 0;
+        if (uiInfo.mapList[i].active)
+            ++c;
+    }
+    return c;
 }
 
 qboolean UI_hasSkinForBase(const char *base, const char *team) {
@@ -8386,7 +9457,7 @@ static void UI_BuildServerDisplayList(qboolean force) {
 	trap_Cvar_VariableStringBuffer( "cl_motdString", uiInfo.serverStatus.motd, sizeof(uiInfo.serverStatus.motd) );
 	len = strlen(uiInfo.serverStatus.motd);
 	if (len == 0) {
-		Q_strncpyz( uiInfo.serverStatus.motd, "Welcome to Jedi Academy MP!", sizeof( uiInfo.serverStatus.motd ) );
+		Q_strncpyz( uiInfo.serverStatus.motd, OBP_LocalText("OBP_RUNTIME_WELCOME_TO_JEDI_ACADEMY_MP_B32448AD52", "Welcome to Jedi Academy MP!"), sizeof( uiInfo.serverStatus.motd ) );
 		len = strlen(uiInfo.serverStatus.motd);
 	} 
 	if (len != uiInfo.serverStatus.motdLen) {
@@ -8427,6 +9498,14 @@ static void UI_BuildServerDisplayList(qboolean force) {
 		if (ping > 0 || ui_netSource.integer == AS_FAVORITES) {
 
 			trap_LAN_GetServerInfo(ui_netSource.integer, i, info, MAX_STRING_CHARS);
+			game = GT_MAX_GAME_TYPE;
+			UI_ParseGameTypeEnum(Info_ValueForKey(info, "gametype"), &game);
+			if (game == GT_SINGLEPLAYER) {
+				/* Never list a singleplayer session, even under the All filter. */
+				trap_LAN_MarkServerVisible(ui_netSource.integer, i, qfalse);
+				UI_RemoveServerFromDisplayList(i);
+				continue;
+			}
 
 			clients = atoi(Info_ValueForKey(info, "clients"));
 			uiInfo.serverStatus.numPlayersOnServers += clients;
@@ -8447,7 +9526,6 @@ static void UI_BuildServerDisplayList(qboolean force) {
 			}
 
 			if (uiInfo.joinGameTypes[ui_joinGameType.integer].gtEnum != -1) {
-				game = atoi(Info_ValueForKey(info, "gametype"));
 				if (game != uiInfo.joinGameTypes[ui_joinGameType.integer].gtEnum) {
 					trap_LAN_MarkServerVisible(ui_netSource.integer, i, qfalse);
 					continue;
@@ -8455,19 +9533,13 @@ static void UI_BuildServerDisplayList(qboolean force) {
 			}
 			
 			//[SERVERFILTERS]
-			// removed the ui_serverFilterType check to allow our first filter to be for OBP servers.
-			if (Q_stricmp(Info_ValueForKey(info, "game"), serverFilters[ui_serverFilterType.integer].basedir) != 0) {
-				trap_LAN_MarkServerVisible(ui_netSource.integer, i, qfalse);
-				continue;
-			}
-			/*	
+			// Filter 0 is "All".  Only compare fs_game when a specific mod filter is selected.
 			if (ui_serverFilterType.integer > 0) {
 				if (Q_stricmp(Info_ValueForKey(info, "game"), serverFilters[ui_serverFilterType.integer].basedir) != 0) {
 					trap_LAN_MarkServerVisible(ui_netSource.integer, i, qfalse);
 					continue;
 				}
 			}
-			*/
 			//[/SERVERFILTERS]
 
 			// make sure we never add a favorite server twice
@@ -8653,7 +9725,7 @@ UI_GetServerStatusInfo
 */
 static int UI_GetServerStatusInfo( const char *serverAddress, serverStatusInfo_t *info ) {
 	char *p, *score, *ping, *name;
-	int i, len;
+	int i;
 
 	if (!info) {
 		trap_LAN_ServerStatus( serverAddress, NULL, 0);
@@ -8704,8 +9776,7 @@ static int UI_GetServerStatusInfo( const char *serverAddress, serverStatusInfo_t
 			info->numLines++;
 			// parse players
 			i = 0;
-			len = 0;
-			while (p && *p) {
+			while (p && *p && i < MAX_CLIENTS) {
 				if (*p == '\\')
 					*p++ = '\0';
 				if (!p)
@@ -8721,9 +9792,8 @@ static int UI_GetServerStatusInfo( const char *serverAddress, serverStatusInfo_t
 					break;
 				*p++ = '\0';
 				name = p;
-				Com_sprintf(&info->pings[len], sizeof(info->pings)-len, "%d", i);
-				info->lines[info->numLines][0] = &info->pings[len];
-				len += strlen(&info->pings[len]) + 1;
+				Com_sprintf(info->pings[i], sizeof(info->pings[i]), "%d", i);
+				info->lines[info->numLines][0] = info->pings[i];
 				info->lines[info->numLines][1] = score;
 				info->lines[info->numLines][2] = ping;
 				info->lines[info->numLines][3] = name;
@@ -9408,18 +10478,20 @@ static const char *UI_FeederItemText(float feederID, int index, int column,
 		//char *saberProperName=0;
 		//[DynamicMemory_Sabers]
 		UI_SaberProperNameForSaber( UI_GetSaberHiltInfo(qfalse, index), info );
+		return OBP_LocalName("SABER", info);
 		//UI_SaberProperNameForSaber( saberSingleHiltInfo[index], info );
 		//[/DynamicMemory_Sabers]
-		return info;
+		
 	}
 	else if	(feederID == FEEDER_SABER_STAFF_INFO)
 	{
 		//char *saberProperName=0;
 		//[DynamicMemory_Sabers]
 		UI_SaberProperNameForSaber( UI_GetSaberHiltInfo(qtrue, index), info );
+		return OBP_LocalName("SABER", info);
 		//UI_SaberProperNameForSaber( saberStaffHiltInfo[index], info );
 		//[/DynamicMemory_Sabers]
-		return info;
+		
 	}
 	else if (feederID == FEEDER_Q3HEADS) {
 		int actual;
@@ -9511,7 +10583,7 @@ static const char *UI_FeederItemText(float feederID, int index, int column,
 		}
 	} else if (feederID == FEEDER_MAPS || feederID == FEEDER_ALLMAPS) {
 		int actual;
-		return UI_SelectedMap(index, &actual);
+		return OBP_LocalName("MAP", UI_SelectedMap(index, &actual));
 	} else if (feederID == FEEDER_SERVERS) {
 		if (index >= 0 && index < uiInfo.serverStatus.numDisplayServers) {
 			int ping, game;
@@ -9604,16 +10676,17 @@ static const char *UI_FeederItemText(float feederID, int index, int column,
 				case SORT_MAP : 
 					return Info_ValueForKey(info, "mapname");
 				case SORT_CLIENTS : 
-					Com_sprintf( clientBuff, sizeof(clientBuff), "%s (%s)", Info_ValueForKey(info, "clients"), Info_ValueForKey(info, "sv_maxclients"));
+					Com_sprintf( clientBuff, sizeof(clientBuff), "%s/%s", Info_ValueForKey(info, "clients"), Info_ValueForKey(info, "sv_maxclients"));
 					return clientBuff;
 				case SORT_GAME : 
-					game = atoi(Info_ValueForKey(info, "gametype"));
+					game = GT_MAX_GAME_TYPE;
+					UI_ParseGameTypeEnum(Info_ValueForKey(info, "gametype"), &game);
 					if (game >= 0 && game < numTeamArenaGameTypes) {
-						Q_strncpyz( needPass, teamArenaGameTypes[game], sizeof(needPass) );					} else {
+						Q_strncpyz( needPass, OBP_LocalName("GAMETYPE", teamArenaGameTypes[game]), sizeof(needPass) );					} else {
 						if (ping <= 0)
 						{
-							Q_strncpyz( needPass, "Inactive", sizeof(needPass) );						}
-						Q_strncpyz( needPass, "Unknown", sizeof(needPass) );					}
+							Q_strncpyz( needPass, OBP_LocalText("OBP_RUNTIME_INACTIVE_AC7C949F12", "Inactive"), sizeof(needPass) );						}
+						Q_strncpyz( needPass, OBP_LocalText("OBP_RUNTIME_UNKNOWN_B764CDC0EA", "Unknown"), sizeof(needPass) );					}
 
 					return needPass;
 				case SORT_PING : 
@@ -9641,7 +10714,7 @@ static const char *UI_FeederItemText(float feederID, int index, int column,
 		}
 	} else if (feederID == FEEDER_ALLBOTS) {
 		if (index >= 0 && index < UI_GetNumBots()) {
-			return UI_GetBotNameByNumber(index);
+			return OBP_LocalName("BOT", UI_GetBotNameByNumber(index));
 		}
 	} else if (feederID == FEEDER_TEAM_LIST) {
 		if (index >= 0 && index < uiInfo.myTeamCount) {
@@ -10465,7 +11538,7 @@ qboolean UI_FeederSelection(float feederFloat, int index, itemDef_t *item)
 			ui_currentMap.integer = actual;
 			trap_Cvar_Set("ui_currentMap", va("%d", actual));
 		uiInfo.mapList[ui_currentMap.integer].cinematic = trap_CIN_PlayCinematic(va("%s.roq", uiInfo.mapList[ui_currentMap.integer].mapLoadName), 0, 0, 0, 0, (CIN_loop | CIN_silent) );
-			UI_LoadBestScores(uiInfo.mapList[ui_currentMap.integer].mapLoadName, uiInfo.gameTypes[ui_gameType.integer].gtEnum);
+			UI_LoadBestScores(uiInfo.mapList[ui_currentMap.integer].mapLoadName, GT_SINGLEPLAYER);
 			//trap_Cvar_Set("ui_opponentModel", uiInfo.mapList[ui_currentMap.integer].opponentName);
 			//updateOpponentModel = qtrue;
 		} else {
@@ -10599,63 +11672,38 @@ qboolean UI_FeederSelection(float feederFloat, int index, itemDef_t *item)
 
 static qboolean GameType_Parse(char **p, qboolean join) {
 	char *token;
+	gameTypeInfo entry;
+	int *count = join ? &uiInfo.numJoinGameTypes : &uiInfo.numGameTypes;
+	gameTypeInfo *list = join ? uiInfo.joinGameTypes : uiInfo.gameTypes;
 
 	token = COM_ParseExt((const char **)p, qtrue);
-
 	if (token[0] != '{') {
 		return qfalse;
 	}
-
-	if (join) {
-		uiInfo.numJoinGameTypes = 0;
-	} else {
-		uiInfo.numGameTypes = 0;
-	}
-
-	while ( 1 ) {
+	*count = 0;
+	while (1) {
 		token = COM_ParseExt((const char **)p, qtrue);
-
-		if (Q_stricmp(token, "}") == 0) {
+		if (!Q_stricmp(token, "}")) {
 			return qtrue;
 		}
-
-		if ( !token || token[0] == 0 ) {
+		if (token[0] != '{') {
 			return qfalse;
 		}
-
-		if (token[0] == '{') {
-			// two tokens per line, character name and sex
-			if (join) {
-				if (!String_Parse(p, &uiInfo.joinGameTypes[uiInfo.numJoinGameTypes].gameType) || !Int_Parse(p, &uiInfo.joinGameTypes[uiInfo.numJoinGameTypes].gtEnum)) {
-					return qfalse;
-				}
-			} else {
-				if (!String_Parse(p, &uiInfo.gameTypes[uiInfo.numGameTypes].gameType) || !Int_Parse(p, &uiInfo.gameTypes[uiInfo.numGameTypes].gtEnum)) {
-					return qfalse;
-				}
-			}
-    
-			if (join) {
-				if (uiInfo.numJoinGameTypes < MAX_GAMETYPES) {
-					uiInfo.numJoinGameTypes++;
-				} else {
-					Com_Printf("Too many net game types, last one replace!\n");
-				}		
-			} else {
-				if (uiInfo.numGameTypes < MAX_GAMETYPES) {
-					uiInfo.numGameTypes++;
-				} else {
-					Com_Printf("Too many game types, last one replace!\n");
-				}		
-			}
-     
-			token = COM_ParseExt((const char **)p, qtrue);
-			if (token[0] != '}') {
-				return qfalse;
+		if (!String_Parse(p, &entry.gameType) || !Int_Parse(p, &entry.gtEnum)) {
+			return qfalse;
+		}
+		token = COM_ParseExt((const char **)p, qtrue);
+		if (token[0] != '}') {
+			return qfalse;
+		}
+		/* Singleplayer is exclusive to Singleplayer > New Game. */
+		if ((entry.gtEnum >= GT_FFA && entry.gtEnum <= GT_CTY) ||
+			(join && entry.gtEnum == -1)) {
+			if (*count < MAX_GAMETYPES) {
+				list[(*count)++] = entry;
 			}
 		}
 	}
-	return qfalse;
 }
 
 static qboolean MapList_Parse(char **p) {
@@ -10681,6 +11729,10 @@ static qboolean MapList_Parse(char **p) {
 		}
 
 		if (token[0] == '{') {
+			if (uiInfo.mapCount >= MAX_MAPS) {
+				Com_Printf("Too many maps in gameinfo.\n");
+				return qfalse;
+			}
 			if (!String_Parse(p, &uiInfo.mapList[uiInfo.mapCount].mapName) || !String_Parse(p, &uiInfo.mapList[uiInfo.mapCount].mapLoadName) 
 				||!Int_Parse(p, &uiInfo.mapList[uiInfo.mapCount].teamMembers) ) {
 				return qfalse;
@@ -10693,15 +11745,16 @@ static qboolean MapList_Parse(char **p) {
 			uiInfo.mapList[uiInfo.mapCount].typeBits = 0;
 
 			while (1) {
+				int gtEnum;
 				token = COM_ParseExt((const char **)p, qtrue);
-				if (token[0] >= '0' && token[0] <= '9') {
-					uiInfo.mapList[uiInfo.mapCount].typeBits |= (1 << (token[0] - 0x030));
-					if (!Int_Parse(p, &uiInfo.mapList[uiInfo.mapCount].timeToBeat[token[0] - 0x30])) {
-						return qfalse;
-					}
-				} else {
+				if (!Q_stricmp(token, "}")) {
 					break;
-				} 
+				}
+				if (!UI_ParseGameTypeEnum(token, &gtEnum) ||
+					!Int_Parse(p, &uiInfo.mapList[uiInfo.mapCount].timeToBeat[gtEnum])) {
+					return qfalse;
+				}
+				uiInfo.mapList[uiInfo.mapCount].typeBits |= (1 << gtEnum);
 			}
 
 			//mapList[mapCount].imageName = String_Alloc(va("levelshots/%s", mapList[mapCount].mapLoadName));
@@ -10712,11 +11765,7 @@ static qboolean MapList_Parse(char **p) {
   		uiInfo.mapList[uiInfo.mapCount].cinematic = -1;
 			uiInfo.mapList[uiInfo.mapCount].levelShot = trap_R_RegisterShaderNoMip(va("levelshots/%s_small", uiInfo.mapList[uiInfo.mapCount].mapLoadName));
 
-			if (uiInfo.mapCount < MAX_MAPS) {
-				uiInfo.mapCount++;
-			} else {
-				Com_Printf("Too many maps, last one replaced!\n");
-			}
+			uiInfo.mapCount++;
 		}
 	}
 	return qfalse;
@@ -10769,12 +11818,25 @@ static void UI_ParseGameInfo(const char *teamFile) {
 		}
 
 	}
+	if (ui_gameType.integer < 0 || ui_gameType.integer >= uiInfo.numGameTypes) {
+		ui_gameType.integer = 0;
+		trap_Cvar_Set("ui_gametype", "0");
+	}
+	if (ui_netGameType.integer < 0 || ui_netGameType.integer >= uiInfo.numGameTypes) {
+		ui_netGameType.integer = 0;
+		trap_Cvar_Set("ui_netGametype", "0");
+	}
+	if (ui_joinGameType.integer < 0 || ui_joinGameType.integer >= uiInfo.numJoinGameTypes) {
+		ui_joinGameType.integer = 0;
+		trap_Cvar_Set("ui_joinGametype", "0");
+	}
+
 }
 
 static void UI_Pause(qboolean b) {
 	if (b) {
 		// pause the game and set the ui keycatcher
-	  trap_Cvar_Set( "cl_paused", "1" );
+	  trap_Cvar_Set( "cl_paused", UI_CampaignProfileWorldLive() ? "0" : "1" );
 		trap_Key_SetCatcher( KEYCATCH_UI );
 	} else {
 		// unpause the game and clear the ui keycatcher
@@ -11419,9 +12481,19 @@ void _UI_Init( qboolean inGameLoad ) {
 
 	UI_SiegeInit();
 
-	UI_UpdateForcePowers();
-
+	/* Register cvars before rebuilding ranks. Fresh live maps clear archived
+	 * manual choices before menus load; an in-map UI reload or saved game keeps
+	 * its authoritative profile. Required rules are read from this server. */
 	UI_RegisterCvars();
+	trap_Cvar_Register(NULL, "ui_spServerSettingsSaved", "0", CVAR_INTERNAL);
+	trap_Cvar_Register(NULL, "ui_spSavedMaxClients", "128", CVAR_INTERNAL);
+	trap_Cvar_Register(NULL, "ui_spSavedBotMinPlayers", "0", CVAR_INTERNAL);
+	trap_Cvar_Register(NULL, "ui_spSavedBotEnable", "1", CVAR_INTERNAL);
+	if (!UI_InitMapLoadout(inGameLoad))
+	{
+		UI_UpdateForcePowers();
+	}
+
 	UI_InitMemory();
 
 	// cache redundant calulations
@@ -11524,24 +12596,14 @@ void _UI_Init( qboolean inGameLoad ) {
 		menuSet = "ui/jampmenus.txt";
 	}
 
-#if 1
 	if (inGameLoad)
 	{
 		UI_LoadMenus("ui/jampingame.txt", qtrue);
-		//[CoOp]
-		//load the SP menu files as well.
-		UI_LoadMenus("ui/menutest.txt", qfalse);
-		//UI_LoadMenus("ui/ingame.txt", qfalse);
-		//[/CoOp]
 	}
 	else if (!ui_bypassMainMenuLoad.integer)
 	{
 		UI_LoadMenus(menuSet, qtrue);
 	}
-#else //this was adding quite a giant amount of time to the load time
-	UI_LoadMenus(menuSet, qtrue);
-	UI_LoadMenus("ui/jampingame.txt", qtrue);
-#endif
 	
 	trap_Cvar_Register(NULL, "ui_name", UI_Cvar_VariableString("name"), CVAR_INTERNAL );	//get this now, jic the menus change again trying to setName before getName
 
@@ -11568,7 +12630,13 @@ void _UI_Init( qboolean inGameLoad ) {
 
 	trap_Cvar_Register(NULL, "debug_protocol", "", 0 );
 
-	trap_Cvar_Set("ui_actualNetGameType", va("%d", ui_netGameType.integer));
+	if (ui_netGameType.integer < 0 || ui_netGameType.integer >= uiInfo.numGameTypes) {
+		ui_netGameType.integer = 0;
+		trap_Cvar_Set("ui_netGameType", "0");
+	}
+	ui_actualNetGameType.integer = uiInfo.numGameTypes > 0 ?
+		uiInfo.gameTypes[ui_netGameType.integer].gtEnum : GT_FFA;
+	trap_Cvar_Set("ui_actualNetGameType", va("%d", ui_actualNetGameType.integer));
 }
 
 /*
@@ -11582,6 +12650,8 @@ void _UI_KeyEvent( int key, qboolean down ) {
     menuDef_t *menu = Menu_GetFocused();
 		if (menu) {
 			if (key == A_ESCAPE && down && !Menus_AnyFullScreenVisible()) {
+				if ((!Q_stricmp(menu->window.name, "missionfailed_menu") && UI_CampaignFailureActive()) ||
+                    (!Q_stricmp(menu->window.name, "missioncomplete_menu") && UI_CampaignCompleteActive())) return;
 				Menus_CloseAll();
 			} else {
 				Menu_HandleKey(menu, key, down );
@@ -11685,6 +12755,7 @@ void _UI_SetActiveMenu( uiMenuCommand_t menu ) {
 		}
 
 	  case UIMENU_TEAM:
+			if (trap_Cvar_VariableValue("g_gametype") == GT_SINGLEPLAYER) return;
 			trap_Key_SetCatcher( KEYCATCH_UI );
       Menus_ActivateByName("team");
 		  return;
@@ -11699,14 +12770,30 @@ void _UI_SetActiveMenu( uiMenuCommand_t menu ) {
 		  //UI_ConfirmMenu( "Bad CD Key", NULL, NeedCDKeyAction );
 		  return;
 	  case UIMENU_INGAME:
-		  trap_Cvar_Set( "cl_paused", "1" );
-			trap_Key_SetCatcher( KEYCATCH_UI );
 			UI_BuildPlayerList();
+		  trap_Cvar_Set( "cl_paused", UI_CampaignProfileWorldLive() ? "0" : "1" );
+			trap_Key_SetCatcher( KEYCATCH_UI );
 			Menus_CloseAll();
 			Menus_ActivateByName("ingame");
 		  return;
+	  case UIMENU_CAMPAIGN_OBJECTIVES:
+			if (!BG_IsCooperativeGametype((int)trap_Cvar_VariableValue("g_gametype"))) return;
+			UI_BuildPlayerList();
+			trap_Cvar_Set("cl_paused", UI_CampaignProfileWorldLive() ? "0" : "1");
+			trap_Key_SetCatcher(KEYCATCH_UI);
+			Menus_CloseAll();
+			Menus_ActivateByName("ingame");
+			Menus_ActivateByName("ingame_campaign_objectives");
+			return;
+	  case UIMENU_CAMPAIGN_FAILED:
+			UI_OpenCampaignFailure();
+			return;
+	  case UIMENU_CAMPAIGN_COMPLETE:
+			UI_OpenCampaignComplete();
+			return;
 	  case UIMENU_PLAYERCONFIG:
 		 // trap_Cvar_Set( "cl_paused", "1" );
+			UI_PrepareCheckpointProfile();
 			trap_Key_SetCatcher( KEYCATCH_UI );
 			UI_BuildPlayerList();
 			Menus_CloseAll();
@@ -11732,13 +12819,15 @@ void _UI_SetActiveMenu( uiMenuCommand_t menu ) {
 		 // trap_Cvar_Set( "cl_paused", "1" );
 			trap_Key_SetCatcher( KEYCATCH_UI );
 			Menus_CloseAll();
+			Menus_ActivateByName("ingame");
 			Menus_ActivateByName("ingame_siegeobjectives");
 			return;
 	  case UIMENU_VOICECHAT:
 		 // trap_Cvar_Set( "cl_paused", "1" );
 			// No chatin non-siege games.
 		 
-		  	if (trap_Cvar_VariableValue( "g_gametype" ) < GT_TEAM)
+		  	if (trap_Cvar_VariableValue("g_gametype") == GT_SINGLEPLAYER ||
+				!BG_IsTeamGametype((int)trap_Cvar_VariableValue("g_gametype")))
 			{
 				return;
 			}
@@ -11751,6 +12840,7 @@ void _UI_SetActiveMenu( uiMenuCommand_t menu ) {
 			Menus_CloseAll();
 			return;
 	  case UIMENU_CLASSSEL:
+			if (trap_Cvar_VariableValue("g_gametype") == GT_SINGLEPLAYER) return;
 			trap_Key_SetCatcher( KEYCATCH_UI );
 			Menus_CloseAll();
 			Menus_ActivateByName("ingame_siegeclass");
@@ -11820,8 +12910,12 @@ static void UI_PrintTime ( char *buf, int bufsize, int time ) {
 }
 
 void Text_PaintCenter(float x, float y, float scale, vec4_t color, const char *text, float adjust, int iMenuFont) {
-	int len = Text_Width(text, scale, iMenuFont);
-	Text_Paint(x - len / 2, y, scale, color, text, 0, 0, ITEM_TEXTSTYLE_SHADOWEDMORE, iMenuFont);
+	char fitted[1024];
+	int len;
+	float width = 2.0f * (x < SCREEN_WIDTH - x ? x : SCREEN_WIDTH - x) - 40.0f;
+	UI_FitMenuLine(text, fitted, sizeof(fitted), width, scale, iMenuFont);
+	len = Text_Width(fitted, scale, iMenuFont);
+	Text_Paint(x - len / 2, y, scale, color, fitted, 0, 0, ITEM_TEXTSTYLE_SHADOWEDMORE, iMenuFont);
 }
 
 
@@ -11874,7 +12968,7 @@ static void UI_DisplayDownloadInfo( const char *downloadName, float centerPoint,
 	UI_ReadableSize( totalSizeBuf,	sizeof totalSizeBuf,	downloadSize );
 
 	if (downloadCount < 4096 || !downloadTime) {
-		Text_PaintCenter(leftWidth, yStart+216, scale, colorWhite, "estimating", 0, iMenuFont);
+		Text_PaintCenter(leftWidth, yStart+216, scale, colorWhite, OBP_LocalText("OBP_RUNTIME_ESTIMATING_2B320F111B", "estimating"), 0, iMenuFont);
 		Text_PaintCenter(leftWidth, yStart+160, scale, colorWhite, va("(%s %s %s %s)", dlSizeBuf, sOf, totalSizeBuf, sCopied), 0, iMenuFont);
 	} else {
 		if ((uiInfo.uiDC.realTime - downloadTime) / 1000) {
@@ -11895,7 +12989,7 @@ static void UI_DisplayDownloadInfo( const char *downloadName, float centerPoint,
 			Text_PaintCenter(leftWidth, yStart+216, scale, colorWhite, dlTimeBuf, 0, iMenuFont);
 			Text_PaintCenter(leftWidth, yStart+160, scale, colorWhite, va("(%s %s %s %s)", dlSizeBuf, sOf, totalSizeBuf, sCopied), 0, iMenuFont);
 		} else {
-			Text_PaintCenter(leftWidth, yStart+216, scale, colorWhite, "estimating", 0, iMenuFont);
+			Text_PaintCenter(leftWidth, yStart+216, scale, colorWhite, OBP_LocalText("OBP_RUNTIME_ESTIMATING_2B320F111B", "estimating"), 0, iMenuFont);
 			if (downloadSize) {
 				Text_PaintCenter(leftWidth, yStart+160, scale, colorWhite, va("(%s %s %s %s)", dlSizeBuf, sOf, totalSizeBuf, sCopied), 0, iMenuFont);
 			} else {
@@ -11936,11 +13030,11 @@ void UI_DrawConnectScreen( qboolean overlay ) {
 	if (!overlay) {
 		centerPoint = 320;
 		yStart = 130;
-		scale = 1.0f;	// -ste
+		scale = OBP_UI_CONTROL_SCALE;	// -ste
 	} else {
 		centerPoint = 320;
 		yStart = 32;
-		scale = 1.0f;	// -ste
+		scale = OBP_UI_CONTROL_SCALE;	// -ste
 		return;
 	}
 
@@ -11950,25 +13044,26 @@ void UI_DrawConnectScreen( qboolean overlay ) {
 
 	info[0] = '\0';
 	if( trap_GetConfigString( CS_SERVERINFO, info, sizeof(info) ) ) {
-		trap_SP_GetStringTextString("MENUS_LOADING_MAPNAME", sStringEdTemp, sizeof(sStringEdTemp));
-		Text_PaintCenter(centerPoint, yStart, scale, colorWhite, va( /*"Loading %s"*/sStringEdTemp, Info_ValueForKey( info, "mapname" )), 0, FONT_MEDIUM);
+		const char *map = Info_ValueForKey(info, "mapname");
+		if (map[0]) Text_PaintCenter(centerPoint, yStart, OBP_UI_TITLE_SCALE, colorWhite,
+			OBP_LoadingMapName(map, NULL), ITEM_TEXTSTYLE_SHADOWED, FONT_SMALL2);
 	}
 
 	if (!Q_stricmp(cstate.servername,"localhost")) {
 		trap_SP_GetStringTextString("MENUS_STARTING_UP", sStringEdTemp, sizeof(sStringEdTemp));
-		Text_PaintCenter(centerPoint, yStart + 48, scale, colorWhite, sStringEdTemp, ITEM_TEXTSTYLE_SHADOWEDMORE, FONT_MEDIUM);
+		Text_PaintCenter(centerPoint, yStart + 48, scale, colorWhite, sStringEdTemp, ITEM_TEXTSTYLE_SHADOWEDMORE, FONT_SMALL2);
 	} else {
 		trap_SP_GetStringTextString("MENUS_CONNECTING_TO", sStringEdTemp, sizeof(sStringEdTemp));
-		Q_strncpyz( text, va(/*"Connecting to %s"*/sStringEdTemp, cstate.servername), sizeof(text) );		Text_PaintCenter(centerPoint, yStart + 48, scale, colorWhite,text , ITEM_TEXTSTYLE_SHADOWEDMORE, FONT_MEDIUM);
+		Q_strncpyz( text, va(/*"Connecting to %s"*/sStringEdTemp, cstate.servername), sizeof(text) );		Text_PaintCenter(centerPoint, yStart + 48, scale, colorWhite,text , ITEM_TEXTSTYLE_SHADOWEDMORE, FONT_SMALL2);
 	}
 
 	//UI_DrawProportionalString( 320, 96, "Press Esc to abort", UI_CENTER|UI_SMALLFONT|UI_DROPSHADOW, menu_text_color );
 
 	// display global MOTD at bottom
-	Text_PaintCenter(centerPoint, 425, scale, colorWhite, Info_ValueForKey( cstate.updateInfoString, "motd" ), 0, FONT_MEDIUM);
+	Text_PaintCenter(centerPoint, 425, OBP_UI_DESCRIPTION_SCALE, colorWhite, Info_ValueForKey( cstate.updateInfoString, "motd" ), 0, FONT_SMALL2);
 	// print any server info (server full, bad version, etc)
 	if ( cstate.connState < CA_CONNECTED ) {
-		Text_PaintCenter(centerPoint, yStart + 176, scale, colorWhite, cstate.messageString, 0, FONT_MEDIUM);
+		Text_PaintCenter(centerPoint, yStart + 176, scale, colorWhite, cstate.messageString, 0, FONT_SMALL2);
 	}
 
 	if ( lastConnState > cstate.connState ) {
@@ -11994,7 +13089,7 @@ void UI_DrawConnectScreen( qboolean overlay ) {
 
 			trap_Cvar_VariableStringBuffer( "cl_downloadName", downloadName, sizeof(downloadName) );
 			if (*downloadName) {
-				UI_DisplayDownloadInfo( downloadName, centerPoint, yStart, scale, FONT_MEDIUM );
+				UI_DisplayDownloadInfo( downloadName, centerPoint, yStart, scale, FONT_SMALL2 );
 				return;
 			}
 		}
@@ -12010,7 +13105,7 @@ void UI_DrawConnectScreen( qboolean overlay ) {
 	}
 
 	if (Q_stricmp(cstate.servername,"localhost")) {
-		Text_PaintCenter(centerPoint, yStart + 80, scale, colorWhite, s, 0, FONT_MEDIUM);
+		Text_PaintCenter(centerPoint, yStart + 80, scale, colorWhite, s, 0, FONT_SMALL2);
 	}
 	// password required / connection rejected information goes here
 }
@@ -12058,6 +13153,7 @@ vmCvar_t	ui_spSkill;
 
 //[TABBot]
 vmCvar_t	ui_bottype;
+vmCvar_t	ui_botList;
 //[TABBot]
 
 vmCvar_t	ui_browserMaster;
@@ -12087,6 +13183,22 @@ vmCvar_t	ui_redteam13;
 vmCvar_t	ui_redteam14;
 vmCvar_t	ui_redteam15;
 vmCvar_t	ui_redteam16;
+vmCvar_t	ui_redteam17;
+vmCvar_t	ui_redteam18;
+vmCvar_t	ui_redteam19;
+vmCvar_t	ui_redteam20;
+vmCvar_t	ui_redteam21;
+vmCvar_t	ui_redteam22;
+vmCvar_t	ui_redteam23;
+vmCvar_t	ui_redteam24;
+vmCvar_t	ui_redteam25;
+vmCvar_t	ui_redteam26;
+vmCvar_t	ui_redteam27;
+vmCvar_t	ui_redteam28;
+vmCvar_t	ui_redteam29;
+vmCvar_t	ui_redteam30;
+vmCvar_t	ui_redteam31;
+vmCvar_t	ui_redteam32;
 vmCvar_t	ui_blueteam;
 vmCvar_t	ui_blueteam1;
 vmCvar_t	ui_blueteam2;
@@ -12104,6 +13216,22 @@ vmCvar_t	ui_blueteam13;
 vmCvar_t	ui_blueteam14;
 vmCvar_t	ui_blueteam15;
 vmCvar_t	ui_blueteam16;
+vmCvar_t	ui_blueteam17;
+vmCvar_t	ui_blueteam18;
+vmCvar_t	ui_blueteam19;
+vmCvar_t	ui_blueteam20;
+vmCvar_t	ui_blueteam21;
+vmCvar_t	ui_blueteam22;
+vmCvar_t	ui_blueteam23;
+vmCvar_t	ui_blueteam24;
+vmCvar_t	ui_blueteam25;
+vmCvar_t	ui_blueteam26;
+vmCvar_t	ui_blueteam27;
+vmCvar_t	ui_blueteam28;
+vmCvar_t	ui_blueteam29;
+vmCvar_t	ui_blueteam30;
+vmCvar_t	ui_blueteam31;
+vmCvar_t	ui_blueteam32;
 vmCvar_t	ui_teamName;
 vmCvar_t	ui_dedicated;
 vmCvar_t	ui_gameType;
@@ -12151,6 +13279,7 @@ vmCvar_t	ui_serverStatusTimeOut;
 vmCvar_t	se_language;
 
 vmCvar_t	ui_bypassMainMenuLoad;
+vmCvar_t	ui_botRosterPage;
 
 //[SIEGECVARFIX]
 vmCvar_t    ui_siegeInfo;
@@ -12169,8 +13298,8 @@ vmCvar_t	ui_sab2_b;
 
 // bk001129 - made static to avoid aliasing
 static cvarTable_t		cvarTable[] = {
-	{ &ui_ffa_fraglimit, "ui_ffa_fraglimit", "20", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_ffa_timelimit, "ui_ffa_timelimit", "0", CVAR_ARCHIVE|CVAR_INTERNAL },
+	{ &ui_ffa_fraglimit, "ui_ffa_fraglimit", "50", CVAR_ARCHIVE|CVAR_INTERNAL },
+	{ &ui_ffa_timelimit, "ui_ffa_timelimit", "30", CVAR_ARCHIVE|CVAR_INTERNAL },
 
 	{ &ui_selectedModelIndex, "ui_selectedModelIndex", "16", CVAR_ARCHIVE|CVAR_INTERNAL },
 
@@ -12193,11 +13322,11 @@ static cvarTable_t		cvarTable[] = {
 
 	{ &ui_PrecacheModels,		"ui_PrecacheModels",	"0", CVAR_ARCHIVE}, 
 
-	{ &ui_team_fraglimit, "ui_team_fraglimit", "0", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_team_timelimit, "ui_team_timelimit", "20", CVAR_ARCHIVE|CVAR_INTERNAL },
+	{ &ui_team_fraglimit, "ui_team_fraglimit", "50", CVAR_ARCHIVE|CVAR_INTERNAL },
+	{ &ui_team_timelimit, "ui_team_timelimit", "30", CVAR_ARCHIVE|CVAR_INTERNAL },
 	{ &ui_team_friendly, "ui_team_friendly",  "1", CVAR_ARCHIVE|CVAR_INTERNAL },
 
-	{ &ui_ctf_capturelimit, "ui_ctf_capturelimit", "8", CVAR_ARCHIVE|CVAR_INTERNAL },
+	{ &ui_ctf_capturelimit, "ui_ctf_capturelimit", "10", CVAR_ARCHIVE|CVAR_INTERNAL },
 	{ &ui_ctf_timelimit, "ui_ctf_timelimit", "30", CVAR_ARCHIVE|CVAR_INTERNAL },
 	{ &ui_ctf_friendly, "ui_ctf_friendly",  "0", CVAR_ARCHIVE|CVAR_INTERNAL },
 
@@ -12206,6 +13335,7 @@ static cvarTable_t		cvarTable[] = {
 
 	//[TABBot]
 	{ &ui_bottype, "ui_bottype", "0", CVAR_ARCHIVE|CVAR_INTERNAL },
+	{ &ui_botList, "ui_botList", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
 	//[TABBot]
 
 	{ &ui_browserMaster, "ui_browserMaster", "0", CVAR_ARCHIVE|CVAR_INTERNAL },
@@ -12223,48 +13353,84 @@ static cvarTable_t		cvarTable[] = {
 	//{ &ui_teamName, "ui_teamName", "Empire", CVAR_ARCHIVE|CVAR_INTERNAL },
 	{ &ui_opponentName, "ui_opponentName", "Rebellion", CVAR_ARCHIVE|CVAR_INTERNAL },
 	{ &ui_rankChange, "ui_rankChange", "0", CVAR_ARCHIVE|CVAR_INTERNAL },
+	{ &ui_loadoutReset, "ui_loadoutReset", "0", CVAR_INTERNAL },
+	{ NULL, "ui_campaignCheckpointProfile", "0", CVAR_INTERNAL },
+	{ NULL, "ui_campaignCheckpointReset", "0", CVAR_INTERNAL },
 	{ &ui_freeSaber, "ui_freeSaber", "0", CVAR_ARCHIVE|CVAR_INTERNAL },
 	{ &ui_forcePowerDisable, "ui_forcePowerDisable", "0", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_redteam, "ui_redteam", "Empire", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_blueteam, "ui_blueteam", "Rebellion", CVAR_ARCHIVE|CVAR_INTERNAL },
+	{ &ui_redteam, "ui_redteam", "Empire", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam, "ui_blueteam", "Rebellion", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
 	{ &ui_dedicated, "ui_dedicated", "0", CVAR_ARCHIVE|CVAR_INTERNAL },
 	{ &ui_gameType, "ui_gametype", "0", CVAR_ARCHIVE|CVAR_INTERNAL },
 	{ &ui_joinGameType, "ui_joinGametype", "0", CVAR_ARCHIVE|CVAR_INTERNAL },
 	{ &ui_netGameType, "ui_netGametype", "0", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_actualNetGameType, "ui_actualNetGametype", "3", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_redteam1, "ui_redteam1", "1", CVAR_ARCHIVE|CVAR_INTERNAL }, //rww - these used to all default to 0 (closed).. I changed them to 1 (human)
-	{ &ui_redteam2, "ui_redteam2", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_redteam3, "ui_redteam3", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_redteam4, "ui_redteam4", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_redteam5, "ui_redteam5", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_redteam6, "ui_redteam6", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_redteam7, "ui_redteam7", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_redteam8, "ui_redteam8", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_redteam9, "ui_redteam9", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_redteam10, "ui_redteam10", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_redteam11, "ui_redteam11", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_redteam12, "ui_redteam12", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_redteam13, "ui_redteam13", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_redteam14, "ui_redteam14", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_redteam15, "ui_redteam15", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_redteam16, "ui_redteam16", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_blueteam1, "ui_blueteam1", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_blueteam2, "ui_blueteam2", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_blueteam3, "ui_blueteam3", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_blueteam4, "ui_blueteam4", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_blueteam5, "ui_blueteam5", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_blueteam6, "ui_blueteam6", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_blueteam7, "ui_blueteam7", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_blueteam8, "ui_blueteam8", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_blueteam9, "ui_blueteam9", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_blueteam10, "ui_blueteam10", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_blueteam11, "ui_blueteam11", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_blueteam12, "ui_blueteam12", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_blueteam13, "ui_blueteam13", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_blueteam14, "ui_blueteam14", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_blueteam15, "ui_blueteam15", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
-	{ &ui_blueteam16, "ui_blueteam16", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
+	{ &ui_actualNetGameType, "ui_actualNetGametype", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
+	{ &ui_redteam1, "ui_redteam1", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART }, //rww - these used to all default to 0 (closed).. I changed them to 1 (human)
+	{ &ui_redteam2, "ui_redteam2", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam3, "ui_redteam3", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam4, "ui_redteam4", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam5, "ui_redteam5", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam6, "ui_redteam6", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam7, "ui_redteam7", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam8, "ui_redteam8", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam9, "ui_redteam9", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam10, "ui_redteam10", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam11, "ui_redteam11", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam12, "ui_redteam12", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam13, "ui_redteam13", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam14, "ui_redteam14", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam15, "ui_redteam15", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam16, "ui_redteam16", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam17, "ui_redteam17", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam18, "ui_redteam18", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam19, "ui_redteam19", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam20, "ui_redteam20", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam21, "ui_redteam21", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam22, "ui_redteam22", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam23, "ui_redteam23", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam24, "ui_redteam24", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam25, "ui_redteam25", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam26, "ui_redteam26", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam27, "ui_redteam27", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam28, "ui_redteam28", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam29, "ui_redteam29", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam30, "ui_redteam30", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam31, "ui_redteam31", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_redteam32, "ui_redteam32", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam1, "ui_blueteam1", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam2, "ui_blueteam2", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam3, "ui_blueteam3", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam4, "ui_blueteam4", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam5, "ui_blueteam5", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam6, "ui_blueteam6", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam7, "ui_blueteam7", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam8, "ui_blueteam8", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam9, "ui_blueteam9", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam10, "ui_blueteam10", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam11, "ui_blueteam11", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam12, "ui_blueteam12", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam13, "ui_blueteam13", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam14, "ui_blueteam14", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam15, "ui_blueteam15", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam16, "ui_blueteam16", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam17, "ui_blueteam17", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam18, "ui_blueteam18", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam19, "ui_blueteam19", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam20, "ui_blueteam20", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam21, "ui_blueteam21", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam22, "ui_blueteam22", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam23, "ui_blueteam23", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam24, "ui_blueteam24", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam25, "ui_blueteam25", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam26, "ui_blueteam26", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam27, "ui_blueteam27", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam28, "ui_blueteam28", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam29, "ui_blueteam29", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam30, "ui_blueteam30", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam31, "ui_blueteam31", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
+	{ &ui_blueteam32, "ui_blueteam32", "1", CVAR_ARCHIVE|CVAR_INTERNAL|CVAR_NORESTART },
 	{ &ui_netSource, "ui_netSource", "0", CVAR_ARCHIVE|CVAR_INTERNAL },
+	{ &ui_serverFilterType, "ui_serverFilterType", "0", CVAR_ARCHIVE|CVAR_INTERNAL },
 	{ &ui_menuFiles, "ui_menuFilesMP", "ui/jampmenus.txt", CVAR_ARCHIVE|CVAR_INTERNAL },
 	{ &ui_currentMap, "ui_currentMap", "0", CVAR_ARCHIVE|CVAR_INTERNAL },
 	{ &ui_currentNetMap, "ui_currentNetMap", "0", CVAR_ARCHIVE|CVAR_INTERNAL },
@@ -12297,11 +13463,12 @@ static cvarTable_t		cvarTable[] = {
 	{ &ui_findPlayer, "ui_findPlayer", "Kyle", CVAR_ARCHIVE|CVAR_INTERNAL},
 	{ &ui_recordSPDemo, "ui_recordSPDemo", "0", CVAR_ARCHIVE|CVAR_INTERNAL},
 	{ &ui_realWarmUp, "g_warmup", "20", CVAR_ARCHIVE},
-	{ &ui_realCaptureLimit, "capturelimit", "0", CVAR_SERVERINFO | CVAR_ARCHIVE| CVAR_NORESTART},
+	{ &ui_realCaptureLimit, "capturelimit", "10", CVAR_SERVERINFO | CVAR_ARCHIVE| CVAR_NORESTART},
 	{ &ui_serverStatusTimeOut, "ui_serverStatusTimeOut", "7000", CVAR_ARCHIVE|CVAR_INTERNAL},
 	{ &se_language, "se_language","english", CVAR_ARCHIVE | CVAR_NORESTART},	//text (string ed)
 
 	{ &ui_bypassMainMenuLoad, "ui_bypassMainMenuLoad", "0", CVAR_INTERNAL },
+	{ &ui_botRosterPage, "ui_botRosterPage", "1", CVAR_ARCHIVE|CVAR_INTERNAL },
 //[RGBSabers]
 	{ &ui_sab1_r,			"ui_sab1_r", "255", CVAR_INTERNAL},
 	{ &ui_sab1_g,			"ui_sab1_g", "255", CVAR_INTERNAL},
@@ -12328,6 +13495,11 @@ void UI_RegisterCvars( void ) {
 	for ( i = 0, cv = cvarTable ; i < cvarTableSize ; i++, cv++ ) {
 		trap_Cvar_Register( cv->vmCvar, cv->cvarName, cv->defaultString, cv->cvarFlags );
 	}
+	trap_Cvar_Register(NULL, "ui_armyPreset", "", CVAR_ARCHIVE | CVAR_INTERNAL | CVAR_NORESTART);
+	for (i = 33; i <= PLAYERS_PER_TEAM; ++i) {
+		trap_Cvar_Register(NULL, va("ui_blueteam%d", (int)i), "1", CVAR_ARCHIVE | CVAR_INTERNAL | CVAR_NORESTART);
+		trap_Cvar_Register(NULL, va("ui_redteam%d", (int)i), "1", CVAR_ARCHIVE | CVAR_INTERNAL | CVAR_NORESTART);
+	}
 }
 
 /*
@@ -12340,7 +13512,11 @@ void UI_UpdateCvars( void ) {
 	cvarTable_t	*cv;
 
 	for ( i = 0, cv = cvarTable ; i < cvarTableSize ; i++, cv++ ) {
-		trap_Cvar_Update( cv->vmCvar );
+		// Named-only cvars register without a VM mirror (for example checkpoint flags).
+		// Cvar_Update requires a mirror; these are read and written by name instead.
+		if ( cv->vmCvar ) {
+			trap_Cvar_Update( cv->vmCvar );
+		}
 	}
 }
 
@@ -12461,10 +13637,10 @@ static void UI_StartServerRefresh(qboolean full)
 
 		ptr = UI_Cvar_VariableString("debug_protocol");
 		if (strlen(ptr)) {
-			trap_Cmd_ExecuteText( EXEC_NOW, va( "globalservers %d %s\n", i, ptr));
+			trap_Cmd_ExecuteText( EXEC_NOW, va( "globalservers %d %s full empty\n", i, ptr));
 		}
 		else {
-			trap_Cmd_ExecuteText( EXEC_NOW, va( "globalservers %d %d\n", i, (int)trap_Cvar_VariableValue( "protocol" ) ) );
+			trap_Cmd_ExecuteText( EXEC_NOW, va( "globalservers %d %d full empty\n", i, UI_ServerBrowserProtocol() ) );
 		}
 	}
 }

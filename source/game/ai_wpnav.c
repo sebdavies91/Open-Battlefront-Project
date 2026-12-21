@@ -18,6 +18,780 @@ int nodenum; //so we can connect broken trails
 
 int gLevelFlags = 0;
 
+/*
+===========================
+BotWaypoint_ResetMapState
+===========================
+
+The native game DLL can remain loaded while maps change.  gWPNum and the
+companion waypoint globals therefore must be reset explicitly; clearing only
+gWPArray[] leaves the next map starting at the previous map's index and makes
+route scans grow across successive map cycles.
+*/
+void BotWaypoint_ResetMapState(void)
+{
+    memset(gWPArray, 0, sizeof(gWPArray));
+    gWPNum = 0;
+    gLevelFlags = 0;
+    gLastPrintedIndex = -1;
+    nodenum = 0;
+    memset(nodetable, 0, sizeof(nodetable));
+    gWPRenderTime = 0.0f;
+    gDeactivated = 0.0f;
+    gWPRenderedFrame = 0;
+}
+
+// Elevator detours may have to walk back to a junction before moving toward
+// their destination again. A straight trail-distance score cannot represent
+// that route and can silently choose a tail which uses the blocked lift.
+// Search only the authored graph, omitting that waypoint throughout the path.
+// These bounded scratch arrays are shared by sequential game-thread queries;
+// they are not per-bot storage and do not consume a 64 KiB stack frame.
+static int botDetourQueue[MAX_WPARRAY_SIZE];
+static int botDetourParent[MAX_WPARRAY_SIZE];
+
+static qboolean BotDetourNodeAllowed(const bot_state_t *bs, int index, int avoid)
+{
+	if (index < 0 || index >= gWPNum || index >= MAX_WPARRAY_SIZE || index == avoid ||
+		!gWPArray[index] || !gWPArray[index]->inuse)
+		return qfalse;
+	const int flags = gWPArray[index]->flags;
+	if (((flags & WPFLAG_REDONLY) && bs->cur_ps.persistant[PERS_TEAM] != TEAM_RED) ||
+		((flags & WPFLAG_BLUEONLY) && bs->cur_ps.persistant[PERS_TEAM] != TEAM_BLUE))
+		return qfalse;
+	return qtrue;
+}
+
+static int BotDetourEdgeJump(const bot_state_t *bs, int from, int to,
+	int jumpLevel, qboolean trail)
+{
+	const wpobject_t *source = gWPArray[from], *target = gWPArray[to];
+	const int forbidden = to < from ? WPFLAG_ONEWAY_FWD : WPFLAG_ONEWAY_BACK;
+	// Match waypoint-entry restrictions; on the linear trail also honor the
+	// source's forbidden departure. Explicit neighbor edges remain directed.
+	if ((target->flags & forbidden) || (trail && (source->flags & forbidden)))
+		return -1;
+	const float rise = target->origin[2] - source->origin[2];
+	const qboolean jetpack = (bs->cur_ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_JETPACK)) != 0;
+#ifndef FORCEJUMP_INSTANTMETHOD
+	// CalculateJumpRoutes leaves modest marked rises at forceJumpTo == 0.
+	// WPConstantRoutine still turns a walker back when rise + 16 exceeds 64
+	// without known levitation. Do not select a detour that it will reject.
+	if ((target->flags & WPFLAG_JUMP) && rise > 48.0f && !jetpack &&
+		!(bs->cur_ps.fd.forcePowersKnown & (1 << FP_LEVITATION)))
+		return -1;
+#endif
+	if (jumpLevel == 999)
+		jumpLevel = rise > 500.0f ? 3 : (rise > 256.0f ? 2 : 1);
+	if (jumpLevel < 0 || jumpLevel >= NUM_FORCE_POWER_LEVELS)
+		return -1;
+	if (rise > 64.0f && target->forceJumpTo > jumpLevel)
+		jumpLevel = target->forceJumpTo;
+	if (jumpLevel < 0 || jumpLevel >= NUM_FORCE_POWER_LEVELS)
+		return -1;
+	return jumpLevel <= bs->cur_ps.fd.forcePowerLevel[FP_LEVITATION] || jetpack ? jumpLevel : -1;
+}
+
+// Reproduce the search's first admissible edge for a node pair. A route stores
+// node indices, so a duplicate explicit link must not override a valid walking
+// adjacency with a jump that the search never selected. Rechecking also rejects
+// an edge whose flags/capability changed while the bot followed the route.
+int BotWaypointRouteJumpLevel(const bot_state_t *bs, int from, int to)
+{
+	if (!bs || gWPNum < 1 || gWPNum > MAX_WPARRAY_SIZE || from == to ||
+		!BotDetourNodeAllowed(bs, from, -1) || !BotDetourNodeAllowed(bs, to, -1))
+		return -1;
+	int jump;
+	if ((to == from - 1 || to == from + 1) &&
+		(jump = BotDetourEdgeJump(bs, from, to, 0, qtrue)) >= 0)
+		return jump;
+	const wpobject_t *wp = gWPArray[from];
+	const int neighbors = wp->neighbornum < 0 ? 0 :
+		(wp->neighbornum > MAX_NEIGHBOR_SIZE ? MAX_NEIGHBOR_SIZE : wp->neighbornum);
+	for (int i = 0; i < neighbors; ++i)
+		if (wp->neighbors[i].num == to &&
+			(jump = BotDetourEdgeJump(bs, from, to, wp->neighbors[i].forceJumpTo, qfalse)) >= 0)
+			return jump;
+	return -1;
+}
+
+// Return the complete start-to-goal path, or zero without touching the output.
+// At most MAX_WPARRAY_SIZE nodes and (MAX_NEIGHBOR_SIZE + 2) edges per node are
+// visited. This is a rare timeout query, with no visibility or world traces;
+// the caller checks its physical approach and normal movement checks each leg.
+static qboolean BotDetourNodeMasked(int index, const unsigned int *mask)
+{
+	return mask && index >= 0 && index < MAX_WPARRAY_SIZE &&
+		(mask[index >> 5] & (1U << (index & 31)));
+}
+
+static qboolean BotDetourEdgeBlocked(int from, int to, const int *blockedFrom,
+	const int *blockedTo, int numBlocked)
+{
+	for (int i = 0; i < numBlocked; ++i)
+		if (from == blockedFrom[i] && to == blockedTo[i]) return qtrue;
+	return qfalse;
+}
+
+static int BotWaypointRouteSearch(const bot_state_t *bs, const int *starts,
+	int numStarts, int goal, int avoid, const unsigned int *mask,
+	const int *blockedFrom, const int *blockedTo, int numBlocked, int *route, int capacity)
+{
+	if (!bs || !starts || numStarts < 1 || numStarts > 16 || !route || capacity < 1 ||
+		numBlocked < 0 || numBlocked > 16 || (numBlocked && (!blockedFrom || !blockedTo)) ||
+		gWPNum < 1 || gWPNum > MAX_WPARRAY_SIZE || !BotDetourNodeAllowed(bs, goal, avoid) ||
+		BotDetourNodeMasked(goal, mask))
+		return 0;
+	for (int i = 0; i < gWPNum; ++i)
+		botDetourParent[i] = -1;
+	int head = 0, tail = 0;
+	// All physically checked approach candidates share one search. Trying a
+	// separate full graph search for each blocked start multiplies work for
+	// every bot in the same elevator queue, especially when no detour exists.
+	for (int i = 0; i < numStarts; ++i) {
+		const int start = starts[i];
+		if (BotDetourNodeAllowed(bs, start, avoid) && !BotDetourNodeMasked(start, mask) &&
+			botDetourParent[start] < 0) {
+			botDetourQueue[tail++] = start;
+			botDetourParent[start] = start;
+		}
+	}
+	while (head < tail && botDetourParent[goal] < 0) {
+		const int from = botDetourQueue[head++];
+		const wpobject_t *wp = gWPArray[from];
+		const int neighbors = wp->neighbornum < 0 ? 0 :
+			(wp->neighbornum > MAX_NEIGHBOR_SIZE ? MAX_NEIGHBOR_SIZE : wp->neighbornum);
+		for (int edge = 0; edge < neighbors + 2; ++edge) {
+			const qboolean trail = edge < 2;
+			const int to = edge == 0 ? from - 1 : edge == 1 ? from + 1 : wp->neighbors[edge - 2].num;
+			const int jump = trail ? 0 : wp->neighbors[edge - 2].forceJumpTo;
+			if (!BotDetourNodeAllowed(bs, to, avoid) || BotDetourNodeMasked(to, mask) || botDetourParent[to] >= 0 ||
+				BotDetourEdgeJump(bs, from, to, jump, trail) < 0 ||
+				BotDetourEdgeBlocked(from, to, blockedFrom, blockedTo, numBlocked))
+				continue;
+			botDetourParent[to] = from;
+			botDetourQueue[tail++] = to;
+		}
+	}
+	if (botDetourParent[goal] < 0)
+		return 0;
+	int count = 1;
+	for (int node = goal; botDetourParent[node] != node; node = botDetourParent[node])
+		++count;
+	if (count > capacity)
+		return 0;
+	int node = goal;
+	for (int i = count - 1; i >= 0; --i) {
+		route[i] = node;
+		node = botDetourParent[node];
+	}
+	return count;
+}
+
+int BotWaypointRouteAvoidingMask(const bot_state_t *bs, const int *starts,
+	int numStarts, int goal, const unsigned int *mask, int *route, int capacity)
+{
+	return BotWaypointRouteSearch(bs, starts, numStarts, goal, -1, mask, NULL, NULL, 0, route, capacity);
+}
+
+// Timed congestion excludes directed sections, not their destination node.
+// This permits another branch to reach the same goal from a different side.
+int BotWaypointRouteAvoidingEdges(const bot_state_t *bs, const int *starts,
+	int numStarts, int goal, const unsigned int *mask, const int *blockedFrom,
+	const int *blockedTo, int numBlocked, int *route, int capacity)
+{
+	return BotWaypointRouteSearch(bs, starts, numStarts, goal, -1, mask,
+		blockedFrom, blockedTo, numBlocked, route, capacity);
+}
+
+int BotWaypointRouteAvoidingStarts(const bot_state_t *bs, const int *starts,
+	int numStarts, int goal, int avoid, int *route, int capacity)
+{
+	return BotWaypointRouteSearch(bs, starts, numStarts, goal, avoid, NULL, NULL, NULL, 0, route, capacity);
+}
+
+int BotWaypointRouteAvoiding(const bot_state_t *bs, int start, int goal,
+	int avoid, int *route, int capacity)
+{
+	return BotWaypointRouteAvoidingStarts(bs, &start, 1, goal, avoid, route, capacity);
+}
+
+// Some multiplayer BSPs ship bot waypoints but an empty native NPC graph.
+// Only dynamically owned squad slots may use this ground-only fallback. The
+// runtime cache never changes a story goal, follow relationship or saved NPC
+// structure; normal native movement remains the fallback if no route is proved.
+#define SQUAD_ROUTE_POINTS 32
+#define SQUAD_ROUTE_FAILURES 8
+#define SQUAD_ROUTE_STALL_MS 5000
+#define SQUAD_ROUTE_CONGESTION_MS 20000
+typedef struct {
+	gentity_t *entity, *owner;
+	gclient_t *client;
+	gNPC_t *npc;
+	int generation, spawnCount, ownerSpawn, lastUse, retryAt, ownerCheck;
+	int count, cursor, checkedPoint, checkedUntil, directUntil;
+	int entryAfterIndex, exitAfterIndex, planStart, nextBlock, advanceWaitAt;
+	int blockedFrom[SQUAD_ROUTE_FAILURES], blockedTo[SQUAD_ROUTE_FAILURES], blockedUntil[SQUAD_ROUTE_FAILURES];
+	qboolean blockedSpatial[SQUAD_ROUTE_FAILURES];
+	vec3_t blockedOrigin[SQUAD_ROUTE_FAILURES], blockedDirection[SQUAD_ROUTE_FAILURES];
+	int progressAt, rerouteUntil;
+	qboolean authoredStarted, nativeStarted, ownerLeg, aligningLeg, progressReached;
+	float entryAfterDistance, exitAfterDistance, progressBest;
+	vec3_t start, ownerOrigin, checkedOrigin, progressPoint;
+	int points[SQUAD_ROUTE_POINTS];
+} squadWaypointRoute_t;
+static squadWaypointRoute_t squadWaypointRoutes[MAX_CLIENTS * 3];
+static int squadWaypointMapTime, squadWaypointLastTime;
+
+// Eligibility can change briefly during a script, ability or deliberate hold.
+// Stop only its progress clock; keep a proved route and temporary edge memory.
+static void SquadWaypointPauseProgress(gentity_t *self)
+{
+	if (!self || !self->client || !self->client->leader) return;
+	const int owner = self->client->leader->s.number;
+	if (owner < 0 || owner >= MAX_CLIENTS) return;
+	for (int i = owner * 3; i < owner * 3 + 3; ++i) {
+		squadWaypointRoute_t *route = &squadWaypointRoutes[i];
+		if (route->entity == self && route->client == self->client && route->npc == self->NPC)
+			route->progressAt = 0;
+	}
+}
+
+static int SquadWaypointSlot(gentity_t *self)
+{
+	if (!self || !self->client || !self->NPC || !G_IsSquadTeamClass(self->client->NPC_class) ||
+		!G_CrowdWalker(self) || self->NPC->behaviorState != BS_FOLLOW_LEADER ||
+		(self->NPC->tempBehavior != BS_DEFAULT && self->NPC->tempBehavior != BS_FOLLOW_LEADER) ||
+		trap_ICARUS_TaskIDPending(self, TID_MOVE_NAV))
+		return -1;
+	gentity_t *owner = self->client->leader;
+	if (!owner || !owner->inuse || !owner->client || owner->health <= 0 ||
+		owner->s.number < 0 || owner->s.number >= level.maxclients || owner->s.number >= MAX_CLIENTS ||
+		owner->client->pers.connected != CON_CONNECTED || owner->client->sess.sessionTeam == TEAM_SPECTATOR ||
+		self->originalactivator != owner || self->NPC->goalEntity != owner)
+		return -1;
+	if (owner->client->SquadTeam == self) return owner->s.number * 3;
+	if (owner->client->SquadTeam2 == self) return owner->s.number * 3 + 1;
+	if (owner->client->SquadTeam3 == self) return owner->s.number * 3 + 2;
+	return -1;
+}
+
+static qboolean SquadWaypointNodeAllowed(const gentity_t *owner, int index)
+{
+	if (index < 0 || index >= gWPNum || index >= MAX_WPARRAY_SIZE ||
+		!gWPArray[index] || !gWPArray[index]->inuse)
+		return qfalse;
+	const wpobject_t *wp = gWPArray[index];
+	const int flags = wp->flags;
+	return !wp->forceJumpTo && !(flags & (WPFLAG_JUMP | WPFLAG_WAITFORFUNC | WPFLAG_NOMOVEFUNC | WPFLAG_DUCK)) &&
+		(!(flags & WPFLAG_REDONLY) || owner->client->sess.sessionTeam == TEAM_RED) &&
+		(!(flags & WPFLAG_BLUEONLY) || owner->client->sess.sessionTeam == TEAM_BLUE);
+}
+
+static qboolean SquadWaypointGroundConnection(gentity_t *self, const vec3_t origin, const vec3_t target)
+{
+	if (DistanceSquared(origin, target) > 800.0f * 800.0f)
+		return qfalse;
+	vec3_t point, direction, endpoint;
+	VectorCopy(origin, point);
+	VectorSubtract(target, point, direction);
+	direction[2] = 0;
+	float remaining = VectorNormalize(direction);
+	for (int segment = 0; remaining > 0 && segment < 5; ++segment) {
+		const float distance = fminf(192, remaining);
+		if (!G_FindGroundPathAt(self, point, direction, distance, STEPSIZE * 2, endpoint))
+			return qfalse;
+		VectorCopy(endpoint, point);
+		remaining -= distance;
+	}
+	return remaining <= 0 && fabsf(point[2] - target[2]) <= STEPSIZE + 1.0f;
+}
+
+// A timed live-traffic failure can occur before reaching the first authored
+// node, or while following a direct owner chord. Keep a short directed spatial
+// section as well as an exact graph edge, so a farther start/exit cannot bypass
+// the exclusion by immediately crossing that same crowded opening again.
+static qboolean SquadWaypointSectionBlocked(const squadWaypointRoute_t *route,
+	const vec3_t from, const vec3_t to)
+{
+	vec3_t travel;
+	VectorSubtract(to, from, travel);
+	for (int i = 0; i < SQUAD_ROUTE_FAILURES; ++i) {
+		if (!route->blockedSpatial[i] || route->blockedUntil[i] <= level.time) continue;
+		const float *forward = route->blockedDirection[i];
+		const float toward = travel[0] * forward[0] + travel[1] * forward[1];
+		if (toward <= 0.001f) continue; // leaving/backtracking stays available
+		vec3_t offset, closest;
+		VectorSubtract(from, route->blockedOrigin[i], offset);
+		const float along = offset[0] * forward[0] + offset[1] * forward[1];
+		if (along > 48 || along + toward < -48) continue;
+		const float fraction = Com_Clamp(0, 1, -along / toward);
+		VectorMA(offset, fraction, travel, closest);
+		const float longitudinal = closest[0] * forward[0] + closest[1] * forward[1];
+		const float lateral = closest[0] * closest[0] + closest[1] * closest[1] - longitudinal * longitudinal;
+		if (lateral < 48 * 48 && fabsf(closest[2]) < 64) return qtrue;
+	}
+	return qfalse;
+}
+
+// Track progress to the active leg, not lateral shuffling. A new point only
+// starts a fresh clock after reaching the previous leg, or after an
+// explicitly selected timeout detour. Repeated index changes alone do not.
+static void SquadWaypointProgressTarget(gentity_t *self, squadWaypointRoute_t *route,
+	const vec3_t target, qboolean newDetour)
+{
+	const qboolean changed = DistanceSquared(route->progressPoint, target) > 1;
+	if (route->progressAt && !newDetour && (!changed || !route->progressReached)) return;
+	vec3_t offset;
+	VectorCopy(target, route->progressPoint);
+	VectorSubtract(target, self->r.currentOrigin, offset); offset[2] = 0;
+	route->progressBest = VectorLength(offset);
+	route->progressReached = qfalse;
+	route->progressAt = level.time ? level.time : 1;
+}
+
+// A body can carry a little lateral momentum past a corner. If the authored
+// edge itself remains supported, rejoin that edge through a proved short chord
+// instead of repeatedly throwing away the route and reacquiring its last node.
+static qboolean SquadWaypointRejoinLeg(gentity_t *self, squadWaypointRoute_t *route,
+	vec3_t target, vec3_t direction, float *distance)
+{
+	if (!route->count || (!route->ownerLeg && !route->cursor)) return qfalse;
+	const int from = route->points[route->ownerLeg ? route->cursor : route->cursor - 1];
+	if (!SquadWaypointNodeAllowed(route->owner, from)) return qfalse;
+	const float *start = gWPArray[from]->origin;
+	if (SquadWaypointSectionBlocked(route, start, target) ||
+		!SquadWaypointGroundConnection(self, start, target)) return qfalse;
+	vec3_t leg, offset, rejoin;
+	VectorSubtract(target, start, leg); VectorSubtract(self->r.currentOrigin, start, offset);
+	const float length2 = leg[0] * leg[0] + leg[1] * leg[1];
+	if (length2 < 1) return qfalse;
+	const float length = sqrtf(length2);
+	const float along = Com_Clamp(0, length, (offset[0] * leg[0] + offset[1] * leg[1]) / length);
+	// Stay on this exact authored edge. A short forward bias avoids turning
+	// the rejoin into a new stationary waypoint once its centerline is reached.
+	const float fraction = fminf(1, (along + 32) / length);
+	VectorMA(start, fraction, leg, rejoin);
+	if (SquadWaypointSectionBlocked(route, self->r.currentOrigin, rejoin) ||
+		!SquadWaypointGroundConnection(self, self->r.currentOrigin, rejoin)) return qfalse;
+	VectorCopy(rejoin, target);
+	VectorSubtract(target, self->r.currentOrigin, direction); direction[2] = 0;
+	*distance = VectorNormalize(direction);
+	return *distance > 1;
+}
+
+static qboolean SquadWaypointCommandSafe(gentity_t *self, const vec3_t direction)
+{
+	const playerState_t *ps = &self->client->ps;
+	usercmd_t command = {0};
+	command.forwardmove = 127; command.weapon = ps->weapon;
+	const int baseSpeed = self->NPC->stats.runSpeed > ps->basespeed ? self->NPC->stats.runSpeed : ps->basespeed;
+	const float speed = fmaxf(fmaxf(ps->speed,
+		BG_CalculateClientSpeed(ps, &command, level.time, baseSpeed, qtrue)),
+		sqrtf(ps->velocity[0] * ps->velocity[0] + ps->velocity[1] * ps->velocity[1]));
+	const float dt = fminf(0.2f, fmaxf(0.001f, (level.time - ps->commandTime) * 0.001f));
+	const float reach = fmaxf(32, speed * (dt + 1.0f / 6.0f) + 12);
+	return reach <= 192 && G_CheckGroundPath(self, direction, reach, STEPSIZE * 2);
+}
+
+// A stationary failed search resumes with the next sixteen entries. All
+// temporary bodies are ignored only by these geometry queries, never by Pmove.
+static int SquadWaypointEntries(gentity_t *self, gentity_t *owner, squadWaypointRoute_t *route,
+	qboolean exit, int *entries, qboolean *more)
+{
+	int nearest[16], count = 0;
+	float distances[16];
+	const float *origin = exit ? route->ownerOrigin : route->start;
+	for (int i = 0; i < gWPNum; ++i) {
+		if (!SquadWaypointNodeAllowed(owner, i)) continue;
+		const float distance = DistanceSquared(origin, gWPArray[i]->origin);
+		const float afterDistance = exit ? route->exitAfterDistance : route->entryAfterDistance;
+		const int afterIndex = exit ? route->exitAfterIndex : route->entryAfterIndex;
+		if (distance > 800.0f * 800.0f || distance < afterDistance ||
+			(distance == afterDistance && i <= afterIndex) ||
+			(count == 16 && distance >= distances[15]))
+			continue;
+		int slot = count < 16 ? count++ : 15;
+		while (slot > 0 && distance < distances[slot - 1]) {
+			nearest[slot] = nearest[slot - 1]; distances[slot] = distances[slot - 1]; --slot;
+		}
+		nearest[slot] = i; distances[slot] = distance;
+	}
+	int accepted = 0;
+	for (int n = 0; n < count; ++n) {
+		// The graph search is cheap; do not spend a physical proof on an
+		// exit this entry cannot reach through ordinary authored edges.
+		if (exit && botDetourParent[nearest[n]] < 0) continue;
+		const vec3_t *point = &gWPArray[nearest[n]]->origin;
+		if (!SquadWaypointSectionBlocked(route, exit ? *point : self->r.currentOrigin,
+			exit ? owner->r.currentOrigin : *point) &&
+			SquadWaypointGroundConnection(self, exit ? *point : self->r.currentOrigin,
+			exit ? owner->r.currentOrigin : *point)) {
+			entries[accepted++] = nearest[n];
+			if (!exit) {
+				// If this physically reachable entry is disconnected, continue
+				// after it once every exit batch has been considered.
+				route->entryAfterIndex = nearest[n]; route->entryAfterDistance = distances[n];
+				*more = qtrue;
+				return accepted;
+			}
+			*more = qtrue;
+			return accepted;
+		}
+	}
+	*more = count == 16;
+	if (exit) {
+		route->exitAfterIndex = count == 16 ? nearest[count - 1] : -1;
+		route->exitAfterDistance = count == 16 ? distances[count - 1] : -1;
+	} else {
+		route->entryAfterIndex = count == 16 ? nearest[count - 1] : -1;
+		route->entryAfterDistance = count == 16 ? distances[count - 1] : -1;
+	}
+	return accepted;
+}
+
+static void SquadWaypointSearch(gentity_t *owner, squadWaypointRoute_t *route, int start)
+{
+	for (int i = 0; i < gWPNum; ++i) botDetourParent[i] = -1;
+	if (!SquadWaypointNodeAllowed(owner, start)) return;
+	int head = 0, tail = 0;
+	botDetourQueue[tail++] = start; botDetourParent[start] = start;
+	while (head < tail) {
+		const int from = botDetourQueue[head++];
+		const wpobject_t *wp = gWPArray[from];
+		const int neighbors = (int)Com_Clamp(0, MAX_NEIGHBOR_SIZE, wp->neighbornum);
+		for (int edge = 0; edge < neighbors + 2; ++edge) {
+			const qboolean trail = edge < 2;
+			const int to = edge == 0 ? from - 1 : edge == 1 ? from + 1 : wp->neighbors[edge - 2].num;
+			if (!SquadWaypointNodeAllowed(owner, to) || botDetourParent[to] >= 0 ||
+				(!trail && wp->neighbors[edge - 2].forceJumpTo))
+				continue;
+			qboolean blocked = qfalse;
+			for (int i = 0; i < SQUAD_ROUTE_FAILURES; ++i)
+				if (route->blockedUntil[i] > level.time && from == route->blockedFrom[i] && to == route->blockedTo[i])
+					{ blocked = qtrue; break; }
+			if (blocked || SquadWaypointSectionBlocked(route, wp->origin, gWPArray[to]->origin)) continue;
+			const int forbidden = to < from ? WPFLAG_ONEWAY_FWD : WPFLAG_ONEWAY_BACK;
+			if ((gWPArray[to]->flags & forbidden) || (trail && (wp->flags & forbidden))) continue;
+			botDetourParent[to] = from; botDetourQueue[tail++] = to;
+		}
+	}
+}
+
+static int SquadWaypointStore(squadWaypointRoute_t *route, int start, int goal)
+{
+	if (goal < 0 || botDetourParent[goal] < 0) return 0;
+	int count = 0;
+	for (int node = goal;; node = botDetourParent[node]) {
+		botDetourQueue[count++] = node;
+		if (node == start) break;
+	}
+	const int stored = count < SQUAD_ROUTE_POINTS ? count : SQUAD_ROUTE_POINTS;
+	for (int i = 0; i < stored; ++i) route->points[i] = botDetourQueue[count - i - 1];
+	return stored;
+}
+
+static void SquadWaypointRejectEdge(squadWaypointRoute_t *route, int from, int to)
+{
+	const int index = route->nextBlock;
+	route->nextBlock = (route->nextBlock + 1) % SQUAD_ROUTE_FAILURES;
+	route->blockedFrom[index] = from; route->blockedTo[index] = to;
+	route->blockedUntil[index] = level.time + 5000;
+	route->blockedSpatial[index] = qfalse;
+	route->count = route->cursor = 0;
+	route->ownerLeg = qfalse;
+	route->planStart = -1;
+	route->entryAfterIndex = route->exitAfterIndex = -1;
+	route->entryAfterDistance = route->exitAfterDistance = -1;
+	route->retryAt = level.time + 250;
+	route->advanceWaitAt = 0;
+}
+
+/* A physical watchdog may prove a stall while the owner is moving or the
+ * native graph returns zero. Reuse the same directed edge/spatial memory. */
+static void SquadWaypointMarkPhysicalFailure(gentity_t *self, squadWaypointRoute_t *route,
+    const vec3_t direction)
+{
+	const int block = route->nextBlock;
+	const int from = route->ownerLeg && route->count ? route->points[route->cursor] :
+		route->count && route->cursor ? route->points[route->cursor - 1] : -1;
+	const int to = route->ownerLeg ? -1 : route->count ? route->points[route->cursor] : -1;
+	SquadWaypointRejectEdge(route, from, to);
+	route->blockedUntil[block] = level.time + SQUAD_ROUTE_CONGESTION_MS;
+	route->blockedSpatial[block] = qtrue;
+	VectorCopy(direction, route->blockedDirection[block]);
+	VectorMA(self->r.currentOrigin, 48, direction, route->blockedOrigin[block]);
+	// Use the actual nearby live blocker when one is present. The 48-unit
+	// fallback bounds a local stalled opening even when avoidance has cleared
+	// the immediate trace but the actor still makes no forward progress.
+	vec3_t end; trace_t body;
+	VectorMA(self->r.currentOrigin, 96, direction, end);
+	trap_Trace(&body, self->r.currentOrigin, self->r.mins, self->r.maxs,
+		end, self->s.number, CONTENTS_BODY);
+	if ((body.startsolid || body.allsolid || body.fraction < 1) &&
+		body.entityNum >= 0 && body.entityNum < ENTITYNUM_WORLD &&
+		g_entities[body.entityNum].inuse && g_entities[body.entityNum].client &&
+		g_entities[body.entityNum].health > 0)
+		VectorCopy(g_entities[body.entityNum].r.currentOrigin, route->blockedOrigin[block]);
+	route->rerouteUntil = level.time + SQUAD_ROUTE_CONGESTION_MS;
+	route->directUntil = route->checkedUntil = route->progressAt = 0;
+	route->retryAt = 0;
+	VectorCopy(self->r.currentOrigin, route->start);
+}
+
+static void SquadWaypointCheckProgress(gentity_t *self, squadWaypointRoute_t *route)
+{
+	const float backup = (self->NPC->followDist > 0 ? self->NPC->followDist : 110) * 0.5f;
+	if (DistanceSquared(self->r.currentOrigin, route->owner->r.currentOrigin) < backup * backup) {
+		route->progressAt = 0;
+		return; // native follow deliberately backs away only inside this distance
+	}
+	if (!route->progressAt) return;
+	vec3_t direction;
+	VectorSubtract(route->progressPoint, self->r.currentOrigin, direction);
+	direction[2] = 0;
+	const float remaining = VectorNormalize(direction);
+	if (remaining < 32 && fabsf(route->progressPoint[2] - self->r.currentOrigin[2]) <= STEPSIZE * 2)
+		route->progressReached = qtrue;
+	if (remaining <= route->progressBest - 16) {
+		route->progressBest = remaining;
+		route->progressAt = level.time;
+		return;
+	}
+	if (level.time - route->progressAt < SQUAD_ROUTE_STALL_MS) return;
+	if (remaining < 1) {
+		VectorSubtract(route->owner->r.currentOrigin, self->r.currentOrigin, direction);
+		direction[2] = 0;
+		if (VectorNormalize(direction) < 1) return;
+	}
+	SquadWaypointMarkPhysicalFailure(self, route, direction);
+}
+
+void NPC_SquadWaypointPhysicalStall(gentity_t *self, const vec3_t direction)
+{
+    const int slot = SquadWaypointSlot(self);
+    if (slot < 0 || squadWaypointMapTime != level.startTime) return;
+    squadWaypointRoute_t *route = &squadWaypointRoutes[slot];
+    if (route->entity != self || route->owner != self->client->leader ||
+        route->client != self->client || route->npc != self->NPC ||
+        route->generation != self->s.userInt2 ||
+        route->spawnCount != self->client->ps.persistant[PERS_SPAWN_COUNT] ||
+        route->ownerSpawn != route->owner->client->ps.persistant[PERS_SPAWN_COUNT] ||
+        !route->lastUse || level.time - route->lastUse > 1000 ||
+        VectorLengthSquared(direction) < .001f) return;
+    SquadWaypointMarkPhysicalFailure(self, route, direction);
+}
+
+// Native routing supplies its actual next node after selecting a route. This
+// allows valid backtracking through a native graph to refresh forward progress
+// without treating arbitrary sideways movement as an advancing route.
+void NPC_SquadWaypointNativeStep(gentity_t *self, int waypoint)
+{
+	const int slot = SquadWaypointSlot(self);
+	if (slot < 0) return;
+	squadWaypointRoute_t *route = &squadWaypointRoutes[slot];
+	if (route->entity != self || route->owner != self->client->leader ||
+		route->lastUse != level.time || route->rerouteUntil > level.time) return;
+	vec3_t target;
+	const qboolean native = waypoint >= 0 && waypoint < trap_Nav_GetNumNodes();
+	if (native) trap_Nav_GetNodePosition(waypoint, target);
+	else VectorCopy(route->owner->r.currentOrigin, target);
+	SquadWaypointProgressTarget(self, route, target, native && !route->nativeStarted);
+	if (native) route->nativeStarted = qtrue;
+}
+
+// Return true only for a positively checked replacement. A failed search leaves
+// normal native/local recovery available to the caller, including special moves.
+qboolean NPC_SquadWaypointDirection(gentity_t *self, vec3_t direction, float *distance, qboolean nativeFailed)
+{
+	const int slot = SquadWaypointSlot(self);
+	if (slot < 0 || gWPNum < 1 || gWPNum > MAX_WPARRAY_SIZE || gBotEdit) {
+		SquadWaypointPauseProgress(self);
+		return qfalse;
+	}
+	if (squadWaypointMapTime != level.startTime || level.time < squadWaypointLastTime) {
+		memset(squadWaypointRoutes, 0, sizeof(squadWaypointRoutes));
+		squadWaypointMapTime = level.startTime;
+	}
+	squadWaypointLastTime = level.time;
+	gentity_t *owner = self->client->leader;
+	squadWaypointRoute_t *route = &squadWaypointRoutes[slot];
+	if (route->entity != self || route->owner != owner || route->client != self->client || route->npc != self->NPC ||
+		route->generation != self->s.userInt2 || route->spawnCount != self->client->ps.persistant[PERS_SPAWN_COUNT] ||
+		route->ownerSpawn != owner->client->ps.persistant[PERS_SPAWN_COUNT] ||
+		(route->lastUse && level.time - route->lastUse > 1000)) {
+		memset(route, 0, sizeof(*route));
+		route->entity = self; route->owner = owner; route->client = self->client; route->npc = self->NPC;
+		route->generation = self->s.userInt2; route->spawnCount = self->client->ps.persistant[PERS_SPAWN_COUNT];
+		route->ownerSpawn = owner->client->ps.persistant[PERS_SPAWN_COUNT];
+		route->entryAfterIndex = route->exitAfterIndex = route->planStart = -1;
+		route->entryAfterDistance = route->exitAfterDistance = -1;
+		VectorCopy(self->r.currentOrigin, route->start);
+		VectorCopy(owner->r.currentOrigin, route->ownerOrigin);
+	}
+	// Normal following requests a move every FRAMETIME (or more often). A
+	// missed behavior interval is not attempted travel: exclude that pause
+	// from the timeout, including short freezes below the cache reset window.
+	if (route->progressAt && route->lastUse && level.time - route->lastUse > FRAMETIME)
+		route->progressAt += level.time - route->lastUse - FRAMETIME;
+	route->lastUse = level.time;
+	if (level.time >= route->ownerCheck) {
+		route->ownerCheck = level.time + 500 + slot % 101;
+		if (DistanceSquared(owner->r.currentOrigin, route->ownerOrigin) > 128 * 128) {
+			route->count = route->cursor = route->retryAt = 0;
+			route->checkedUntil = route->advanceWaitAt = 0;
+			route->progressAt = route->directUntil = 0;
+			route->authoredStarted = route->nativeStarted = route->ownerLeg = qfalse;
+            /* The owner moving is not evidence that the follower's blocked
+             * opening cleared. Keep directed exclusions until their expiry. */
+			route->entryAfterIndex = route->exitAfterIndex = route->planStart = -1;
+			route->entryAfterDistance = route->exitAfterDistance = -1;
+			VectorCopy(self->r.currentOrigin, route->start);
+			VectorCopy(owner->r.currentOrigin, route->ownerOrigin);
+		}
+		if (route->rerouteUntil <= level.time &&
+			SquadWaypointGroundConnection(self, self->r.currentOrigin, owner->r.currentOrigin)) {
+			route->count = route->cursor = 0;
+			route->ownerLeg = qfalse;
+			route->checkedUntil = route->advanceWaitAt = 0;
+			route->directUntil = level.time + 500;
+		}
+	}
+	SquadWaypointCheckProgress(self, route);
+	if (!nativeFailed && trap_Nav_GetNumNodes() > 0 && route->rerouteUntil <= level.time)
+		return qfalse;
+	if (route->directUntil > level.time) {
+		VectorSubtract(owner->r.currentOrigin, self->r.currentOrigin, direction);
+		direction[2] = 0; *distance = VectorNormalize(direction);
+		if (SquadWaypointCommandSafe(self, direction)) {
+			SquadWaypointProgressTarget(self, route, owner->r.currentOrigin, qfalse);
+			return qtrue;
+		}
+		route->directUntil = 0;
+	}
+	if (!route->count) {
+		if (route->retryAt > level.time) return qfalse;
+		route->retryAt = level.time + 750 + slot % 151;
+		if (DistanceSquared(route->start, self->r.currentOrigin) >= 16 * 16) {
+			route->entryAfterIndex = route->exitAfterIndex = route->planStart = -1;
+			route->entryAfterDistance = route->exitAfterDistance = -1;
+			VectorCopy(self->r.currentOrigin, route->start);
+		}
+		int entries[16], exits[16];
+		qboolean more;
+		if (route->planStart < 0) {
+			if (!SquadWaypointEntries(self, owner, route, qfalse, entries, &more)) return qfalse;
+			route->planStart = entries[0];
+		}
+		SquadWaypointSearch(owner, route, route->planStart);
+		const int exitCount = SquadWaypointEntries(self, owner, route, qtrue, exits, &more);
+		route->count = exitCount ? SquadWaypointStore(route, route->planStart, exits[0]) : 0;
+		route->cursor = 0; route->ownerLeg = qfalse;
+		route->checkedUntil = route->advanceWaitAt = 0;
+		if (!route->count) {
+			if (!more) route->planStart = -1;
+			return qfalse;
+		}
+		route->entryAfterIndex = route->exitAfterIndex = route->planStart = -1;
+		route->entryAfterDistance = route->exitAfterDistance = -1;
+	}
+	int index = route->points[route->cursor];
+	if (!SquadWaypointNodeAllowed(owner, index)) { route->count = 0; return qfalse; }
+	vec3_t target;
+	VectorCopy(route->ownerLeg ? owner->r.currentOrigin : gWPArray[index]->origin, target);
+	VectorSubtract(target, self->r.currentOrigin, direction);
+	direction[2] = 0; *distance = VectorNormalize(direction);
+	if (!route->ownerLeg && *distance < 32 && fabsf(target[2] - self->r.currentOrigin[2]) <= STEPSIZE * 2) {
+		const qboolean last = route->cursor + 1 >= route->count;
+		const int next = last ? -1 : route->points[route->cursor + 1];
+		const qboolean nextAllowed = last || SquadWaypointNodeAllowed(owner, next);
+		const float *nextOrigin = last ? owner->r.currentOrigin : nextAllowed ? gWPArray[next]->origin : target;
+		if (nextAllowed &&
+			!SquadWaypointSectionBlocked(route, self->r.currentOrigin, nextOrigin) &&
+			SquadWaypointGroundConnection(self, self->r.currentOrigin, nextOrigin)) {
+			if (last) route->ownerLeg = qtrue;
+			else { ++route->cursor; index = next; }
+			route->checkedUntil = route->advanceWaitAt = 0;
+			VectorCopy(nextOrigin, target);
+			VectorSubtract(target, self->r.currentOrigin, direction);
+			direction[2] = 0; *distance = VectorNormalize(direction);
+		} else {
+			if (!route->advanceWaitAt) route->advanceWaitAt = level.time;
+			// Prove the final owner chord too. Returning early at the final
+			// authored node would reacquire that same node on every update,
+			// preventing an excluded goal from being approached on its far side.
+			if (*distance < 8 || level.time - route->advanceWaitAt >= 750 ||
+				(!last && !SquadWaypointNodeAllowed(owner, next)) ||
+				!SquadWaypointGroundConnection(self, target, nextOrigin)) {
+				SquadWaypointRejectEdge(route, index, next);
+				return qfalse;
+			}
+		}
+	}
+	// Steering may briefly rejoin a supported edge. Keep progress measured
+	// against its fixed authored endpoint, not the moving alignment point.
+	vec3_t progressTarget;
+	VectorCopy(target, progressTarget);
+	if (route->aligningLeg || route->checkedUntil <= level.time || route->checkedPoint != index ||
+		DistanceSquared(route->checkedOrigin, self->r.currentOrigin) > 64 * 64) {
+		route->aligningLeg = qfalse;
+		if (!SquadWaypointGroundConnection(self, self->r.currentOrigin, target)) {
+			if (SquadWaypointRejoinLeg(self, route, target, direction, distance)) {
+				route->aligningLeg = qtrue;
+			} else {
+				if (route->ownerLeg) {
+					SquadWaypointRejectEdge(route, index, -1);
+				} else if (route->cursor) {
+					SquadWaypointRejectEdge(route, route->points[route->cursor - 1], index);
+				}
+				route->count = 0; return qfalse;
+			}
+		}
+		route->checkedPoint = index; route->checkedUntil = level.time + 250;
+		VectorCopy(self->r.currentOrigin, route->checkedOrigin);
+	}
+	if (!SquadWaypointSectionBlocked(route, self->r.currentOrigin, target) &&
+		SquadWaypointCommandSafe(self, direction)) {
+		SquadWaypointProgressTarget(self, route, progressTarget, !route->authoredStarted);
+		route->authoredStarted = qtrue;
+		return qtrue;
+	}
+	return qfalse;
+}
+
+
+// A follower can be stranded between authored nodes when both navigation
+// graphs reject their approach. Do not lose that movement request before the
+// bounded local crowd planner has a chance to observe the stall and prove a
+// supported route. This is only an owned, autonomous squad following its real
+// leader; scripts, deliberate orders, vehicles and ability moves retain control.
+extern qboolean G_CrowdGroundGoalFits(const vec3_t origin, const vec3_t goal);
+qboolean NPC_SquadWaypointRecovery(gentity_t *self, vec3_t direction, float *distance)
+{
+	const int slot = SquadWaypointSlot(self);
+	if (slot < 0 || gBotEdit || self->client->pers.cmd.upmove > 0 ||
+		(self->client->ps.pm_time > 0 && (self->client->ps.pm_flags &
+			(PMF_TIME_KNOCKBACK | PMF_TIME_NOFRICTION | PMF_TIME_WATERJUMP))))
+		return qfalse;
+	// A proved leg, an unfinished exit search, or an active directed
+	// congestion exclusion still belongs to waypoint recovery. A temporary
+	// zero result does not mean that no route owns this movement request.
+	const squadWaypointRoute_t *route = &squadWaypointRoutes[slot];
+	if (route->lastUse == level.time && (route->count || route->planStart >= 0 ||
+		route->rerouteUntil > level.time))
+		return qfalse;
+	if (!G_CrowdGroundGoalFits(self->client->ps.origin, self->client->leader->r.currentOrigin))
+		return qfalse;
+	vec3_t desired;
+	VectorSubtract(self->client->leader->r.currentOrigin, self->r.currentOrigin, desired);
+	desired[2] = 0;
+	*distance = VectorNormalize(desired);
+	if (*distance < 1)
+		return qfalse;
+	return G_CrowdAvoidMove(self, desired, self->client->leader->r.currentOrigin, direction);
+}
+
+
 char *GetFlagStr( int flags )
 {
 	char *flagstr;
@@ -526,7 +1300,7 @@ void CreateNewWP_FromObject(wpobject_t* wp)
 	gWPArray[gWPNum]->neighbornum = wp->neighbornum;
 
 	// Copy neighbors' data
-	i = wp->neighbornum;
+	i = wp->neighbornum - 1;
 	while (i >= 0)
 	{
 		gWPArray[gWPNum]->neighbors[i].num = wp->neighbors[i].num;
@@ -1764,12 +2538,7 @@ void CalculatePaths(void)
 	{
 		if (gWPArray[i] && gWPArray[i]->inuse && gWPArray[i]->neighbornum)
 		{
-			while (gWPArray[i]->neighbornum >= 0)
-			{
-				gWPArray[i]->neighbors[gWPArray[i]->neighbornum].num = 0;
-				gWPArray[i]->neighbors[gWPArray[i]->neighbornum].forceJumpTo = 0;
-				gWPArray[i]->neighbornum--;
-			}
+			memset(gWPArray[i]->neighbors, 0, sizeof(gWPArray[i]->neighbors));
 			gWPArray[i]->neighbornum = 0;
 		}
 
@@ -1815,7 +2584,7 @@ void CalculatePaths(void)
 							gWPArray[i]->neighbors[gWPArray[i]->neighbornum].num = c;
 							if (forceJumpable && ((int)gWPArray[i]->origin[2] != (int)gWPArray[c]->origin[2] || nLDist < maxNeighborDist))
 							{
-								gWPArray[i]->neighbors[gWPArray[i]->neighbornum].forceJumpTo = 999;//forceJumpable; //FJSR
+								gWPArray[i]->neighbors[gWPArray[i]->neighbornum].forceJumpTo = forceJumpable;
 							}
 							else
 							{
@@ -2155,15 +2924,15 @@ void CalculateJumpRoutes(void)
 				{
 					if (pheightdif > 500)
 					{
-						gWPArray[i]->forceJumpTo = 999; // FOR LEVEL 3 JUMP
+						gWPArray[i]->forceJumpTo = 3;
 					}
 					else if (pheightdif > 256)
 					{
-						gWPArray[i]->forceJumpTo = 999; // FOR LEVEL 2 JUMP
+						gWPArray[i]->forceJumpTo = 2;
 					}
 					else if (pheightdif > 128)
 					{
-						gWPArray[i]->forceJumpTo = 999; // FOR LEVEL 1 JUMP
+						gWPArray[i]->forceJumpTo = 1;
 					}
 				}
 			}
@@ -2178,253 +2947,139 @@ void CalculateJumpRoutes(void)
 //setting a definition for this to simplify things
 #define WPARRAY_BUFFER_SIZE 524288
 //[/DynamicMemoryTweaks]
-#include <stdlib.h>  // For malloc and free
+#include <float.h>
+#include <limits.h>
+#include <errno.h>
 
-int LoadPathData(const char* filename)
+static void SkipRouteSpace(char **p)
 {
-    fileHandle_t f;
-    char* fileString = (char*)BG_TempAlloc(WPARRAY_BUFFER_SIZE); // Allocate with BG_TempAlloc
-    if (!fileString) {
-        G_Printf(S_COLOR_RED "Failed to allocate memory for fileString\n");
-        return 0;
-    }
+	while (**p == ' ' || **p == '\t' || **p == '\r' || **p == '\n')
+		++*p;
+}
 
-    char routePath[MAX_QPATH];
-    char* currentVar = (char*)BG_TempAlloc(2048); // Allocate with BG_TempAlloc
-    if (!currentVar) {
-        G_Printf(S_COLOR_RED "Failed to allocate memory for currentVar\n");
-        BG_TempFree(WPARRAY_BUFFER_SIZE); // Free allocated memory
-        return 0;
-    }
+static qboolean RouteChar(char **p, char c)
+{
+	SkipRouteSpace(p);
+	if (**p != c)
+		return qfalse;
+	++*p;
+	return qtrue;
+}
 
-    int len;
-    int i = 0, i_cv = 0;
-    int nei_num;
-    wpobject_t thiswp;
+static qboolean RouteInt(char **p, int *out)
+{
+	char *end;
+	errno = 0;
+	long value = strtol(*p, &end, 10);
+	if (end == *p || errno == ERANGE || value < INT_MIN || value > INT_MAX)
+		return qfalse;
+	*p = end;
+	*out = (int)value;
+	return qtrue;
+}
 
-    // Build the route path safely
-    Com_sprintf(routePath, sizeof(routePath), "botroutes/%s.wnt", filename);
+static qboolean RouteFloat(char **p, float *out)
+{
+	char *end;
+	double value = strtod(*p, &end);
+	if (end == *p || !(value >= -FLT_MAX && value <= FLT_MAX))
+		return qfalse;
+	*p = end;
+	*out = (float)value;
+	return qtrue;
+}
 
-    len = trap_FS_FOpenFile(routePath, &f, FS_READ);
+static qboolean ReadRoutePoint(char **p, wpobject_t *wp, int limit)
+{
+	memset(wp, 0, sizeof(*wp));
+	wp->associated_entity = ENTITYNUM_NONE;
+	if (!RouteInt(p, &wp->index) || !RouteInt(p, &wp->flags) ||
+		!RouteFloat(p, &wp->weight) || !RouteChar(p, '(') ||
+		!RouteFloat(p, &wp->origin[0]) || !RouteFloat(p, &wp->origin[1]) ||
+		!RouteFloat(p, &wp->origin[2]) || !RouteChar(p, ')') || !RouteChar(p, '{'))
+		return qfalse;
+	while (!RouteChar(p, '}')) {
+		if (wp->neighbornum == MAX_NEIGHBOR_SIZE)
+			return qfalse;
+		wpneighbor_t *link = &wp->neighbors[wp->neighbornum++];
+		if (!RouteInt(p, &link->num) || link->num < 0 || link->num >= limit)
+			return qfalse;
+		if (**p == '-') {
+			++*p;
+			if (!RouteInt(p, &link->forceJumpTo) || link->forceJumpTo < 0 ||
+				(link->forceJumpTo > 3 && link->forceJumpTo != 999))
+				return qfalse;
+		}
+	}
+	return RouteFloat(p, &wp->disttonext) && wp->disttonext >= 0;
+}
 
-    if (!f)
-    {
-        G_Printf(S_COLOR_YELLOW "Bot route data not found for %s\n", filename);
-		BG_TempFree(2048);
-		BG_TempFree(WPARRAY_BUFFER_SIZE);
-        return 2;
-    }
+int LoadPathData(const char *filename)
+{
+	fileHandle_t file;
+	char path[MAX_QPATH];
+	Com_sprintf(path, sizeof(path), "botroutes/%s.wnt", filename);
+	int len = trap_FS_FOpenFile(path, &file, FS_READ);
+	if (!file) {
+		G_Printf(S_COLOR_YELLOW "Bot route data not found for %s\n", filename);
+		return 2;
+	}
+	if (len <= 0 || len >= WPARRAY_BUFFER_SIZE) {
+		trap_FS_FCloseFile(file);
+		G_Printf(S_COLOR_RED "Invalid route file size in %s\n", path);
+		return 0;
+	}
+	char *buffer = BG_TempAlloc(len + 1);
+	if (!buffer) {
+		trap_FS_FCloseFile(file);
+		return 0;
+	}
+	trap_FS_Read(buffer, len, file);
+	trap_FS_FCloseFile(file);
+	buffer[len] = 0;
+	char *p = buffer;
+	int flags = 0, count = 0, maxLink = -1;
+	char *points;
+	wpobject_t wp;
+	SkipRouteSpace(&p);
+	if (*p == 'l') {
+		while (*p && *p != ' ' && *p != '\t' && *p != '\n' && *p != '\r') ++p;
+		if (!RouteInt(&p, &flags)) goto malformed;
+	}
+	points = p;
+	// Validate the complete graph before publishing a waypoint or a team flag.
+	for (;;) {
+		SkipRouteSpace(&p);
+		if (p == buffer + len) break;
+		if (count >= MAX_WPARRAY_SIZE || !ReadRoutePoint(&p, &wp, MAX_WPARRAY_SIZE))
+			goto malformed;
+		for (int i = 0; i < wp.neighbornum; ++i)
+			if (wp.neighbors[i].num > maxLink) maxLink = wp.neighbors[i].num;
+		++count;
+	}
+	if (maxLink >= count || gWPNum != 0) goto malformed;
+	gLevelFlags = flags;
+	p = points;
+	for (int i = 0; i < count; ++i) {
+		ReadRoutePoint(&p, &wp, count);
+		CreateNewWP_FromObject(&wp);
+		if (gWPNum != i + 1) {
+			flagRed = oFlagRed = flagBlue = oFlagBlue = NULL;
+			BotWaypoint_ResetMapState();
+			goto malformed;
+		}
+	}
+	BG_TempFree(len + 1);
+	if (g_gametype.integer == GT_SIEGE)
+		CalculateSiegeGoals();
+	CalculateWeightGoals();
+	CalculateJumpRoutes();
+	return 1;
 
-    if (len >= WPARRAY_BUFFER_SIZE)
-    {
-        G_Printf(S_COLOR_RED "Route file exceeds maximum length\n");
-        trap_FS_FCloseFile(f);
-		BG_TempFree(2048);
-		BG_TempFree(WPARRAY_BUFFER_SIZE);
-        return 0;
-    }
-
-    trap_FS_Read(fileString, len, f);
-
-    if (fileString[i] == 'l')
-    { // contains a "levelflags" entry..
-        char readLFlags[64];
-        i_cv = 0;
-
-        while (fileString[i] != ' ')
-        {
-            i++;
-        }
-        i++;
-        while (fileString[i] != '\n')
-        {
-            readLFlags[i_cv] = fileString[i];
-            i_cv++;
-            i++;
-        }
-        readLFlags[i_cv] = 0;
-        i++;
-
-        gLevelFlags = atoi(readLFlags);
-    }
-    else
-    {
-        gLevelFlags = 0;
-    }
-
-    while (i < len)
-    {
-        i_cv = 0;
-
-        thiswp.index = 0;
-        thiswp.flags = 0;
-        thiswp.inuse = 0;
-        thiswp.neighbornum = 0;
-        thiswp.origin[0] = 0;
-        thiswp.origin[1] = 0;
-        thiswp.origin[2] = 0;
-        thiswp.weight = 0;
-        thiswp.associated_entity = ENTITYNUM_NONE;
-        thiswp.forceJumpTo = 0;
-        thiswp.disttonext = 0;
-        nei_num = 0;
-
-        while (nei_num < MAX_NEIGHBOR_SIZE)
-        {
-            thiswp.neighbors[nei_num].num = 0;
-            thiswp.neighbors[nei_num].forceJumpTo = 0;
-
-            nei_num++;
-        }
-
-        while (fileString[i] != ' ')
-        {
-            currentVar[i_cv] = fileString[i];
-            i_cv++;
-            i++;
-        }
-        currentVar[i_cv] = '\0';
-
-        thiswp.index = atoi(currentVar);
-
-        i_cv = 0;
-        i++;
-
-        while (fileString[i] != ' ')
-        {
-            currentVar[i_cv] = fileString[i];
-            i_cv++;
-            i++;
-        }
-        currentVar[i_cv] = '\0';
-
-        thiswp.flags = atoi(currentVar);
-
-        i_cv = 0;
-        i++;
-
-        while (fileString[i] != ' ')
-        {
-            currentVar[i_cv] = fileString[i];
-            i_cv++;
-            i++;
-        }
-        currentVar[i_cv] = '\0';
-
-        thiswp.weight = atof(currentVar);
-
-        i_cv = 0;
-        i++;
-        i++;
-
-        while (fileString[i] != ' ')
-        {
-            currentVar[i_cv] = fileString[i];
-            i_cv++;
-            i++;
-        }
-        currentVar[i_cv] = '\0';
-
-        thiswp.origin[0] = atof(currentVar);
-
-        i_cv = 0;
-        i++;
-
-        while (fileString[i] != ' ')
-        {
-            currentVar[i_cv] = fileString[i];
-            i_cv++;
-            i++;
-        }
-        currentVar[i_cv] = '\0';
-
-        thiswp.origin[1] = atof(currentVar);
-
-        i_cv = 0;
-        i++;
-
-        while (fileString[i] != ')')
-        {
-            currentVar[i_cv] = fileString[i];
-            i_cv++;
-            i++;
-        }
-        currentVar[i_cv] = '\0';
-
-        thiswp.origin[2] = atof(currentVar);
-
-        i += 4;
-
-        while (fileString[i] != '}')
-        {
-            i_cv = 0;
-            while (fileString[i] != ' ' && fileString[i] != '-')
-            {
-                currentVar[i_cv] = fileString[i];
-                i_cv++;
-                i++;
-            }
-            currentVar[i_cv] = '\0';
-
-            thiswp.neighbors[thiswp.neighbornum].num = atoi(currentVar);
-
-            if (fileString[i] == '-')
-            {
-                i_cv = 0;
-                i++;
-
-                while (fileString[i] != ' ')
-                {
-                    currentVar[i_cv] = fileString[i];
-                    i_cv++;
-                    i++;
-                }
-                currentVar[i_cv] = '\0';
-
-                thiswp.neighbors[thiswp.neighbornum].forceJumpTo = 999; //atoi(currentVar); //FJSR
-            }
-            else
-            {
-                thiswp.neighbors[thiswp.neighbornum].forceJumpTo = 0;
-            }
-
-            thiswp.neighbornum++;
-
-            i++;
-        }
-
-        i_cv = 0;
-        i++;
-        i++;
-
-        while (fileString[i] != '\n')
-        {
-            currentVar[i_cv] = fileString[i];
-            i_cv++;
-            i++;
-        }
-        currentVar[i_cv] = '\0';
-
-        thiswp.disttonext = atof(currentVar);
-
-        CreateNewWP_FromObject(&thiswp);
-        i++;
-    }
-
-	BG_TempFree(2048);
-	BG_TempFree(WPARRAY_BUFFER_SIZE);
-
-    trap_FS_FCloseFile(f);
-
-    if (g_gametype.integer == GT_SIEGE)
-    {
-        CalculateSiegeGoals();
-    }
-
-    CalculateWeightGoals();
-    CalculateJumpRoutes();
-
-    return 1;
+malformed:
+	G_Printf(S_COLOR_RED "Invalid bot route %s near waypoint %d\n", path, count);
+	BG_TempFree(len + 1);
+	return 0;
 }
 
 
@@ -2667,7 +3322,8 @@ int SavePathData(const char* filename)
 
 //#define PAINFULLY_DEBUGGING_THROUGH_VM
 
-#define MAX_SPAWNPOINT_ARRAY 64
+// Each live entity can contribute at most one spawn point or flag.
+#define MAX_SPAWNPOINT_ARRAY MAX_GENTITIES
 int gSpawnPointNum = 0;
 gentity_t *gSpawnPoints[MAX_SPAWNPOINT_ARRAY];
 
@@ -4074,3 +4730,11 @@ int AcceptBotCommand(char *cmd, gentity_t *pl)
 
 	return 0;
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_ai_wpnav
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_ai_wpnav
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

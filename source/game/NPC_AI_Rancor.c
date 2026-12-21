@@ -5,6 +5,7 @@
 #include "b_local.h"
 
 extern void G_GetBoltPosition( gentity_t *self, int boltIndex, vec3_t pos, int modelIndex );
+extern void G_UcmdMoveForDir(gentity_t *self, usercmd_t *cmd, vec3_t dir);
 
 // These define the working combat range for these suckers
 #define MIN_DISTANCE		128
@@ -12,6 +13,35 @@ extern void G_GetBoltPosition( gentity_t *self, int boltIndex, vec3_t pos, int m
 
 #define MAX_DISTANCE		1024
 #define MAX_DISTANCE_SQR	( MAX_DISTANCE * MAX_DISTANCE )
+
+#define SPF_RANCOR_MUTANT 1
+#define SPF_RANCOR_FASTKILL 2
+
+static qboolean Rancor_IsMutant(const gentity_t *ent)
+{
+	return ent && ((ent->spawnflags & SPF_RANCOR_MUTANT) ||
+		(ent->NPC_type && !Q_stricmp(ent->NPC_type,"mutant_rancor"))) ? qtrue : qfalse;
+}
+static float Rancor_Scale(const gentity_t *ent)
+{
+	return ent->modelScale[0] > 0.0f ? ent->modelScale[0] : 1.0f;
+}
+static float Rancor_CombatRange(const gentity_t *ent)
+{
+	return ent->r.maxs[0] + MIN_DISTANCE * Rancor_Scale(ent);
+}
+extern qboolean G_EntIsBreakable(int entityNum);
+extern qboolean G_ValidEnemy(gentity_t *self,gentity_t *enemy);
+extern gentity_t *G_CampaignPlayer(void);
+
+// Damage only genuinely breakable objects, respecting authored NPC ownership.
+static qboolean Rancor_CanBreak(gentity_t *self, gentity_t *ent)
+{
+	return ent && ent->inuse && !ent->client && ent->takedamage && ent->health > 0 &&
+		ent->classname && G_EntIsBreakable(ent->s.number) &&
+		(!ent->NPC_targetname || !*ent->NPC_targetname ||
+		 (self->script_targetname && !Q_stricmp(ent->NPC_targetname,self->script_targetname))) ? qtrue : qfalse;
+}
 
 #define LSTATE_CLEAR		0
 #define LSTATE_WAITING		1
@@ -25,6 +55,9 @@ void Rancor_SetBolts( gentity_t *self )
 		ri->handLBolt = trap_G2API_AddBolt( self->ghoul2, 0, "*l_hand" );
 		ri->headBolt = trap_G2API_AddBolt( self->ghoul2, 0, "*head_eyes" );
 		ri->torsoBolt = trap_G2API_AddBolt( self->ghoul2, 0, "jaw_bone" );
+		// Stock SP uses *head_mouth for breath and bite; keep the MP jaw bolt for held actors.
+		ri->crotchBolt = trap_G2API_AddBolt(self->ghoul2,0,"*head_mouth");
+		if (ri->torsoBolt < 0) ri->torsoBolt = ri->crotchBolt;
 	}
 }
 
@@ -72,9 +105,8 @@ void Rancor_Idle( void )
 
 qboolean Rancor_CheckRoar( gentity_t *self )
 {
-	if ( !self->wait )
-	{//haven't ever gotten mad yet
-		self->wait = 1;//do this only once
+	if (!(self->client->ps.eFlags2 & EF2_ALERTED))
+	{// wait is the MP spawner retry delay, not the roar state.
 		self->client->ps.eFlags2 |= EF2_ALERTED;
 		NPC_SetAnim(self, SETANIM_BOTH, BOTH_STAND1TO2, SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD);
 		TIMER_Set( self, "rageTime", self->client->ps.legsTimer );
@@ -127,7 +159,7 @@ void Rancor_Move( qboolean visible )
 		qboolean savWalking;
 
 		NPCInfo->goalEntity = NPC->enemy;
-		NPCInfo->goalRadius = NPC->r.maxs[0] + (MIN_DISTANCE * NPC->modelScale[0]);	// just get us within combat range
+		NPCInfo->goalRadius = Rancor_CombatRange(NPC);	// just get us within combat range
 
 		// NOTE: NPC_MoveToGoal() can stomp desiredYaw and BUTTON_WALKING.
 		savYaw = NPCInfo->desiredYaw;
@@ -135,7 +167,35 @@ void Rancor_Move( qboolean visible )
 
 		if ( !NPC_MoveToGoal( qtrue ) )
 		{
+			vec3_t delta, dest;
+			trace_t tr;
 			NPCInfo->consecutiveBlockedMoves++;
+			VectorSubtract(NPC->enemy->r.currentOrigin,NPC->r.currentOrigin,delta);
+			delta[2]=0;
+			NPCInfo->distToGoal=VectorNormalize(delta);
+			if (NPCInfo->distToGoal > Rancor_CombatRange(NPC)) {
+				VectorMA(NPC->r.currentOrigin,64,delta,dest);
+				trap_Trace(&tr,NPC->r.currentOrigin,NPC->r.mins,NPC->r.maxs,dest,NPC->s.number,NPC->clipmask);
+				if (!tr.startsolid && !tr.allsolid && tr.fraction > 0.9f) {
+					vec3_t floor;
+					VectorCopy(dest,floor); floor[2]-=64;
+					trap_Trace(&tr,dest,NPC->r.mins,NPC->r.maxs,floor,NPC->s.number,NPC->clipmask);
+					if (!tr.startsolid && !tr.allsolid && tr.fraction < 1.0f && tr.plane.normal[2] >= 0.7f) {
+						NPCInfo->desiredYaw=vectoyaw(delta);
+						NPCInfo->combatMove=qtrue;
+						NPC->client->ps.speed=(ucmd.buttons & BUTTON_WALKING) ? NPCInfo->stats.walkSpeed : NPCInfo->stats.runSpeed;
+						G_UcmdMoveForDir(NPC,&ucmd,delta);
+						NPCInfo->consecutiveBlockedMoves=0;
+						return;
+					}
+				} else if (Rancor_IsMutant(NPC) && tr.entityNum >= 0 && tr.entityNum < ENTITYNUM_WORLD &&
+					Rancor_CanBreak(NPC, &g_entities[tr.entityNum]) && TIMER_Done(NPC,"attacking")) {
+					NPC_SetAnim(NPC,SETANIM_BOTH,BOTH_MELEE1,SETANIM_FLAG_OVERRIDE|SETANIM_FLAG_HOLD);
+					TIMER_Set(NPC,"attacking",NPC->client->ps.legsTimer+200);
+					TIMER_Set(NPC,"attack_dmg",900);
+					return;
+				}
+			}
 
 			// If we failed to move, don't let MoveToGoal force our facing.
 			NPCInfo->lockedDesiredYaw = NPCInfo->desiredYaw = savYaw;
@@ -225,16 +285,16 @@ void Rancor_DropVictim( gentity_t *self )
 	self->count = 0;//drop him
 }
 
-void Rancor_Swing( qboolean tryGrab )
+static void Rancor_SwingFromBolt( int boltIndex, qboolean tryGrab )
 {
-	int			radiusEntNums[128];
+	int			radiusEntNums[OBP_MAX_SPATIAL_QUERY_ENTITIES];
 	int			numEnts;
-	const float	radius = 88;
+	const float	radius = Rancor_IsMutant(NPC) ? 200 : 88;
 	const float	radiusSquared = (radius*radius);
 	int			i;
 	vec3_t		boltOrg;
 
-	numEnts = NPC_GetEntsNearBolt( radiusEntNums, radius, NPC->client->renderInfo.handRBolt, boltOrg );
+	numEnts = NPC_GetEntsNearBolt( radiusEntNums, radius, boltIndex, boltOrg );
 
 	for ( i = 0; i < numEnts; i++ )
 	{
@@ -250,7 +310,13 @@ void Rancor_Swing( qboolean tryGrab )
 		}
 		
 		if ( radiusEnt->client == NULL )
-		{//must be a client
+		{
+			if (Rancor_IsMutant(NPC) && Rancor_CanBreak(NPC, radiusEnt)) {
+				vec3_t point; int axis;
+				for(axis=0;axis<3;axis++) point[axis]=Com_Clamp(radiusEnt->r.absmin[axis],radiusEnt->r.absmax[axis],boltOrg[axis]);
+				if (DistanceSquared(point,boltOrg)<=radiusSquared)
+					G_Damage(radiusEnt,NPC,NPC,NULL,point,200,DAMAGE_NO_KNOCKBACK,MOD_MELEE);
+			}
 			continue;
 		}
 
@@ -341,11 +407,38 @@ void Rancor_Swing( qboolean tryGrab )
 	}
 }
 
+void Rancor_Swing( qboolean tryGrab )
+{
+	Rancor_SwingFromBolt(NPC->client->renderInfo.handRBolt, tryGrab);
+}
+
+// SP checks the moving hands independently of the delayed smash/bite timer.
+// Elevated grab animations and the two-handed sweep have their own windows.
+static void Rancor_CheckAnimDamage( void )
+{
+	const int anim = NPC->client->ps.legsAnim;
+	const int remaining = NPC->client->ps.legsTimer;
+	if (anim == BOTH_ATTACK2 || anim == BOTH_ATTACK10 || anim == BOTH_ATTACK11)
+	{
+		if (remaining >= 1200 && remaining <= 1350)
+			Rancor_Swing((qboolean)(Q_irand(0, 2) == 0));
+		else if (remaining >= 1100 && remaining <= 1550)
+			Rancor_Swing(qtrue);
+	}
+	else if (anim == BOTH_ATTACK5)
+	{
+		if (remaining >= 750 && remaining <= 1300)
+			Rancor_SwingFromBolt(NPC->client->renderInfo.handLBolt, qfalse);
+		else if (remaining >= 1700 && remaining <= 2300)
+			Rancor_Swing(qfalse);
+	}
+}
+
 void Rancor_Smash( void )
 {
-	int			radiusEntNums[128];
+	int			radiusEntNums[OBP_MAX_SPATIAL_QUERY_ENTITIES];
 	int			numEnts;
-	const float	radius = 128;
+	const float	radius = Rancor_IsMutant(NPC) ? 256 : 128;
 	const float	halfRadSquared = ((radius/2)*(radius/2));
 	const float	radiusSquared = (radius*radius);
 	float		distSq;
@@ -374,7 +467,13 @@ void Rancor_Smash( void )
 		}
 		
 		if ( radiusEnt->client == NULL )
-		{//must be a client
+		{
+			if (Rancor_IsMutant(NPC) && Rancor_CanBreak(NPC, radiusEnt)) {
+				vec3_t point; int axis;
+				for(axis=0;axis<3;axis++) point[axis]=Com_Clamp(radiusEnt->r.absmin[axis],radiusEnt->r.absmax[axis],boltOrg[axis]);
+				if (DistanceSquared(point,boltOrg)<=radiusSquared)
+					G_Damage(radiusEnt,NPC,NPC,NULL,point,200,DAMAGE_NO_KNOCKBACK,MOD_MELEE);
+			}
 			continue;
 		}
 
@@ -412,7 +511,7 @@ void Rancor_Smash( void )
 
 void Rancor_Bite( void )
 {
-	int			radiusEntNums[128];
+	int			radiusEntNums[OBP_MAX_SPATIAL_QUERY_ENTITIES];
 	int			numEnts;
 	const float	radius = 100;
 	const float	radiusSquared = (radius*radius);
@@ -472,6 +571,69 @@ void Rancor_Bite( void )
 }
 //------------------------------
 extern void TossClientItems( gentity_t *self );
+static qboolean Rancor_StartBreath(void)
+{
+	int anim=BOTH_ATTACK4, duration;
+	float height;
+	if (!Rancor_IsMutant(NPC) || !NPC->enemy || !NPC->enemy->client || NPC->client->renderInfo.crotchBolt<0) return qfalse;
+	height=NPC->enemy->r.currentOrigin[2]-NPC->r.currentOrigin[2];
+	if (height>=128*Rancor_Scale(NPC)) anim=BOTH_ATTACK7;
+	else if (height>=64*Rancor_Scale(NPC)) anim=BOTH_ATTACK6;
+	NPC_SetAnim(NPC,SETANIM_BOTH,anim,SETANIM_FLAG_OVERRIDE|SETANIM_FLAG_HOLD|SETANIM_FLAG_RESTART);
+	duration=NPC->client->ps.legsTimer-500;
+	if (NPC->client->ps.legsAnim!=anim || duration<=0) return qfalse;
+	TIMER_Set(NPC,"breathAttack",duration);
+	TIMER_Set(NPC,"breathPulse",0);
+	TIMER_Set(NPC,"breathFx",0);
+	G_SoundOnEnt(NPC,CHAN_WEAPON,"sound/chars/rancor/breath_start.wav");
+	NPC->s.loopSound=G_SoundIndex("sound/chars/rancor/breath_loop.wav");
+	return qtrue;
+}
+
+static qboolean Rancor_RunBreath(void)
+{
+	if (!TIMER_Exists(NPC,"breathAttack")) return qfalse;
+	if (TIMER_Done(NPC,"breathAttack") || NPC->health<=0 ||
+		(NPC->client->ps.legsAnim!=BOTH_ATTACK4 && NPC->client->ps.legsAnim!=BOTH_ATTACK6 && NPC->client->ps.legsAnim!=BOTH_ATTACK7)) {
+		TIMER_Remove(NPC,"breathAttack"); TIMER_Remove(NPC,"breathPulse");
+		TIMER_Remove(NPC,"breathFx"); NPC->s.loopSound=0; return qfalse;
+	}
+	if (TIMER_Done(NPC,"breathPulse")) {
+		mdxaBone_t mat; vec3_t yaw,start,dir,end,angles,mins={-4,-4,-4},maxs={4,4,4}; trace_t tr;
+		TIMER_Set(NPC,"breathPulse",100);
+		VectorSet(yaw,0,NPC->client->ps.viewangles[YAW],0);
+		if (NPC->ghoul2 && NPC->client->renderInfo.crotchBolt>=0 && trap_G2API_GetBoltMatrix(NPC->ghoul2,0,NPC->client->renderInfo.crotchBolt,&mat,yaw,NPC->r.currentOrigin,level.time,NULL,NPC->modelScale)) {
+			BG_GiveMeVectorFromMatrix(&mat,ORIGIN,start); BG_GiveMeVectorFromMatrix(&mat,NEGATIVE_Z,dir);
+			VectorNormalize(dir);
+			if (TIMER_Done(NPC,"breathFx")) {
+				gentity_t *effect;
+				// The SP effect emits along the mouth bolt's local -Z axis.
+				// A forward-only effect builds a new axis with forward at +X,
+				// turning the visible acid away from its damage trace.
+				TIMER_Set(NPC,"breathFx",280); // mrancor/breath.efx repeatDelay
+				effect=G_PlayBoltedEffect(G_EffectIndex("mrancor/breath"),NPC,"*head_mouth");
+				if (effect) {
+					// Spawn from the animated mouth, then let acid particles
+					// travel in world space, as in SP (isRelative=qfalse).
+					effect->s.time2=1;
+				} else {
+					// Preserve the established fallback for clients without
+					// the OBP bolted-effect event.
+					vectoangles(dir,angles);
+					G_PlayEffectID(G_EffectIndex("mrancor/breath"),start,angles);
+				}
+			}
+			VectorMA(start,512,dir,end); trap_Trace(&tr,start,mins,maxs,end,NPC->s.number,MASK_SHOT);
+			if (tr.entityNum>=0 && tr.entityNum<ENTITYNUM_WORLD && g_entities[tr.entityNum].client && g_entities[tr.entityNum].takedamage)
+				G_Damage(&g_entities[tr.entityNum],NPC,NPC,dir,tr.endpos,Q_irand(20,30),DAMAGE_NO_ARMOR|DAMAGE_NO_KNOCKBACK|DAMAGE_NO_HIT_LOC|DAMAGE_IGNORE_TEAM,MOD_LAVA);
+			if(tr.fraction<1.0f) G_RadiusDamage(tr.endpos,NPC,Q_irand(10,15),250,NPC,NULL,MOD_LAVA);
+		}
+	}
+	ucmd.forwardmove=ucmd.rightmove=ucmd.upmove=0;
+	NPC_UpdateAngles(qtrue,qtrue);
+	return qtrue;
+}
+
 void Rancor_Attack( float distance, qboolean doCharge )
 {
 	if ( !TIMER_Exists( NPC, "attacking" ) )
@@ -481,7 +643,7 @@ void Rancor_Attack( float distance, qboolean doCharge )
 		}
 		else if ( NPC->count == 1 && NPC->activator )
 		{//holding enemy
-			if ( NPC->activator->health > 0 && Q_irand( 0, 1 ) )
+			if ( NPC->activator->health > 0 && !(NPC->spawnflags & SPF_RANCOR_FASTKILL) && Q_irand( 0, 1 ) )
 			{//quick bite
 				NPC_SetAnim(NPC, SETANIM_BOTH, BOTH_ATTACK1, SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD);
 				TIMER_Set( NPC, "attack_dmg", 450 );
@@ -497,13 +659,15 @@ void Rancor_Attack( float distance, qboolean doCharge )
 					NPC_SetAnim(NPC->activator, SETANIM_TORSO, BOTH_FALLDEATH1, SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD);
 					if ( NPC->activator->NPC )
 					{//no more thinking for you
-						TossClientItems( NPC );
+						TossClientItems( NPC->activator );
 						NPC->activator->NPC->nextBStateThink = Q3_INFINITE;
 					}
 				}
 			}
 		}
-		else if ( NPC->enemy->health > 0 && doCharge )
+		else if (NPC->enemy && NPC->enemy->health > 0 && doCharge && Rancor_StartBreath())
+		{ /* Animated mutant breath is serviced once per AI tick. */ }
+		else if ( NPC->enemy && NPC->enemy->health > 0 && doCharge )
 		{//charge
 			vec3_t	fwd, yawAng;
 			VectorSet( yawAng, 0, NPC->client->ps.viewangles[YAW], 0 );
@@ -522,11 +686,19 @@ void Rancor_Attack( float distance, qboolean doCharge )
 		}
 		else
 		{//try to grab
-			NPC_SetAnim(NPC, SETANIM_BOTH, BOTH_ATTACK2, SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD);
+			int grabAnim = BOTH_ATTACK2;
+			if (NPC->enemy && NPC->enemy->inuse) {
+				float height = NPC->enemy->r.currentOrigin[2] - NPC->r.currentOrigin[2];
+				float scaleZ = NPC->modelScale[2] > 0.0f ? NPC->modelScale[2] : 1.0f;
+				if (height >= 128.0f * scaleZ) grabAnim = BOTH_ATTACK11;
+				else if (height >= 64.0f * scaleZ) grabAnim = BOTH_ATTACK10;
+				if (!BG_HasAnimation(NPC->localAnimIndex, grabAnim)) grabAnim = BOTH_ATTACK2;
+			}
+			NPC_SetAnim(NPC, SETANIM_BOTH, grabAnim, SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD);
 			TIMER_Set( NPC, "attack_dmg", 1000 );
 		}
 
-		TIMER_Set( NPC, "attacking", NPC->client->ps.legsTimer + random() * 200 );
+		TIMER_Set( NPC, "attacking", NPC->client->ps.legsTimer + Q_irand(0,200) );
 	}
 
 	// Need to do delayed damage since the attack animations encapsulate multiple mini-attacks
@@ -564,6 +736,8 @@ void Rancor_Attack( float distance, qboolean doCharge )
 			}
 			break;
 		case BOTH_ATTACK2:
+		case BOTH_ATTACK10:
+		case BOTH_ATTACK11:
 			//try to grab
 			Rancor_Swing( qtrue );
 			break;
@@ -578,7 +752,7 @@ void Rancor_Attack( float distance, qboolean doCharge )
 					//G_DoDismemberment( NPC->activator, NPC->enemy->r.currentOrigin, MOD_SABER, 1000, HL_WAIST, qtrue );
 				}
 				//KILL
-				G_Damage( NPC->activator, NPC, NPC, vec3_origin, NPC->activator->r.currentOrigin, NPC->enemy->health+10, DAMAGE_NO_PROTECTION|DAMAGE_NO_ARMOR|DAMAGE_NO_KNOCKBACK|DAMAGE_NO_HIT_LOC, MOD_MELEE );//, HL_NONE );//
+				G_Damage( NPC->activator, NPC, NPC, vec3_origin, NPC->activator->r.currentOrigin, NPC->activator->health+10, DAMAGE_NO_PROTECTION|DAMAGE_NO_ARMOR|DAMAGE_NO_KNOCKBACK|DAMAGE_NO_HIT_LOC, MOD_MELEE );//, HL_NONE );//
 				if ( NPC->activator->client )
 				{
 					NPC->activator->client->ps.forceHandExtend = HANDEXTEND_NONE;
@@ -618,7 +792,7 @@ void Rancor_Attack( float distance, qboolean doCharge )
 					G_Dismember( NPC->activator, NPC, NPC->activator->r.currentOrigin, G2_MODELPART_WAIST, 90, 0, NPC->activator->client->ps.torsoAnim, qtrue);
 					//G_DoDismemberment( NPC->activator, NPC->enemy->r.currentOrigin, MOD_SABER, 1000, HL_WAIST, qtrue );
 					//KILL
-					G_Damage( NPC->activator, NPC, NPC, vec3_origin, NPC->activator->r.currentOrigin, NPC->enemy->health+10, DAMAGE_NO_PROTECTION|DAMAGE_NO_ARMOR|DAMAGE_NO_KNOCKBACK|DAMAGE_NO_HIT_LOC, MOD_MELEE );//, HL_NONE );
+					G_Damage( NPC->activator, NPC, NPC, vec3_origin, NPC->activator->r.currentOrigin, NPC->activator->health+10, DAMAGE_NO_PROTECTION|DAMAGE_NO_ARMOR|DAMAGE_NO_KNOCKBACK|DAMAGE_NO_HIT_LOC, MOD_MELEE );//, HL_NONE );
 					NPC->activator->client->ps.forceHandExtend = HANDEXTEND_NONE;
 					NPC->activator->client->ps.forceHandExtendTime = 0;
 					NPC_SetAnim(NPC->activator, SETANIM_BOTH, BOTH_SWIM_IDLE1, SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD);
@@ -634,24 +808,6 @@ void Rancor_Attack( float distance, qboolean doCharge )
 			break;
 		}
 	}
-	else if ( NPC->client->ps.legsAnim == BOTH_ATTACK2 )
-	{
-		if ( NPC->client->ps.legsTimer >= 1200 && NPC->client->ps.legsTimer <= 1350 )
-		{
-			if ( Q_irand( 0, 2 ) )
-			{
-				Rancor_Swing( qfalse );
-			}
-			else
-			{
-				Rancor_Swing( qtrue );
-			}
-		}
-		else if ( NPC->client->ps.legsTimer >= 1100 && NPC->client->ps.legsTimer <= 1550 )
-		{
-			Rancor_Swing( qtrue );
-		}
-	}
 
 	// Just using this to remove the attacking flag at the right time
 	TIMER_Done2( NPC, "attacking", qtrue );
@@ -660,6 +816,7 @@ void Rancor_Attack( float distance, qboolean doCharge )
 //----------------------------------
 void Rancor_Combat( void )
 {
+	if (NPCInfo->localState == LSTATE_WAITING && !TIMER_Done(NPC,"takingPain")) return;
 	if ( NPC->count )
 	{//holding my enemy
 		if ( TIMER_Done2( NPC, "takingPain", qtrue ))
@@ -673,22 +830,18 @@ void Rancor_Combat( void )
 		NPC_UpdateAngles( qtrue, qtrue );
 		return;
 	}
+	if (TIMER_Exists(NPC,"attacking")) {
+		if (NPC->enemy) NPC_FaceEnemy(qtrue);
+		Rancor_Attack(0,qfalse);
+		return;
+	}
 	// If we cannot see our target or we have somewhere to go, then do that
+	if ( !NPC->enemy ) return;
 	if ( !NPC_ClearLOS4( NPC->enemy ) )//|| UpdateGoal( ))
 	{
 		NPCInfo->combatMove = qtrue;
 		NPCInfo->goalEntity = NPC->enemy;
-		NPCInfo->goalRadius = MIN_DISTANCE;//MAX_DISTANCE;	// just get us within combat range
-
-		if ( !NPC_MoveToGoal( qtrue ) )
-		{//couldn't go after him?  Look for a new one
-			TIMER_Set( NPC, "lookForNewEnemy", 0 );
-			NPCInfo->consecutiveBlockedMoves++;
-		}
-		else 
-		{
-			NPCInfo->consecutiveBlockedMoves = 0;
-		}
+		Rancor_Move(qfalse);
 		return;
 	}
 
@@ -701,7 +854,7 @@ void Rancor_Combat( void )
 		qboolean	doCharge;
 
 		distance	= Distance( NPC->r.currentOrigin, NPC->enemy->r.currentOrigin );	
-		advance = (qboolean)( distance > (NPC->r.maxs[0]+MIN_DISTANCE) ? qtrue : qfalse  );
+		advance = (qboolean)( distance > Rancor_CombatRange(NPC) ? qtrue : qfalse  );
 		doCharge = qfalse;
 
 		if ( advance )
@@ -709,10 +862,10 @@ void Rancor_Combat( void )
 			vec3_t	yawOnlyAngles;
 			VectorSet( yawOnlyAngles, 0, NPC->r.currentAngles[YAW], 0 );
 			if ( NPC->enemy->health > 0
-				&& fabs(distance-250) <= 80 
+				&& fabs(distance-250*Rancor_Scale(NPC)) <= 80*Rancor_Scale(NPC) 
 				&& InFOV3( NPC->enemy->r.currentOrigin, NPC->r.currentOrigin, yawOnlyAngles, 30, 30 ) )
 			{
-				if ( !Q_irand( 0, 9 ) )
+				if ( !Q_irand( 0, Rancor_IsMutant(NPC) ? 5 : 9 ) )
 				{//go for the charge
 					doCharge = qtrue;
 					advance = qfalse;
@@ -899,6 +1052,192 @@ void Rancor_CheckDropVictim( void )
 	}
 }
 
+/* Use the walker's existing per-victim debounce: a support check, several
+ * movement contacts, or two Rancors must not multiply one crush every frame.
+ * Keep the established Rancor damage and ordinary authored damage protections. */
+static void Rancor_ApplyCrushDamage( gentity_t *self, gentity_t *other, vec3_t point )
+{
+	if ( !other || other == self || !other->inuse || other->health <= 0 ||
+		!other->takedamage || other->nDamageFromVehicleTimer > level.time )
+	{
+		return;
+	}
+	if ( !other->client && other->NPC_targetname && *other->NPC_targetname &&
+		(!self->script_targetname || Q_stricmp(other->NPC_targetname, self->script_targetname)) )
+	{
+		return;
+	}
+	/* Reserve before damage callbacks can re-enter movement or free the victim. */
+	other->nDamageFromVehicleTimer = level.time + 500;
+	G_Damage( other, self, self, NULL, point, 200, 0, MOD_CRUSH );
+}
+
+static qboolean Rancor_CanStepOn( gentity_t *self, gentity_t *other )
+{
+	if ( other == self || !other->inuse || !other->r.linked || other->health <= 0 ||
+		!other->takedamage || !(other->r.contents & (CONTENTS_SOLID|CONTENTS_BODY)) ||
+		(other->s.eFlags & EF_NODRAW) || other->nDamageFromVehicleTimer > level.time )
+	{
+		return qfalse;
+	}
+	if ( other->client )
+	{
+		return !other->client->noclip && other->client->ps.pm_type != PM_SPECTATOR &&
+			other->client->sess.sessionTeam != TEAM_SPECTATOR &&
+			!(other->client->ps.eFlags2 & EF2_HELD_BY_MONSTER);
+	}
+	/* Door switches, triggers and merely damageable mission objects are not
+	 * walking debris. Breakables retain their NPC ownership and weapon gates. */
+	return Rancor_CanBreak( self, other );
+}
+
+static void Rancor_TryStepContact( gentity_t *self, int entityNum,
+	const vec3_t mins, const vec3_t maxs, const vec3_t center )
+{
+	gentity_t *other;
+	trace_t trace;
+	vec3_t point;
+	int axis;
+
+	if ( entityNum < 0 || entityNum >= ENTITYNUM_WORLD )
+	{
+		return;
+	}
+	other = &g_entities[entityNum];
+	if ( !Rancor_CanStepOn(self, other) || !trap_EntityContact(mins, maxs, other) )
+	{
+		return;
+	}
+	for ( axis = 0; axis < 3; ++axis )
+	{
+		/* Use the actual overlap, not a brush's often unrelated map origin. */
+		float low = fmaxf(mins[axis], other->r.absmin[axis]);
+		float high = fminf(maxs[axis], other->r.absmax[axis]);
+		if ( low > high )
+		{
+			return;
+		}
+		point[axis] = Com_Clamp(low, high, center[axis]);
+	}
+	/* Even an overlapping bounds query may include something behind a thin
+	 * wall. Only an unobstructed physical contact can deliver the crush. */
+	trap_Trace( &trace, center, NULL, NULL, point, self->s.number,
+		self->clipmask | CONTENTS_SOLID | CONTENTS_BODY );
+	if ( trace.entityNum != entityNum &&
+		(trace.startsolid || trace.allsolid || trace.fraction < 1.0f) )
+	{
+		return;
+	}
+	Rancor_ApplyCrushDamage( self, other, point );
+}
+
+/* A breakable's death targets may synchronously enter movement again. This
+ * guard exists only for the duration of a call; it is not saved gameplay state. */
+static qboolean rancorStepDamageActive[MAX_GENTITIES];
+
+qboolean Rancor_ApplyStepDamage( gentity_t *self, const pmove_t *move )
+{
+	const int entityBytes = 2 * sizeof(int) * OBP_MAX_SPATIAL_QUERY_ENTITIES;
+	int *entities = NULL;
+	int *entityGeneration = NULL;
+	int contactGeneration[MAXTOUCH];
+	byte visited[(MAX_GENTITIES + 7) / 8];
+	vec3_t mins, maxs, center;
+	gclient_t *movingClient;
+	int i, count = 0, number, generation;
+	float dx, dy;
+	qboolean valid = qtrue;
+
+	if ( !self || !self->inuse || !self->client || !move || move->ps != &self->client->ps ||
+		self->client->NPC_class != CLASS_RANCOR || self->health <= 0 ||
+		self->client->noclip || move->ps->pm_type != PM_NORMAL || move->campaignPreview ||
+		move->ps->groundEntityNum < 0 || move->ps->groundEntityNum >= ENTITYNUM_NONE ||
+		(!move->cmd.forwardmove && !move->cmd.rightmove) || move->ps->speed <= 0 )
+	{
+		return qtrue;
+	}
+	number = self->s.number;
+	if ( number < 0 || number >= ENTITYNUM_WORLD ) return qtrue;
+	if ( rancorStepDamageActive[number] ) return qfalse;
+	rancorStepDamageActive[number] = qtrue;
+	movingClient = self->client;
+	generation = self->s.userInt2; /* G_InitGentity assigns a new incarnation. */
+	memset( visited, 0, sizeof(visited) );
+
+	/* The current movement hull already incorporates the NPC's configured
+	 * width/height and model scale. Do not apply modelScale a second time.
+	 * Limit the damaging part to the existing 64-unit giant step height. */
+	VectorAdd( move->ps->origin, move->mins, mins );
+	VectorAdd( move->ps->origin, move->maxs, maxs );
+	maxs[2] = fminf(maxs[2], mins[2] + 64.0f);
+	for ( i = 0; i < 3; ++i )
+	{
+		center[i] = (mins[i] + maxs[i]) * 0.5f;
+		/* Match the small separation left by a successful collision trace. */
+		mins[i] -= 1.0f;
+		maxs[i] += 1.0f;
+	}
+	for ( i = 0; i < move->numtouch && i < MAXTOUCH; ++i )
+	{
+		int n = move->touchents[i];
+		contactGeneration[i] = (n >= 0 && n < ENTITYNUM_WORLD) ? g_entities[n].s.userInt2 : -1;
+	}
+	dx = move->ps->origin[0] - movingClient->oldOrigin[0];
+	dy = move->ps->origin[1] - movingClient->oldOrigin[1];
+	if ( dx*dx + dy*dy > 0.01f )
+	{
+		/* Capture candidates and their incarnations before damage targets can
+		 * remove/spawn actors. Allocate scratch only for a moving footprint. */
+		entities = (int *)BG_TempAlloc(entityBytes);
+		if ( entities )
+		{
+			entityGeneration = entities + OBP_MAX_SPATIAL_QUERY_ENTITIES;
+			count = trap_EntitiesInBox( mins, maxs, entities, OBP_MAX_SPATIAL_QUERY_ENTITIES );
+			count = Com_Clampi(0, OBP_MAX_SPATIAL_QUERY_ENTITIES, count);
+			for ( i = 0; i < count; ++i )
+			{
+				int n = entities[i];
+				entityGeneration[i] = (n >= 0 && n < ENTITYNUM_WORLD) ? g_entities[n].s.userInt2 : -1;
+			}
+		}
+	}
+
+	/* A blocked walking command still has real contacts even if Pmove clips
+	 * final velocity to zero. This lets feet break a low obstacle in the way. */
+	for ( i = 0; i < move->numtouch && i < MAXTOUCH; ++i )
+	{
+		int n = move->touchents[i];
+		if ( n < 0 || n >= ENTITYNUM_WORLD || (visited[n >> 3] & (1 << (n & 7))) ||
+			contactGeneration[i] != g_entities[n].s.userInt2 ) continue;
+		visited[n >> 3] |= (1 << (n & 7));
+		Rancor_TryStepContact( self, n, mins, maxs, center );
+		if ( !self->inuse || self->health <= 0 || self->client != movingClient || self->s.userInt2 != generation )
+		{
+			valid = qfalse;
+			goto done;
+		}
+	}
+
+	/* With no travel there is no query and no standing damage aura. */
+	for ( i = 0; i < count; ++i )
+	{
+		int n = entities[i];
+		if ( n < 0 || n >= ENTITYNUM_WORLD || (visited[n >> 3] & (1 << (n & 7))) ||
+			entityGeneration[i] != g_entities[n].s.userInt2 ) continue;
+		visited[n >> 3] |= (1 << (n & 7));
+		Rancor_TryStepContact( self, n, mins, maxs, center );
+		if ( !self->inuse || self->health <= 0 || self->client != movingClient || self->s.userInt2 != generation )
+		{
+			valid = qfalse;
+			goto done;
+		}
+	}
+done:
+	if ( entities ) BG_TempFree(entityBytes);
+	rancorStepDamageActive[number] = qfalse;
+	return valid;
+}
+
 //if he's stepping on things then crush them -rww
 void Rancor_Crush(void)
 {
@@ -906,15 +1245,18 @@ void Rancor_Crush(void)
 
 	if (!NPC ||
 		!NPC->client ||
+		NPC->client->ps.groundEntityNum < 0 ||
 		NPC->client->ps.groundEntityNum >= ENTITYNUM_WORLD)
 	{ //nothing to crush
 		return;
 	}
 
 	crush = &g_entities[NPC->client->ps.groundEntityNum];
-	if (crush->inuse && crush->client && !crush->localAnimIndex)
-	{ //a humanoid, smash them good.
-		G_Damage(crush, NPC, NPC, NULL, NPC->r.currentOrigin, 200, 0, MOD_CRUSH);
+	if (crush != NPC && crush->inuse && crush->health > 0 && crush->takedamage)
+	{ // SP crushes the damageable entity actually supporting the rancor.
+		// Skeleton index is not an immunity flag (rockettroopers use index 1,
+		// and custom player/NPC skeletons can use higher indices).
+		Rancor_ApplyCrushDamage(NPC, crush, NPC->r.currentOrigin);
 	}
 }
 
@@ -928,6 +1270,17 @@ void NPC_BSRancor_Default( void )
 	AddSightEvent( NPC, NPC->r.currentOrigin, 1024, AEL_DANGER_GREAT, 50 );
 
 	Rancor_Crush();
+	if (NPC->count && (!NPC->activator || !NPC->activator->inuse || !NPC->activator->client)) {
+		NPC->count=0; NPC->activator=NULL;
+	}
+	Rancor_CheckAnimDamage();
+	if (Rancor_RunBreath()) return;
+	if (NPCInfo->localState==LSTATE_WAITING && TIMER_Done2(NPC,"takingPain",qtrue)) NPCInfo->localState=LSTATE_CLEAR;
+	if (Rancor_IsMutant(NPC) && !NPC->count && !(NPCInfo->scriptFlags & SCF_IGNORE_ENEMIES) &&
+		!(NPCInfo->aiFlags & NPCAI_LOCKEDENEMY) && (!NPC->enemy || !NPC->enemy->inuse || NPC->enemy->health<=0)) {
+		gentity_t *player=G_CampaignPlayer();
+		if (player && G_ValidEnemy(NPC,player)) G_SetEnemy(NPC,player);
+	}
 
 	NPC->client->ps.eFlags2 &= ~(EF2_USE_ALT_ANIM|EF2_GENERIC_NPC_FLAG);
 	if ( NPC->count )
@@ -999,14 +1352,15 @@ void NPC_BSRancor_Default( void )
 		//else, if he's in our hand, we eat, else if he's on the ground, we keep attacking his dead body for a while
 		if( NPC->enemy->client && NPC->enemy->client->NPC_class == CLASS_RANCOR )
 		{//got mad at another Rancor, look for a valid enemy
-			if ( TIMER_Done( NPC, "rancorInfight" ) )
+			if (!(NPCInfo->aiFlags & NPCAI_LOCKEDENEMY) && TIMER_Done( NPC, "rancorInfight" ))
 			{
 				NPC_CheckEnemyExt( qtrue );
 			}
 		}
 		else if ( !NPC->count )
 		{
-			if ( ValidEnemy( NPC->enemy ) == qfalse )
+			if (ValidEnemy(NPC->enemy) == qfalse &&
+				(!(NPCInfo->aiFlags & NPCAI_LOCKEDENEMY) || !NPC->enemy->inuse || NPC->enemy->health <= 0))
 			{
 				TIMER_Remove( NPC, "lookForNewEnemy" );//make them look again right now
 				if ( !NPC->enemy->inuse || level.time - NPC->enemy->s.time > Q_irand( 10000, 15000 ) )
@@ -1017,7 +1371,7 @@ void NPC_BSRancor_Default( void )
 					return;
 				}
 			}
-			if ( TIMER_Done( NPC, "lookForNewEnemy" ) )
+			if (!(NPCInfo->aiFlags & NPCAI_LOCKEDENEMY) && TIMER_Done( NPC, "lookForNewEnemy" ))
 			{
 				gentity_t *newEnemy, *sav_enemy = NPC->enemy;//FIXME: what about NPC->lastEnemy?
 				NPC->enemy = NULL;
@@ -1063,3 +1417,11 @@ void NPC_BSRancor_Default( void )
 
 	NPC_UpdateAngles( qtrue, qtrue );
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_AI_Rancor
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_AI_Rancor
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

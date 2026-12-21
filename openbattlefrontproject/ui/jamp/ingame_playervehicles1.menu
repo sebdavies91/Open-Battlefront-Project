@@ -1,0 +1,2008 @@
+//[NewMenus]
+//------------------------------------------------------------------------------------------------
+// FACTION VEHICLE SKILLS
+// Built from the current OBPS_Assets vehicle-menu style.
+//------------------------------------------------------------------------------------------------
+{
+	menuDef 
+	{
+		name						"ingame_playervehicles1"
+		visible						1
+		fullscreen					0
+		rect						120 45 570 400
+		focusColor			1 1 1 1
+		style						1
+		border						1
+		descX						320
+		descY						421
+		descScale					0.75
+		descColor			1 1 1 1
+		descAlignment				ITEM_ALIGN_CENTER
+		onOpen
+		{
+				hide obp_word_hover ;
+				uiScript setForce "none"
+			}
+		onClose
+		{
+				hide obp_word_hover ;
+				uiScript setForce "none"
+			}
+		onEsc
+		{
+				hide obp_word_hover ;
+				close ingame_playervehicles1 ;
+			}
+
+		itemDef
+		{
+			name				vehiclestitle
+			style				WINDOW_STYLE_FILLED
+			text				"@OBP_UI_CHOOSE_YOUR_LAND_VEHICLE_441E151146"
+			rect				8 6 508 21
+			textalign			ITEM_ALIGN_CENTER
+			textalignx			254
+			textaligny			-2
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0.1 0.1 0.1 0.5
+			font				4
+			textscale			1.25
+			forecolor			1 1 1 1
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+		}
+
+		itemDef
+		{
+			name				descbackground
+			style				0
+			rect				5 390 520 20
+			backcolor			0.1 0.1 0.1 0.5
+			forecolor			1 1 1 1
+			border				0
+			visible				1
+		}
+
+		itemDef
+		{
+			name				siderank
+			group				"playersettingforcegroup"
+			style				WINDOW_STYLE_EMPTY
+			text				"@OBP_UI_POINTS_REMAINING_0290BF4E21"
+			ownerdraw			UI_FORCE_POINTS
+			rect				180 45 0 0
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			name				forceranktitle
+			style				0
+			text				"@OBP_UI_LAND_VEHICLES_49142FC6EA"
+			rect				180 75 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			textstyle			0
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			name				forceranktitle2
+			style				0
+			text				" 1     2     3"
+			rect				130 75 0 0
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			0
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			font				4
+			textscale			1.0
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			name				setsk_VEHICLEMOUNT
+			group				gunpowers
+			style				0
+			text				"@OBP_UI_VEHICLE_MOUNT_5F862854F9"
+			rect				180 90 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+		
+		itemDef
+		{
+			name				setsk_VEHICLEMOUNT
+			group				gunpowers
+			style				0
+			type					1
+			ownerdraw			UI_FORCE_RANK_VEHICLEMOUNT
+			rect				80 90 175 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			-5
+			textscale			.25
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			descText			"@OBP_DESC_VEHICLE_MOUNT_CEC16556E0"
+			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_7 ;
+			}
+			action
+			{
+				play "sound/interface/button1.mp3" ;
+			}
+			
+			mouseexit
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+		
+
+		
+
+itemDef
+		{
+			name				empiretitle
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_EMPIRE_BB577D43FB"
+			rect				430 195 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			textstyle			0
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+itemDef
+		{
+			name				rebelliontitle
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_REBELLION_16A0E32AED"
+			rect				180 195 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			textstyle			0
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+itemDef
+		{
+			name				empireranks
+			group				vehicleSkills
+			style				0
+			text				" 1     2     3"
+			rect				380 195 0 0
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			0
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			font				4
+			textscale			1.0
+			visible				1
+			decoration
+		}
+
+itemDef
+		{
+			name				rebellionranks
+			group				vehicleSkills
+			style				0
+			text				" 1     2     3"
+			rect				130 195 0 0
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			0
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			font				4
+			textscale			1.0
+			visible				1
+			decoration
+		}
+
+itemDef
+		{
+			name				setsk_LIGHTVEHICLED
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_DEWBACK_TIE_REAP_TURRET_D07DC2C698"
+			rect				430 210 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+
+
+itemDef
+		{
+			name				setsk_LIGHTVEHICLED
+			group				vehicleSkills
+			style				0
+			type					1
+			ownerdraw			UI_FORCE_RANK_LIGHTVEHICLED
+			rect				330 210 175 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			-5
+			textscale			.25
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			descText			"@OBP_DESC_TATOOINE_DEWBACK_SIENAR_TIE_REAPER_TAIM_BAK_TURBOLAS_B31D827219"
+			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_15 ;
+			}
+			action
+			{
+				play "sound/interface/button1.mp3" ;
+			}
+			
+			mouseexit
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+
+
+itemDef
+		{
+			name				setsk_MEDIUMVEHICLED
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_IMP_BIKE_AT_PT_AT_ST_4843C776CA"
+			rect				430 225 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+
+
+itemDef
+		{
+			name				setsk_MEDIUMVEHICLED
+			group				vehicleSkills
+			style				0
+			type					1
+			ownerdraw			UI_FORCE_RANK_MEDIUMVEHICLED
+			rect				330 225 175 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			-5
+			textscale			.25
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			descText			"@OBP_DESC_ARATECH_74_Z_KDY_AT_PT_KDY_AT_ST_6E8690029A"
+			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_19 ;
+			}
+			action
+			{
+				play "sound/interface/button1.mp3" ;
+			}
+			
+			mouseexit
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+
+
+itemDef
+		{
+			name				setsk_HEAVYVEHICLED
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_AT_DP_AT_AA_AT_AT_3CD7F34561"
+			rect				430 240 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+
+
+itemDef
+		{
+			name				setsk_HEAVYVEHICLED
+			group				vehicleSkills
+			style				0
+			type					1
+			ownerdraw			UI_FORCE_RANK_HEAVYVEHICLED
+			rect				330 240 175 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			-5
+			textscale			.25
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			descText			"@OBP_DESC_KDY_AT_DP_ROTHANA_AT_AA_KDY_AT_AT_22276A457C"
+			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_23 ;
+			}
+			action
+			{
+				play "sound/interface/button1.mp3" ;
+			}
+			
+			mouseexit
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+
+
+itemDef
+		{
+			name				setsk_LIGHTVEHICLEC
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_TAUNTAUN_T_47_TURRET_EE227F5F07"
+			rect				180 210 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+
+
+itemDef
+		{
+			name				setsk_LIGHTVEHICLEC
+			group				vehicleSkills
+			style				0
+			type					1
+			ownerdraw			UI_FORCE_RANK_LIGHTVEHICLEC
+			rect				80 210 175 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			-5
+			textscale			.25
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			descText			"@OBP_DESC_HOTH_TAUNTAUN_INCOM_T_47_TAIM_BAK_TURBOLASER_3B09886E9B"
+			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_27 ;
+			}
+			action
+			{
+				play "sound/interface/button1.mp3" ;
+			}
+			
+			mouseexit
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+
+
+itemDef
+		{
+			name				setsk_MEDIUMVEHICLEC
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_REY_SPD_AAC_1_T1_B_1739CC409E"
+			rect				180 225 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+
+
+itemDef
+		{
+			name				setsk_MEDIUMVEHICLEC
+			group				vehicleSkills
+			style				0
+			type					1
+			ownerdraw			UI_FORCE_RANK_MEDIUMVEHICLEC
+			rect				80 225 175 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			-5
+			textscale			.25
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			descText			"@OBP_DESC_REY_BUILT_REY_S_SPEEDER_SOROSUUB_AAC_1_YUTRANE_T1_B_EC2482C096"
+			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_31 ;
+			}
+			action
+			{
+				play "sound/interface/button1.mp3" ;
+			}
+			
+			mouseexit
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+
+
+itemDef
+		{
+			name				setsk_HEAVYVEHICLEC
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_T3_B_T4_B_RAT_A2D3C40EC1"
+			rect				180 240 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+
+
+itemDef
+		{
+			name				setsk_HEAVYVEHICLEC
+			group				vehicleSkills
+			style				0
+			type					1
+			ownerdraw			UI_FORCE_RANK_HEAVYVEHICLEC
+			rect				80 240 175 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			-5
+			textscale			.25
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			descText			"@OBP_DESC_YUTRANE_T3_B_YUTRANE_T4_B_REBEL_ALLIANCE_RAT_D9F0A07622"
+			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_35 ;
+			}
+			action
+			{
+				play "sound/interface/button1.mp3" ;
+			}
+			
+			mouseexit
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+
+
+itemDef
+		{
+			name				confederacytitle
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_CONFEDERACY_3618C7A330"
+			rect				430 120 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			textstyle			0
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+itemDef
+		{
+			name				republictitle
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_REPUBLIC_78FC359766"
+			rect				180 120 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			textstyle			0
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+itemDef
+		{
+			name				confederacyranks
+			group				vehicleSkills
+			style				0
+			text				" 1     2     3"
+			rect				380 120 0 0
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			0
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			font				4
+			textscale			1.0
+			visible				1
+			decoration
+		}
+
+itemDef
+		{
+			name				republicranks
+			group				vehicleSkills
+			style				0
+			text				" 1     2     3"
+			rect				130 120 0 0
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			0
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			font				4
+			textscale			1.0
+			visible				1
+			decoration
+		}
+
+itemDef
+		{
+			name				setsk_LIGHTVEHICLEB
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_SITH_SPD_MAF_TURRET_92FF2AEDC9"
+			rect				430 135 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+
+
+itemDef
+		{
+			name				setsk_LIGHTVEHICLEB
+			group				vehicleSkills
+			style				0
+			type					1
+			ownerdraw			UI_FORCE_RANK_LIGHTVEHICLEB
+			rect				330 135 175 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			-5
+			textscale			.25
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			descText			"@OBP_DESC_RAZALON_FC_20_BAKTOID_MAF_TAIM_BAK_TURBOLASER_453061B209"
+			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_43 ;
+			}
+			action
+			{
+				play "sound/interface/button1.mp3" ;
+			}
+			
+			mouseexit
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+
+
+itemDef
+		{
+			name				setsk_MEDIUMVEHICLEB
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_STAP_DWARF_AAT_96E86081AB"
+			rect				430 150 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+
+
+itemDef
+		{
+			name				setsk_MEDIUMVEHICLEB
+			group				vehicleSkills
+			style				0
+			type					1
+			ownerdraw			UI_FORCE_RANK_MEDIUMVEHICLEB
+			rect				330 150 175 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			-5
+			textscale			.25
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			descText			"@OBP_DESC_BAKTOID_STAP_BAKTOID_DSD1_BAKTOID_AAT_791AEC3978"
+			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_47 ;
+			}
+			action
+			{
+				play "sound/interface/button1.mp3" ;
+			}
+			
+			mouseexit
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+
+
+itemDef
+		{
+			name				setsk_HEAVYVEHICLEB
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_HAILFIRE_OG_9_MTT_5732F9643C"
+			rect				430 165 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+
+
+itemDef
+		{
+			name				setsk_HEAVYVEHICLEB
+			group				vehicleSkills
+			style				0
+			type					1
+			ownerdraw			UI_FORCE_RANK_HEAVYVEHICLEB
+			rect				330 165 175 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			-5
+			textscale			.25
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			descText			"@OBP_DESC_HAOR_CHALL_HAILFIRE_BAKTOID_OG_9_BAKTOID_MTT_712FC0BE8C"
+			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_51 ;
+			}
+			action
+			{
+				play "sound/interface/button1.mp3" ;
+			}
+			
+			mouseexit
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+
+
+itemDef
+		{
+			name				setsk_LIGHTVEHICLEA
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_EOPIE_LAAT_TURRET_451E123C3D"
+			rect				180 135 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+
+
+itemDef
+		{
+			name				setsk_LIGHTVEHICLEA
+			group				vehicleSkills
+			style				0
+			type					1
+			ownerdraw			UI_FORCE_RANK_LIGHTVEHICLEA
+			rect				80 135 175 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			-5
+			textscale			.25
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			descText			"@OBP_DESC_NABOO_EOPIE_ROTHANA_LAAT_TAIM_BAK_TURBOLASER_E3D59DD433"
+			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_55 ;
+			}
+			action
+			{
+				play "sound/interface/button1.mp3" ;
+			}
+			
+			mouseexit
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+
+
+itemDef
+		{
+			name				setsk_MEDIUMVEHICLEA
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_BARC_AT_RT_TX_130_E660A24DF2"
+			rect				180 150 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+
+
+itemDef
+		{
+			name				setsk_MEDIUMVEHICLEA
+			group				vehicleSkills
+			style				0
+			type					1
+			ownerdraw			UI_FORCE_RANK_MEDIUMVEHICLEA
+			rect				80 150 175 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			-5
+			textscale			.25
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			descText			"@OBP_DESC_ARATECH_BARC_KDY_AT_RT_ROTHANA_TX_130_FFA86B33B6"
+			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_59 ;
+			}
+			action
+			{
+				play "sound/interface/button1.mp3" ;
+			}
+			
+			mouseexit
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+
+
+itemDef
+		{
+			name				setsk_HEAVYVEHICLEA
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_AT_AP_AT_TE_A5_JUGG_90FF4488EB"
+			rect				180 165 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+
+
+itemDef
+		{
+			name				setsk_HEAVYVEHICLEA
+			group				vehicleSkills
+			style				0
+			type					1
+			ownerdraw			UI_FORCE_RANK_HEAVYVEHICLEA
+			rect				80 165 175 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			-5
+			textscale			.25
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			descText			"@OBP_DESC_KDY_AT_AP_ROTHANA_AT_TE_KDY_A5_JUGGERNAUT_E6A0B9078C"
+			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_63 ;
+			}
+			action
+			{
+				play "sound/interface/button1.mp3" ;
+			}
+			
+			mouseexit
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+
+
+itemDef
+		{
+			name				bhpiratestitle
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_BH_PIRATES_9A3147E699"
+			rect				430 270 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			textstyle			0
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+itemDef
+		{
+			name				mandalorianstitle
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_MANDALORIANS_8298F48492"
+			rect				180 270 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			textstyle			0
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+itemDef
+		{
+			name				bhpiratesranks
+			group				vehicleSkills
+			style				0
+			text				" 1     2     3"
+			rect				380 270 0 0
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			0
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			font				4
+			textscale			1.0
+			visible				1
+			decoration
+		}
+
+itemDef
+		{
+			name				mandaloriansranks
+			group				vehicleSkills
+			style				0
+			text				" 1     2     3"
+			rect				130 270 0 0
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			0
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			font				4
+			textscale			1.0
+			visible				1
+			decoration
+		}
+
+itemDef
+		{
+			name				setsk_LIGHTVEHICLEF
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_RANCOR_T_16_TURRET_E975A57A26"
+			rect				430 285 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+
+
+itemDef
+		{
+			name				setsk_LIGHTVEHICLEF
+			group				vehicleSkills
+			style				0
+			type					1
+			ownerdraw			UI_FORCE_RANK_LIGHTVEHICLEF
+			rect				330 285 175 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			-5
+			textscale			.25
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			descText			"@OBP_DESC_DATHOMIR_RANCOR_INCOM_T_16_TAIM_BAK_TURBOLASER_3877C636ED"
+			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_71 ;
+			}
+			action
+			{
+				play "sound/interface/button1.mp3" ;
+			}
+			
+			mouseexit
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+
+
+itemDef
+		{
+			name				setsk_MEDIUMVEHICLEF
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_SWOOP_LANDSPEEDER_SKIFF_C5F49516F5"
+			rect				430 300 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+
+
+itemDef
+		{
+			name				setsk_MEDIUMVEHICLEF
+			group				vehicleSkills
+			style				0
+			type					1
+			ownerdraw			UI_FORCE_RANK_MEDIUMVEHICLEF
+			rect				330 300 175 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			-5
+			textscale			.25
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			descText			"@OBP_DESC_MOBQUET_SWOOP_SOROSUUB_X_34_UBRIKKIAN_BANTHA_II_40429771CA"
+			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_75 ;
+			}
+			action
+			{
+				play "sound/interface/button1.mp3" ;
+			}
+			
+			mouseexit
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+
+
+itemDef
+		{
+			name				setsk_HEAVYVEHICLEF
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_WLO_5_KHETANNA_SANDCRAWLER_A84DB4611C"
+			rect				430 315 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+
+
+itemDef
+		{
+			name				setsk_HEAVYVEHICLEF
+			group				vehicleSkills
+			style				0
+			type					1
+			ownerdraw			UI_FORCE_RANK_HEAVYVEHICLEF
+			rect				330 315 175 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			-5
+			textscale			.25
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			descText			"@OBP_DESC_UBRIKKIAN_WLO_5_UBRIKKIAN_KHETANNA_CMC_SANDCRAWLER_C280A1D1C2"
+			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_79 ;
+			}
+			action
+			{
+				play "sound/interface/button1.mp3" ;
+			}
+			
+			mouseexit
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+
+
+itemDef
+		{
+			name				setsk_LIGHTVEHICLEE
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_BANTHA_CLOUD_CAR_TURRET_8467D322D6"
+			rect				180 285 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+
+
+itemDef
+		{
+			name				setsk_LIGHTVEHICLEE
+			group				vehicleSkills
+			style				0
+			type					1
+			ownerdraw			UI_FORCE_RANK_LIGHTVEHICLEE
+			rect				80 285 175 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			-5
+			textscale			.25
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			descText			"@OBP_DESC_TATOOINE_BANTHA_BESPIN_CLOUD_CAR_TAIM_BAK_TURBOLASER_96D49DD10E"
+			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_83 ;
+			}
+			action
+			{
+				play "sound/interface/button1.mp3" ;
+			}
+			
+			mouseexit
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+
+
+itemDef
+		{
+			name				setsk_MEDIUMVEHICLEE
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_BLUE_SWP_ARROW_BASILISK_5813F66D53"
+			rect				180 300 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+
+
+itemDef
+		{
+			name				setsk_MEDIUMVEHICLEE
+			group				vehicleSkills
+			style				0
+			type					1
+			ownerdraw			UI_FORCE_RANK_MEDIUMVEHICLEE
+			rect				80 300 175 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			-5
+			textscale			.25
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			descText			"@OBP_DESC_MANDALMOTORS_BLUE_SWOOP_BALUTAR_ARATECH_ARROW_23_BAS_724E7A09E7"
+			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_87 ;
+			}
+			action
+			{
+				play "sound/interface/button1.mp3" ;
+			}
+			
+			mouseexit
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+
+
+itemDef
+		{
+			name				setsk_HEAVYVEHICLEE
+			group				vehicleSkills
+			style				0
+			text				"@OBP_UI_MAL_40_CANDEROUS_MZ_8_77A3154D6B"
+			rect				180 315 110 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			0
+			textaligny			0
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			visible				1
+			decoration
+		}
+
+
+
+itemDef
+		{
+			name				setsk_HEAVYVEHICLEE
+			group				vehicleSkills
+			style				0
+			type					1
+			ownerdraw			UI_FORCE_RANK_HEAVYVEHICLEE
+			rect				80 315 175 15
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			115
+			textaligny			-5
+			textscale			.25
+			forecolor			1 1 1 1
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0 0 0 0
+			border				0
+			bordercolor		.33 .33 .33 1
+			descText			"@OBP_DESC_MERR_SONN_MAL_40_MANDALMOTORS_HYPERNAUTICS_CANDEROUS_3C2F988307"
+			visible				1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_91 ;
+			}
+			action
+			{
+				play "sound/interface/button1.mp3" ;
+			}
+			
+			mouseexit
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+
+
+	
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+			name obp_word_7
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 90 110 15
+			text "@OBP_UI_VEHICLE_MOUNT_5F862854F9"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_15
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 210 110 15
+			text "@OBP_UI_DEWBACK_TIE_REAP_TURRET_D07DC2C698"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_19
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 225 110 15
+			text "@OBP_UI_IMP_BIKE_AT_PT_AT_ST_4843C776CA"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_23
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 240 110 15
+			text "@OBP_UI_AT_DP_AT_AA_AT_AT_3CD7F34561"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_27
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 210 110 15
+			text "@OBP_UI_TAUNTAUN_T_47_TURRET_EE227F5F07"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_31
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 225 110 15
+			text "@OBP_UI_REY_SPD_AAC_1_T1_B_1739CC409E"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_35
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 240 110 15
+			text "@OBP_UI_T3_B_T4_B_RAT_A2D3C40EC1"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_43
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 135 110 15
+			text "@OBP_UI_SITH_SPD_MAF_TURRET_92FF2AEDC9"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_47
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 150 110 15
+			text "@OBP_UI_STAP_DWARF_AAT_96E86081AB"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_51
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 165 110 15
+			text "@OBP_UI_HAILFIRE_OG_9_MTT_5732F9643C"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_55
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 135 110 15
+			text "@OBP_UI_EOPIE_LAAT_TURRET_451E123C3D"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_59
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 150 110 15
+			text "@OBP_UI_BARC_AT_RT_TX_130_E660A24DF2"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_63
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 165 110 15
+			text "@OBP_UI_AT_AP_AT_TE_A5_JUGG_90FF4488EB"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_71
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 285 110 15
+			text "@OBP_UI_RANCOR_T_16_TURRET_E975A57A26"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_75
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 300 110 15
+			text "@OBP_UI_SWOOP_LANDSPEEDER_SKIFF_C5F49516F5"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_79
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 315 110 15
+			text "@OBP_UI_WLO_5_KHETANNA_SANDCRAWLER_A84DB4611C"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_83
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 285 110 15
+			text "@OBP_UI_BANTHA_CLOUD_CAR_TURRET_8467D322D6"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_87
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 300 110 15
+			text "@OBP_UI_BLUE_SWP_ARROW_BASILISK_5813F66D53"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_91
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 315 110 15
+			text "@OBP_UI_MAL_40_CANDEROUS_MZ_8_77A3154D6B"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+	}
+}
+//[/NewMenus]

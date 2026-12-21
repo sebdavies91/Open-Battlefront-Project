@@ -435,3 +435,11 @@ void AOTCTC_Create_Holocrons( void )
 	}
 }
 //[/HolocronFiles]
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_aotctc_holocron
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_aotctc_holocron
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

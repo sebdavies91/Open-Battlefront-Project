@@ -1,4 +1,4 @@
-﻿// Copyright (C) 1999-2000 Id Software, Inc.
+// Copyright (C) 1999-2000 Id Software, Inc.
 //
 // g_local.h -- local definitions for game module
 
@@ -33,7 +33,8 @@ extern vec3_t gPainPoint;
 // the "gameversion" client command will print this plus compile date
 #define	GAMEVERSION	CURRENT_OPENBATTLEFRONTPROJECT_CLIENTVERSION
 #define BODY_QUEUE_SIZE_MAX			MAX_CLIENTS
-#define BODY_QUEUE_SIZE		8
+#define BODY_QUEUE_SIZE		MAX_CLIENTS	// OBP R91: at most one retained player corpse per 64 client slots
+#define OBP_MAX_SPATIAL_QUERY_ENTITIES (8 * MAX_CLIENTS)	// local EntitiesInBox result capacity; no protocol effect
 
 //[CrashLog]
 #ifndef G_INFINITE
@@ -243,6 +244,10 @@ struct gentity_s {
 	qboolean	noLumbar; //see note in cg_local.h
 
 	qboolean	inuse;
+	unsigned int campaignBehaviorPending; // deferred until the initial actors are ready
+	qboolean	campaignSpawnBlocked; // first NPC_Begin attempt needs a normal collision retry
+	qboolean	campaignTriggerTeamSet;
+	int			campaignTriggerTeam;
 
 	int			lockCount; //used by NPCs
 
@@ -438,6 +443,9 @@ struct gentity_s {
 	int			genericValue13;
 	int			genericValue14;
 	int			genericValue15;
+	/* Per-instance capacity for a player-owned special character. Zero on
+	 * ordinary vehicles; the shared vehicle definition is never modified. */
+	int			specialCharacterMaxShields;
 	
 
 	
@@ -587,6 +595,11 @@ typedef struct {
 	int			voteCount;			// to prevent people from constantly calling votes
 	int			teamVoteCount;		// to prevent people from constantly calling votes
 	qboolean	teamInfo;			// send team overlay updates?
+
+	/* Set for fresh human connections and map/map_restart entries. The server
+	 * has already cleared the map-local loadout; ClientBegin uses this to tell
+	 * cgame/UI to clear their local cached copy exactly once. */
+	qboolean	mapLoadoutResetPending;
 
 	//[ClientPlugInDetect]
 	//this flag shows weither or not this client is running the right version of OBP on the client side.  
@@ -855,6 +868,10 @@ struct gclient_s {
 
 	vec3_t		pushVec;
 	int			pushVecTime;
+	int         crowdSupport, crowdRetryTime;
+	vec3_t      crowdExitDir;
+	int         passCheck, passUntil, passYieldUntil, passUsedUntil;
+	vec3_t      passEntry, passExit, passAxis, passYieldDir;
 
 	int			siegeClass;
 	int			holdingObjectiveItem;
@@ -1035,6 +1052,8 @@ struct gclient_s {
 	int			flashTime;
 	int			backpackrocketTime;
 	int			specialcharacterSpawn;
+	int			specialcharacterRetryTime;
+	int			specialcharacterUnavailable; // failed choice, cached until choice/map changes
 	int			disablingTime;
 	int			deathsightTime;
 	int			deathfieldTime;
@@ -1050,6 +1069,14 @@ struct gclient_s {
 	int		holocronHintDebounceTime;
 
 	char		securityKey[MAX_QPATH];
+	int			forced_forwardmove;
+	int			forced_rightmove;
+	qboolean	scriptWeaponsLocked;
+
+	int			scriptViewEntity;
+	int			scriptViewGeneration;
+	int			scriptViewPortal;
+	int			scriptViewButtons;
 
 };
 
@@ -1082,7 +1109,7 @@ typedef struct
 
 //[CoOp]
 //increasing the limit to account for all NPCs and players now making these events
-#define	MAX_ALERT_EVENTS	128
+#define	MAX_ALERT_EVENTS	(4 * MAX_CLIENTS)
 //#define	MAX_ALERT_EVENTS	32
 //[/CoOp]
 
@@ -1308,8 +1335,17 @@ void ItemUse_UseOverload( gentity_t *ent );
 void ItemUse_UseEWeb(gentity_t *ent);
 void G_PrecacheDispensers(void);
 void ItemUse_SquadTeam(gentity_t *ent);
+int G_SquadTeamFactionSkill(const gentity_t *ent);
+const char *G_SquadTeamNPCType(const gentity_t *ent);
+uint32_t G_SquadTeamVariantFlag(const gentity_t *ent);
 void ItemUse_VehicleMount(gentity_t *ent);
+void G_UpdateSpecialCharacter(gentity_t *ent);
+void G_CleanupSpecialCharacter(gentity_t *ent);
+qboolean G_IsSpecialCharacterPilot(const gentity_t *ent);
+int G_SpecialCharacterCurrentShields(const gentity_t *ent);
+void G_SetSpecialCharacterShields(gentity_t *ent, int shields);
 void ItemUse_Seeker(gentity_t *ent);
+void G_CleanupOwnedSupportEntities(gentity_t *owner);
 void ItemUse_MedPack(gentity_t *ent);
 void ItemUse_ShieldBooster(gentity_t *ent);
 void G_CheckTeamItems( void );
@@ -1357,12 +1393,17 @@ void	G_Throw( gentity_t *targ, vec3_t newDir, float push );
 void	G_FreeFakeClient(gclient_t **cl);
 void	G_CreateFakeClient(int entNum, gclient_t **cl);
 void	G_CleanAllFakeClients(void);
+void	G_ResetEntityPools(void);
+void    G_ResetVehiclePool(void);
+void    G_AllocateVehicleObject(Vehicle_t **vehicle);
+void	NPC_ResetPoolPointers(void);
 
 void	G_SetAnim(gentity_t *ent, usercmd_t *ucmd, int setAnimParts, int anim, int setAnimFlags, int blendTime);
 gentity_t *G_PickTarget (char *targetname);
 void	GlobalUse(gentity_t *self, gentity_t *other, gentity_t *activator);
 void	G_UseTargets2( gentity_t *ent, gentity_t *activator, const char *string );
 qboolean G_UsingSPMapProgression( void );
+#include "g_campaign.h"
 void	G_UseTargets (gentity_t *ent, gentity_t *activator);
 void	G_SetMovedir ( vec3_t angles, vec3_t movedir);
 void	G_SetAngles( gentity_t *ent, vec3_t angles );
@@ -1382,9 +1423,46 @@ void	G_SoundAtLoc( vec3_t loc, int channel, int soundIndex );
 void	G_EntitySound( gentity_t *ent, int channel, int soundIndex );
 void	TryUse( gentity_t *ent );
 void	G_SendG2KillQueue(void);
+void	G_FlushG2KillQueue(void);
+void    G_DiscardG2KillQueue(void);
 void	G_KillG2Queue(int entNum);
+qboolean G_FinishSoundTrackerEvent(gentity_t *ent);
+void	G_FreeClientSoundTrackers(gclient_t *client);
+void	G_FreeClientSaberEntity(gentity_t *owner);
+void	G_FreeClientOwnedEntities(gentity_t *owner);
+void	G_ReclaimClientEntitySlot(int clientNum);
+void	OBP_ResetEntityLifecycleStats(void);
+void	OBP_ResetEntityAllocatorState(void);
+void	OBP_RebuildEntityAllocatorState(void);
 void	G_FreeEntity( gentity_t *e );
 qboolean	G_EntitiesFree( void );
+
+extern unsigned int obp_entitySpawnCalls;
+extern unsigned int obp_entityFreeCalls;
+extern unsigned int obp_entityRecentSlotReuses;
+extern unsigned int obp_entityPressureReclaims;
+extern unsigned int obp_entityExpiredEventsFreed;
+extern unsigned int obp_entityOrphanTrackersFreed;
+extern unsigned int obp_entityNpcGoalsFreed;
+extern unsigned int obp_entityBodiesFreed;
+extern unsigned int obp_entityDeadNpcsFreed;
+extern unsigned int obp_entityClientSabersFreed;
+extern unsigned int obp_entityOrphanSabersFreed;
+extern unsigned int obp_entityDisconnectTrackersFreed;
+extern unsigned int obp_entityClientOwnedFreed;
+extern unsigned int obp_entityDeployablesReclaimed;
+extern unsigned int obp_entityMissilesReclaimed;
+extern unsigned int obp_entitySoundTrackersReclaimed;
+extern unsigned int obp_entityMuteEventsAvoided;
+extern unsigned int obp_entitySpawnFailures;
+extern unsigned int obp_entitySpawnSlotChecks;
+extern unsigned int obp_entityFastAppends;
+extern unsigned int obp_entityEventSweeps;
+extern unsigned int obp_entityEarlyEventFrees;
+extern unsigned int obp_g2QueueCommands;
+extern unsigned int obp_g2QueueEntities;
+extern unsigned int obp_g2QueueDuplicates;
+extern unsigned int obp_g2QueueOverflowSends;
 
 qboolean G_ActivateBehavior (gentity_t *self, int bset );
 
@@ -1411,6 +1489,25 @@ char	*vtos( const vec3_t v );
 void G_AddPredictableEvent( gentity_t *ent, int event, int eventParm );
 void G_AddEvent( gentity_t *ent, int event, int eventParm );
 void G_SetOrigin( gentity_t *ent, vec3_t origin );
+void G_TraceWalkableSlope(gentity_t *self, const vec3_t start, const vec3_t end,
+	int mask, trace_t *trace);
+qboolean G_FindCrowdStep(gentity_t *self, const vec3_t dir, float distance, float drop);
+qboolean G_FindCrowdStepWithTrace(gentity_t *self, const vec3_t dir, float distance, float drop,
+	trace_t *obstruction);
+qboolean G_FindGroundPathAt(gentity_t *self, const vec3_t origin, const vec3_t direction,
+	float distance, float drop, vec3_t endpoint);
+qboolean G_CheckGroundPath(gentity_t *self, const vec3_t direction, float distance, float drop);
+qboolean G_CheckGroundPathAt(gentity_t *self, const vec3_t origin, const vec3_t direction, float distance, float drop);
+qboolean G_CrowdWalker(const gentity_t *self);
+/* R26: physical progress watchdog, independent of waypoint/formation churn. */
+void G_AIGroundRecoveryIntent(gentity_t *self, const vec3_t desired);
+qboolean G_AIGroundRecoveryCommand(gentity_t *self, usercmd_t *cmd);
+void G_AIGroundRecoveryClear(gentity_t *self);
+void NPC_SquadWaypointPhysicalStall(gentity_t *self, const vec3_t direction);
+qboolean G_CrowdAvoidMove(gentity_t *self, const vec3_t desired, const vec3_t goal, vec3_t out);
+void G_ApplyNPCCrowdYield(gentity_t *self, usercmd_t *cmd);
+void G_StepOffActor(gentity_t *self, usercmd_t *cmd);
+qboolean G_PassageDirection(gentity_t *self, const vec3_t travel, const vec3_t goal, vec3_t direction);
 qboolean G_CheckInSolid (gentity_t *self, qboolean fix);
 void AddRemap(const char *oldShader, const char *newShader, float timeOffset);
 const char *BuildShaderStateConfig(void);
@@ -1444,7 +1541,8 @@ void		trap_G2API_SetBoltInfo(void *ghoul2, int modelIndex, int boltInfo);
 int			trap_G2API_CopyGhoul2Instance(void *g2From, void *g2To, int modelIndex);
 void		trap_G2API_CopySpecificGhoul2Model(void *g2From, int modelFrom, void *g2To, int modelTo);
 void		trap_G2API_DuplicateGhoul2Instance(void *g2From, void **g2To);
-qboolean	trap_G2API_HasGhoul2ModelOnIndex(void *ghlInfo, int modelIndex);
+/* Query expects the address of a Ghoul2 instance pointer, just like removal. */
+qboolean	trap_G2API_HasGhoul2ModelOnIndex(void **ghlInfo, int modelIndex);
 qboolean	trap_G2API_RemoveGhoul2Model(void *ghlInfo, int modelIndex);
 qboolean	trap_G2API_RemoveGhoul2Models(void *ghlInfo);
 void		trap_G2API_CleanGhoul2Models(void **ghoul2Ptr);
@@ -1537,6 +1635,10 @@ void G_DodgeDrain(gentity_t *victim, gentity_t *attacker, int amount);
 #define DAMAGE_SABER_KNOCKBACK2		0x00020000	// Check the attacker's second saber for a knockbackScale
 #define DAMAGE_SABER_KNOCKBACK1_B2	0x00040000	// Check the attacker's first saber for a knockbackScale2
 #define DAMAGE_SABER_KNOCKBACK2_B2	0x00080000	// Check the attacker's second saber for a knockbackScale2
+#define DAMAGE_SAND_SWALLOW			0x00100000	// Terminal damage to an actually held sand-creature victim
+
+/* Release a sand-creature attachment, restoring a surviving victim's collision. */
+void SandCreature_ReleaseVictim( gentity_t *self );
 //
 // g_exphysics.c
 //
@@ -1548,6 +1650,9 @@ void G_RunExPhys(gentity_t *ent, float gravity, float mass, float bounce, qboole
 void G_ReflectMissile( gentity_t *ent, gentity_t *missile, vec3_t forward );
 
 void G_RunMissile( gentity_t *ent );
+void G_ResetPendingMissileLinks(void);
+void G_ClearPendingMissileLink(int entNum);
+void G_LinkPendingMissiles(void);
 
 gentity_t *CreateMissile( vec3_t org, vec3_t dir, float vel, int life, 
 							gentity_t *owner, qboolean altFire);
@@ -1623,6 +1728,16 @@ void Weapon_HookFree (gentity_t *ent);
 #define TD_VELOCITY			900		//max velocity for thermal dets
 //[/SnapThrow]
 
+/* Shared autonomous ordnance. No playerState or save-layout additions. */
+qboolean G_AIOrdnanceUpdate( gentity_t *self, gentity_t *enemy, usercmd_t *cmd );
+void G_AIOrdnanceCancel( gentity_t *self );
+void G_AIOrdnanceReset( gentity_t *self );
+qboolean G_AIThrowExplosive( gentity_t *self, int weapon, const vec3_t start, const vec3_t velocity );
+void G_AIConfigureDeployable( gentity_t *projectile, gentity_t *owner );
+int G_BackpackRocketSplashRadius( const gentity_t *self );
+qboolean G_FireBackpackRocket( gentity_t *self, const vec3_t start, const vec3_t direction,
+	 gentity_t *homingTarget, qboolean aiLaunch );
+
 //[DodgeSys]
 #define DISRUPTOR_MAX_CHARGE (g_gametype.integer == GT_SIEGE ? 200 : 60) //max charge on disruptor's alt fire.
 
@@ -1652,6 +1767,7 @@ void respawn (gentity_t *ent);
 void BeginIntermission (void);
 void InitBodyQue (void);
 void ClientSpawn( gentity_t *ent );
+qboolean G_ApplyCheckpointProfile( gentity_t *ent );
 void G_ApplySpawnProtection( gentity_t *ent );
 void G_ClearSpawnProtection( gentity_t *ent );
 qboolean G_HasSpawnProtection( const gentity_t *ent );
@@ -1685,6 +1801,8 @@ qboolean G_FilterPacket (char *from);
 // g_weapon.c
 //
 void FireWeapon( gentity_t *ent, qboolean altFire );
+void WP_PrecacheATSTVehicleWeapons( void );
+qboolean WP_FireATSTVehicleWeapon( gentity_t *ent, const vec3_t start, const vec3_t target, int muzzleNum );
 void BlowDetpacks(gentity_t *ent);
 
 //
@@ -1749,17 +1867,33 @@ void G_CheckClientTimeouts	( gentity_t *ent );
 void ClientThink			( int clientNum, usercmd_t *ucmd );
 void ClientEndFrame			( gentity_t *ent );
 void G_RunClient			( gentity_t *ent );
+void G_InvalidateForceSightBroadcastCache( void );
 int SkillLevelForWeap(gentity_t *ent,int weap);
+
+// NPC_AI_Rancor.c: walking contacts; false for reentry or a retired moving actor.
+qboolean Rancor_ApplyStepDamage( gentity_t *self, const pmove_t *move );
 
 //
 // g_team.c
 //
 qboolean OnSameTeam( gentity_t *ent1, gentity_t *ent2 );
 qboolean G_ValidEnemy( gentity_t *self, gentity_t *enemy );
+qboolean G_IsVehicleEntity( const gentity_t *entity );
+/* Seat 0 is the pilot; seats 1..VEH_MAX_PASSENGERS are passenger slots. */
+gentity_t *G_VehicleOccupant( const gentity_t *vehicle, int seat );
+gentity_t *G_VehicleEnemyOccupant( gentity_t *self, gentity_t *vehicle );
+void G_CancelAIWeaponCharge( gentity_t *self );
+qboolean G_EntitiesShareActivator( gentity_t *first, gentity_t *second );
 // Symmetric bot<->NPC ally/enemy classification for MP.
 // - TEAM_SPECTATOR / NPCTEAM_NEUTRAL never fights
 // - TEAM_RED <-> NPCTEAM_ENEMY, TEAM_BLUE <-> NPCTEAM_PLAYER
 // - TEAM_FREE / NPCTEAM_FREE behaves like FFA: everyone hostile except owner/follower grouping (CLASS_SQUADTEAM-style)
+ID_INLINE qboolean G_IsSquadTeamClass(class_t npcClass)
+{
+	return npcClass == CLASS_SQUADTEAM || npcClass == CLASS_SQUADTEAM_MELEE;
+}
+
+int G_EquipmentTeam(const gentity_t *owner);
 qboolean G_CombatAllied( gentity_t *ent1, gentity_t *ent2 );
 qboolean G_CombatEnemy( gentity_t *ent1, gentity_t *ent2 );
 void Team_CheckDroppedItem( gentity_t *dropped );
@@ -1775,6 +1909,7 @@ void Svcmd_GameMem_f( void );
 // g_session.c
 //
 void G_ReadSessionData( gclient_t *client );
+void G_WriteClientSessionData( gclient_t *client );
 //[ExpSys]
 //added firstTime input so we'll know if we need to reset our skill point totals or not.
 void G_InitSessionData( gclient_t *client, char *userinfo, qboolean isBot, qboolean firstTime);
@@ -1818,6 +1953,7 @@ void G_InitBots( qboolean restart );
 char *G_GetBotInfoByNumber( int num );
 char *G_GetBotInfoByName( const char *name );
 void G_CheckBotSpawn( void );
+void G_QueueBotBegin( int clientNum, int delay );
 void G_RemoveQueuedBotBegin( int clientNum );
 qboolean G_BotConnect( int clientNum, qboolean restart );
 void Svcmd_AddBot_f( void );
@@ -1833,18 +1969,23 @@ void WP_ForcePowerStop( gentity_t *self, forcePowers_t forcePower );
 void WP_SaberPositionUpdate( gentity_t *self, usercmd_t *ucmd );
 int WP_SaberCanBlock(gentity_t *self, vec3_t point, int dflags, int mod, qboolean projectile, int attackStr);
 void WP_SaberInitBladeData( gentity_t *ent );
+qboolean G_CampaignPlayerWeapon(gentity_t *ent, qboolean initialize);
+qboolean WP_ResetSaberForCheckpointProfile( gentity_t *ent );
 void WP_InitForcePowers( gentity_t *ent );
+qboolean WP_ForceProfileStructurallyValid( const char *profile );
 void WP_SpawnInitForcePowers( gentity_t *ent );
 void WP_ForcePowersUpdate( gentity_t *self, usercmd_t *ucmd );
 int ForcePowerUsableOn(gentity_t *attacker, gentity_t *other, forcePowers_t forcePower);
 void ForceHeal( gentity_t *self );
 void ForceSpeed( gentity_t *self, int forceDuration );
+void ForceSpeedHeld( gentity_t *self );
 void ForceRage( gentity_t *self );
 void ForceGrip( gentity_t *self );
 void ForceGrasp( gentity_t *self );
 void ForceStasis( gentity_t *self );
 void ForceProtect( gentity_t *self );
 void ForceAbsorb( gentity_t *self );
+void WP_UpdateChargedForce(gentity_t *self, const usercmd_t *cmd);
 void ForceDestruction( gentity_t *self );
 void ForceBlinding( gentity_t *self );
 void ForceInsanity( gentity_t *self );
@@ -1855,7 +1996,6 @@ void ForceCorrupt( gentity_t *self );
 void ForceExplode( gentity_t *self, qboolean pull );
 void ForceRegeneration( gentity_t *self );
 //void ForceTeamHeal( gentity_t *self );
-int			ManualDodgeDebounce;
 //[ManualDodge]
 void ManualButtonDodge(gentity_t *ent);
 //[/ManualDodge]
@@ -1905,6 +2045,7 @@ float NPC_GetHFOVPercentage( vec3_t spot, vec3_t from, vec3_t facing, float hFOV
 float NPC_GetVFOVPercentage( vec3_t spot, vec3_t from, vec3_t facing, float vFOV );
 
 
+extern void G_ClearEnemy(gentity_t *self);
 extern void G_SetEnemy (gentity_t *self, gentity_t *enemy);
 qboolean InFront( vec3_t spot, vec3_t from, vec3_t fromAngles, float threshHold );
 
@@ -1955,6 +2096,68 @@ int BotAILoadMap( int restart );
 int BotAISetupClient(int client, struct bot_settings_s *settings, qboolean restart);
 int BotAIShutdownClient( int client, qboolean restart );
 int BotAIStartFrame( int time );
+int BotAI_GetActiveBotCount( void );
+int BotAI_GetEffectiveThinkMsec( void );
+
+/* OBP V24/V28 AI scheduling, path and trace telemetry. */
+extern unsigned int obp_aiBotThinkCalls;
+extern unsigned int obp_aiBotThinkPeakPerFrame;
+extern unsigned int obp_aiBotThinkLoopFrames;
+extern unsigned int obp_aiBotThinkLoopMsec;
+extern unsigned int obp_aiBotThinkLoopPeakMsec;
+extern unsigned int obp_aiBotInputLoopFrames;
+extern unsigned int obp_aiBotInputLoopMsec;
+extern unsigned int obp_aiBotInputLoopPeakMsec;
+extern unsigned int obp_aiNearestWaypointQueries;
+extern unsigned int obp_aiNearestWaypointCandidates;
+extern unsigned int obp_aiNearestWaypointTraces;
+extern unsigned int obp_aiTrailDistanceQueries;
+extern unsigned int obp_aiTrailDistanceCacheHits;
+extern unsigned int obp_aiTrailDistanceCacheRebuilds;
+extern unsigned int obp_aiTrailDistanceStepsAvoided;
+extern unsigned int obp_aiNpcThinkCalls;
+extern unsigned int obp_aiNpcBStateCalls;
+extern unsigned int obp_aiNpcBStatePeakPerFrame;
+extern unsigned int obp_aiNpcIdleBStateCalls;
+extern unsigned int obp_aiNpcCombatBStateCalls;
+extern unsigned int obp_aiNpcScheduleStaggers;
+extern unsigned int obp_aiNpcSolidChecks;
+extern unsigned int obp_aiNpcSolidSkips;
+extern unsigned int obp_aiNpcSolidRecoveries;
+extern unsigned int obp_aiNpcGroupFastHits;
+extern unsigned int obp_aiNpcGroupFullSearches;
+extern unsigned int obp_aiNpcGroupRefreshes;
+extern unsigned int obp_aiNpcGroupRefreshSkips;
+extern unsigned int obp_aiNpcRouteQueries;
+extern unsigned int obp_aiNpcRouteCacheHits;
+extern unsigned int obp_aiNpcRouteRebuilds;
+extern unsigned int obp_aiNpcAvoidFrontChecks;
+extern unsigned int obp_aiNpcAvoidSideTraceChecks;
+extern unsigned int obp_aiNpcAvoidSideCacheHits;
+extern unsigned int obp_aiNpcPushTraceChecks;
+extern unsigned int obp_aiNpcPushRetrySkips;
+extern unsigned int obp_aiNpcCombatPointSearches;
+extern unsigned int obp_aiNpcCombatPointCandidates;
+extern unsigned int obp_aiNpcCombatPointLOSChecks;
+extern unsigned int obp_aiNpcCombatPointRouteChecks;
+extern unsigned int obp_aiNpcCombatPointSolidChecks;
+extern unsigned int obp_aiNpcFiringLineTraces;
+extern unsigned int obp_aiNpcBlockedShotCacheHits;
+extern unsigned int obp_aiNpcBlockedShotCacheStores;
+extern unsigned int obp_aiNpcSpecializedLOSChecks;
+extern unsigned int obp_aiNpcSpecializedPVSSkips;
+extern unsigned int obp_aiNpcJediLOSChecks;
+extern unsigned int obp_aiNpcJediPVSSkips;
+void NPC_OBPResetCombatExecutionStats( void );
+void NPC_OBPResetSpecializedCombatStats( void );
+extern unsigned int obp_aiNavWaypointQueries;
+extern unsigned int obp_aiNavWaypointSkips;
+extern unsigned int obp_aiNavWaypointForced;
+extern unsigned int obp_aiNavWaypointPeakPerFrame;
+void BotAI_ResetOptimizationStats( void );
+void NPC_OBPResetOptimizationStats( void );
+void NAVNEW_OBPResetRouteCache( void );
+void OBP_ResetAISchedulingStats( void );
 
 #include "g_team.h" // teamplay specific stuff
 
@@ -2266,6 +2469,11 @@ extern vmCvar_t		obp_MOTD;
 extern vmCvar_t		obp_allowBodyDodge;
 //[/DodgeSys]
 
+extern vmCvar_t		g_navPlayerWaypointMsec;
+extern vmCvar_t		g_aiNpcIdleThinkMsec;
+extern vmCvar_t		g_aiNpcSolidCheckMsec;
+extern vmCvar_t		g_aiTelemetry;
+
 //[FFARespawnTimer]
 extern vmCvar_t		obp_ffaRespawnTimer;
 //[/FFARespawnTimer]
@@ -2305,6 +2513,8 @@ void	trap_LocateGameData( gentity_t *gEnts, int numGEntities, int sizeofGEntity_
 void	trap_DropClient( int clientNum, const char *reason );
 void	trap_SendServerCommand( int clientNum, const char *text );
 void	trap_SetConfigstring( int num, const char *string );
+void	G_ResetConfigstringIndexCache(void);
+void	G_InvalidateConfigstringIndexCache(int num);
 void	trap_GetConfigstring( int num, char *buffer, int bufferSize );
 void	trap_GetUserinfo( int num, char *buffer, int bufferSize );
 void	trap_SetUserinfo( int num, const char *buffer );
@@ -2629,5 +2839,11 @@ extern void Sphereshield_On( gentity_t *self );
 extern void Sphereshield_Off( gentity_t *self );
 extern void Overload_On( gentity_t *self );
 extern void Overload_Off( gentity_t *self );	
+
+/* Campaign panel controls share the saved, per-client script-view channel. */
+qboolean G_IsPanelTurret(const gentity_t *self);
+void G_PanelTurretRelease(gentity_t *self, gentity_t *owner, int ownerGeneration);
+void G_PanelTurretInput(gentity_t *self, gentity_t *owner, const usercmd_t *command);
+qboolean Q3_PanelTurretView(gentity_t *owner, gentity_t *panel);
 
 #endif

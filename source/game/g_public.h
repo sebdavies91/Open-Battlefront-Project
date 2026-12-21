@@ -6,6 +6,11 @@
 
 #define G_PUBLIC_H
 
+// This header is also parsed directly by Visual Studio/IntelliSense.
+// Pull in the shared engine/game types it uses (qboolean, vec3_t, uint32_t,
+// entityState_t, playerState_t, MAX_QPATH and OBP client-capacity limits).
+#include "q_shared.h"
+
 //[SaberLockSys]
 //moved to q_shared.h to support ShortestLineSegBewteen2LineSegs
 //#define Q3_INFINITE			16777216 
@@ -97,7 +102,7 @@ typedef struct {
 	// mask of clients that this entity should be broadcast too.  The first 32 clients
 	// are represented by the first array index and the latter 32 clients are represented
 	// by the second array index.
-	int			broadcastClients[2];
+	uint32_t		broadcastClients[OBP_CLIENT_BITSET_WORDS];
 
 } entityShared_t;
 

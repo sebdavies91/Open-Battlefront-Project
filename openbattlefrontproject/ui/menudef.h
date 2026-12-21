@@ -424,3 +424,21 @@
 #define VOICECHAT_DEATHINSULT		"death_insult"			// you just killed me
 #define VOICECHAT_KILLGAUNTLET		"kill_gauntlet"			// I just killed you with the gauntlet
 #define VOICECHAT_PRAISE			"praise"				// you did something good
+
+// OBPS jetpack extension: match jamp menudef.h IDs.
+#ifndef UI_FORCE_RANK_JETPACKD
+#define UI_FORCE_RANK_JETPACKD 902
+#define UI_FORCE_RANK_JETPACKE 903
+#define UI_FORCE_RANK_JETPACKF 904
+#endif
+
+// Special character selection IDs match the active JAMP menu definitions.
+#define UI_FORCE_RANK_SPECIALCHARACTERA 355
+#define UI_FORCE_RANK_SPECIALCHARACTER 905
+#define UI_FORCE_RANK_SPECIALCHARACTERB 906
+
+// Campaign objective panel, separate from the multiplayer scoreboard.
+#define UI_CAMPAIGN_OBJECTIVES 907
+
+// Data-driven pregame army selector.
+#define UI_ARMIES 1064

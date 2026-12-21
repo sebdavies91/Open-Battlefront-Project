@@ -27,8 +27,10 @@
 
 
 // defines to setup the
-#define		ENTITY_WIDTH 12
-#define		MODEL_WIDTH	10
+/* 13-bit entity, 8-bit Ghoul2 submodel and 10-bit bolt fit in a positive int. */
+#include "../shared/qcommon/obp_limits.h"
+#define ENTITY_WIDTH OBP_GENTITYNUM_BITS
+#define MODEL_WIDTH 8
 #define		BOLT_WIDTH	10
  
 #define		MODEL_AND	((1<<MODEL_WIDTH)-1)

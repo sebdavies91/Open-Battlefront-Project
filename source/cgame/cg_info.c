@@ -1,10 +1,15 @@
-﻿// Copyright (C) 1999-2000 Id Software, Inc.
+// Copyright (C) 1999-2000 Id Software, Inc.
 //
 // cg_info.c -- display information while data is being loading
 
 #include "cg_local.h"
+#include "../game/obp_localization.h"
+#include "../game/obp_loading_map.h"
+#include "../ui/ui_shared.h"
+#include "../ui/jamp/menudef.h"
+#include "../qcommon/obp_ui_typography.h"
 
-#define MAX_LOADING_PLAYER_ICONS	16
+#define MAX_LOADING_PLAYER_ICONS	MAX_CLIENTS
 #define MAX_LOADING_ITEM_ICONS		26
 
 //[VARIOUSMENU]
@@ -25,17 +30,61 @@ CG_LoadingString
 
 ======================
 */
+static qboolean obpLoadingAssets = qfalse;
+static qboolean obpLoadingDrawing = qfalse;
+static int obpLoadingLastScreen = -1;
+
+static void CG_LoadingRefresh(qboolean force)
+{
+    int now;
+    if (obpLoadingDrawing) return;
+    now = trap_Milliseconds();
+    if (!force && obpLoadingLastScreen >= 0 && now >= obpLoadingLastScreen &&
+        (unsigned int)(now - obpLoadingLastScreen) < 75u) return;
+    obpLoadingLastScreen = now;
+    obpLoadingDrawing = qtrue;
+    trap_UpdateScreen();
+    obpLoadingDrawing = qfalse;
+}
+
+void CG_ResetLoadingAssets(void)
+{
+    obpLoadingAssets = qfalse;
+    obpLoadingDrawing = qfalse;
+    obpLoadingLastScreen = -1;
+}
+
+void CG_BeginLoadingAssets(void)
+{
+    CG_ResetLoadingAssets();
+    obpLoadingAssets = qtrue;
+    // Keep the normal loading-only render path active until initialization ends.
+    Q_strncpyz(cg.infoScreenText, cgs.mapname, sizeof(cg.infoScreenText));
+    if (!cg.infoScreenText[0]) Q_strncpyz(cg.infoScreenText, " ", sizeof(cg.infoScreenText));
+    CG_LoadingRefresh(qtrue);
+}
+
+void CG_LoadingAssetRefresh(void)
+{
+    if (obpLoadingAssets && !obpLoadingDrawing) CG_LoadingRefresh(qfalse);
+}
+
+void CG_EndLoadingAssets(void)
+{
+    obpLoadingAssets = qfalse;
+    CG_LoadingString("");
+}
+
 void CG_LoadingString( const char *s ) {
-	const char *psLoading = CG_GetStringEdString("MENUS", "LOADING_MAPNAME");
-
-	Q_strncpyz( cg.infoScreenText, s, sizeof( cg.infoScreenText ) );
-
-	if(s && *s) {
-		CG_Printf(va((char *)psLoading, (char *)s));
-		CG_Printf("\n");
-	}
-
-	trap_UpdateScreen();
+    const char *psLoading = CG_GetStringEdString("MENUS", "LOADING_MAPNAME");
+    if (!s) s = "";
+    Q_strncpyz(cg.infoScreenText, s, sizeof(cg.infoScreenText));
+    if (*s) {
+        CG_Printf(va((char *)psLoading, (char *)s));
+        CG_Printf("\n");
+    }
+    CG_LoadingRefresh(!*s ? qtrue : qfalse);
+    if (!*s) obpLoadingLastScreen = -1;
 }
 
 /*
@@ -102,7 +151,7 @@ void CG_LoadingClient( int clientNum ) {
 	Q_CleanStr( personality );
 
 	/*
-	if( cgs.gametype == GT_SINGLE_PLAYER ) {
+	if( BG_IsCooperativeGametype(cgs.gametype) ) {
 		trap_S_RegisterSound( va( "sound/player/announce/%s.wav", personality ));
 	}
 	*/
@@ -119,16 +168,188 @@ Draw all the status / pacifier stuff during level loading
 ====================
 overlays UI_DrawConnectScreen
 */
-#define UI_INFOFONT (UI_BIGFONT)
+
+#define OBP_LOADING_ROWS 32
+#define OBP_LOADING_WIDTH 592
+#define OBP_LOADING_FONT FONT_SMALL2
+#define OBP_LOADING_STATUS_Y 64
+#define OBP_LOADING_MOTD_Y 425
+typedef struct {
+	char text[1024];
+	float scale;
+	int gap;
+} obpLoadingRow_t;
+static obpLoadingRow_t loadingRows[OBP_LOADING_ROWS];
+static int loadingRowCount;
+
+static void CG_LoadingAddLine(const char *text, float scale)
+{
+	obpLoadingRow_t *row;
+	if (!text || !*text || loadingRowCount >= OBP_LOADING_ROWS) return;
+	row = &loadingRows[loadingRowCount++];
+	Q_StripColorStrings(text, row->text, sizeof(row->text));
+	row->scale = scale;
+	row->gap = 0;
+}
+static void CG_LoadingGap(int gap)
+{
+	if (loadingRowCount) loadingRows[loadingRowCount - 1].gap += gap;
+}
+
+/* Fit at a common scale using the loaded renderer font, not character counts.
+ * Advance by engine character boundaries so localized names cannot be cut mid-character. */
+static void CG_LoadingFitLine(const char *text, char *out, int size, float scale, int maxWidth)
+{
+	char clean[1024];
+	int used = 0;
+	const char *scan;
+	Q_StripColorStrings(text ? text : "", clean, sizeof(clean));
+	for (scan = clean; *scan; ++scan)
+		if (*scan == '\n' || *scan == '\r' || *scan == '\t') ((char *)scan)[0] = ' ';
+	if (CG_Text_Width(clean, scale, OBP_LOADING_FONT) <= maxWidth) {
+		Q_strncpyz(out, clean, size);
+		return;
+	}
+	out[0] = 0;
+	scan = clean;
+	while (*scan) {
+		int advance = 0;
+		trap_AnyLanguage_ReadCharFromString(scan, &advance, NULL);
+		if (advance < 1 || advance > 4 || advance > (int)strlen(scan)) advance = 1;
+		if (used + advance + 4 >= size) break;
+		memcpy(out + used, scan, advance);
+		memcpy(out + used + advance, "...", 4);
+		if (CG_Text_Width(out, scale, OBP_LOADING_FONT) > maxWidth) break;
+		used += advance;
+		scan += advance;
+	}
+	memcpy(out + used, "...", 4);
+}
+
+static void CG_LoadingPaintAt(int y, const char *text, float scale, int center, int maxWidth)
+{
+	char fitted[1024];
+	CG_LoadingFitLine(text, fitted, sizeof(fitted), scale, maxWidth);
+	CG_Text_Paint(center - CG_Text_Width(fitted, scale, OBP_LOADING_FONT) * 0.5f,
+		y, scale, colorWhite, fitted, 0, 0, ITEM_TEXTSTYLE_SHADOWED, OBP_LOADING_FONT);
+}
+
+static void CG_LoadingPaintLine(int y, const char *text, float scale)
+{
+ CG_LoadingPaintAt(y, text, scale, SCREEN_WIDTH / 2, OBP_LOADING_WIDTH);
+}
+
+/* Show only the most recent successful asset read. The engine's history
+ * and optional complete diagnostic log are intentionally left unchanged. */
+static void CG_LoadingPaintAssetLine(int y)
+{
+    const char *label = OBP_LocalText("OBP_LOADING_ASSETS", "Loading assets");
+    char path[1024], line[2048];
+
+    trap_Cvar_VariableStringBuffer("cl_obpLoadAsset0", path, sizeof(path));
+    if (!path[0]) {
+        CG_LoadingPaintLine(y, label, OBP_UI_CONTROL_SCALE);
+        return;
+    }
+
+    Com_sprintf(line, sizeof(line), "%s: %s", label, path);
+    if (CG_Text_Width(line, OBP_UI_CONTROL_SCALE, OBP_LOADING_FONT) > OBP_LOADING_WIDTH) {
+        const char *slash = strrchr(path, '/');
+        if (slash && slash[1])
+            Com_sprintf(line, sizeof(line), "%s: .../%s", label, slash + 1);
+    }
+    CG_LoadingPaintLine(y, line, OBP_UI_CONTROL_SCALE);
+}
+
+static void CG_LoadingAddRules(const char *text)
+{
+	char clean[1024], line[1024];
+	const char *scan;
+	Q_StripColorStrings(text ? text : "", clean, sizeof(clean));
+	scan = clean;
+	while (*scan && loadingRowCount < OBP_LOADING_ROWS) {
+		const char *lastSpace = NULL;
+		int used = 0, breakUsed = 0;
+		while (*scan == ' ' || *scan == '\r' || *scan == '\n') ++scan;
+		if (!*scan) break;
+		while (*scan && *scan != '\n') {
+			int advance = 0;
+			trap_AnyLanguage_ReadCharFromString(scan, &advance, NULL);
+			if (advance < 1 || advance > 4 || advance > (int)strlen(scan)) advance = 1;
+			if (used + advance >= (int)sizeof(line)) break;
+			memcpy(line + used, scan, advance);
+			line[used + advance] = 0;
+			if (CG_Text_Width(line, OBP_UI_DESCRIPTION_SCALE, OBP_LOADING_FONT) > OBP_LOADING_WIDTH && used) {
+				if (lastSpace) { scan = lastSpace; used = breakUsed; }
+				break;
+			}
+			used += advance;
+			scan += advance;
+			if (scan[-1] == ' ') { lastSpace = scan; breakUsed = used; }
+		}
+		line[used] = 0;
+		CG_LoadingAddLine(line, OBP_UI_DESCRIPTION_SCALE);
+	}
+}
+
+static int CG_LoadingRowPitch(float scale)
+{
+	int h = CG_Text_Height("Ag", scale, OBP_LOADING_FONT);
+	return (h > 0 ? h : 14) + 3;
+}
+/* Keep all font tiers fixed. On unusually dense remote-server screens,
+ * pair adjacent ordinary settings, retaining full-width rules and section gaps. */
+static qboolean CG_LoadingCanPair(int i, qboolean columns)
+{
+ return columns && i + 1 < loadingRowCount &&
+  loadingRows[i].scale == OBP_UI_CONTROL_SCALE &&
+  loadingRows[i + 1].scale == OBP_UI_CONTROL_SCALE &&
+  !loadingRows[i].gap;
+}
+
+static int CG_LoadingRowsHeight(qboolean columns)
+{
+ int i, total = 0;
+ for (i = 0; i < loadingRowCount; i++) {
+  int pitch = CG_LoadingRowPitch(loadingRows[i].scale);
+  if (CG_LoadingCanPair(i, columns)) i++;
+  total += pitch + loadingRows[i].gap;
+ }
+ return total;
+}
+
+static void CG_LoadingPaintRows(int top)
+{
+ int i, y = 125;
+ const int bottom = OBP_LOADING_MOTD_Y - 5;
+ qboolean columns = qfalse;
+ if (top > y) y = top;
+ if (CG_LoadingRowsHeight(qfalse) > bottom - y) y = top;
+ if (CG_LoadingRowsHeight(qfalse) > bottom - y) columns = qtrue;
+ for (i = 0; i < loadingRowCount; i++) {
+  float scale = loadingRows[i].scale;
+  int pitch = CG_LoadingRowPitch(scale);
+  if (y + pitch > bottom) break;
+  if (CG_LoadingCanPair(i, columns)) {
+   const int halfWidth = OBP_LOADING_WIDTH / 2 - 8;
+   CG_LoadingPaintAt(y, loadingRows[i].text, scale, SCREEN_WIDTH / 4, halfWidth);
+   ++i;
+   CG_LoadingPaintAt(y, loadingRows[i].text, scale, SCREEN_WIDTH * 3 / 4, halfWidth);
+  } else {
+   CG_LoadingPaintLine(y, loadingRows[i].text, scale);
+  }
+  y += pitch + loadingRows[i].gap;
+ }
+}
+
 void CG_DrawInformation( void ) {
 	const char	*s;
 	const char	*info;
 	const char	*sysInfo;
-	int			y;
 	int			value, valueNOFP;
+	int contentTop;
 	qhandle_t	levelshot;
 	char		buf[1024];
-	int			iPropHeight = 18;	// I know, this is total crap, but as a post release asian-hack....  -Ste
 	
 	info = CG_ConfigString( CS_SERVERINFO );
 	sysInfo = CG_ConfigString( CS_SYSTEMINFO );
@@ -146,24 +367,24 @@ void CG_DrawInformation( void ) {
 	// draw the icons of things as they are loaded
 //	CG_DrawLoadingIcons();
 
-	// the first 150 rows are reserved for the client connection
-	// screen to write into
-	if ( cg.infoScreenText[0] ) {
-		const char *psLoading = CG_GetStringEdString("MENUS", "LOADING_MAPNAME");
-		//[OverflowProtection]
-		UI_DrawProportionalString( 320, 128-32, va(/*"Loading... %s"*/ (char*) psLoading, cg.infoScreenText),
-		//UI_DrawProportionalString( 320, 128-32, va(/*"Loading... %s"*/ psLoading, cg.infoScreenText),
-		//[/OverflowProtection]
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );		
+	// The map title remains constant while the file read feed changes.
+	loadingRowCount = 0;
+	CG_LoadingPaintLine(OBP_LOADING_STATUS_Y,
+		OBP_LoadingMapName(Info_ValueForKey(info, "mapname"), CG_ConfigString(CS_MESSAGE)),
+		OBP_UI_TITLE_SCALE);
+	contentTop = OBP_LOADING_STATUS_Y + CG_LoadingRowPitch(OBP_UI_TITLE_SCALE) + 5;
+	if (cg.infoScreenText[0]) {
+        CG_LoadingPaintAssetLine(contentTop);
+        contentTop += CG_LoadingRowPitch(OBP_UI_CONTROL_SCALE);
 	} else {
-		const char *psAwaitingSnapshot = CG_GetStringEdString("MENUS", "AWAITING_SNAPSHOT");
-		UI_DrawProportionalString( 320, 128-32, /*"Awaiting snapshot..."*/psAwaitingSnapshot,
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );			
+		CG_LoadingPaintLine(contentTop, CG_GetStringEdString("MENUS", "AWAITING_SNAPSHOT"), OBP_UI_CONTROL_SCALE);
+		contentTop += CG_LoadingRowPitch(OBP_UI_CONTROL_SCALE);
 	}
+	contentTop += 12;
 
 	// draw info string information
 
-	y = 180-32;
+
 
 	// don't print server lines if playing a local game
 	trap_Cvar_VariableStringBuffer( "sv_running", buf, sizeof( buf ) );
@@ -171,25 +392,19 @@ void CG_DrawInformation( void ) {
 		// server hostname
 		Q_strncpyz(buf, Info_ValueForKey( info, "sv_hostname" ), 1024);
 		Q_CleanStr(buf);
-		UI_DrawProportionalString( 320, y, buf,
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-		y += iPropHeight;
+		CG_LoadingAddLine(buf, OBP_UI_CONTROL_SCALE);
 
 		// pure server
 		s = Info_ValueForKey( sysInfo, "sv_pure" );
 		if ( s[0] == '1' ) {
 			const char *psPure = CG_GetStringEdString("MP_INGAME", "PURE_SERVER");
-			UI_DrawProportionalString( 320, y, psPure,
-				UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(psPure, OBP_UI_CONTROL_SCALE);
 		}
 
 		// server-specific message of the day
 		s = CG_ConfigString( CS_MOTD );
 		if ( s[0] ) {
-			UI_DrawProportionalString( 320, y, s,
-				UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(s, OBP_UI_CONTROL_SCALE);
 		}
 
 		{	// display global MOTD at bottom (mirrors ui_main UI_DrawConnectScreen
@@ -198,29 +413,19 @@ void CG_DrawInformation( void ) {
 
 			if (motdString[0])
 			{
-				UI_DrawProportionalString( 320, 425, motdString,
-					UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
+				CG_LoadingPaintLine(OBP_LOADING_MOTD_Y, motdString, OBP_UI_DESCRIPTION_SCALE);
 			}
 		}
 
 		// some extra space after hostname and motd
-		y += 10;
+		CG_LoadingGap(6);
 	}
 
-	// map-specific message (long map name)
-	s = CG_ConfigString( CS_MESSAGE );
-	if ( s[0] ) {
-		UI_DrawProportionalString( 320, y, s,
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-		y += iPropHeight;
-	}
 
 	// cheats warning
 	s = Info_ValueForKey( sysInfo, "sv_cheats" );
 	if ( s[0] == '1' ) {
-		UI_DrawProportionalString( 320, y, CG_GetStringEdString("MP_INGAME", "CHEATSAREENABLED"),
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-		y += iPropHeight;
+		CG_LoadingAddLine(CG_GetStringEdString("MP_INGAME", "CHEATSAREENABLED"), OBP_UI_CONTROL_SCALE);
 	}
 
 	// game type
@@ -241,7 +446,10 @@ void CG_DrawInformation( void ) {
 
 //		s = "Jedi Master";
 		break;
-	case GT_SINGLE_PLAYER:
+	case GT_SINGLEPLAYER:
+			s = CG_GetStringEdString("OBP_MENUS", "SINGLEPLAYER");
+		break;
+	case GT_COOPERATIVE:
 			//[CoOp]
 			s = CG_GetStringEdString("OBP_MENUS", "COOP");//"Cooperative";
 			//s = CG_GetStringEdString("MENUS", "SAGA");//"Team FFA";
@@ -283,47 +491,37 @@ void CG_DrawInformation( void ) {
 		//s = "Unknown Gametype";
 		break;
 	}
-	UI_DrawProportionalString( 320, y, s,
-		UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-	y += iPropHeight;
+	CG_LoadingAddLine(s, OBP_UI_CONTROL_SCALE);
 		
 	if (cgs.gametype != GT_SIEGE)
 	{
 		//[CoOp]
-		if ( cgs.gametype != GT_SINGLE_PLAYER ) {
+		if ( !BG_IsCooperativeGametype(cgs.gametype) ) {
 			value = atoi( Info_ValueForKey( info, "timelimit" ) );
 			if ( value ) {
-				UI_DrawProportionalString( 320, y, va( "%s %i", CG_GetStringEdString("MP_INGAME", "TIMELIMIT"), value ),
-					UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-				y += iPropHeight;
+				CG_LoadingAddLine(va( "%s %i", CG_GetStringEdString("MP_INGAME", "TIMELIMIT"), value ), OBP_UI_CONTROL_SCALE);
 			}
 		}
 		/*value = atoi( Info_ValueForKey( info, "timelimit" ) );
 		if ( value ) {
-			UI_DrawProportionalString( 320, y, va( "%s %i", CG_GetStringEdString("MP_INGAME", "TIMELIMIT"), value ),
-				UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(va( "%s %i", CG_GetStringEdString("MP_INGAME", "TIMELIMIT"), value ), OBP_UI_CONTROL_SCALE);
 		}*/
 		//[/CoOp]
 
 		//[CoOp]
-		if ( cgs.gametype < GT_CTF && cgs.gametype != GT_SINGLE_PLAYER ) {
+		if ( cgs.gametype < GT_CTF && !BG_IsCooperativeGametype(cgs.gametype) ) {
 		//if (cgs.gametype < GT_CTF ) {
 		//[/CoOp]
 			value = atoi( Info_ValueForKey( info, "fraglimit" ) );
 			if ( value ) {
-				UI_DrawProportionalString( 320, y, va( "%s %i", CG_GetStringEdString("MP_INGAME", "FRAGLIMIT"), value ),
-					UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-				y += iPropHeight;
+				CG_LoadingAddLine(va( "%s %i", CG_GetStringEdString("MP_INGAME", "FRAGLIMIT"), value ), OBP_UI_CONTROL_SCALE);
 			}
 
 			if (cgs.gametype == GT_DUEL || cgs.gametype == GT_POWERDUEL)
 			{
 				value = atoi( Info_ValueForKey( info, "duel_fraglimit" ) );
 				if ( value ) {
-					UI_DrawProportionalString( 320, y, va( "%s %i", CG_GetStringEdString("MP_INGAME", "WINLIMIT"), value ),
-						UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-					y += iPropHeight;
+					CG_LoadingAddLine(va( "%s %i", CG_GetStringEdString("MP_INGAME", "WINLIMIT"), value ), OBP_UI_CONTROL_SCALE);
 				}
 			}
 		}
@@ -332,19 +530,15 @@ void CG_DrawInformation( void ) {
 	if (cgs.gametype >= GT_CTF) {
 		value = atoi( Info_ValueForKey( info, "capturelimit" ) );
 		if ( value ) {
-			UI_DrawProportionalString( 320, y, va( "%s %i", CG_GetStringEdString("MP_INGAME", "CAPTURELIMIT"), value ),
-				UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(va( "%s %i", CG_GetStringEdString("MP_INGAME", "CAPTURELIMIT"), value ), OBP_UI_CONTROL_SCALE);
 		}
 	}
 
-	if (cgs.gametype >= GT_TEAM)
+	if (cgs.gametype != GT_SINGLEPLAYER && BG_IsTeamGametype(cgs.gametype))
 	{
 		value = atoi( Info_ValueForKey( info, "g_forceBasedTeams" ) );
 		if ( value ) {
-			UI_DrawProportionalString( 320, y, CG_GetStringEdString("MP_INGAME", "FORCEBASEDTEAMS"),
-				UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(CG_GetStringEdString("MP_INGAME", "FORCEBASEDTEAMS"), OBP_UI_CONTROL_SCALE);
 		}
 	}
 
@@ -361,9 +555,7 @@ void CG_DrawInformation( void ) {
 
 			trap_SP_GetStringTextString("MP_INGAME_MAXFORCERANK",fmStr, sizeof(fmStr));
 
-			UI_DrawProportionalString( 320, y, va( "%s %s", fmStr, CG_GetStringEdString("MP_INGAME", forceMasteryLevels[value]) ),
-				UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(va( "%s %s", fmStr, CG_GetStringEdString("MP_INGAME", forceMasteryLevels[value]) ), OBP_UI_CONTROL_SCALE);
 		}
 		//[VARIOUSMENU]
 		//else if (!valueNOFP)
@@ -373,9 +565,7 @@ void CG_DrawInformation( void ) {
 			char fmStr[1024];
 			trap_SP_GetStringTextString("MP_INGAME_MAXFORCERANK",fmStr, sizeof(fmStr));
 
-			UI_DrawProportionalString( 320, y, va( "%s %s", fmStr, (char *)CG_GetStringEdString("MP_INGAME", forceMasteryLevels[7]) ),
-				UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(va( "%s %s", fmStr, (char *)CG_GetStringEdString("MP_INGAME", forceMasteryLevels[7]) ), OBP_UI_CONTROL_SCALE);
 		}
 
 		//[VARIOUSMENU]
@@ -383,24 +573,19 @@ void CG_DrawInformation( void ) {
 		//I moved it here to keep things clean.
 		if ( valueNOFP == FORCE_ALLOFF ) 
 		{
-			UI_DrawProportionalString( 320, y, va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "NOFPSET") ),
-				UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "NOFPSET") ), OBP_UI_CONTROL_SCALE);
 		}
 		else if ( valueNOFP == FORCE_JUMPONLY )
 		{
-			UI_DrawProportionalString( 320, y, "Force Jump Only", UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(OBP_LocalText("OBP_RUNTIME_FORCE_JUMP_ONLY_8E18FED89E", "Force Jump Only"), OBP_UI_CONTROL_SCALE);
 		}
 		else if ( valueNOFP == FORCE_NEUTRALSONLY )
 		{
-			UI_DrawProportionalString( 320, y, "Neutral Force Powers Only", UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(OBP_LocalText("OBP_RUNTIME_NEUTRAL_FORCE_POWERS_ONLY_47841CA9D2", "Neutral Force Powers Only"), OBP_UI_CONTROL_SCALE);
 		} 
 		else if ( valueNOFP )
 		{
-			UI_DrawProportionalString( 320, y, "Custom Force Setup", UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(OBP_LocalText("OBP_RUNTIME_CUSTOM_FORCE_SETUP_63FEC71386", "Custom Force Setup"), OBP_UI_CONTROL_SCALE);
 		}
 
 
@@ -415,33 +600,23 @@ void CG_DrawInformation( void ) {
 		//[MOREWEAPOPTIONS]
 		if ( cgs.gametype != GT_JEDIMASTER && value == WP_SABERSONLY ) {
 		//if ( cgs.gametype != GT_JEDIMASTER && value ) {
-			UI_DrawProportionalString( 320, y, va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "SABERONLYSET") ),
-				UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "SABERONLYSET") ), OBP_UI_CONTROL_SCALE);
 		}
 		else if ( value == WP_MELEEONLY )
 		{
-			UI_DrawProportionalString( 320, y, "Melee Only",
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(OBP_LocalText("OBP_RUNTIME_MELEE_ONLY_AEE8C0BB87", "Melee Only"), OBP_UI_CONTROL_SCALE);
 		}
 		else if ( value == WP_MELEESABERS )
 		{
-			UI_DrawProportionalString( 320, y, "Sabers & Melee Only",
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(OBP_LocalText("OBP_RUNTIME_SABERS_MELEE_ONLY_E957D25135", "Sabers & Melee Only"), OBP_UI_CONTROL_SCALE);
 		}
 		else if ( value == WP_NOEXPLOS )
 		{
-			UI_DrawProportionalString( 320, y, "No Explosives",
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(OBP_LocalText("OBP_RUNTIME_NO_EXPLOSIVES_C1EE7F89E9", "No Explosives"), OBP_UI_CONTROL_SCALE);
 		}
 		else if ( value )
 		{
-			UI_DrawProportionalString( 320, y, "Custom Weapon Setup",
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(OBP_LocalText("OBP_RUNTIME_CUSTOM_WEAPON_SETUP_14DD0ACC44", "Custom Weapon Setup"), OBP_UI_CONTROL_SCALE);
 		}
 		//[/MOREWEAPOPTIONS]
 
@@ -449,41 +624,29 @@ void CG_DrawInformation( void ) {
 
 		if ( value == HI_ALLDISABLED )
 		{
-			UI_DrawProportionalString( 320, y, "No Items",
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(OBP_LocalText("OBP_RUNTIME_NO_ITEMS_9E2909C61C", "No Items"), OBP_UI_CONTROL_SCALE);
 		}
 		else if ( value == HI_GRAPPLEHOOKJETPACKS )
 		{
-			UI_DrawProportionalString( 320, y, "Grapple & Jetpacks",
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(OBP_LocalText("OBP_RUNTIME_GRAPPLE_JETPACKS_8A697D846F", "Grapple & Jetpacks"), OBP_UI_CONTROL_SCALE);
 		}
 		else if ( value == HI_GRAPPLEHOOKJETPACKSVEHICLES )
 		{
-			UI_DrawProportionalString( 320, y, "Grapple, Jetpack & Vehicles",
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(OBP_LocalText("OBP_RUNTIME_GRAPPLE_JETPACK_VEHICLES_04FE523F86", "Grapple, Jetpack & Vehicles"), OBP_UI_CONTROL_SCALE);
 		}
 		else if ( value == HI_NOVEHICLES )
 		{
-			UI_DrawProportionalString( 320, y, "No Vehicles",
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(OBP_LocalText("OBP_RUNTIME_NO_VEHICLES_23D89955C6", "No Vehicles"), OBP_UI_CONTROL_SCALE);
 		}
 		else if ( value )
 		{
-			UI_DrawProportionalString( 320, y, "Custom Item Setup",
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(OBP_LocalText("OBP_RUNTIME_CUSTOM_ITEM_SETUP_16EEB06342", "Custom Item Setup"), OBP_UI_CONTROL_SCALE);
 		}
 		//[VARIOUSMENU]
 		//Moved this up to be under the Force Mastery Level.
 		/*
 		if ( valueNOFP ) {
-			UI_DrawProportionalString( 320, y, va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "NOFPSET") ),
-				UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-			y += iPropHeight;
+			CG_LoadingAddLine(va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "NOFPSET") ), OBP_UI_CONTROL_SCALE);
 		}
 		*/
 		//[/VARIOUSMENU]
@@ -491,76 +654,48 @@ void CG_DrawInformation( void ) {
 	}
 
 	// Display the rules based on type
-		y += iPropHeight;
+		CG_LoadingGap(7);
 	switch ( cgs.gametype ) {
 	case GT_FFA:					
-		UI_DrawProportionalString( 320, y, va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_FFA_1")),
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-		y += iPropHeight;
+		CG_LoadingAddRules(va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_FFA_1")));
 		break;
 	case GT_HOLOCRON:
-		UI_DrawProportionalString( 320, y, va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_HOLO_1")),
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-		y += iPropHeight;
-		UI_DrawProportionalString( 320, y, va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_HOLO_2")),
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-		y += iPropHeight;
+		CG_LoadingAddRules(va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_HOLO_1")));
+		CG_LoadingAddRules(va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_HOLO_2")));
 		break;
 	case GT_JEDIMASTER:
-		UI_DrawProportionalString( 320, y, va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_JEDI_1")),
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-		y += iPropHeight;
-		UI_DrawProportionalString( 320, y, va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_JEDI_2")),
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-		y += iPropHeight;
+		CG_LoadingAddRules(va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_JEDI_1")));
+		CG_LoadingAddRules(va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_JEDI_2")));
 		break;
-	case GT_SINGLE_PLAYER:
+	case GT_SINGLEPLAYER:
+	case GT_COOPERATIVE:
 		break;
 	case GT_DUEL:
-		UI_DrawProportionalString( 320, y, va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_DUEL_1")),
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-		y += iPropHeight;
-		UI_DrawProportionalString( 320, y, va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_DUEL_2")),
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-		y += iPropHeight;
+		CG_LoadingAddRules(va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_DUEL_1")));
+		CG_LoadingAddRules(va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_DUEL_2")));
 		break;
 	case GT_POWERDUEL:
-		UI_DrawProportionalString( 320, y, va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_POWERDUEL_1")),
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-		y += iPropHeight;
-		UI_DrawProportionalString( 320, y, va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_POWERDUEL_2")),
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-		y += iPropHeight;
+		CG_LoadingAddRules(va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_POWERDUEL_1")));
+		CG_LoadingAddRules(va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_POWERDUEL_2")));
 		break;
 	case GT_TEAM:
-		UI_DrawProportionalString( 320, y, va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_TEAM_1")),
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-		y += iPropHeight;
-		UI_DrawProportionalString( 320, y, va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_TEAM_2")),
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-		y += iPropHeight;
+		CG_LoadingAddRules(va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_TEAM_1")));
+		CG_LoadingAddRules(va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_TEAM_2")));
 		break;
 	case GT_SIEGE:
 		break;
 	case GT_CTF:
-		UI_DrawProportionalString( 320, y, va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_CTF_1")),
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-		y += iPropHeight;
-		UI_DrawProportionalString( 320, y, va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_CTF_2")),
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-		y += iPropHeight;
+		CG_LoadingAddRules(va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_CTF_1")));
+		CG_LoadingAddRules(va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_CTF_2")));
 		break;
 	case GT_CTY:
-		UI_DrawProportionalString( 320, y, va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_CTY_1")),
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-		y += iPropHeight;
-		UI_DrawProportionalString( 320, y, va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_CTY_2")),
-			UI_CENTER|UI_INFOFONT|UI_DROPSHADOW, colorWhite );
-		y += iPropHeight;
+		CG_LoadingAddRules(va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_CTY_1")));
+		CG_LoadingAddRules(va( "%s", (char *)CG_GetStringEdString("MP_INGAME", "RULES_CTY_2")));
 		break;
 	default:
 		break;
 	}
+	CG_LoadingPaintRows(contentTop);
 }
 
 /*

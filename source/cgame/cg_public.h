@@ -3,6 +3,9 @@
 #ifndef __CG_PUBLIC_H
 #define __CG_PUBLIC_H
 
+#include "../shared/qcommon/obp_limits.h"
+#include "../shared/qcommon/obp_campaign_fx.h"
+
 #define	CMD_BACKUP			64	
 #define	CMD_MASK			(CMD_BACKUP - 1)
 // allow a lot of command backups for very fast systems
@@ -11,7 +14,7 @@
 //#include "../game/q_shared.h" // usually where basic shared structs like vec3_t are
 //#include "../game/bg_public.h" // contains playerState_t and entityState_t
       
-#define	MAX_ENTITIES_IN_SNAPSHOT	256
+#define	MAX_ENTITIES_IN_SNAPSHOT	OBP_MAX_ENTITIES_IN_SNAPSHOT
 
 // snapshots are a view of the server at a given time
 
@@ -333,7 +336,10 @@ Ghoul2 Insert Start
 	CG_R_WEATHER_CONTENTS_OVERRIDE,
 	CG_R_WORLDEFFECTCOMMAND,
 	//Adding trap to get weather working
-	CG_WE_ADDWEATHERZONE
+	CG_WE_ADDWEATHERZONE,
+
+	// Append-only R184g HUD query; all existing syscall numbers stay fixed.
+	CG_R_GETSHADERIMAGEBOUNDS
 
 /*
 Ghoul2 Insert End

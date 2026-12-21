@@ -33,6 +33,12 @@ pml_t		pml;
 bgEntity_t *pm_entSelf = NULL;
 bgEntity_t *pm_entVeh = NULL;
 
+static qboolean PM_IsATSTNPC( void )
+{
+	return pm->ps->clientNum >= MAX_CLIENTS && pm_entSelf &&
+		pm_entSelf->s.eType == ET_NPC && pm_entSelf->s.NPC_class == CLASS_ATST;
+}
+
 qboolean gPMDoSlowFall = qfalse;
 
 qboolean pm_cancelOutZoom = qfalse;
@@ -224,11 +230,44 @@ void BG_HeatCooldown(playerState_t *ps, int msec, int serverTime)
 
 }
 
+
+/*
+ * Open Battlefront Project: pilot-controlled articulated turrets use the
+ * vehicle attack controls, not the rider's hand weapon.  This is generic
+ * vehicle behaviour (T1-B, Khetanna, etc.); no vehicle-name special case.
+ */
+static qboolean PM_RidingPilotTurretVehicle( const bgEntity_t *veh )
+{
+	int i;
+
+	if ( !veh || !veh->m_pVehicle || !veh->m_pVehicle->m_pVehicleInfo )
+	{
+		return qfalse;
+	}
+
+	for ( i = 0; i < MAX_VEHICLE_TURRETS; i++ )
+	{
+		const turretStats_t *turret = &veh->m_pVehicle->m_pVehicleInfo->turret[i];
+		if ( turret->passengerNum < 0 && turret->iAmmoMax > 0 )
+		{
+			return qtrue;
+		}
+	}
+
+	return qfalse;
+}
+
 static qboolean BG_HeatProductionSuppressed(const playerState_t *ps)
 {
 	if (!ps)
 	{
 		return qfalse;
+	}
+
+	/* Vehicle-owned articulated fire must never feed the rider weapon heat system. */
+	if ( ps->m_iVehicleNum && PM_RidingPilotTurretVehicle( pm_entVeh ) )
+	{
+		return qtrue;
 	}
 
 	/*
@@ -266,79 +305,42 @@ static int BG_ReduceHeatCost(int cost)
 }
 
 
-static int BG_HeatWeaponOptionMask(int eFlags)
+static int BG_HeatWeaponOption(int eFlags2)
 {
-	int mask = 0;
-
-	if (eFlags & EF_WP_OPTION_2)
+	if (eFlags2 & EF2_WP_OPTION_6)
 	{
-		mask |= 1;
+		return 6;
 	}
-	if (eFlags & EF_WP_OPTION_3)
+	if (eFlags2 & EF2_WP_OPTION_5)
 	{
-		mask |= 2;
+		return 5;
 	}
-	if (eFlags & EF_WP_OPTION_4)
+	if (eFlags2 & EF2_WP_OPTION_4)
 	{
-		mask |= 4;
+		return 4;
 	}
-
-	return mask;
-}
-
-static qboolean BG_HeatHasWeaponOptions(int mask, int optionA, int optionB)
-{
-	int bitA = 0;
-	int bitB = 0;
-
-	switch (optionA)
+	if (eFlags2 & EF2_WP_OPTION_3)
 	{
-	case 2:
-		bitA = 1;
-		break;
-	case 3:
-		bitA = 2;
-		break;
-	case 4:
-		bitA = 4;
-		break;
-	default:
-		break;
+		return 3;
+	}
+	if (eFlags2 & EF2_WP_OPTION_2)
+	{
+		return 2;
 	}
 
-	if (!optionB)
-	{
-		return (bitA && (mask & bitA)) ? qtrue : qfalse;
-	}
-
-	switch (optionB)
-	{
-	case 2:
-		bitB = 1;
-		break;
-	case 3:
-		bitB = 2;
-		break;
-	case 4:
-		bitB = 4;
-		break;
-	default:
-		break;
-	}
-
-	return (bitA && bitB && (mask & bitA) && (mask & bitB)) ? qtrue : qfalse;
+	return 1;
 }
 
 static int BG_HeatNominalDamageForWeaponFire(const playerState_t *ps, qboolean altFire)
 {
-	int mask;
+	int option;
 
 	if (!ps)
 	{
 		return 0;
 	}
 
-	mask = BG_HeatWeaponOptionMask(ps->eFlags);
+	option = BG_HeatWeaponOption(ps->eFlags2);
 
 	/*
 	Keep these nominal damage values matched to the WP_Fire* branches in
@@ -364,96 +366,81 @@ static int BG_HeatNominalDamageForWeaponFire(const playerState_t *ps, qboolean a
 		return 10;
 
 	case WP_BRYAR_PISTOL:
-		if (BG_HeatHasWeaponOptions(mask, 2, 4))
+		if (option == 6)
 		{
 			return altFire ? 15 : 50;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 2, 3))
+		if (option == 5)
 		{
 			/* Option 5 alt is a three-round burst: 20 nominal damage per round. */
 			return altFire ? 20 : 50;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 4, 0))
+		if (option == 4)
 		{
 			return 40;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 3, 0))
+		if (option == 3)
 		{
 			return 30;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 2, 0))
+		if (option == 2)
 		{
 			return altFire ? 15 : 70;
 		}
 		return altFire ? 15 : 80;
 
 	case WP_BRYAR_OLD:
-		if (BG_HeatHasWeaponOptions(mask, 2, 4))
+		if (option == 6)
 		{
-			return altFire ? 450 : 26;
+			return altFire ? 300 : 22; /* BR: 225 direct + 75 splash per rocket. */
 		}
-		if (BG_HeatHasWeaponOptions(mask, 2, 3))
+		if (option == 5)
 		{
 			return altFire ? 75 : 50;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 4, 0))
+		if (option == 4)
 		{
 			/* Option 4 alt is a three-round burst: 13 nominal damage per round. */
 			return altFire ? 13 : 40;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 3, 0))
+		if (option == 3)
 		{
 			return 40;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 2, 0))
+		if (option == 2)
 		{
 			return altFire ? 15 : 60;
 		}
 		return altFire ? 15 : 80;
 
 	case WP_BLASTER:
-		/* Blaster dispatch routes alt-fire through the same subtype primary. */
-		if (BG_HeatHasWeaponOptions(mask, 2, 4))
-		{
-			return 35;
-		}
-		if (BG_HeatHasWeaponOptions(mask, 2, 3))
-		{
-			return 75;
-		}
-		if (BG_HeatHasWeaponOptions(mask, 4, 0))
-		{
-			return 55;
-		}
-		if (BG_HeatHasWeaponOptions(mask, 3, 0))
-		{
-			return 25;
-		}
-		if (BG_HeatHasWeaponOptions(mask, 2, 0))
-		{
-			return 65;
-		}
-		return 45;
+		/* Per-event payload, with the original heat budget denominator. */
+		if (option == 6) return 35;
+		if (option == 5) return altFire ? 24 : 25;
+		if (option == 4) return altFire ? 40 : 36;
+		if (option == 3) return 25;
+		if (option == 2) return 24;
+		return 30;
 
 	case WP_DISRUPTOR:
-		if (BG_HeatHasWeaponOptions(mask, 2, 4))
+		if (option == 6)
 		{
-			return altFire ? 400 : 200;
+			return altFire ? 117 : 175; /* PSG: one of three secondary shots. */
 		}
-		if (BG_HeatHasWeaponOptions(mask, 2, 3))
+		if (option == 5)
 		{
 			return altFire ? 350 : 175;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 4, 0))
+		if (option == 4)
 		{
 			return altFire ? 200 : 100;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 3, 0))
+		if (option == 3)
 		{
 			/* Dispatch forces alt-fire through WP_FireDisruptor3(..., qfalse). */
-			return 75;
+			return 60;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 2, 0))
+		if (option == 2)
 		{
 			/* Dispatch forces alt-fire through WP_FireDisruptor2(..., qfalse). */
 			return 125;
@@ -466,116 +453,118 @@ static int BG_HeatNominalDamageForWeaponFire(const playerState_t *ps, qboolean a
 			/* WP_FireWeapon() returns without firing for bowcaster alt-fire. */
 			return 0;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 2, 4))
+		if (option == 6)
 		{
-			return 48;
+			return 37;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 2, 3))
+		if (option == 5)
 		{
-			return 105;
+			return 205; /* Maximum BC-M volley; 1/3/5 bolts share its budget. */
 		}
-		if (BG_HeatHasWeaponOptions(mask, 4, 0))
+		if (option == 4)
 		{
 			return 80;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 3, 0))
+		if (option == 3)
 		{
 			return 96;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 2, 0))
+		if (option == 2)
 		{
-			return 60;
+			return 40;
 		}
 		return 120;
 
 	case WP_REPEATER:
-		if (BG_HeatHasWeaponOptions(mask, 2, 4))
+		if (option == 6)
 		{
 			return 30;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 2, 3))
+		if (option == 5)
 		{
 			return altFire ? 300 : 20;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 4, 0))
+		if (option == 4)
 		{
 			return altFire ? 45 : 35;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 3, 0))
+		if (option == 3)
 		{
 			return altFire ? 150 : 15;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 2, 0))
+		if (option == 2)
 		{
 			return 25;
 		}
 		return altFire ? 250 : 10;
 
 	case WP_DEMP2:
-		if (BG_HeatHasWeaponOptions(mask, 2, 4))
+		if (option == 6)
 		{
 			return altFire ? 10 : 5;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 2, 3))
+		if (option == 5)
 		{
 			return altFire ? 10 : 5;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 4, 0))
+		if (option == 4)
 		{
 			return altFire ? 10 : 5;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 3, 0))
+		if (option == 3)
 		{
 			return 37;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 2, 0))
+		if (option == 2)
 		{
 			return altFire ? 10 : 5;
 		}
 		return altFire ? 25 : 50;
 
 	case WP_FLECHETTE:
-		if (BG_HeatHasWeaponOptions(mask, 2, 4))
+		if (option == 6)
 		{
 			return altFire ? 580 : 60;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 2, 3))
+		if (option == 5)
 		{
 			return altFire ? 33 : 16;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 4, 0))
+		if (option == 4)
 		{
 			return altFire ? 380 : 35;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 3, 0))
+		if (option == 3)
 		{
 			return 40;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 2, 0))
+		if (option == 2)
 		{
 			return altFire ? 180 : 90;
 		}
 		return altFire ? 300 : 25;
 
 	case WP_ROCKET_LAUNCHER:
-		if (BG_HeatHasWeaponOptions(mask, 2, 4))
+		if (option == 6)
 		{
 			return 250;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 2, 3))
+		if (option == 5)
 		{
 			return 250;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 4, 0))
+		if (option == 4)
 		{
 			return 350;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 3, 0))
+		if (option == 3)
 		{
 			return 550;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 2, 0))
+		if (option == 2)
 		{
+			if (altFire)
+				return (ps->userInt3 & FLAG3_ROCKET_SKILL3) ? 187 : 175;
 			return 350;
 		}
 		return 450;
@@ -590,23 +579,23 @@ static int BG_HeatNominalDamageForWeaponFire(const playerState_t *ps, qboolean a
 		return 450;
 
 	case WP_CONCUSSION:
-		if (BG_HeatHasWeaponOptions(mask, 2, 4))
+		if (option == 6)
 		{
 			return altFire ? 9 : 6;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 2, 3))
+		if (option == 5)
 		{
 			return altFire ? 12 : 8;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 4, 0))
+		if (option == 4)
 		{
-			return altFire ? 600 : 350;
+			return altFire ? 300 : 200;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 3, 0))
+		if (option == 3)
 		{
-			return altFire ? 75 : 200;
+			return 75;
 		}
-		if (BG_HeatHasWeaponOptions(mask, 2, 0))
+		if (option == 2)
 		{
 			return altFire ? 600 : 550;
 		}
@@ -686,7 +675,7 @@ static int BG_ScaleHeatCostForWeaponDamage(const playerState_t *ps, int cost, qb
 	}
 
 	/*
-	Sub-weapon variants are selected by EF_WP_OPTION_* flags.  Scale the base
+	Sub-weapon variants are selected by EF2_WP_OPTION_* flags.  Scale the base
 	heat budget by the selected subtype's nominal damage so lower-damage variants
 	produce less heat and stronger variants produce more heat.  Round to nearest
 	integer before the existing global heat reduction/min/max clamp.
@@ -756,7 +745,7 @@ int BG_HeatCostForWeapon(const playerState_t *ps, int addTime, qboolean altFire)
 	/*
 	Use the weapon's primary cadence as the base heat budget, then scale the
 	selected fire/sub-fire mode by its damage relative to the weapon's default
-	primary damage.  This keeps EF_WP_OPTION_* sub-weapons proportional without
+	primary damage.  This keeps EF2_WP_OPTION_* sub-weapons proportional without
 	making alt-fire inherently hotter.
 	*/
 	addTime = weaponData[ps->weapon].fireTime;
@@ -973,23 +962,23 @@ animNumber_t PM_INLINE PM_GetWeaponReadyAnim(void)
 {
 	if (pm->ps->eFlags & EF_DUAL_WEAPONS)
 	{
-		if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_4)
+		if (pm->ps->eFlags2 & EF2_WP_OPTION_6)
 		{
 		return WeaponReadyAnim12[pm->ps->weapon];
 		}
-		else if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_3)
+		else if (pm->ps->eFlags2 & EF2_WP_OPTION_5)
 		{
 		return WeaponReadyAnim10[pm->ps->weapon];
 		}
-		else if (pm->ps->eFlags & EF_WP_OPTION_4)
+		else if (pm->ps->eFlags2 & EF2_WP_OPTION_4)
 		{
 		return WeaponReadyAnim8[pm->ps->weapon];
 		}
-		else if (pm->ps->eFlags & EF_WP_OPTION_3)
+		else if (pm->ps->eFlags2 & EF2_WP_OPTION_3)
 		{
 		return WeaponReadyAnim6[pm->ps->weapon];
 		}
-		else if (pm->ps->eFlags & EF_WP_OPTION_2)
+		else if (pm->ps->eFlags2 & EF2_WP_OPTION_2)
 		{
 		return WeaponReadyAnim4[pm->ps->weapon];
 		}
@@ -1000,23 +989,23 @@ animNumber_t PM_INLINE PM_GetWeaponReadyAnim(void)
 	}
 	else
 	{
-		if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_4)
+		if (pm->ps->eFlags2 & EF2_WP_OPTION_6)
 		{
 		return WeaponReadyAnim11[pm->ps->weapon];
 		}
-		else if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_3)
+		else if (pm->ps->eFlags2 & EF2_WP_OPTION_5)
 		{
 		return WeaponReadyAnim9[pm->ps->weapon];
 		}
-		else if (pm->ps->eFlags & EF_WP_OPTION_4)
+		else if (pm->ps->eFlags2 & EF2_WP_OPTION_4)
 		{
 		return WeaponReadyAnim7[pm->ps->weapon];
 		}
-		else if (pm->ps->eFlags & EF_WP_OPTION_3)
+		else if (pm->ps->eFlags2 & EF2_WP_OPTION_3)
 		{
 		return WeaponReadyAnim5[pm->ps->weapon];
 		}
-		else if (pm->ps->eFlags & EF_WP_OPTION_2)
+		else if (pm->ps->eFlags2 & EF2_WP_OPTION_2)
 		{
 		return WeaponReadyAnim3[pm->ps->weapon];
 		}
@@ -1226,6 +1215,7 @@ void PM_pitch_roll_for_slope( bgEntity_t *forwhom, vec3_t pass_slope, vec3_t sto
 #define		FLY_NORMAL	1
 #define		FLY_VEHICLE	2
 #define		FLY_HOVER	3
+#define		FLY_FLOATER	4
 static int pm_flying = FLY_NONE;
 
 void PM_SetSpecialMoveValues (void)
@@ -1245,7 +1235,13 @@ void PM_SetSpecialMoveValues (void)
 
 	if ( pEnt )
 	{
-		if ( (pm->ps->eFlags2&EF2_FLYING) )// pm->gent->client->moveType == MT_FLYSWIM )
+		if ( pEnt->s.NPC_class == CLASS_VEHICLE && pEnt->m_pVehicle
+			&& pEnt->m_pVehicle->m_pVehicleInfo->type == VH_FLOATER
+			&& pm->ps->stats[STAT_HEALTH] > 0 )
+		{
+			pm_flying = FLY_FLOATER;
+		}
+		else if ( (pm->ps->eFlags2&EF2_FLYING) )// pm->gent->client->moveType == MT_FLYSWIM )
 		{
 			pm_flying = FLY_NORMAL;
 		}
@@ -1270,7 +1266,7 @@ void PM_SetSpecialMoveValues (void)
 extern void G_SoundOnEnt( gentity_t *ent, int channel, const char *soundPath );
 static void PM_FallToDeath( gentity_t *self )
 {
-	if ( !self )
+	if ( pm->campaignPreview || !self )
 	{
 		return;
 	}
@@ -1800,7 +1796,26 @@ PM_AddEvent
 ===============
 */
 void PM_AddEvent( int newEvent ) {
-	BG_AddPredictableEventToPlayerstate( newEvent, 0, pm->ps );
+	int parm = 0;
+	if ((newEvent == EV_FIRE_WEAPON || newEvent == EV_ALT_FIRE) &&
+		(pm->ps->eFlags & EF_DUAL_WEAPONS) &&
+		(pm->ps->weapon == WP_BRYAR_PISTOL || pm->ps->weapon == WP_BRYAR_OLD ||
+		 pm->ps->weapon == WP_STUN_BATON))
+	{
+		const int opts = pm->ps->eFlags2 & (EF2_WP_OPTION_2 | EF2_WP_OPTION_3 |
+			EF2_WP_OPTION_4 | EF2_WP_OPTION_5 | EF2_WP_OPTION_6);
+		const qboolean both = newEvent == EV_ALT_FIRE &&
+			((pm->ps->weapon == WP_BRYAR_PISTOL && (!opts || (opts & EF2_WP_OPTION_6))) ||
+			 (pm->ps->weapon == WP_BRYAR_OLD && !opts));
+		if (both)
+			parm = OBP_FIRE_BOTH;
+		else
+		{
+			parm = (pm->ps->userInt1 & FLAG2_DUAL_NEXT_LEFT) ? OBP_FIRE_LEFT : OBP_FIRE_RIGHT;
+			pm->ps->userInt1 ^= FLAG2_DUAL_NEXT_LEFT;
+		}
+	}
+	BG_AddPredictableEventToPlayerstate(newEvent, parm, pm->ps);
 }
 
 void PM_AddEventWithParm( int newEvent, int parm ) 
@@ -2119,22 +2134,34 @@ to the facing dir
 ================
 */
 static void PM_SetMovementDir( void ) {
-	if ( pm->cmd.forwardmove || pm->cmd.rightmove ) {
-		if ( pm->cmd.rightmove == 0 && pm->cmd.forwardmove > 0 ) {
+	int forward = pm->cmd.forwardmove;
+	int right = pm->cmd.rightmove;
+#ifdef QAGAME
+	// Analog steering is continuous. Choose the nearest 45-degree leg pose
+	// without changing the movement command or human input handling.
+	if (pm_entSelf && (pm_entSelf->s.eType == ET_NPC || (((gentity_t *)pm_entSelf)->r.svFlags & SVF_BOT))) {
+		if (abs(right) * 1000 <= abs(forward) * 414)
+			right = 0;
+		else if (abs(forward) * 1000 <= abs(right) * 414)
+			forward = 0;
+	}
+#endif
+	if ( forward || right ) {
+		if ( right == 0 && forward > 0 ) {
 			pm->ps->movementDir = 0;
-		} else if ( pm->cmd.rightmove < 0 && pm->cmd.forwardmove > 0 ) {
+		} else if ( right < 0 && forward > 0 ) {
 			pm->ps->movementDir = 1;
-		} else if ( pm->cmd.rightmove < 0 && pm->cmd.forwardmove == 0 ) {
+		} else if ( right < 0 && forward == 0 ) {
 			pm->ps->movementDir = 2;
-		} else if ( pm->cmd.rightmove < 0 && pm->cmd.forwardmove < 0 ) {
+		} else if ( right < 0 && forward < 0 ) {
 			pm->ps->movementDir = 3;
-		} else if ( pm->cmd.rightmove == 0 && pm->cmd.forwardmove < 0 ) {
+		} else if ( right == 0 && forward < 0 ) {
 			pm->ps->movementDir = 4;
-		} else if ( pm->cmd.rightmove > 0 && pm->cmd.forwardmove < 0 ) {
+		} else if ( right > 0 && forward < 0 ) {
 			pm->ps->movementDir = 5;
-		} else if ( pm->cmd.rightmove > 0 && pm->cmd.forwardmove == 0 ) {
+		} else if ( right > 0 && forward == 0 ) {
 			pm->ps->movementDir = 6;
-		} else if ( pm->cmd.rightmove > 0 && pm->cmd.forwardmove > 0 ) {
+		} else if ( right > 0 && forward > 0 ) {
 			pm->ps->movementDir = 7;
 		}
 	} else {
@@ -3128,7 +3155,7 @@ static qboolean PM_CheckJump( void )
 		bgEntity_t *pEnt = pm_entSelf;
 
 		if (pEnt->s.eType == ET_NPC &&
-			pEnt->s.NPC_class == CLASS_VEHICLE)
+			(pEnt->s.NPC_class == CLASS_VEHICLE || pEnt->s.NPC_class == CLASS_ATST))
 		{ //no!
 			return qfalse;
 		}
@@ -4261,6 +4288,27 @@ qboolean LedgeTrace( trace_t *trace, vec3_t dir, float *lerpup, float *lerpfwd, 
 
 void PM_CheckGrab(void)
 {
+#ifdef QAGAME
+	/* NPC_BSJump owns this ballistic move and waits for a landing. An
+	 * automatic ledge grab has no scripted climb input and can hold forever. */
+	if ( pm->ps->clientNum >= MAX_CLIENTS && pm->ps->clientNum < ENTITYNUM_WORLD )
+	{
+		const gentity_t *self = &g_entities[pm->ps->clientNum];
+		if ( self->inuse && self->s.eType == ET_NPC && self->client
+			&& &self->client->ps == pm->ps && self->NPC
+			&& self->NPC->jumpState == JS_JUMPING )
+		{
+			/* Match G_CurrentBState's temporary/default behavior precedence. */
+			const bState_t state = self->NPC->tempBehavior != BS_DEFAULT
+				? self->NPC->tempBehavior : self->NPC->behaviorState != BS_DEFAULT
+				? self->NPC->behaviorState : self->NPC->defaultBehavior;
+			if ( state == BS_JUMP )
+			{
+				return;
+			}
+		}
+	}
+#endif
 	vec3_t checkDir, traceTo, fwdAngles; 
 	trace_t	trace;
 	float lerpup = 0;
@@ -4792,51 +4840,18 @@ static void PM_AirMove( void ) {
 		VectorClear( wishvel );
 	}
 	else if (pm->ps->pm_type == PM_JETPACK)
-	{ //reduced air control while not jetting
-		//[JetpackSys]
-/*
-		float thrustfactor=1.5;
-#ifdef QAGAME
-			if (g_entities[pm->ps->clientNum].client->skillLevel[SK_JETPACK] == FORCE_LEVEL_3)
-			{//Changed weaps, add dual weaps
-				thrustfactor = 1.5;
-			}
-			if (g_entities[pm->ps->clientNum].client->skillLevel[SK_JETPACK] == FORCE_LEVEL_2)
-			{//Changed weaps, add dual weaps
-				thrustfactor = 1.5;
-			}
-			if (g_entities[pm->ps->clientNum].client->skillLevel[SK_JETPACK] <= FORCE_LEVEL_1)
-			{//Changed weaps, add dual weaps
-				thrustfactor = 1.5;
-			}
-#endif
-*/
-		if ( !scale ) 
-		{//just up/down movement
-			wishvel[0] = 0;
-			wishvel[1] = 0;
-
-			wishvel[2] = pm->ps->speed * (pm->cmd.upmove/127.0f) * 1.5;//Was 3, [HeavyJetpack]
-		} 
-		else 
-		{//some x/y movement
-			for (i=0 ; i<3 ; i++) {
-				if(i==2)
-					wishvel[i] = scale * pml.forward[i]*pm->cmd.forwardmove + scale * pml.right[i]*pm->cmd.rightmove * 1.6;//[HeavyJetpack] -- Added * 1.5
-				else
-					wishvel[i] = scale * pml.forward[i]*pm->cmd.forwardmove + scale * pml.right[i]*pm->cmd.rightmove * 1.2;//[HeavyJetpack] -- Added * 1.5
-
-				//wishvel[i]-=(wishvel[i]/100*20);
-
-			}
-
-			wishvel[2] += scale * pm->cmd.upmove* 1.5;
-			//wishvel[2]=0;
+	{
+		// Horizontal steering is independent of vertical jetpack thrust.
+		// PM_CmdScale deliberately ignores upmove, so Jump alone has scale=0.
+		// Vertical thrust is applied below as a frame-time-based acceleration.
+		for (i = 0; i < 2; i++)
+		{
+			wishvel[i] = scale * (pml.forward[i] * pm->cmd.forwardmove
+				+ pml.right[i] * pm->cmd.rightmove) * 1.8f;
 		}
-
-		VectorScale(wishvel, 1.5, wishvel);
-		//[/JetpackSys]
+		wishvel[2] = 0;
 	}
+
 	else
 	{
 		for ( i = 0 ; i < 2 ; i++ )
@@ -4867,6 +4882,25 @@ static void PM_AirMove( void ) {
 	}
 	// not on ground, so little effect on velocity
 	PM_Accelerate (wishdir, wishspeed, accelerate);
+	if (pm->ps->pm_type == PM_JETPACK && pm->cmd.upmove)
+	{
+		// Apply the same lift for Jump, Jump+forward, or Jump+strafe.
+		// Keep descent controlled and prevent unbounded vertical speed.
+		const float verticalThrust = 900.0f;
+		const float maxRiseSpeed = 400.0f;
+		const float maxDescentSpeed = 300.0f;
+		float upInput = (float)pm->cmd.upmove / 127.0f;
+		pm->ps->velocity[2] += verticalThrust * upInput * pml.frametime;
+		if (pm->ps->velocity[2] > maxRiseSpeed)
+		{
+			pm->ps->velocity[2] = maxRiseSpeed;
+		}
+		else if (pm->ps->velocity[2] < -maxDescentSpeed)
+		{
+			pm->ps->velocity[2] = -maxDescentSpeed;
+		}
+	}
+
 
 	// we may have a ground plane that is very steep, even
 	// though we don't have a groundentity
@@ -5215,7 +5249,9 @@ static float PM_DamageForDelta( int delta )
 #ifdef QAGAME
 static void PM_CrashLandDamage( int damage ) 
 {
-	gentity_t *self = &g_entities[pm_entSelf->s.number];
+	gentity_t *self;
+	if (pm->campaignPreview) return;
+	self = &g_entities[pm_entSelf->s.number];
 	if ( self )
 	{
 		int dflags = DAMAGE_NO_ARMOR;
@@ -6103,6 +6139,15 @@ static void PM_GroundTrace( void ) {
 			return;
 	}
 
+	// Powered hover never enters walking, fall animations or fall damage.
+	// The swept hull in PM_SlideMove still collides with floors and ceilings.
+	if ( pm_flying == FLY_FLOATER )
+	{
+		pm->ps->groundEntityNum = ENTITYNUM_NONE;
+		pml.groundPlane = pml.walking = qfalse;
+		return;
+	}
+
 	//[JetpackSys]
 	//jetpacks now land on ground instead of hovering over it.
 	if (pm->ps->pm_type == PM_FLOAT)
@@ -6203,14 +6248,15 @@ static void PM_GroundTrace( void ) {
 				//ok, let's let players auto board ATSTs when they jump on top of them.
 				//trEnt->m_pVehicle->m_pVehicleInfo->type != VH_WALKER &&
 				//[/VehicleTweaks]
-				trEnt->m_pVehicle->m_pVehicleInfo->type != VH_FIGHTER)
+				trEnt->m_pVehicle->m_pVehicleInfo->type != VH_FIGHTER &&
+				trEnt->m_pVehicle->m_pVehicleInfo->type != VH_FLOATER)
 			{ //it's a vehicle alright, let's board it.. if it's not an atst or ship
 				if (!BG_SaberInSpecial(pm->ps->saberMove) &&
 					pm->ps->forceHandExtend == HANDEXTEND_NONE &&
 					pm->ps->weaponTime <= 0)
 				{
 					gentity_t *servEnt = (gentity_t *)pm_entSelf;
-					if (g_gametype.integer < GT_TEAM ||
+					if (!BG_IsTeamGametype(g_gametype.integer) ||
 						!trEnt->alliedTeam ||
 						(trEnt->alliedTeam == servEnt->client->sess.sessionTeam))
 					{ //not belonging to a team, or client is on same team
@@ -6373,6 +6419,17 @@ qboolean PM_GettingUpFromKnockDown( float standheight, float crouchheight );
 static void PM_CheckDuck (void)
 {
 	trace_t	trace;
+
+	if ( PM_IsATSTNPC() )
+	{
+		/* This skeleton has no crouch, roll or jump animations.  In particular,
+		 * do not replace its tall view/collision height with a human's height. */
+		pm->ps->pm_flags &= ~(PMF_DUCKED|PMF_ROLLING);
+		pm->cmd.upmove = 0;
+		pm->maxs[2] = pm->ps->standheight;
+		pm->ps->viewheight = pm->ps->standheight + STANDARD_VIEWHEIGHT_OFFSET;
+		return;
+	}
 
 	if ( pm->ps->m_iVehicleNum > 0 && pm->ps->m_iVehicleNum < ENTITYNUM_NONE )
 	{//riding a vehicle or are a vehicle
@@ -6690,18 +6747,30 @@ void PM_FootSlopeTrace( float *pDiff, float *pInterval )
 	
 	VectorSet(G2Angles, 0, pm->ps->viewangles[YAW], 0);
 
-	interval = 4;//?
+	interval = PM_IsATSTNPC() ? 10.0f : 4.0f;
+	if ( pDiff ) *pDiff = 0.0f;
+	if ( pInterval ) *pInterval = interval;
+	if ( !pm->ghoul2 || pm->g2Bolts_LFoot < 0 || pm->g2Bolts_RFoot < 0 )
+	{
+		return;
+	}
 
-	strap_G2API_GetBoltMatrix( pm->ghoul2, 0, pm->g2Bolts_LFoot, 
+	if ( !strap_G2API_GetBoltMatrix( pm->ghoul2, 0, pm->g2Bolts_LFoot, 
 			&boltMatrix, G2Angles, pm->ps->origin, pm->cmd.serverTime, 
-					NULL, pm->modelScale );
+					NULL, pm->modelScale ) )
+	{
+		return;
+	}
 	footLPoint[0] = boltMatrix.matrix[0][3];
 	footLPoint[1] = boltMatrix.matrix[1][3];
 	footLPoint[2] = boltMatrix.matrix[2][3];
 	
-	strap_G2API_GetBoltMatrix( pm->ghoul2, 0, pm->g2Bolts_RFoot, 
+	if ( !strap_G2API_GetBoltMatrix( pm->ghoul2, 0, pm->g2Bolts_RFoot, 
 					&boltMatrix, G2Angles, pm->ps->origin, pm->cmd.serverTime, 
-					NULL, pm->modelScale );
+					NULL, pm->modelScale ) )
+	{
+		return;
+	}
 	footRPoint[0] = boltMatrix.matrix[0][3];
 	footRPoint[1] = boltMatrix.matrix[1][3];
 	footRPoint[2] = boltMatrix.matrix[2][3];
@@ -6717,8 +6786,16 @@ void PM_FootSlopeTrace( float *pDiff, float *pInterval )
 	VectorSet( footRBot, footROrg[0], footROrg[1], footROrg[2] - interval*10 );
 
 	//step 3: trace down from each, find difference
-	VectorSet( footMins, -3, -3, 0 );
-	VectorSet( footMaxs, 3, 3, 1 );
+	if ( PM_IsATSTNPC() )
+	{
+		VectorSet( footMins, -16, -16, 0 );
+		VectorSet( footMaxs, 16, 16, 1 );
+	}
+	else
+	{
+		VectorSet( footMins, -3, -3, 0 );
+		VectorSet( footMaxs, 3, 3, 1 );
+	}
 
 	pm->trace( &trace, footLOrg, footMins, footMaxs, footLBot, pm->ps->clientNum, pm->tracemask );
 	VectorCopy( trace.endpos, footLBot );
@@ -6871,7 +6948,8 @@ qboolean PM_AdjustStandAnimForSlope( void )
 
 	legsAnim = pm->ps->legsAnim;
 	//adjust for current legs anim
-	switch ( legsAnim )
+	// AT-ST's BOTH_STAND1 uses LEGS_LEFT/RIGHTUP, not the humanoid S1 set.
+	if ( !PM_IsATSTNPC() ) switch ( legsAnim )
 	{
 	case BOTH_STAND1:
 
@@ -7004,7 +7082,16 @@ qboolean PM_AdjustStandAnimForSlope( void )
 	}
 	else
 	{//in a stand of some sort?
-		switch ( legsAnim )
+		if ( PM_IsATSTNPC() )
+		{
+			if ( legsAnim != BOTH_STAND1 && legsAnim != BOTH_STAND2 )
+			{
+				return qfalse;
+			}
+			destAnim = diff > 0.0f ? LEGS_LEFTUP1 : LEGS_RIGHTUP1;
+			SLOPERECALCVAR = pm->cmd.serverTime + SLOPE_RECALC_INT;
+		}
+		else switch ( legsAnim )
 		{
 		case BOTH_STAND1:
 		case TORSO_WEAPONREADY1:
@@ -7267,7 +7354,14 @@ static void PM_Footsteps( void ) {
 	//[/MoveSys]
 		if (  pm->xyspeed < 5 ) {
 			pm->ps->bobCycle = 0;	// start at beginning of cycle again
-			if ( pm->ps->clientNum >= MAX_CLIENTS &&
+			if ( PM_IsATSTNPC() )
+			{
+				if ( !PM_AdjustStandAnimForSlope() )
+				{
+					PM_ContinueLegsAnim(PM_LegsSlopeBackTransition(BOTH_STAND1));
+				}
+			}
+			else if ( pm->ps->clientNum >= MAX_CLIENTS &&
 				pm_entSelf &&
 				pm_entSelf->s.NPC_class == CLASS_RANCOR )
 			{
@@ -7346,23 +7440,23 @@ static void PM_Footsteps( void ) {
 							}
 							else
 							{
-								if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_4)
+								if (pm->ps->eFlags2 & EF2_WP_OPTION_6)
 								{
 								PM_ContinueLegsAnim(PM_LegsSlopeBackTransition(WeaponReadyLegsAnim11[pm->ps->weapon]));
 								}
-								else if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_3)
+								else if (pm->ps->eFlags2 & EF2_WP_OPTION_5)
 								{
 								PM_ContinueLegsAnim(PM_LegsSlopeBackTransition(WeaponReadyLegsAnim9[pm->ps->weapon]));
 								}
-								else if (pm->ps->eFlags & EF_WP_OPTION_4)
+								else if (pm->ps->eFlags2 & EF2_WP_OPTION_4)
 								{
 								PM_ContinueLegsAnim(PM_LegsSlopeBackTransition(WeaponReadyLegsAnim7[pm->ps->weapon]));
 								}
-								else if (pm->ps->eFlags & EF_WP_OPTION_3)
+								else if (pm->ps->eFlags2 & EF2_WP_OPTION_3)
 								{
 								PM_ContinueLegsAnim(PM_LegsSlopeBackTransition(WeaponReadyLegsAnim5[pm->ps->weapon]));
 								}
-								else if (pm->ps->eFlags & EF_WP_OPTION_2)
+								else if (pm->ps->eFlags2 & EF2_WP_OPTION_2)
 								{
 								PM_ContinueLegsAnim(PM_LegsSlopeBackTransition(WeaponReadyLegsAnim3[pm->ps->weapon]));
 								}
@@ -7491,7 +7585,27 @@ static void PM_Footsteps( void ) {
 		else if ( !( pm->cmd.buttons & BUTTON_WALKING ) )
 		{//running
 			bobmove = 0.4f;	// faster speeds bob faster
-			if ( pm->ps->clientNum >= MAX_CLIENTS &&
+			if ( PM_IsATSTNPC() )
+			{
+				if ( pm->ps->pm_flags & PMF_BACKWARDS_RUN )
+				{
+					desiredAnim = BOTH_RUNBACK1;
+				}
+				else if ( pm->ps->legsAnim == BOTH_RUN1 )
+				{
+					desiredAnim = BOTH_RUN1;
+				}
+				else if ( pm->ps->legsAnim == BOTH_RUN1START )
+				{
+					if ( !pm->ps->legsTimer ) desiredAnim = BOTH_RUN1;
+				}
+				else
+				{
+					desiredAnim = BOTH_RUN1START;
+					setAnimFlags |= SETANIM_FLAG_HOLD;
+				}
+			}
+			else if ( pm->ps->clientNum >= MAX_CLIENTS &&
 				pm_entSelf &&
 				pm_entSelf->s.NPC_class == CLASS_WAMPA )
 			{
@@ -8248,42 +8362,38 @@ void PM_FinishWeaponChange( void ) {
 #ifdef QAGAME
 
 
-	pm->ps->eFlags &= ~EF_WP_OPTION_2;
-	pm->ps->eFlags &= ~EF_WP_OPTION_3;	
-	pm->ps->eFlags &= ~EF_WP_OPTION_4;
+	pm->ps->eFlags2 &= ~EF2_WP_OPTION_MASK;
 	
 
 
 	if(weapon == WP_BRYAR_PISTOL 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_PISTOL] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_PISTOLA] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_2;
 	}
 
 	else if(weapon == WP_BRYAR_PISTOL 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_PISTOL] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_PISTOLA] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_3;
 	}
 
 	else if(weapon == WP_BRYAR_PISTOL 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_PISTOL] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_PISTOLB] == FORCE_LEVEL_1)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_4;
 	}
 
 	else if(weapon == WP_BRYAR_PISTOL 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_PISTOL] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_PISTOLB] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_5;
 	}
 	
 	else if(weapon == WP_BRYAR_PISTOL 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_PISTOL] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_PISTOLB] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_6;
 	}
 	
 	
@@ -8291,33 +8401,31 @@ void PM_FinishWeaponChange( void ) {
 	else if(weapon == WP_BLASTER 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_BLASTER] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_BLASTERA] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_2;
 	}
 
 	else if(weapon == WP_BLASTER 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_BLASTER] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_BLASTERA] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_3;
 	}
 
 	else if(weapon == WP_BLASTER 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_BLASTER] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_BLASTERB] == FORCE_LEVEL_1)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_4;
 	}
 
 	else if(weapon == WP_BLASTER 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_BLASTER] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_BLASTERB] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_5;
 	}
 	
 	else if(weapon == WP_BLASTER 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_BLASTER] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_BLASTERB] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_6;
 	}
 	
 	
@@ -8325,33 +8433,31 @@ void PM_FinishWeaponChange( void ) {
 	else if(weapon == WP_DISRUPTOR
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DISRUPTOR] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_DISRUPTORA] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_2;
 	}
 
 	else if(weapon == WP_DISRUPTOR
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DISRUPTOR] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_DISRUPTORA] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_3;
 	}
 
 	else if(weapon == WP_DISRUPTOR
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DISRUPTOR] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_DISRUPTORB] == FORCE_LEVEL_1)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_4;
 	}
 	
 	else if(weapon == WP_DISRUPTOR
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DISRUPTOR] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_DISRUPTORB] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_5;
 	}
 	
 	else if(weapon == WP_DISRUPTOR
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DISRUPTOR] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_DISRUPTORB] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_6;
 	}
 	
 	
@@ -8359,33 +8465,31 @@ void PM_FinishWeaponChange( void ) {
 	else if(weapon == WP_BOWCASTER 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_BOWCASTER] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_BOWCASTERA] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_2;
 	}
 
 	else if(weapon == WP_BOWCASTER 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_BOWCASTER] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_BOWCASTERA] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_3;
 	}
 
 	else if(weapon == WP_BOWCASTER 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_BOWCASTER] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_BOWCASTERB] == FORCE_LEVEL_1)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_4;
 	}
 
 	else if(weapon == WP_BOWCASTER 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_BOWCASTER] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_BOWCASTERB] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_5;
 	}
 	
 	else if(weapon == WP_BOWCASTER 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_BOWCASTER] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_BOWCASTERB] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_6;
 	}
 	
 	
@@ -8393,33 +8497,31 @@ void PM_FinishWeaponChange( void ) {
 	else if(weapon == WP_REPEATER 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_REPEATER] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_REPEATERA] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_2;
 	}
 
 	else if(weapon == WP_REPEATER 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_REPEATER] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_REPEATERA] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_3;
 	}
 
 	else if(weapon == WP_REPEATER 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_REPEATER] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_REPEATERB] == FORCE_LEVEL_1)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_4;
 	}
 
 	else if(weapon == WP_REPEATER 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_REPEATER] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_REPEATERB] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_5;
 	}
 	
 	else if(weapon == WP_REPEATER 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_REPEATER] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_REPEATERB] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_6;
 	}
 
 
@@ -8427,33 +8529,31 @@ void PM_FinishWeaponChange( void ) {
 	else if(weapon == WP_DEMP2 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DEMP2] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_DEMP2A] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_2;
 	}
 
 	else if(weapon == WP_DEMP2 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DEMP2] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_DEMP2A] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_3;
 	}
 
 	else if(weapon == WP_DEMP2 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DEMP2] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_DEMP2B] == FORCE_LEVEL_1)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_4;
 	}
 
 	else if(weapon == WP_DEMP2 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DEMP2] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_DEMP2B] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_5;
 	}
 	
 	else if(weapon == WP_DEMP2 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DEMP2] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_DEMP2B] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_6;
 	}
 
 	
@@ -8461,33 +8561,31 @@ void PM_FinishWeaponChange( void ) {
 	else if(weapon == WP_FLECHETTE 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_FLECHETTE] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_FLECHETTEA] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_2;
 	}
 
 	else if(weapon == WP_FLECHETTE
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_FLECHETTE] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_FLECHETTEA] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_3;
 	}
 
 	else if(weapon == WP_FLECHETTE 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_FLECHETTE] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_FLECHETTEB] == FORCE_LEVEL_1)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_4;
 	}
 	
 	else if(weapon == WP_FLECHETTE 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_FLECHETTE] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_FLECHETTEB] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_5;
 	}
 
 	else if(weapon == WP_FLECHETTE 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_FLECHETTE] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_FLECHETTEB] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_6;
 	}
 	
 	
@@ -8495,33 +8593,31 @@ void PM_FinishWeaponChange( void ) {
 	else if(weapon == WP_CONCUSSION 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_CONCUSSION] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_CONCUSSIONA] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_2;
 	}
 
 	else if(weapon == WP_CONCUSSION
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_CONCUSSION] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_CONCUSSIONA] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_3;
 	}
 
 	else if(weapon == WP_CONCUSSION 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_CONCUSSION] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_CONCUSSIONB] == FORCE_LEVEL_1)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_4;
 	}
 
 	else if(weapon == WP_CONCUSSION 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_CONCUSSION] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_CONCUSSIONB] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_5;
 	}
 	
 	else if(weapon == WP_CONCUSSION 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_CONCUSSION] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_CONCUSSIONB] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_6;
 	}
 
 
@@ -8529,33 +8625,31 @@ void PM_FinishWeaponChange( void ) {
 	else if(weapon == WP_ROCKET_LAUNCHER 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_ROCKET] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_ROCKETA] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_2;
 	}
 
 	else if(weapon == WP_ROCKET_LAUNCHER
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_ROCKET] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_ROCKETA] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_3;
 	}
 
 	else if(weapon == WP_ROCKET_LAUNCHER 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_ROCKET] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_ROCKETB] == FORCE_LEVEL_1)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_4;
 	}
 
 	else if(weapon == WP_ROCKET_LAUNCHER 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_ROCKET] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_ROCKETB] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_5;
 	}
 	
 	else if(weapon == WP_ROCKET_LAUNCHER 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_ROCKET] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_ROCKETB] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_6;
 	}
 	
 	
@@ -8563,33 +8657,31 @@ void PM_FinishWeaponChange( void ) {
 	else if(weapon == WP_THERMAL 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_THERMAL] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_THERMALA] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_2;
 	}
 
 	else if(weapon == WP_THERMAL
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_THERMAL] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_THERMALA] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_3;
 	}
 
 	else if(weapon == WP_THERMAL 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_THERMAL] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_THERMALB] == FORCE_LEVEL_1)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_4;
 	}
 
 	else if(weapon == WP_THERMAL 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_THERMAL] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_THERMALB] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_5;
 	}
 	
 	else if(weapon == WP_THERMAL 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_THERMAL] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_THERMALB] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_6;
 	}
 
 
@@ -8597,33 +8689,31 @@ void PM_FinishWeaponChange( void ) {
 	else if(weapon == WP_TRIP_MINE
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_TRIPMINE] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_TRIPMINEA] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_2;
 	}
 
 	else if(weapon == WP_TRIP_MINE
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_TRIPMINE] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_TRIPMINEA] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_3;
 	}
 
 	else if(weapon == WP_TRIP_MINE
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_TRIPMINE] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_TRIPMINEB] == FORCE_LEVEL_1)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_4;
 	}
 
 	else if(weapon == WP_TRIP_MINE
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_TRIPMINE] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_TRIPMINEB] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_5;
 	}
 
 	else if(weapon == WP_TRIP_MINE
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_TRIPMINE] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_TRIPMINEB] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_6;
 	}
 
 
@@ -8631,33 +8721,31 @@ void PM_FinishWeaponChange( void ) {
 	else if(weapon == WP_DET_PACK
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DETPACK] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_DETPACKA] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_2;
 	}
 
 	else if(weapon == WP_DET_PACK
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DETPACK] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_DETPACKA] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_3;
 	}
 
 	else if(weapon == WP_DET_PACK
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DETPACK] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_DETPACKB] == FORCE_LEVEL_1)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_4;
 	}
 	
 	else if(weapon == WP_DET_PACK
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DETPACK] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_DETPACKB] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_5;
 	}
 	
 	else if(weapon == WP_DET_PACK
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DETPACK] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_DETPACKB] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_6;
 	}
 	
 	
@@ -8665,42 +8753,38 @@ void PM_FinishWeaponChange( void ) {
 	else if(weapon == WP_BRYAR_OLD 
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_OLD] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_OLDA] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_2;
 	}
 
 	else if(weapon == WP_BRYAR_OLD
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_OLD] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_OLDA] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_3;
 	}
 
 	else if(weapon == WP_BRYAR_OLD
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_OLD] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_OLDB] == FORCE_LEVEL_1)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_4;
 	}
 	
 	else if(weapon == WP_BRYAR_OLD
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_OLD] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_OLDB] == FORCE_LEVEL_2)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_3;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_5;
 	}
 	
 	else if(weapon == WP_BRYAR_OLD
 		&& g_entities[pm->ps->clientNum].client->skillLevel[SK_OLD] >= FORCE_LEVEL_1 && g_entities[pm->ps->clientNum].client->skillLevel[SK_OLDB] == FORCE_LEVEL_3)
 	{//Changed weaps, add dual weaps
-		pm->ps->eFlags |= EF_WP_OPTION_2;
-		pm->ps->eFlags |= EF_WP_OPTION_4;
+		pm->ps->eFlags2 |= EF2_WP_OPTION_6;
 	}
 	
 	
 	
 	else
 	{
-	pm->ps->eFlags &= ~EF_WP_OPTION_2;
-	pm->ps->eFlags &= ~EF_WP_OPTION_3;	
-	pm->ps->eFlags &= ~EF_WP_OPTION_4;		
+	pm->ps->eFlags2 &= ~EF2_WP_OPTION_MASK;		
 	}
 	
 
@@ -8985,200 +9069,240 @@ void PM_RocketLock( float lockDist, qboolean vehicleLock )
 	}
 }
 
-#define PM_BURST_ROUNDS			3
-#define PM_BURST_INTERVAL			200
-#define PM_BRYAR_PISTOL2_BURST_RECOVERY	700
-#define PM_BRYAR_PISTOL5_BURST_RECOVERY	600
-#define PM_BRYAR_OLD4_BURST_RECOVERY		600
-#define PM_BRYAR_OLD2_BURST_RECOVERY		700
-#define PM_BLASTER2_ALT_BURST_RECOVERY	430
-#define PM_BLASTER2_FIRE_BURST_RECOVERY	650
-#define PM_BLASTER5_ALT_BURST_RECOVERY	500
-#define PM_BLASTER5_FIRE_BURST_RECOVERY	750
+#define PM_BURST_ROUNDS                         3
+#define PM_BURST_INTERVAL                       200
+#define PM_BRYAR_PISTOL2_BURST_RECOVERY          700
+#define PM_BRYAR_PISTOL5_BURST_RECOVERY          600
+#define PM_BRYAR_OLD4_BURST_RECOVERY             600
+#define PM_BRYAR_OLD2_BURST_RECOVERY             700
+#define PM_BLASTER2_ALT_BURST_RECOVERY           530
+#define PM_BLASTER2_FIRE_BURST_RECOVERY          800
+#define PM_BLASTER5_ALT_BURST_RECOVERY           455
+#define PM_BLASTER5_FIRE_BURST_RECOVERY          740
 
-/*
-Burst progress is stored in weaponChargeSubtractTime because these exact
-fire modes do not charge.  Unlike weaponChargeTime, this field is not copied
-to entityState.constantLight, so it cannot corrupt muzzle lights.
-
-   0: first round / idle
-  -2: first round fired; two rounds remain
-  -1: second round fired; one round remains
-
-Every round still requires the active fire button to be physically held.
-Releasing it at any point resets the state immediately and cancels the
-unfinished burst.  After the third round, the state returns to zero; if the
-button remains held, a new burst begins after the longer recovery delay.
-*/
-#define PM_BURST_TWO_REMAINING	(-2)
-#define PM_BURST_ONE_REMAINING	(-1)
+/* R209: each shot is a normal predicted fire event, with its own sound,
+ * muzzle flash, heat cost and freshly calculated muzzle direction.  The
+ * original A280/EL-16 input contract is retained: hold to finish/repeat;
+ * releasing cancels unfinished shots.
+ *
+ * Only non-charging modes use this negative state.  Encode the weapon,
+ * option, trigger and relevant skill with 1..3 remaining events so a mode
+ * change cannot inherit another weapon's burst.  Do not use weaponChargeTime:
+ * that value also feeds entityState.constantLight and the charge effects. */
+#define PM_BURST_STATE_TAG 1024
+#define PM_BURST_STATE_LIMIT 4095
 
 static int PM_GetWeaponOptionFlags(void)
 {
-	return pm->ps->eFlags & (EF_WP_OPTION_2|EF_WP_OPTION_3|EF_WP_OPTION_4);
+    return pm->ps->eFlags2 & EF2_WP_OPTION_MASK;
+}
+
+static void PM_UpdateBurstSkillFlags(void)
+{
+#ifdef QAGAME
+    gclient_t *client = NULL;
+    if (pm->ps->clientNum >= 0 && pm->ps->clientNum < MAX_GENTITIES)
+        client = g_entities[pm->ps->clientNum].client;
+    pm->ps->userInt3 &= ~FLAG3_BURST_SKILL_MASK;
+    if (client)
+    {
+        if (client->skillLevel[SK_FLECHETTE] == FORCE_LEVEL_3)
+            pm->ps->userInt3 |= FLAG3_FLECHETTE_SKILL3;
+        if (client->skillLevel[SK_ROCKET] == FORCE_LEVEL_3)
+            pm->ps->userInt3 |= FLAG3_ROCKET_SKILL3;
+    }
+#endif
 }
 
 static qboolean PM_IsBurstAltWeapon(void)
 {
-	const int weaponOptions = PM_GetWeaponOptionFlags();
-
-	if(pm->ps->weapon == WP_BRYAR_PISTOL)
-	{
-		return (weaponOptions == EF_WP_OPTION_2 ||
-			weaponOptions == (EF_WP_OPTION_2|EF_WP_OPTION_3));
-	}
-
-	if(pm->ps->weapon == WP_BRYAR_OLD)
-	{
-		return (weaponOptions == EF_WP_OPTION_2 ||
-			weaponOptions == EF_WP_OPTION_4);
-	}
-
-	if(pm->ps->weapon == WP_BLASTER)
-	{
-		return (weaponOptions == EF_WP_OPTION_2 ||
-			weaponOptions == (EF_WP_OPTION_2|EF_WP_OPTION_3));
-	}
-
-	return qfalse;
+    const int option = PM_GetWeaponOptionFlags();
+    if (pm->ps->eFlags2 & EF2_NOALTFIRE)
+        return qfalse;
+    switch (pm->ps->weapon)
+    {
+    case WP_BRYAR_PISTOL:
+        return (option == EF2_WP_OPTION_2 || option == EF2_WP_OPTION_5);
+    case WP_BRYAR_OLD:
+        return (option == EF2_WP_OPTION_2 || option == EF2_WP_OPTION_4);
+    case WP_BLASTER:
+        return (option == EF2_WP_OPTION_2 || option == EF2_WP_OPTION_4 ||
+            option == EF2_WP_OPTION_5);
+    case WP_DISRUPTOR:
+        /* Scoped attack is converted to the alternate trigger before PM_Weapon. */
+        return (option == EF2_WP_OPTION_6 && pm->ps->zoomMode == 1 &&
+            pm->ps->zoomLocked);
+    case WP_FLECHETTE:
+        return (option == EF2_WP_OPTION_3 &&
+            (pm->ps->userInt3 & FLAG3_FLECHETTE_SKILL3));
+    case WP_ROCKET_LAUNCHER:
+        return option == EF2_WP_OPTION_2;
+    default:
+        return qfalse;
+    }
 }
 
 static qboolean PM_IsBurstPrimaryWeapon(void)
 {
-	const int weaponOptions = PM_GetWeaponOptionFlags();
-
-	/* Blaster variants 2 and 5 use the same three-round burst for primary
-	   and alternate fire.  Their primary recovery remains longer. */
-	return (pm->ps->weapon == WP_BLASTER &&
-		(weaponOptions == EF_WP_OPTION_2 ||
-		 weaponOptions == (EF_WP_OPTION_2|EF_WP_OPTION_3)));
+    const int option = PM_GetWeaponOptionFlags();
+    if (pm->ps->weapon == WP_BOWCASTER)
+        return option == EF2_WP_OPTION_2; /* EE-3; secondary remains zoom. */
+    return (pm->ps->weapon == WP_BLASTER &&
+        (option == EF2_WP_OPTION_2 || option == EF2_WP_OPTION_4 ||
+         option == EF2_WP_OPTION_5));
 }
 
 static qboolean PM_IsActiveBurstMode(void)
 {
-	/* The existing firing code gives alternate fire priority when both
-	   buttons are held, so use the same priority here. */
-	if(pm->cmd.buttons & BUTTON_ALT_ATTACK)
-	{
-		return PM_IsBurstAltWeapon();
-	}
+    /* Preserve alternate-trigger priority when both buttons are held. */
+    if (pm->cmd.buttons & BUTTON_ALT_ATTACK)
+        return PM_IsBurstAltWeapon();
+    if (pm->cmd.buttons & BUTTON_ATTACK)
+        return PM_IsBurstPrimaryWeapon();
+    return qfalse;
+}
 
-	if(pm->cmd.buttons & BUTTON_ATTACK)
-	{
-		return PM_IsBurstPrimaryWeapon();
-	}
+static int PM_BurstRounds(void)
+{
+    if (pm->ps->weapon == WP_ROCKET_LAUNCHER)
+        return (pm->ps->userInt3 & FLAG3_ROCKET_SKILL3) ? 4 : 2;
+    if (pm->ps->weapon == WP_FLECHETTE)
+        return 2; /* DBA level 3: two events, two projectiles per event. */
+    return PM_BURST_ROUNDS;
+}
 
-	return qfalse;
+static int PM_BurstModeKey(void)
+{
+    const int skill3 = (pm->ps->weapon == WP_ROCKET_LAUNCHER) ?
+        !!(pm->ps->userInt3 & FLAG3_ROCKET_SKILL3) :
+        ((pm->ps->weapon == WP_FLECHETTE) ?
+            !!(pm->ps->userInt3 & FLAG3_FLECHETTE_SKILL3) : 0);
+    return pm->ps->weapon * 32 + BG_HeatWeaponOption(pm->ps->eFlags2) * 4 +
+        ((pm->cmd.buttons & BUTTON_ALT_ATTACK) ? 2 : 0) + skill3;
 }
 
 static qboolean PM_IsBurstState(int state)
 {
-	return (state == PM_BURST_TWO_REMAINING ||
-		state == PM_BURST_ONE_REMAINING);
+    return (state < -PM_BURST_STATE_TAG && state >= -PM_BURST_STATE_LIMIT);
 }
 
 static int PM_BurstRoundsRemaining(void)
 {
-	const int state = pm->ps->weaponChargeSubtractTime;
-
-	if(state == PM_BURST_TWO_REMAINING)
-	{
-		return 2;
-	}
-
-	if(state == PM_BURST_ONE_REMAINING)
-	{
-		return 1;
-	}
-
-	return 0;
+    const int state = pm->ps->weaponChargeSubtractTime;
+    int encoded;
+    if (!PM_IsBurstState(state))
+        return 0;
+    encoded = -state - PM_BURST_STATE_TAG;
+    if (encoded / 4 != PM_BurstModeKey())
+        return 0;
+    return encoded % 4;
 }
 
 static void PM_CancelBurst(void)
 {
-	if(PM_IsBurstState(pm->ps->weaponChargeSubtractTime))
-	{
-		pm->ps->weaponChargeSubtractTime = 0;
-	}
+    const int state = pm->ps->weaponChargeSubtractTime;
+    if (PM_IsBurstState(state) || state == -1 || state == -2)
+        pm->ps->weaponChargeSubtractTime = 0;
 }
 
 static void PM_UpdateBurstInputState(void)
 {
-	if(!PM_IsActiveBurstMode())
-	{
-		/* Button-up, a non-burst fire mode, or a weapon change cancels any
-		   rounds that have not yet been fired.  Preserve real charge timers. */
-		PM_CancelBurst();
-		return;
-	}
-
-	if(!PM_IsBurstState(pm->ps->weaponChargeSubtractTime) &&
-		pm->ps->weaponChargeSubtractTime != 0)
-	{
-		/* Do not inherit a stale charge timestamp after changing variants. */
-		pm->ps->weaponChargeSubtractTime = 0;
-	}
+    if (!PM_IsActiveBurstMode() || pm->cmd.weapon != pm->ps->weapon ||
+        pm->ps->weaponstate == WEAPON_DROPPING ||
+        pm->ps->weaponstate == WEAPON_RAISING || pm->ps->pm_type == PM_DEAD ||
+        pm->ps->pm_type == PM_SPECTATOR || pm->ps->stats[STAT_HEALTH] <= 0)
+    {
+        PM_CancelBurst();
+        return;
+    }
+    if (pm->ps->weaponChargeSubtractTime != 0 &&
+        PM_BurstRoundsRemaining() == 0)
+        pm->ps->weaponChargeSubtractTime = 0;
 }
 
 static int PM_BurstDelay(qboolean altFire)
 {
-	const int weaponOptions = PM_GetWeaponOptionFlags();
-
-	/* First-to-second and second-to-third are short; third-to-first is long. */
-	if(PM_BurstRoundsRemaining() != 1)
-	{
-		return PM_BURST_INTERVAL;
-	}
-
-	if(pm->ps->weapon == WP_BRYAR_PISTOL &&
-		weaponOptions == (EF_WP_OPTION_2|EF_WP_OPTION_3))
-	{
-		return PM_BRYAR_PISTOL5_BURST_RECOVERY;
-	}
-
-	if(pm->ps->weapon == WP_BRYAR_PISTOL)
-	{
-		return PM_BRYAR_PISTOL2_BURST_RECOVERY;
-	}
-
-	if(pm->ps->weapon == WP_BRYAR_OLD)
-	{
-		if(weaponOptions == EF_WP_OPTION_4)
-		{
-			return PM_BRYAR_OLD4_BURST_RECOVERY;
-		}
-
-		return PM_BRYAR_OLD2_BURST_RECOVERY;
-	}
-
-	if(weaponOptions == (EF_WP_OPTION_2|EF_WP_OPTION_3))
-	{
-		return altFire ? PM_BLASTER5_ALT_BURST_RECOVERY :
-			PM_BLASTER5_FIRE_BURST_RECOVERY;
-	}
-
-	return altFire ? PM_BLASTER2_ALT_BURST_RECOVERY :
-		PM_BLASTER2_FIRE_BURST_RECOVERY;
+    const int option = PM_GetWeaponOptionFlags();
+    const qboolean last = PM_BurstRoundsRemaining() == 1;
+    if (pm->ps->weapon == WP_BLASTER && option == EF2_WP_OPTION_4)
+        return last ? (altFire ? 440 : 680) : (altFire ? 170 : 200); /* E-5B: 1080/780 ms. */
+    if (pm->ps->weapon == WP_BOWCASTER)
+        return last ? 600 : 300; /* EE-3: 0/300/600, 1200 ms complete cycle. */
+    if (pm->ps->weapon == WP_DISRUPTOR && option == EF2_WP_OPTION_6)
+        return last ? 1350 : 200; /* PSG: three shots, 1750-ms complete cycle. */
+    if (pm->ps->weapon == WP_FLECHETTE)
+        return last ? 600 : 200;
+    if (pm->ps->weapon == WP_ROCKET_LAUNCHER)
+        return last ? (2000 - 200 * (PM_BurstRounds() - 1)) : 200;
+    if (!last)
+        return PM_BURST_INTERVAL;
+    if (pm->ps->weapon == WP_BRYAR_PISTOL)
+        return option == EF2_WP_OPTION_5 ? PM_BRYAR_PISTOL5_BURST_RECOVERY :
+            PM_BRYAR_PISTOL2_BURST_RECOVERY;
+    if (pm->ps->weapon == WP_BRYAR_OLD)
+        return option == EF2_WP_OPTION_4 ? PM_BRYAR_OLD4_BURST_RECOVERY :
+            PM_BRYAR_OLD2_BURST_RECOVERY;
+    if (option == EF2_WP_OPTION_5)
+        return altFire ? PM_BLASTER5_ALT_BURST_RECOVERY : PM_BLASTER5_FIRE_BURST_RECOVERY;
+    return altFire ? PM_BLASTER2_ALT_BURST_RECOVERY : PM_BLASTER2_FIRE_BURST_RECOVERY;
 }
 
 static void PM_AdvanceBurstState(void)
 {
-	int *state = &pm->ps->weaponChargeSubtractTime;
+    int remaining = PM_BurstRoundsRemaining();
+    if (remaining)
+        --remaining;
+    else
+        remaining = PM_BurstRounds() - 1;
+    pm->ps->weaponChargeSubtractTime = remaining ?
+        -(PM_BURST_STATE_TAG + PM_BurstModeKey() * 4 + remaining) : 0;
+}
 
-	if(*state == PM_BURST_TWO_REMAINING)
-	{
-		*state = PM_BURST_ONE_REMAINING;
-	}
-	else if(*state == PM_BURST_ONE_REMAINING)
-	{
-		/* Third round fired. Holding starts a new burst after recovery. */
-		*state = 0;
-	}
-	else
-	{
-		/* First round fired: two rounds remain while the trigger stays down. */
-		*state = PM_BURST_TWO_REMAINING;
-	}
+/* R209: keep only the selected changed modes' cadence shared by game and
+ * cgame.  Leave the other R193 weapon timings untouched. */
+static int PM_SelectedWeaponDelay(int originalDelay)
+{
+    const int option = PM_GetWeaponOptionFlags();
+    const qboolean alt = (pm->cmd.buttons & BUTTON_ALT_ATTACK) ? qtrue : qfalse;
+    /* Explicit normal-rate ordering in both modes. Bursts use PM_BurstDelay.
+     * DC-15S > E-11 > F-11D > E-5B > EL-16 > A280 by bolts/second. */
+    if (pm->ps->weapon == WP_BLASTER)
+    {
+        if (option == EF2_WP_OPTION_3) return alt ? 160 : 250;
+        if (!option) return alt ? 200 : 300;
+        if (option == EF2_WP_OPTION_6) return alt ? 230 : 350;
+    }
+    if (pm->ps->weapon == WP_DISRUPTOR && option == EF2_WP_OPTION_6)
+        return 1750;
+    if (pm->ps->weapon == WP_DISRUPTOR && option == EF2_WP_OPTION_3)
+        return 600; /* DC-15X: 60 damage / 600 ms, scoped and unscoped. */
+    if (pm->ps->weapon == WP_BOWCASTER && option == EF2_WP_OPTION_3 && !alt)
+        return 900; /* BC-W fires immediately; retain its original recovery. */
+    if (pm->ps->weapon == WP_BOWCASTER && option == EF2_WP_OPTION_5 && !alt)
+        return 1050;
+    if (pm->ps->weapon == WP_BOWCASTER && option == EF2_WP_OPTION_6 && !alt)
+        return 350;
+    if (pm->ps->weapon == WP_BRYAR_OLD && option == EF2_WP_OPTION_6)
+        return alt ? 1500 : 220; /* BR rocket: half the recovery, half the payload. */
+    if (pm->ps->weapon == WP_FLECHETTE && option == EF2_WP_OPTION_3)
+        return 800;
+    if (pm->ps->weapon == WP_FLECHETTE && option == EF2_WP_OPTION_6 && alt)
+        return 1200;
+    if (pm->ps->weapon == WP_ROCKET_LAUNCHER && option == EF2_WP_OPTION_2)
+        return alt ? 2000 : 1000;
+    if (pm->ps->weapon == WP_ROCKET_LAUNCHER && option == EF2_WP_OPTION_3 && alt)
+        return 4000;
+    if (pm->ps->weapon == WP_REPEATER && alt)
+    {
+        if (option == EF2_WP_OPTION_3) return 1200;
+        if (option == EF2_WP_OPTION_4) return 300;
+        if (option == EF2_WP_OPTION_5) return 1000;
+    }
+    if (pm->ps->weapon == WP_CONCUSSION && option == EF2_WP_OPTION_3)
+        return 500;
+    if (pm->ps->weapon == WP_CONCUSSION && option == EF2_WP_OPTION_4)
+        return alt ? 3000 : 2000;
+    return originalDelay;
 }
 
 //---------------------------------------
@@ -9243,7 +9367,7 @@ static qboolean PM_DoChargedWeapons( qboolean vehicleRocketLock, bgEntity_t *veh
 					6    = original charged mode
 					*/
 					charging = (weaponOptions == 0 ||
-						weaponOptions == (EF_WP_OPTION_2|EF_WP_OPTION_4));
+						weaponOptions == EF2_WP_OPTION_6);
 				}
 			}
 			break;
@@ -9284,7 +9408,7 @@ static qboolean PM_DoChargedWeapons( qboolean vehicleRocketLock, bgEntity_t *veh
 					altFire = qtrue;
 
 					/*
-					The base Bryar Old remains charged.  Every EF_WP_OPTION
+					The base Bryar Old remains charged.  Every EF2_WP_OPTION
 					variant remains non-charged; variants 2 and 4 are
 					three-round bursts controlled below.
 					*/
@@ -9297,23 +9421,23 @@ static qboolean PM_DoChargedWeapons( qboolean vehicleRocketLock, bgEntity_t *veh
 		case WP_BOWCASTER:
 			// primary fire charges the weapon
 
-			if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_4 && pm->cmd.buttons & BUTTON_ATTACK)
+			if (pm->ps->eFlags2 & EF2_WP_OPTION_6 && pm->cmd.buttons & BUTTON_ATTACK)
 			{
 				charging = qfalse;
 			}
-			else if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_3 && pm->cmd.buttons & BUTTON_ATTACK)
+			else if (pm->ps->eFlags2 & EF2_WP_OPTION_5 && pm->cmd.buttons & BUTTON_ATTACK)
 			{
 				charging = qtrue;
 			}
-			else if (pm->ps->eFlags & EF_WP_OPTION_4 && pm->cmd.buttons & BUTTON_ATTACK)
+			else if (pm->ps->eFlags2 & EF2_WP_OPTION_4 && pm->cmd.buttons & BUTTON_ATTACK)
 			{
 				charging = qfalse;
 			}
-			else if (pm->ps->eFlags & EF_WP_OPTION_3 && pm->cmd.buttons & BUTTON_ATTACK)
+			else if (pm->ps->eFlags2 & EF2_WP_OPTION_3 && pm->cmd.buttons & BUTTON_ATTACK)
 			{
-				charging = qtrue;
+				charging = qfalse; /* BC-W is an immediate single-shot weapon. */
 			}
-			else if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->cmd.buttons & BUTTON_ATTACK)
+			else if (pm->ps->eFlags2 & EF2_WP_OPTION_2 && pm->cmd.buttons & BUTTON_ATTACK)
 			{
 				charging = qfalse;
 			}
@@ -9335,7 +9459,7 @@ static qboolean PM_DoChargedWeapons( qboolean vehicleRocketLock, bgEntity_t *veh
 					charging = qfalse;
 					altFire = qfalse;
 			}
-			else if(pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_4 && pm->cmd.buttons & BUTTON_ALT_ATTACK)
+			else if(pm->ps->eFlags2 & EF2_WP_OPTION_6 && pm->cmd.buttons & BUTTON_ALT_ATTACK)
 /*			#ifdef QAGAME
 					&& g_entities[pm->ps->clientNum].client->skillLevel[SK_ROCKET]>=FORCE_LEVEL_2)
 #else
@@ -9345,7 +9469,7 @@ static qboolean PM_DoChargedWeapons( qboolean vehicleRocketLock, bgEntity_t *veh
 					charging = qfalse;
 					altFire = qtrue;
 			}
-			else if(pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_3 && pm->cmd.buttons & BUTTON_ALT_ATTACK)
+			else if(pm->ps->eFlags2 & EF2_WP_OPTION_5 && pm->cmd.buttons & BUTTON_ALT_ATTACK)
 /*			#ifdef QAGAME
 					&& g_entities[pm->ps->clientNum].client->skillLevel[SK_ROCKET]>=FORCE_LEVEL_2)
 #else
@@ -9355,7 +9479,7 @@ static qboolean PM_DoChargedWeapons( qboolean vehicleRocketLock, bgEntity_t *veh
 					charging = qfalse;
 					altFire = qtrue;
 			}
-			else if(pm->ps->eFlags & EF_WP_OPTION_4 && pm->cmd.buttons & BUTTON_ALT_ATTACK)
+			else if(pm->ps->eFlags2 & EF2_WP_OPTION_4 && pm->cmd.buttons & BUTTON_ALT_ATTACK)
 /*			#ifdef QAGAME
 					&& g_entities[pm->ps->clientNum].client->skillLevel[SK_ROCKET]>=FORCE_LEVEL_2)
 #else
@@ -9366,7 +9490,7 @@ static qboolean PM_DoChargedWeapons( qboolean vehicleRocketLock, bgEntity_t *veh
 					charging = qtrue;
 					altFire = qtrue;
 			}
-			else if(pm->ps->eFlags & EF_WP_OPTION_3 && pm->cmd.buttons & BUTTON_ALT_ATTACK)
+			else if(pm->ps->eFlags2 & EF2_WP_OPTION_3 && pm->cmd.buttons & BUTTON_ALT_ATTACK)
 /*			#ifdef QAGAME
 					&& g_entities[pm->ps->clientNum].client->skillLevel[SK_ROCKET]>=FORCE_LEVEL_2)
 #else
@@ -9376,7 +9500,7 @@ static qboolean PM_DoChargedWeapons( qboolean vehicleRocketLock, bgEntity_t *veh
 					charging = qfalse;
 					altFire = qtrue;
 			}
-			else if(pm->ps->eFlags & EF_WP_OPTION_2 && pm->cmd.buttons & BUTTON_ALT_ATTACK)
+			else if(pm->ps->eFlags2 & EF2_WP_OPTION_2 && pm->cmd.buttons & BUTTON_ALT_ATTACK)
 /*			#ifdef QAGAME
 					&& g_entities[pm->ps->clientNum].client->skillLevel[SK_ROCKET]>=FORCE_LEVEL_2)
 #else
@@ -9438,7 +9562,7 @@ static qboolean PM_DoChargedWeapons( qboolean vehicleRocketLock, bgEntity_t *veh
 				altFire = qfalse; // override default of not being an alt-fire
 				charging = qfalse;
 			}	
-			else if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_4 && pm->cmd.buttons & BUTTON_ALT_ATTACK)
+			else if (pm->ps->eFlags2 & EF2_WP_OPTION_6 && pm->cmd.buttons & BUTTON_ALT_ATTACK)
 				/*			#ifdef QAGAME
 									&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DEMP22]>=FORCE_LEVEL_1)
 				#else
@@ -9448,7 +9572,7 @@ static qboolean PM_DoChargedWeapons( qboolean vehicleRocketLock, bgEntity_t *veh
 				altFire = qtrue; // override default of not being an alt-fire
 				charging = qfalse;
 			}
-			else if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_3 && pm->cmd.buttons & BUTTON_ALT_ATTACK)
+			else if (pm->ps->eFlags2 & EF2_WP_OPTION_5 && pm->cmd.buttons & BUTTON_ALT_ATTACK)
 				/*			#ifdef QAGAME
 									&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DEMP22]>=FORCE_LEVEL_1)
 				#else
@@ -9458,7 +9582,7 @@ static qboolean PM_DoChargedWeapons( qboolean vehicleRocketLock, bgEntity_t *veh
 				altFire = qtrue; // override default of not being an alt-fire
 				charging = qfalse;
 			}
-			else if (pm->ps->eFlags & EF_WP_OPTION_4 && pm->cmd.buttons & BUTTON_ALT_ATTACK)
+			else if (pm->ps->eFlags2 & EF2_WP_OPTION_4 && pm->cmd.buttons & BUTTON_ALT_ATTACK)
 				/*			#ifdef QAGAME
 									&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DEMP22]>=FORCE_LEVEL_1)
 				#else
@@ -9468,7 +9592,7 @@ static qboolean PM_DoChargedWeapons( qboolean vehicleRocketLock, bgEntity_t *veh
 				altFire = qtrue; // override default of not being an alt-fire
 				charging = qfalse;
 			}			
-			else if (pm->ps->eFlags & EF_WP_OPTION_3 && pm->cmd.buttons & BUTTON_ALT_ATTACK)
+			else if (pm->ps->eFlags2 & EF2_WP_OPTION_3 && pm->cmd.buttons & BUTTON_ALT_ATTACK)
 				/*			#ifdef QAGAME
 									&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DEMP22]>=FORCE_LEVEL_1)
 				#else
@@ -9478,7 +9602,7 @@ static qboolean PM_DoChargedWeapons( qboolean vehicleRocketLock, bgEntity_t *veh
 				altFire = qtrue; // override default of not being an alt-fire
 				charging = qfalse;
 			}
-			else if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->cmd.buttons & BUTTON_ALT_ATTACK)
+			else if (pm->ps->eFlags2 & EF2_WP_OPTION_2 && pm->cmd.buttons & BUTTON_ALT_ATTACK)
 				/*			#ifdef QAGAME
 									&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DEMP22]>=FORCE_LEVEL_1)
 				#else
@@ -9523,7 +9647,51 @@ static qboolean PM_DoChargedWeapons( qboolean vehicleRocketLock, bgEntity_t *veh
 					altFire = qfalse;
 				}
 			}
-			else if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_4 && pm->cmd.buttons & BUTTON_ATTACK &&
+			else if (pm->ps->eFlags2 & EF2_WP_OPTION_6 && pm->cmd.buttons & BUTTON_ATTACK &&
+				pm->ps->zoomMode == 1 &&
+				pm->ps->zoomLocked)
+				/*			#ifdef QAGAME
+								&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DISRUPTOR]>=FORCE_LEVEL_2)
+			#else
+								)
+			#endif*/
+			{
+				if (!pm->cmd.forwardmove &&
+					!pm->cmd.rightmove &&
+					pm->cmd.upmove <= 0)
+				{
+					charging = qfalse; /* PSG fires immediately, like Cycler. */
+					altFire = qtrue;
+				}
+				else
+				{
+					charging = qfalse;
+					altFire = qfalse;
+				}
+			}
+			else if (pm->ps->eFlags2 & EF2_WP_OPTION_5 && pm->cmd.buttons & BUTTON_ATTACK &&
+				pm->ps->zoomMode == 1 &&
+				pm->ps->zoomLocked)
+				/*			#ifdef QAGAME
+								&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DISRUPTOR]>=FORCE_LEVEL_2)
+			#else
+								)
+			#endif*/
+			{
+				if (!pm->cmd.forwardmove &&
+					!pm->cmd.rightmove &&
+					pm->cmd.upmove <= 0)
+				{
+					charging = qfalse;
+					altFire = qtrue;
+				}
+				else
+				{
+					charging = qfalse;
+					altFire = qfalse;
+				}
+			}
+			else if (pm->ps->eFlags2 & EF2_WP_OPTION_4 && pm->cmd.buttons & BUTTON_ATTACK &&
 				pm->ps->zoomMode == 1 &&
 				pm->ps->zoomLocked)
 				/*			#ifdef QAGAME
@@ -9545,7 +9713,7 @@ static qboolean PM_DoChargedWeapons( qboolean vehicleRocketLock, bgEntity_t *veh
 					altFire = qfalse;
 				}
 			}
-			else if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_3 && pm->cmd.buttons & BUTTON_ATTACK &&
+			else if (pm->ps->eFlags2 & EF2_WP_OPTION_3 && pm->cmd.buttons & BUTTON_ATTACK &&
 				pm->ps->zoomMode == 1 &&
 				pm->ps->zoomLocked)
 				/*			#ifdef QAGAME
@@ -9567,51 +9735,7 @@ static qboolean PM_DoChargedWeapons( qboolean vehicleRocketLock, bgEntity_t *veh
 					altFire = qfalse;
 				}
 			}
-			else if (pm->ps->eFlags & EF_WP_OPTION_4 && pm->cmd.buttons & BUTTON_ATTACK &&
-				pm->ps->zoomMode == 1 &&
-				pm->ps->zoomLocked)
-				/*			#ifdef QAGAME
-								&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DISRUPTOR]>=FORCE_LEVEL_2)
-			#else
-								)
-			#endif*/
-			{
-				if (!pm->cmd.forwardmove &&
-					!pm->cmd.rightmove &&
-					pm->cmd.upmove <= 0)
-				{
-					charging = qtrue;
-					altFire = qtrue;
-				}
-				else
-				{
-					charging = qfalse;
-					altFire = qfalse;
-				}
-			}
-			else if (pm->ps->eFlags & EF_WP_OPTION_3 && pm->cmd.buttons & BUTTON_ATTACK &&
-				pm->ps->zoomMode == 1 &&
-				pm->ps->zoomLocked)
-				/*			#ifdef QAGAME
-								&& g_entities[pm->ps->clientNum].client->skillLevel[SK_DISRUPTOR]>=FORCE_LEVEL_2)
-			#else
-								)
-			#endif*/
-			{
-				if (!pm->cmd.forwardmove &&
-					!pm->cmd.rightmove &&
-					pm->cmd.upmove <= 0)
-				{
-					charging = qfalse;
-					altFire = qtrue;
-				}
-				else
-				{
-					charging = qfalse;
-					altFire = qfalse;
-				}
-			}
-			else if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->cmd.buttons & BUTTON_ATTACK &&
+			else if (pm->ps->eFlags2 & EF2_WP_OPTION_2 && pm->cmd.buttons & BUTTON_ATTACK &&
 				pm->ps->zoomMode == 1 &&
 				pm->ps->zoomLocked)
 				/*			#ifdef QAGAME
@@ -9854,7 +9978,7 @@ int PM_ItemUsable(playerState_t *ps, int forcedUse)
 	vec3_t trtest;
 	trace_t tr;
 
-	if (ps->m_iVehicleNum)
+	if (ps->m_iVehicleNum && !BG_IsSpecialCharacterPilot(ps))
 	{
 		return 0;
 	}
@@ -10099,6 +10223,11 @@ qboolean PM_CanSetWeaponAnims(void)
 
 //perform player anim overrides while on vehicle.
 extern int PM_irand_timesync(int val1, int val2);
+qboolean BG_VehicleOwnsWeapons( vehicleType_t type )
+{
+	return type == VH_WALKER || type == VH_FIGHTER || type == VH_FLOATER;
+}
+
 void PM_VehicleWeaponAnimate(void)
 {
 	bgEntity_t *veh = pm_entVeh;
@@ -10116,8 +10245,7 @@ void PM_VehicleWeaponAnimate(void)
 
 	pVeh = veh->m_pVehicle;
 
-	if (pVeh->m_pVehicleInfo->type == VH_WALKER ||
-		pVeh->m_pVehicleInfo->type == VH_FIGHTER)
+	if ( BG_VehicleOwnsWeapons( pVeh->m_pVehicleInfo->type ) )
 	{ //slightly hacky I guess, but whatever.
 		return;
 	}
@@ -10357,6 +10485,8 @@ backAgain:
 void PM_DoPunch(void)
 {
 	int desTAnim = BOTH_MELEE1;
+	if (BG_PunchAnim(pm->ps->torsoAnim) && pm->ps->torsoTimer > 0)
+		return;
 	if (pm->ps->torsoAnim == BOTH_MELEE1)
 	{
 		desTAnim = BOTH_MELEE2;
@@ -10366,20 +10496,6 @@ void PM_DoPunch(void)
 
 	if (pm->ps->torsoAnim == desTAnim)
 	{
-		//[RageMeleeFix]
-		// Rage should speed melee punches up, but the previous code only
-		// sped the server Ghoul2 animation update.  Keep the predicted
-		// gameplay timers in sync so punches actually complete cleanly.
-		if (pm->ps->fd.forcePowersActive & (1 << FP_RAGE))
-		{
-			pm->ps->torsoTimer /= 2;
-			if (pm->ps->torsoTimer < 100)
-			{
-				pm->ps->torsoTimer = 100;
-			}
-		}
-		//[/RageMeleeFix]
-
 		pm->ps->weaponTime = pm->ps->torsoTimer;
 	}
 }
@@ -10409,6 +10525,7 @@ static void PM_Weapon( void )
 	bgEntity_t *veh = NULL;
 	qboolean vehicleRocketLock = qfalse;
 	int weap = pm->ps->weapon;
+	PM_UpdateBurstSkillFlags();
 	/* Process the physical trigger before any early return or forced round. */
 	PM_UpdateBurstInputState();
 
@@ -10462,8 +10579,11 @@ static void PM_Weapon( void )
 
 	if ( pm_entSelf->s.NPC_class != CLASS_VEHICLE && pm->ps->m_iVehicleNum )
 	{ //riding a vehicle
-		if ( veh  && veh->m_pVehicle && (veh->m_pVehicle->m_pVehicleInfo->type == VH_WALKER || veh->m_pVehicle->m_pVehicleInfo->type == VH_FIGHTER) )
-		{//riding a walker/fighter
+		veh = pm_entVeh;
+		if ( veh && veh->m_pVehicle && veh->m_pVehicle->m_pVehicleInfo
+			&& ( BG_VehicleOwnsWeapons( veh->m_pVehicle->m_pVehicleInfo->type )
+				|| PM_RidingPilotTurretVehicle( veh ) ) )
+		{//vehicle owns attack input; do not also fire the rider's hand weapon
 			//keep saber off, do no weapon stuff at all!
 			pm->ps->saberHolstered = 2;
 #ifdef QAGAME
@@ -10516,8 +10636,8 @@ static void PM_Weapon( void )
 	if ( pm->cmd.buttons & BUTTON_USE_HOLDABLE && bg_itemlist[pm->ps->stats[STAT_HOLDABLE_ITEM]].giTag == HI_FLAMETHROWER) 
 	{
 		if (pm_entSelf->s.NPC_class!=CLASS_VEHICLE
-			&& pm->ps->m_iVehicleNum)
-		{//riding a vehicle, can't use holdable items, this button operates as the weapon link/unlink toggle
+			&& pm->ps->m_iVehicleNum && !BG_IsSpecialCharacterPilot(pm->ps))
+		{//ordinary vehicle riders use this button to link/unlink weapons
 		}
 		else if (!PM_ItemUsable(pm->ps, 0))
 		{
@@ -10536,8 +10656,8 @@ static void PM_Weapon( void )
 	if ( pm->cmd.buttons & BUTTON_USE_HOLDABLE && bg_itemlist[pm->ps->stats[STAT_HOLDABLE_ITEM]].giTag == HI_ELECTROSHOCKER) 
 	{
 		if (pm_entSelf->s.NPC_class!=CLASS_VEHICLE
-			&& pm->ps->m_iVehicleNum)
-		{//riding a vehicle, can't use holdable items, this button operates as the weapon link/unlink toggle
+			&& pm->ps->m_iVehicleNum && !BG_IsSpecialCharacterPilot(pm->ps))
+		{//ordinary vehicle riders use this button to link/unlink weapons
 		}
 		else if (!PM_ItemUsable(pm->ps, 0))
 		{
@@ -10630,7 +10750,19 @@ static void PM_Weapon( void )
 			}			
 			break;			
 		case HANDEXTEND_FORCE_HOLD:
-			if ( (pm->ps->fd.forcePowersActive&(1<<FP_GRIP)) )
+            // Match Lightning/Drain's networked stance selection during charge.
+            // FP_TEAM_FORCE's skill rank is NOT sent in playerState snapshots.
+            if (pm->ps->fd.forcePowersActive & (1 << FP_TEAM_FORCE))
+            {
+#ifdef QAGAME
+                // The authoritative module owns the rank; publish it for CGAME.
+                pm->ps->activeForcePass = pm->ps->fd.forcePowerLevel[FP_TEAM_FORCE];
+#endif
+                desiredAnim = (pm->ps->weapon == WP_MELEE &&
+                    pm->ps->activeForcePass > FORCE_LEVEL_2)
+                    ? BOTH_FORCE_2HANDEDLIGHTNING_HOLD : BOTH_FORCELIGHTNING_HOLD;
+            }
+            else if ( (pm->ps->fd.forcePowersActive&(1<<FP_GRIP)) )
 			{//gripping
 
 			if ( pm->ps->activeForcePass <= FORCE_LEVEL_2 )
@@ -10649,26 +10781,6 @@ static void PM_Weapon( void )
 				}
 			}
 			}			
-			else if ( (pm->ps->fd.forcePowersActive&(1<<FP_TEAM_FORCE)) )
-					{
-			if ( pm->ps->activeForcePass <= FORCE_LEVEL_2 )
-			{//2-handed lightning
-				desiredAnim = BOTH_FORCELIGHTNING_HOLD;
-			}
-			else if (pm->ps->activeForcePass > FORCE_LEVEL_2)
-			{
-				if (pm->ps->weapon == WP_MELEE )
-				{
-					desiredAnim = BOTH_FORCE_2HANDEDLIGHTNING_HOLD;
-				}
-				else 
-				{
-				desiredAnim = BOTH_FORCELIGHTNING_HOLD;
-				}
-			}
-			}
-			
-
 			else if ( (pm->ps->fd.forcePowersActive&(1<<FP_LIGHTNING)) )
 					{
 			if ( pm->ps->activeForcePass <= FORCE_LEVEL_2 )
@@ -10879,8 +10991,9 @@ static void PM_Weapon( void )
 		pm->ps->saberMove = LS_READY;
 		//[/ForceSys]
 
-		if(pm->ps->fd.forcePowersActive & (1 << FP_GRIP))
-			PM_WeaponLightsaber();
+        if ((pm->ps->fd.forcePowersActive & (1 << FP_GRIP)) &&
+            !(pm->ps->fd.forcePowersActive & (1 << FP_TEAM_FORCE)))
+            PM_WeaponLightsaber();
 
 		return;
 	}
@@ -10948,23 +11061,23 @@ static void PM_Weapon( void )
 				if (((pm->ps->torsoAnim) == WeaponAttackAnim[pm->ps->weapon] || (pm->ps->torsoAnim) == WeaponAttackAnim3[pm->ps->weapon] || (pm->ps->torsoAnim) == WeaponAttackAnim5[pm->ps->weapon] || (pm->ps->torsoAnim) == WeaponAttackAnim7[pm->ps->weapon]) &&
 					(pm->ps->weaponTime-200) <= 0)
 				{
-					if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_4)
+					if (pm->ps->eFlags2 & EF2_WP_OPTION_6)
 					{
 					PM_StartTorsoAnim( WeaponReadyAnim11[pm->ps->weapon] );
 					}
-					else if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_3)
+					else if (pm->ps->eFlags2 & EF2_WP_OPTION_5)
 					{
 					PM_StartTorsoAnim( WeaponReadyAnim9[pm->ps->weapon] );
 					}
-					else if (pm->ps->eFlags & EF_WP_OPTION_4)
+					else if (pm->ps->eFlags2 & EF2_WP_OPTION_4)
 					{
 					PM_StartTorsoAnim( WeaponReadyAnim7[pm->ps->weapon] );
 					}
-					else if (pm->ps->eFlags & EF_WP_OPTION_3)
+					else if (pm->ps->eFlags2 & EF2_WP_OPTION_3)
 					{
 					PM_StartTorsoAnim( WeaponReadyAnim5[pm->ps->weapon] );
 					}
-					else if (pm->ps->eFlags & EF_WP_OPTION_2)
+					else if (pm->ps->eFlags2 & EF2_WP_OPTION_2)
 					{
 					PM_StartTorsoAnim( WeaponReadyAnim3[pm->ps->weapon] );
 					}
@@ -10979,23 +11092,23 @@ static void PM_Weapon( void )
 				if (((pm->ps->torsoAnim) == WeaponAttackAnim[pm->ps->weapon] || (pm->ps->torsoAnim) == WeaponAttackAnim3[pm->ps->weapon] || (pm->ps->torsoAnim) == WeaponAttackAnim5[pm->ps->weapon] || (pm->ps->torsoAnim) == WeaponAttackAnim7[pm->ps->weapon])&&
 					(pm->ps->weaponTime-700) <= 0)
 				{
-					if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_4)
+					if (pm->ps->eFlags2 & EF2_WP_OPTION_6)
 					{
 					PM_StartTorsoAnim( WeaponReadyAnim11[pm->ps->weapon] );
 					}
-					else if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_3)
+					else if (pm->ps->eFlags2 & EF2_WP_OPTION_5)
 					{
 					PM_StartTorsoAnim( WeaponReadyAnim9[pm->ps->weapon] );
 					}
-					else if (pm->ps->eFlags & EF_WP_OPTION_4)
+					else if (pm->ps->eFlags2 & EF2_WP_OPTION_4)
 					{
 					PM_StartTorsoAnim( WeaponReadyAnim7[pm->ps->weapon] );
 					}
-					else if (pm->ps->eFlags & EF_WP_OPTION_3)
+					else if (pm->ps->eFlags2 & EF2_WP_OPTION_3)
 					{
 					PM_StartTorsoAnim( WeaponReadyAnim5[pm->ps->weapon] );
 					}
-					else if (pm->ps->eFlags & EF_WP_OPTION_2)
+					else if (pm->ps->eFlags2 & EF2_WP_OPTION_2)
 					{
 					PM_StartTorsoAnim( WeaponReadyAnim3[pm->ps->weapon] );
 					}
@@ -11031,7 +11144,10 @@ static void PM_Weapon( void )
 	gentity_t *ent = (gentity_t*)pm_entSelf;
 
 	if(ent->reloadTime > 0)
+	{
+		PM_CancelBurst();
 		return;
+	}
 	//[PistolLevel3]
 	//if(ent->client->skillLevel[SK_PISTOL] != 3 && (pm->cmd.buttons & BUTTON_ALT_ATTACK)
 	//	&& pm->ps->weapon == WP_BRYAR_PISTOL)
@@ -11050,8 +11166,8 @@ static void PM_Weapon( void )
 		if ( ! ( pm->ps->pm_flags & PMF_USE_ITEM_HELD ) ) 
 		{
 			if (pm_entSelf->s.NPC_class!=CLASS_VEHICLE
-				&& pm->ps->m_iVehicleNum)
-			{//riding a vehicle, can't use holdable items, this button operates as the weapon link/unlink toggle
+				&& pm->ps->m_iVehicleNum && !BG_IsSpecialCharacterPilot(pm->ps))
+			{//ordinary vehicle riders use this button to link/unlink weapons
 				return;
 			}
 
@@ -11157,6 +11273,12 @@ static void PM_Weapon( void )
 	// make weapon function
 	if ( pm->ps->weaponTime > 0 ) {
 		pm->ps->weaponTime -= pml.msec;
+	}
+
+	if (BG_IsSpecialCharacterPilot(pm->ps))
+	{
+		// The player keeps holdables above; the special body owns both gun triggers.
+		return;
 	}
 
 	if (pm->ps->isJediMaster && pm->ps->emplacedIndex)
@@ -11847,23 +11969,23 @@ static void PM_Weapon( void )
 		//[DualPistols]
 		if (pm->ps->eFlags & EF_DUAL_WEAPONS)
 		{
-					if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_4)
+					if (pm->ps->eFlags2 & EF2_WP_OPTION_6)
 					{
 					PM_StartTorsoAnim( WeaponAttackAnim12[pm->ps->weapon] );
 					}
-					else if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_3)
+					else if (pm->ps->eFlags2 & EF2_WP_OPTION_5)
 					{
 					PM_StartTorsoAnim( WeaponAttackAnim10[pm->ps->weapon] );
 					}
-					else if (pm->ps->eFlags & EF_WP_OPTION_4)
+					else if (pm->ps->eFlags2 & EF2_WP_OPTION_4)
 					{
 					PM_StartTorsoAnim( WeaponAttackAnim8[pm->ps->weapon] );
 					}
-					else if (pm->ps->eFlags & EF_WP_OPTION_3)
+					else if (pm->ps->eFlags2 & EF2_WP_OPTION_3)
 					{
 					PM_StartTorsoAnim( WeaponAttackAnim6[pm->ps->weapon] );
 					}
-					else if (pm->ps->eFlags & EF_WP_OPTION_2)
+					else if (pm->ps->eFlags2 & EF2_WP_OPTION_2)
 					{
 					PM_StartTorsoAnim( WeaponAttackAnim4[pm->ps->weapon] );
 					}
@@ -11875,23 +11997,23 @@ static void PM_Weapon( void )
 			
 		else
 		{
-					if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_4)
+					if (pm->ps->eFlags2 & EF2_WP_OPTION_6)
 					{
 					PM_StartTorsoAnim( WeaponAttackAnim11[pm->ps->weapon] );
 					}
-					else if (pm->ps->eFlags & EF_WP_OPTION_2 && pm->ps->eFlags & EF_WP_OPTION_3)
+					else if (pm->ps->eFlags2 & EF2_WP_OPTION_5)
 					{
 					PM_StartTorsoAnim( WeaponAttackAnim9[pm->ps->weapon] );
 					}
-					else if (pm->ps->eFlags & EF_WP_OPTION_4)
+					else if (pm->ps->eFlags2 & EF2_WP_OPTION_4)
 					{
 					PM_StartTorsoAnim( WeaponAttackAnim7[pm->ps->weapon] );
 					}
-					else if (pm->ps->eFlags & EF_WP_OPTION_3)
+					else if (pm->ps->eFlags2 & EF2_WP_OPTION_3)
 					{
 					PM_StartTorsoAnim( WeaponAttackAnim5[pm->ps->weapon] );
 					}
-					else if (pm->ps->eFlags & EF_WP_OPTION_2)
+					else if (pm->ps->eFlags2 & EF2_WP_OPTION_2)
 					{
 					PM_StartTorsoAnim( WeaponAttackAnim3[pm->ps->weapon] );
 					}
@@ -12010,23 +12132,23 @@ static void PM_Weapon( void )
 		{
 			gentity_t *ent = &g_entities[pm->ps->clientNum];
 
-			if(ent->client->ps.weapon == WP_BRYAR_PISTOL && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			if(ent->client->ps.weapon == WP_BRYAR_PISTOL && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 				{
 				addTime =600;
 			}
-			else if(ent->client->ps.weapon == WP_BRYAR_PISTOL && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_BRYAR_PISTOL && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 				{
 				addTime =330;
 			}
-			else if(ent->client->ps.weapon == WP_BRYAR_PISTOL && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_BRYAR_PISTOL && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 				{
 				addTime =300;
 			}	
-			else if(ent->client->ps.weapon == WP_BRYAR_PISTOL && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_BRYAR_PISTOL && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 				{
 				addTime =200;
 			}
-			else if(ent->client->ps.weapon == WP_BRYAR_PISTOL && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent->client->ps.weapon == WP_BRYAR_PISTOL && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 				{
 				addTime =700;
 			}		
@@ -12037,23 +12159,23 @@ static void PM_Weapon( void )
 	
 
 
-			else if(ent->client->ps.weapon == WP_BLASTER && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_BLASTER && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 				{
 				addTime =230;
 			}	
-			else if(ent->client->ps.weapon == WP_BLASTER && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_BLASTER && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 				{
 				addTime =500;
 			}
-			else if(ent->client->ps.weapon == WP_BLASTER && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_BLASTER && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 				{
 				addTime =360;
 			}
-			else if(ent->client->ps.weapon == WP_BLASTER && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_BLASTER && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 				{
 				addTime =160;
 			}			
-			else if(ent->client->ps.weapon == WP_BLASTER && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent->client->ps.weapon == WP_BLASTER && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 				{
 				addTime =430;
 			}				
@@ -12064,23 +12186,23 @@ static void PM_Weapon( void )
 			
 			
 
-			else if(ent->client->ps.weapon == WP_DISRUPTOR && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_DISRUPTOR && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 				{
 				addTime =1750;
 			}
-			else if(ent->client->ps.weapon == WP_DISRUPTOR && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_DISRUPTOR && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 				{
 				addTime =2000;
 			}
-			else if(ent->client->ps.weapon == WP_DISRUPTOR && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_DISRUPTOR && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 				{
 				addTime =1000;
 			}
-			else if(ent->client->ps.weapon == WP_DISRUPTOR && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_DISRUPTOR && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 				{
 				addTime =750;
 			}	
-			else if(ent->client->ps.weapon == WP_DISRUPTOR && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent->client->ps.weapon == WP_DISRUPTOR && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 				{
 				addTime =1250;
 			}			
@@ -12091,23 +12213,23 @@ static void PM_Weapon( void )
 		
 
 
-			else if(ent->client->ps.weapon == WP_BOWCASTER && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_BOWCASTER && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 				{
 				addTime =450;
 			}
-			else if(ent->client->ps.weapon == WP_BOWCASTER && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_BOWCASTER && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 				{
 				addTime =1050;
 			}			
-			else if(ent->client->ps.weapon == WP_BOWCASTER && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_BOWCASTER && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 				{
 				addTime =750;
 			}
-			else if(ent->client->ps.weapon == WP_BOWCASTER && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_BOWCASTER && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 				{
 				addTime =900;
 			}
-			else if(ent->client->ps.weapon == WP_BOWCASTER && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent->client->ps.weapon == WP_BOWCASTER && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 				{
 				addTime =600;
 			}
@@ -12118,23 +12240,23 @@ static void PM_Weapon( void )
 
 
 			
-			else if(ent->client->ps.weapon == WP_REPEATER && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_REPEATER && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 				{
 				addTime =160;
 			}
-			else if(ent->client->ps.weapon == WP_REPEATER && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_REPEATER && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 				{
 				addTime =1000;
 			}
-			else if(ent->client->ps.weapon == WP_REPEATER && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_REPEATER && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 				{
 				addTime =300;
 			}
-			else if(ent->client->ps.weapon == WP_REPEATER && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_REPEATER && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 				{
 				addTime =1200;
 			}
-			else if(ent->client->ps.weapon == WP_REPEATER && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent->client->ps.weapon == WP_REPEATER && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 				{
 				addTime =130;
 			}
@@ -12145,23 +12267,23 @@ static void PM_Weapon( void )
 			
 
 		
-			else if(ent->client->ps.weapon == WP_DEMP2 && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_DEMP2 && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 				{
 				addTime =50;
 			}
-			else if(ent->client->ps.weapon == WP_DEMP2 && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_DEMP2 && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 				{
 				addTime =50;
 			}
-			else if(ent->client->ps.weapon == WP_DEMP2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_DEMP2 && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 				{
 				addTime =50;
 			}
-			else if(ent->client->ps.weapon == WP_DEMP2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_DEMP2 && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 				{
 				addTime =200;
 			}
-			else if(ent->client->ps.weapon == WP_DEMP2 && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent->client->ps.weapon == WP_DEMP2 && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 				{
 				addTime =50;
 			}
@@ -12172,23 +12294,23 @@ static void PM_Weapon( void )
 
 
 
-			else if(ent->client->ps.weapon == WP_FLECHETTE && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_FLECHETTE && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 				{
 				addTime =1200;
 			}
-			else if(ent->client->ps.weapon == WP_FLECHETTE && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_FLECHETTE && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 				{
 				addTime =500;
 			}
-			else if(ent->client->ps.weapon == WP_FLECHETTE && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_FLECHETTE && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 				{
 				addTime =1400;
 			}
-			else if(ent->client->ps.weapon == WP_FLECHETTE && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_FLECHETTE && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 				{
 				addTime =800;
 			}
-			else if(ent->client->ps.weapon == WP_FLECHETTE && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent->client->ps.weapon == WP_FLECHETTE && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 				{
 				addTime =900;
 			}
@@ -12199,23 +12321,23 @@ static void PM_Weapon( void )
 			
 
 
-			else if(ent->client->ps.weapon == WP_CONCUSSION && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_CONCUSSION && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 				{
 				addTime =60;
 			}			
-			else if(ent->client->ps.weapon == WP_CONCUSSION && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_CONCUSSION && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 				{
 				addTime =80;
 			}			
-			else if(ent->client->ps.weapon == WP_CONCUSSION && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_CONCUSSION && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 				{
 				addTime =2000;
 			}			
-			else if(ent->client->ps.weapon == WP_CONCUSSION && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_CONCUSSION && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 				{
 				addTime =500;
 			}	
-			else if(ent->client->ps.weapon == WP_CONCUSSION && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent->client->ps.weapon == WP_CONCUSSION && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 				{
 				addTime =4000;
 			}	
@@ -12226,23 +12348,23 @@ static void PM_Weapon( void )
 
 
 			
-			else if(ent->client->ps.weapon == WP_ROCKET_LAUNCHER && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_ROCKET_LAUNCHER && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 				{
 				addTime =1000;
 			}
-			else if(ent->client->ps.weapon == WP_ROCKET_LAUNCHER && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_ROCKET_LAUNCHER && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 				{
 				addTime =1000;
 			}
-			else if(ent->client->ps.weapon == WP_ROCKET_LAUNCHER && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_ROCKET_LAUNCHER && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 				{
 				addTime =2000;
 			}		
-			else if(ent->client->ps.weapon == WP_ROCKET_LAUNCHER && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_ROCKET_LAUNCHER && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 				{
 				addTime =4000;
 			}	
-			else if(ent->client->ps.weapon == WP_ROCKET_LAUNCHER && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent->client->ps.weapon == WP_ROCKET_LAUNCHER && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 				{
 				addTime =2000;
 			}
@@ -12253,23 +12375,23 @@ static void PM_Weapon( void )
 
 
 
-			else if(ent->client->ps.weapon == WP_BRYAR_OLD && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_BRYAR_OLD && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 				{
 				addTime =3000;
 			}				
-			else if(ent->client->ps.weapon == WP_BRYAR_OLD && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_BRYAR_OLD && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 				{
 				addTime =500;
 			}				
-			else if(ent->client->ps.weapon == WP_BRYAR_OLD && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_BRYAR_OLD && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 				{
 				addTime =260;
 			}						
-			else if(ent->client->ps.weapon == WP_BRYAR_OLD && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_BRYAR_OLD && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 				{
 				addTime =260;
 			}				
-			else if(ent->client->ps.weapon == WP_BRYAR_OLD && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent->client->ps.weapon == WP_BRYAR_OLD && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 				{
 				addTime =600;
 			}				
@@ -12368,23 +12490,23 @@ static void PM_Weapon( void )
 
 
 
-			if(ent->client->ps.weapon == WP_BRYAR_PISTOL && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			if(ent->client->ps.weapon == WP_BRYAR_PISTOL && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 				{
 				addTime =600;
 			}	
-			else if(ent->client->ps.weapon == WP_BRYAR_PISTOL && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_BRYAR_PISTOL && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 				{
 				addTime =500;
 			}	
-			else if(ent->client->ps.weapon == WP_BRYAR_PISTOL && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_BRYAR_PISTOL && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 				{
 				addTime =400;
 			}	
-			else if(ent->client->ps.weapon == WP_BRYAR_PISTOL && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_BRYAR_PISTOL && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 				{
 				addTime =300;
 			}
-			else if(ent->client->ps.weapon == WP_BRYAR_PISTOL && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent->client->ps.weapon == WP_BRYAR_PISTOL && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 				{
 				addTime =700;
 			}		
@@ -12395,23 +12517,23 @@ static void PM_Weapon( void )
 
 
 	
-			else if(ent->client->ps.weapon == WP_BLASTER && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_BLASTER && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 				{
 				addTime =350;
 			}	
-			else if(ent->client->ps.weapon == WP_BLASTER && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_BLASTER && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 				{
 				addTime =750;
 			}		
-			else if(ent->client->ps.weapon == WP_BLASTER && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_BLASTER && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 				{
 				addTime =550;
 			}		
-			else if(ent->client->ps.weapon == WP_BLASTER && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_BLASTER && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 				{
 				addTime =250;
 			}			
-			else if(ent->client->ps.weapon == WP_BLASTER && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent->client->ps.weapon == WP_BLASTER && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 				{
 				addTime =650;
 			}		
@@ -12422,23 +12544,23 @@ static void PM_Weapon( void )
 
 
 			
-			else if(ent->client->ps.weapon == WP_DISRUPTOR && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_DISRUPTOR && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 				{
 				addTime =1750;
 			}	
-			else if(ent->client->ps.weapon == WP_DISRUPTOR && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_DISRUPTOR && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 				{
 				addTime =2000;
 			}	
-			else if(ent->client->ps.weapon == WP_DISRUPTOR && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_DISRUPTOR && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 				{
 				addTime =1000;
 			}	
-			else if(ent->client->ps.weapon == WP_DISRUPTOR && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_DISRUPTOR && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 				{
 				addTime =750;
 			}			
-			else if(ent->client->ps.weapon == WP_DISRUPTOR && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent->client->ps.weapon == WP_DISRUPTOR && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 				{
 				addTime =1250;
 			}					
@@ -12449,23 +12571,23 @@ static void PM_Weapon( void )
 
 
 		
-			else if(ent->client->ps.weapon == WP_BOWCASTER && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_BOWCASTER && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 				{
 				addTime =450;
 			}			
-			else if(ent->client->ps.weapon == WP_BOWCASTER && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_BOWCASTER && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 				{
 				addTime =1050;
 			}			
-			else if(ent->client->ps.weapon == WP_BOWCASTER && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_BOWCASTER && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 				{
 				addTime =750;
 			}
-			else if(ent->client->ps.weapon == WP_BOWCASTER && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_BOWCASTER && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 				{
 				addTime =900;
 			}
-			else if(ent->client->ps.weapon == WP_BOWCASTER && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent->client->ps.weapon == WP_BOWCASTER && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 				{
 				addTime =600;
 			}
@@ -12476,23 +12598,23 @@ static void PM_Weapon( void )
 
 
 			
-			else if(ent->client->ps.weapon == WP_REPEATER && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_REPEATER && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 				{
 				addTime =300;
 			}
-			else if(ent->client->ps.weapon == WP_REPEATER && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_REPEATER && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 				{
 				addTime =200;
 			}
-			else if(ent->client->ps.weapon == WP_REPEATER && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_REPEATER && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 				{
 				addTime =350;
 			}
-			else if(ent->client->ps.weapon == WP_REPEATER && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_REPEATER && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 				{
 				addTime =150;
 			}
-			else if(ent->client->ps.weapon == WP_REPEATER && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent->client->ps.weapon == WP_REPEATER && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 				{
 				addTime =250;
 			}
@@ -12503,23 +12625,23 @@ static void PM_Weapon( void )
 
 
 			
-			else if(ent->client->ps.weapon == WP_DEMP2 && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_DEMP2 && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 				{
 				addTime =50;
 			}		
-			else if(ent->client->ps.weapon == WP_DEMP2 && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_DEMP2 && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 				{
 				addTime =50;
 			}
-			else if(ent->client->ps.weapon == WP_DEMP2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_DEMP2 && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 				{
 				addTime =50;
 			}
-			else if(ent->client->ps.weapon == WP_DEMP2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_DEMP2 && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 				{
 				addTime =350;
 			}
-			else if(ent->client->ps.weapon == WP_DEMP2 && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent->client->ps.weapon == WP_DEMP2 && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 				{
 				addTime =50;
 			}
@@ -12530,23 +12652,23 @@ static void PM_Weapon( void )
 
 
 
-			else if(ent->client->ps.weapon == WP_FLECHETTE && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_FLECHETTE && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 				{
 				addTime =600;
 			}
-			else if(ent->client->ps.weapon == WP_FLECHETTE && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_FLECHETTE && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 				{
 				addTime =500;
 			}
-			else if(ent->client->ps.weapon == WP_FLECHETTE && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_FLECHETTE && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 				{
 				addTime =700;
 			}
-			else if(ent->client->ps.weapon == WP_FLECHETTE && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_FLECHETTE && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 				{
 				addTime =800;					
 			}
-			else if(ent->client->ps.weapon == WP_FLECHETTE && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent->client->ps.weapon == WP_FLECHETTE && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 				{
 				addTime =900;
 			}
@@ -12557,23 +12679,23 @@ static void PM_Weapon( void )
 			
 
 
-			else if(ent->client->ps.weapon == WP_CONCUSSION && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_CONCUSSION && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 				{
 				addTime =60;
 			}				
-			else if(ent->client->ps.weapon == WP_CONCUSSION && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_CONCUSSION && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 				{
 				addTime =80;
 			}				
-			else if(ent->client->ps.weapon == WP_CONCUSSION && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_CONCUSSION && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 				{
 				addTime =2000;
 			}				
-			else if(ent->client->ps.weapon == WP_CONCUSSION && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_CONCUSSION && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 				{
 				addTime =500;
 			}	
-			else if(ent->client->ps.weapon == WP_CONCUSSION && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent->client->ps.weapon == WP_CONCUSSION && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 				{
 				addTime =4000;
 			}	
@@ -12584,23 +12706,23 @@ static void PM_Weapon( void )
 
 
 			
-			else if(ent->client->ps.weapon == WP_ROCKET_LAUNCHER && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_ROCKET_LAUNCHER && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 				{
 				addTime =1000;
 			}
-			else if(ent->client->ps.weapon == WP_ROCKET_LAUNCHER && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_ROCKET_LAUNCHER && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 				{
 				addTime =1000;
 			}
-			else if(ent->client->ps.weapon == WP_ROCKET_LAUNCHER && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_ROCKET_LAUNCHER && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 				{
 				addTime =2000;
 			}		
-			else if(ent->client->ps.weapon == WP_ROCKET_LAUNCHER && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_ROCKET_LAUNCHER && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 				{
 				addTime =4000;
 			}	
-			else if(ent->client->ps.weapon == WP_ROCKET_LAUNCHER && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent->client->ps.weapon == WP_ROCKET_LAUNCHER && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 				{
 				addTime =1000;
 			}	
@@ -12611,23 +12733,23 @@ static void PM_Weapon( void )
 
 
 
-			else if(ent->client->ps.weapon == WP_BRYAR_OLD && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_BRYAR_OLD && ent->client->ps.eFlags2 & EF2_WP_OPTION_6)
 				{
 				addTime =260;
 			}	
-			else if(ent->client->ps.weapon == WP_BRYAR_OLD && ent->client->ps.eFlags & EF_WP_OPTION_2 && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_BRYAR_OLD && ent->client->ps.eFlags2 & EF2_WP_OPTION_5)
 				{
 				addTime =500;
 			}				
-			else if(ent->client->ps.weapon == WP_BRYAR_OLD && ent->client->ps.eFlags & EF_WP_OPTION_4)
+			else if(ent->client->ps.weapon == WP_BRYAR_OLD && ent->client->ps.eFlags2 & EF2_WP_OPTION_4)
 				{
 				addTime =400;
 			}							
-			else if(ent->client->ps.weapon == WP_BRYAR_OLD && ent->client->ps.eFlags & EF_WP_OPTION_3)
+			else if(ent->client->ps.weapon == WP_BRYAR_OLD && ent->client->ps.eFlags2 & EF2_WP_OPTION_3)
 				{
 				addTime =400;
 			}				
-			else if(ent->client->ps.weapon == WP_BRYAR_OLD && ent->client->ps.eFlags & EF_WP_OPTION_2)
+			else if(ent->client->ps.weapon == WP_BRYAR_OLD && ent->client->ps.eFlags2 & EF2_WP_OPTION_2)
 				{
 				addTime =600;
 			}					
@@ -12732,6 +12854,8 @@ static void PM_Weapon( void )
 */
 	}
 
+	addTime = PM_SelectedWeaponDelay(addTime);
+
 	/* Keep burst cadence identical in QAGAME and CGAME prediction. */
 	if(PM_IsActiveBurstMode())
 	{
@@ -12769,27 +12893,8 @@ static void PM_Weapon( void )
 	}
 #endif
 	
-#ifdef QAGAME
-	if ( pm->ps->powerups[PW_OVERLOADED] )
-	{	
-	if(g_entities[pm->ps->clientNum].client->skillLevel[SK_OVERLOAD] == FORCE_LEVEL_1)
-			{
-				addTime *= 0.90;
-			}
-			else if(g_entities[pm->ps->clientNum].client->skillLevel[SK_OVERLOAD] == FORCE_LEVEL_2)
-				{
-				addTime *= 0.70;
-			}
-			else if(g_entities[pm->ps->clientNum].client->skillLevel[SK_OVERLOAD] == FORCE_LEVEL_3)
-				{
-				addTime *= 0.50;
-			}
-			else
-			{
-				addTime *= 0.70;
-			}
-	}
-#endif
+	if (pm->ps->powerups[PW_OVERLOADED])
+		addTime *= BG_OverloadDelayScale(pm->ps->eFlags2);
 	//[OverheatSys]
 	if (pm->ps->weapon != WP_SABER)
 	{
@@ -12890,19 +12995,23 @@ static void PM_DropTimers( void ) {
 		}
 	}
 
-	// drop animation counter
+	// Notify ICARUS when a finite animation expires. The shared setters
+	// preserve prediction and complete upper/lower/both server tasks.
+	// Intentional -1 holds never enter these countdown paths.
 	if ( pm->ps->legsTimer > 0 ) {
-		pm->ps->legsTimer -= pml.msec;
-		if ( pm->ps->legsTimer < 0 ) {
-			pm->ps->legsTimer = 0;
+		int newTime = pm->ps->legsTimer - pml.msec;
+		if ( newTime < 0 ) {
+			newTime = 0;
 		}
+		BG_SetLegsAnimTimer( pm->ps, newTime );
 	}
 
 	if ( pm->ps->torsoTimer > 0 ) {
-		pm->ps->torsoTimer -= pml.msec;
-		if ( pm->ps->torsoTimer < 0 ) {
-			pm->ps->torsoTimer = 0;
+		int newTime = pm->ps->torsoTimer - pml.msec;
+		if ( newTime < 0 ) {
+			newTime = 0;
 		}
+		BG_SetTorsoAnimTimer( pm->ps, newTime );
 	}
 }
 
@@ -13232,7 +13341,7 @@ void PM_AdjustAttackStates( pmove_t *pm )
 		&&pm->ps->m_iVehicleNum)
 	{ //riding a vehicle
 		bgEntity_t *veh = pm_entVeh;
-		if ( veh && veh->m_pVehicle && (veh->m_pVehicle->m_pVehicleInfo->type == VH_WALKER || veh->m_pVehicle->m_pVehicleInfo->type == VH_FIGHTER) )
+		if ( veh && veh->m_pVehicle && BG_VehicleOwnsWeapons( veh->m_pVehicle->m_pVehicleInfo->type ) )
 		{//riding a walker/fighter
 			//not firing, ever
 			pm->ps->eFlags &= ~(EF_FIRING|EF_ALT_FIRING);
@@ -13269,7 +13378,7 @@ void PM_AdjustAttackStates( pmove_t *pm )
 			{ //check for == 1 so we can't turn binoculars off with disruptor alt fire
 				// already zooming, so must be wanting to turn it off
 				pm->ps->zoomMode=0;
-				pm->ps->userInt3=0;
+				pm->ps->userInt3 &= FLAG3_BURST_SKILL_MASK;
 				pm->ps->zoomLocked=qfalse;
 			}
 		}
@@ -13585,30 +13694,25 @@ qboolean PM_SaberInTransition( int move );
 //[MoveSys]
 extern qboolean BG_InSlowBounce(playerState_t *ps);
 //[/MoveSys]
-void BG_AdjustClientSpeed(playerState_t *ps, usercmd_t *cmd, int svTime)
-{//racc - this function adjusts the client's movement speed based on the situation.
-	saberInfo_t	*saber;
-
-	if (ps->clientNum >= MAX_CLIENTS)
-	{
-		bgEntity_t *bgEnt = pm_entSelf;
-
-		if (bgEnt && bgEnt->s.NPC_class == CLASS_VEHICLE)
-		{ //vehicles manage their own speed
-			return;
-		}
-	}
-
+// Read-only counterpart of the movement speed adjustment. Navigation can
+// forecast an airborne command without mutating live state or relying on the
+// previous grounded command's fatigue/backpedal penalty. Keep the original
+// float speed and assignment order so every movement modifier is unchanged.
+float BG_CalculateClientSpeed(const playerState_t *ps, const usercmd_t *cmd,
+	int svTime, int baseSpeed, qboolean grounded)
+{
+	saberInfo_t *saber;
 	//For prediction, always reset speed back to the last known server base speed
 	//If we didn't do this, under lag we'd eventually dwindle speed down to 0 even though
 	//that would not be the correct predicted value.
-	ps->speed = ps->basespeed;
+	float speed = baseSpeed;
 
 	//[MoveSys]
-	//don't allow movement during viewlocks.
-	if (ps->userInt1)
+	// Only low movement/view-lock bits stop movement; upper bits carry
+	// FLAG2_JETPACK2..18 and are not movement restrictions.
+	if (ps->userInt1 & LOCK_ALL_MASK)
 	{
-		ps->speed = 0;
+		speed = 0;
 	}
 	//[/MoveSys]
 
@@ -13617,7 +13721,7 @@ void BG_AdjustClientSpeed(playerState_t *ps, usercmd_t *cmd, int svTime)
 	/*
 	if (ps->forceHandExtend == HANDEXTEND_DODGE)
 	{
-		ps->speed = 0;
+		speed = 0;
 	}
 	*/
 	//[/DodgeSys]
@@ -13626,7 +13730,7 @@ void BG_AdjustClientSpeed(playerState_t *ps, usercmd_t *cmd, int svTime)
 		ps->forceHandExtend == HANDEXTEND_PRETHROWN ||
 		ps->forceHandExtend == HANDEXTEND_POSTTHROWN)
 	{
-		ps->speed = 0;
+		speed = 0;
 	}
 
 																																			  
@@ -13637,106 +13741,106 @@ void BG_AdjustClientSpeed(playerState_t *ps, usercmd_t *cmd, int svTime)
 			  
   
 	//[MoveSys]
-	if ( cmd->forwardmove < 0 && pm->ps->groundEntityNum != ENTITYNUM_NONE )
+	if ( cmd->forwardmove < 0 && grounded )
 	{//moving backwards moves slower than moving forwards.
 		if(cmd->buttons&BUTTON_WALKING)
 		{
-			ps->speed *= 1.0;
+			speed *= 1.0;
 		}
 		else
 		{
-			ps->speed *= 0.6;
+			speed *= 0.6;
 		}
 	}
 	else if ( !cmd->forwardmove 
 		&& cmd->rightmove
 		&& !(cmd->buttons&BUTTON_WALKING) 
-		&& pm->ps->groundEntityNum != ENTITYNUM_NONE )
+		&& grounded )
 	{//pure strafe running is slower.
-		ps->speed *= 1.0;
+		speed *= 1.0;
 	}
 
 	/* basejka
-	if ( cmd->forwardmove < 0 && !(cmd->buttons&BUTTON_WALKING) && pm->ps->groundEntityNum != ENTITYNUM_NONE )
+	if ( cmd->forwardmove < 0 && !(cmd->buttons&BUTTON_WALKING) && grounded )
 	{//running backwards is slower than running forwards (like SP)
 		
-		ps->speed *= 0.75;
+		speed *= 0.75;
 	}
 	*/
 	//[/MoveSys]
 
 	if (ps->fd.forcePowersActive & (1 << FP_GRIP))
 	{
-		ps->speed *= 0.5;
+		speed *= 0.5;
 	}
 	if (ps->fd.forcePowersActive & (1 << FP_SPEED))
 	{
 		if(ps->fd.forcePowerLevel[FP_SPEED] >= FORCE_LEVEL_3)
-			ps->speed *= 5.0;
+			speed *= 5.0;
 		else if(ps->fd.forcePowerLevel[FP_SPEED] == FORCE_LEVEL_2)
-			ps->speed *= 3.0;
+			speed *= 3.0;
 		else if(ps->fd.forcePowerLevel[FP_SPEED] == FORCE_LEVEL_1)
-			ps->speed *= 1.75;//was 1.7
+			speed *= 1.75;//was 1.7
 		else
-			ps->speed *= 1.0;//was 1.7
+			speed *= 1.0;//was 1.7
 	}
 	if (ps->fd.forcePowersActive & (1 << FP_RAGE))
 	{
 		//[Rage]
 		if(ps->fd.forcePowerLevel[FP_RAGE] == FORCE_LEVEL_3)
-			ps->speed *= 1.3;
+			speed *= 1.3;
 		else if(ps->fd.forcePowerLevel[FP_RAGE] == FORCE_LEVEL_2)
-			ps->speed *= 1.2;
+			speed *= 1.2;
 		else if(ps->fd.forcePowerLevel[FP_RAGE] == FORCE_LEVEL_1)
-			ps->speed *= 1.1;
+			speed *= 1.1;
 		else 
-			ps->speed *= 1.0;	
+			speed *= 1.0;	
 		//[/Rage]
 	}
 	else if (ps->fd.forceRageRecoveryTime > svTime)
 	{
-		ps->speed *= 0.75;
+		speed *= 0.75;
 	}
 
 #ifdef QAGAME
-	if(g_entities[pm->ps->clientNum].client->deathfieldTime> svTime)
+	if(g_entities[ps->clientNum].client->deathfieldTime> svTime)
 	{
-		ps->speed *= 0.75;	
+		speed *= 0.75;	
 	}
 #endif
 
 #ifdef QAGAME
 
-			if(g_entities[pm->ps->clientNum].client->skillLevel[SK_AGILITY]  == FORCE_LEVEL_3)
-				ps->speed *= 1.3;
-			else if(g_entities[pm->ps->clientNum].client->skillLevel[SK_AGILITY] == FORCE_LEVEL_2)
-				ps->speed *= 1.2;
-			else if(g_entities[pm->ps->clientNum].client->skillLevel[SK_AGILITY] == FORCE_LEVEL_1)
-				ps->speed *= 1.1;//was 1.7
+			if(g_entities[ps->clientNum].client->skillLevel[SK_AGILITY]  == FORCE_LEVEL_3)
+				speed *= 1.3;
+			else if(g_entities[ps->clientNum].client->skillLevel[SK_AGILITY] == FORCE_LEVEL_2)
+				speed *= 1.2;
+			else if(g_entities[ps->clientNum].client->skillLevel[SK_AGILITY] == FORCE_LEVEL_1)
+				speed *= 1.1;//was 1.7
 			else
-				ps->speed *= 1.0;//was 1.7
+				speed *= 1.0;//was 1.7
 		
 #endif
 	
-	if (pm->ps->weapon == WP_DISRUPTOR &&
-		pm->ps->zoomMode == 1 && pm->ps->zoomLockTime < pm->cmd.serverTime)
+	if (ps->weapon == WP_DISRUPTOR &&
+		ps->zoomMode == 1 && ps->zoomLockTime < cmd->serverTime)
 	{
-		ps->speed *= 0.5f;
+		speed *= 0.5f;
 	}
 
 	if (ps->fd.forceGripCripple)
 	{
 		if (ps->fd.forcePowersActive & (1 << FP_RAGE))
 		{
-			ps->speed *= 0.7;
+			speed *= 0.7;
 		}
 		else if (ps->fd.forcePowersActive & (1 << FP_SPEED))
 		{ //force speed will help us escape
-			ps->speed *= 0.5;
+			speed *= 0.5;
 		}
 		else
 		{
-			ps->speed *= 0.0;
+			speed *= 0.0;
 		}
 	}
 
@@ -13748,15 +13852,15 @@ void BG_AdjustClientSpeed(playerState_t *ps, usercmd_t *cmd, int svTime)
 		switch( ps->fd.saberAnimLevel )
 		{
 		case FORCE_LEVEL_1:
-			ps->speed *= 0.75f;
+			speed *= 0.75f;
 			break;
 		case FORCE_LEVEL_2:
 		case SS_DUAL:
 		case SS_STAFF:
-			ps->speed *= 0.60f;
+			speed *= 0.60f;
 			break;
 		case FORCE_LEVEL_3:
-			ps->speed *= 0.45f;
+			speed *= 0.45f;
 			break;
 		default:
 			break;
@@ -13770,19 +13874,19 @@ void BG_AdjustClientSpeed(playerState_t *ps, usercmd_t *cmd, int svTime)
 	
 		//[MoveSys]
 		//increased the spinning animation movement speed to %75 normal.
-		ps->speed *= 0.75f;
+		speed *= 0.75f;
 
 		//removed the silly speed difference exception for the Red Style.
 		/* basejka code
-		ps->speed *= 0.5f;
+		speed *= 0.5f;
 		
 		if (ps->fd.saberAnimLevel == FORCE_LEVEL_3)
 		{
-			ps->speed *= 0.3f;
+			speed *= 0.3f;
 		}
 		else
 		{
-			ps->speed *= 0.5f;
+			speed *= 0.5f;
 		}
 		*/
 		//[/MoveSys]
@@ -13797,10 +13901,10 @@ void BG_AdjustClientSpeed(playerState_t *ps, usercmd_t *cmd, int svTime)
 		case FORCE_LEVEL_2:
 		case SS_DUAL:
 		case SS_STAFF:
-			ps->speed *= 0.85f;
+			speed *= 0.85f;
 			break;
 		case FORCE_LEVEL_3:
-			ps->speed *= 0.55f;
+			speed *= 0.55f;
 			break;
 		default:
 			break;
@@ -13811,52 +13915,52 @@ void BG_AdjustClientSpeed(playerState_t *ps, usercmd_t *cmd, int svTime)
 	{ //Now, we want to even slow down in transitions for level 3 (since it has chains and stuff now)
 		if (cmd->forwardmove < 0)
 		{
-			ps->speed *= 0.4f;
+			speed *= 0.4f;
 		}
 		else
 		{
-			ps->speed *= 0.6f;
+			speed *= 0.6f;
 		}
 	}
 	*/
 	//[/SaberSys]
 
-	if ( BG_InRoll( ps, ps->legsAnim ) && ps->speed > 50 )
+	if ( BG_InRoll( (playerState_t *)ps, ps->legsAnim ) && speed > 50 )
 	{ //can't roll unless you're able to move normally
 		if ((ps->legsAnim) == BOTH_ROLL_B)
 		{ //backwards roll is pretty fast, should also be slower
 			if (ps->legsTimer > 800)
 			{
-				ps->speed = ps->legsTimer/2.5;
+				speed = ps->legsTimer/2.5;
 			}
 			else
 			{
-				ps->speed = ps->legsTimer/6.0;//450;
+				speed = ps->legsTimer/6.0;//450;
 			}
 		}
 		else
 		{
 			if (ps->legsTimer > 800)
 			{
-				ps->speed = ps->legsTimer/1.5;//450;
+				speed = ps->legsTimer/1.5;//450;
 			}
 			else
 			{
-				ps->speed = ps->legsTimer/5.0;//450;
+				speed = ps->legsTimer/5.0;//450;
 			}
 		}
-		if (ps->speed > 600)
+		if (speed > 600)
 		{
-			ps->speed = 600;
+			speed = 600;
 		}
 		//Automatically slow down as the roll ends.
 	}
 
 	//[MoveSys]
 	if( ((ps->userInt3 & FLAG_FATIGUED_HEAVY) || (ps->stats[STAT_DODGE] < DODGE_CRITICALLEVEL)) 
-		&& !(cmd->buttons&BUTTON_WALKING) && pm->ps->groundEntityNum != ENTITYNUM_NONE)
+		&& !(cmd->buttons&BUTTON_WALKING) && grounded)
 	{//run slower when tired
-		ps->speed *= .8;
+		speed *= .8;
 	}
 	//[/MoveSys]
 
@@ -13864,14 +13968,27 @@ void BG_AdjustClientSpeed(playerState_t *ps, usercmd_t *cmd, int svTime)
 	if ( saber 
 		&& saber->moveSpeedScale != 1.0f )
 	{
-		ps->speed *= saber->moveSpeedScale;
+		speed *= saber->moveSpeedScale;
 	}
 	saber = BG_MySaber( ps->clientNum, 1 );
 	if ( saber 
 		&& saber->moveSpeedScale != 1.0f )
 	{
-		ps->speed *= saber->moveSpeedScale;
+		speed *= saber->moveSpeedScale;
 	}
+	return speed;
+}
+
+void BG_AdjustClientSpeed(playerState_t *ps, usercmd_t *cmd, int svTime)
+{
+	if (ps->clientNum >= MAX_CLIENTS)
+	{
+		bgEntity_t *bgEnt = pm_entSelf;
+		if (bgEnt && bgEnt->s.NPC_class == CLASS_VEHICLE)
+			return; // vehicles continue to manage their own speed
+	}
+	ps->speed = BG_CalculateClientSpeed(ps, cmd, svTime, ps->basespeed,
+		pm->ps->groundEntityNum != ENTITYNUM_NONE);
 }
 
 qboolean BG_InRollAnim( entityState_t *cent )
@@ -15421,6 +15538,21 @@ void PM_VehicleViewAngles(playerState_t* ps, bgEntity_t* veh, usercmd_t* ucmd)
 	if (veh->m_pVehicle->m_pPilot
 		&& veh->m_pVehicle->m_pPilot->s.number == ps->clientNum)
 	{
+		/*
+		 * Open Battlefront Project R106: a negative passengerNum denotes a
+		 * pilot-controlled articulated turret.  Treat that pilot like a turret
+		 * gunner and do not apply the generic VH_SPEEDER view clamp.  This makes
+		 * pitch and yaw come from the same normal view-angle path.
+		 */
+		for ( i = 0; i < MAX_VEHICLE_TURRETS; i++ )
+		{
+			if ( pVeh->m_pVehicleInfo->turret[i].iAmmoMax
+				&& pVeh->m_pVehicleInfo->turret[i].passengerNum < 0 )
+			{
+				return;
+			}
+		}
+
 		// set the pilot's viewangles to the vehicle's viewangles
 #ifdef VEH_CONTROL_SCHEME_4
 		if (1)
@@ -15765,8 +15897,30 @@ void BG_VehicleAdjustBBoxForOrientation( Vehicle_t *veh, vec3_t origin, vec3_t m
 										int clientNum, int tracemask,
 										void (*localTrace)(trace_t *results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum, int contentMask))
 {
-	if ( !veh 
-		|| !veh->m_pVehicleInfo->length 
+	if (!veh || !veh->m_pVehicleInfo)
+	{
+		return;
+	}
+	if (veh->m_pParentEntity &&
+		BG_IsSpecialCharacterBody(veh->m_pParentEntity->playerState))
+	{
+		// These small droids are player characters. Keep their collision hull
+		// within a standing player's doorway clearance, retaining smaller bodies.
+		float halfWidth = veh->m_pVehicleInfo->width / 2.0f;
+		float height = veh->m_pVehicleInfo->height;
+		if (halfWidth <= 0.0f || halfWidth > 15.0f)
+		{
+			halfWidth = 15.0f;
+		}
+		if (height <= 0.0f || height > DEFAULT_MAXS_2 - DEFAULT_MINS_2)
+		{
+			height = DEFAULT_MAXS_2 - DEFAULT_MINS_2;
+		}
+		VectorSet(mins, -halfWidth, -halfWidth, DEFAULT_MINS_2);
+		VectorSet(maxs, halfWidth, halfWidth, height + DEFAULT_MINS_2);
+		return;
+	}
+	if ( !veh->m_pVehicleInfo->length
 		|| !veh->m_pVehicleInfo->width 
 		|| !veh->m_pVehicleInfo->height )
 		//|| veh->m_LandTrace.fraction < 1.0f )
@@ -15775,8 +15929,12 @@ void BG_VehicleAdjustBBoxForOrientation( Vehicle_t *veh, vec3_t origin, vec3_t m
 	}
 	else if ( veh->m_pVehicleInfo->type != VH_FIGHTER 
 		//&& veh->m_pVehicleInfo->type != VH_SPEEDER 
-		&& veh->m_pVehicleInfo->type != VH_FLIER )
+		&& veh->m_pVehicleInfo->type != VH_FLIER
+		&& !( veh->m_pVehicleInfo->type == VH_SPEEDER
+			&& veh->m_pVehicleInfo->name
+			&& !Q_stricmp( veh->m_pVehicleInfo->name, "mtt" ) ) )
 	{//only those types of vehicles have dynamic bboxes, the rest just use a static bbox
+		/* MTT v20: only this long VH_SPEEDER uses the existing oriented length x width bbox. */
 		VectorSet( maxs, veh->m_pVehicleInfo->width/2.0f, veh->m_pVehicleInfo->width/2.0f, veh->m_pVehicleInfo->height+DEFAULT_MINS_2 );
 		VectorSet( mins, veh->m_pVehicleInfo->width/-2.0f, veh->m_pVehicleInfo->width/-2.0f, DEFAULT_MINS_2 );
 		return;
@@ -16644,7 +16802,9 @@ void PmoveSingle (pmove_t *pmove) {
 		{
 			pm->ps->gravity = 0.0f;
 		}
-#ifdef QAGAME			
+		// Jetpack variants A-F are visual/model choices only. Use the unchanged
+		// base SK_JETPACK flight physics from source_old.zip.
+		#ifdef QAGAME			
 			if (g_entities[pm->ps->clientNum].client->skillLevel[SK_JETPACK] == FORCE_LEVEL_3)
 			{//less gravity
 				pm->ps->gravity *= 0.0f;
@@ -16653,7 +16813,7 @@ void PmoveSingle (pmove_t *pmove) {
 			{//less gravity
 				pm->ps->gravity *= 0.5f;
 			}	
-#endif			
+#endif
 		/*
 		if (gDist < JETPACK_HOVER_HEIGHT+64)
 		{
@@ -16832,7 +16992,7 @@ void PmoveSingle (pmove_t *pmove) {
 		bgEntity_t *veh = pm_entVeh;
 
 		if ( veh && veh->m_pVehicle &&
-			(veh->m_pVehicle->m_pVehicleInfo->type == VH_WALKER || veh->m_pVehicle->m_pVehicleInfo->type == VH_FIGHTER) )
+			BG_VehicleOwnsWeapons( veh->m_pVehicle->m_pVehicleInfo->type ) )
 		{//*sigh*, until we get forced weapon-switching working?
 			pm->cmd.buttons &= ~(BUTTON_ATTACK|BUTTON_ALT_ATTACK);
 			pm->ps->eFlags &= ~(EF_FIRING|EF_ALT_FIRING);
@@ -16840,14 +17000,27 @@ void PmoveSingle (pmove_t *pmove) {
 		}
 	}
 
-	if (pm_entSelf && !pm->ps->m_iVehicleNum &&
+	if (!pm->campaignPreview && pm_entSelf && !pm->ps->m_iVehicleNum &&
 		pm_entSelf->s.NPC_class!=CLASS_VEHICLE&&
 		pm_entSelf->s.NPC_class!=CLASS_RANCOR&&
 		pm->ps->groundEntityNum < ENTITYNUM_WORLD &&
-		pm->ps->groundEntityNum >= MAX_CLIENTS)
+		pm->ps->groundEntityNum >= 0)
 	{ //I am a player client, not riding on a vehicle, and potentially standing on an NPC
 		bgEntity_t *pEnt = PM_BGEntForNum(pm->ps->groundEntityNum);
 
+		#ifdef QAGAME
+		gentity_t *self = (gentity_t *)pm_entSelf;
+		if (self->client && (self->NPC || (self->r.svFlags & SVF_BOT)) &&
+			pm->ps->pm_type == PM_NORMAL && !(pm->ps->eFlags2 & (EF2_FLYING | EF2_HELD_BY_MONSTER)) &&
+			!(pm->ps->userInt1 & LOCK_ALL_MASK) && pm->ps->forceHandExtend == HANDEXTEND_NONE &&
+			pm->ps->saberLockTime <= pm->cmd.serverTime &&
+			!PM_InKnockDown(pm->ps) && !BG_InRoll(pm->ps, pm->ps->legsAnim) &&
+			(pEnt->s.eType == ET_PLAYER || pEnt->s.eType == ET_NPC) &&
+			pEnt->s.NPC_class != CLASS_VEHICLE && ((gentity_t *)pEnt)->health > 0) {
+			G_StepOffActor(self, &pm->cmd);
+		}
+		else
+#endif
 		if (pEnt && pEnt->s.eType == ET_NPC &&
 			pEnt->s.NPC_class != CLASS_VEHICLE) //don't bounce on vehicles
 		{ //this is actually an NPC, let's try to bounce of its head to make sure we can't just stand around on top of it.
@@ -17000,7 +17173,12 @@ void PmoveSingle (pmove_t *pmove) {
 	}
 	else
 	{ //don't even run physics on a player if he's on a vehicle - he goes where the vehicle goes
-		if (pm->ps->pm_type == PM_FLOAT
+		if ( pm_flying == FLY_FLOATER )
+		{
+			PM_SlideMove( qfalse );
+			pm->ps->speed = VectorLength( pm->ps->velocity );
+		}
+		else if (pm->ps->pm_type == PM_FLOAT
 			||pm_flying == FLY_NORMAL)
 		{
 			PM_FlyMove ();
@@ -17088,15 +17266,16 @@ void PmoveSingle (pmove_t *pmove) {
 		}
 	}
 
-	if (!pm->ps->m_iVehicleNum //not a vehicle and not riding one
+	if (!pm->campaignPreview && (!pm->ps->m_iVehicleNum //not a vehicle and not riding one
+		|| BG_IsSpecialCharacterPilot(pm->ps) //hidden pilot still processes normal client items
 		|| pm_entSelf->s.NPC_class==CLASS_VEHICLE //you are a vehicle NPC
-		|| (!(pm->ps->eFlags&EF_NODRAW)&&PM_WeaponOkOnVehicle(pm->cmd.weapon))) //you're not inside the vehicle and the weapon you're holding can be used when riding this vehicle
+		|| (!(pm->ps->eFlags&EF_NODRAW)&&PM_WeaponOkOnVehicle(pm->cmd.weapon)))) //you're not inside the vehicle and the weapon you're holding can be used when riding this vehicle
 	{ //only run weapons if a valid weapon is selected
 		// weapons
 		PM_Weapon();
 	}
 
-	PM_Use();
+	if (!pm->campaignPreview) PM_Use();
 
 	if (!pm->ps->m_iVehicleNum &&
 		(pm->ps->clientNum < MAX_CLIENTS ||
@@ -17111,7 +17290,12 @@ void PmoveSingle (pmove_t *pmove) {
 	PM_WaterEvents();
 
 	// snap some parts of playerstate to save network bandwidth
-	trap_SnapVector( pm->ps->velocity );
+	// Vehicle snapshots can carry fractional velocity. Rounding each short
+	// command would erase sub-unit floater thrust before it accumulates.
+	if ( pm_flying != FLY_FLOATER )
+	{
+		trap_SnapVector( pm->ps->velocity );
+	}
 
  	if (pm->ps->pm_type == PM_JETPACK || gPMDoSlowFall )
 	{

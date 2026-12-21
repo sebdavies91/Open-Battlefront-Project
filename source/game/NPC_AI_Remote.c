@@ -263,7 +263,7 @@ void Remote_Fire (void)
 
 	missile->classname = "bryar_proj";
 	missile->s.weapon = WP_BRYAR_PISTOL;
-	missile->s.eFlags |= EF_WP_OPTION_4;
+	missile->s.eFlags2 |= EF2_WP_OPTION_4;
 	missile->damage = 40;
 	missile->dflags = DAMAGE_DEATH_KNOCKBACK;
 	//RAFIXME - impliment this MOD?
@@ -355,7 +355,7 @@ void Remote_Attack( void )
 
 	// Rate our distance to the target, and our visibilty
 	distance	= (int) DistanceHorizontalSquared( NPC->r.currentOrigin, NPC->enemy->r.currentOrigin );	
-	visible		= NPC_ClearLOS4( NPC->enemy );
+	visible		= NPC_OBPSpecializedClearLOS4( NPC->enemy );
 	//[CoOp]
 	idealDist	= MIN_DISTANCE_SQR+(MIN_DISTANCE_SQR*Q_flrand( 0, 1 ));
 	//idealDist	= MIN_DISTANCE_SQR+(MIN_DISTANCE_SQR*flrand( 0, 1 ));
@@ -434,3 +434,11 @@ void NPC_BSRemote_Default( void )
 	}
 }
 //[/SPPortComplete]
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_AI_Remote
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_AI_Remote
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

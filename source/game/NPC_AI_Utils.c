@@ -6,8 +6,15 @@
 #include "b_local.h"
 #include "g_nav.h"
 
-#define	MAX_RADIUS_ENTS		128
+#define	MAX_RADIUS_ENTS		OBP_MAX_SPATIAL_QUERY_ENTITIES	// OBP R79: crowded 64-actor query headroom
 #define	DEFAULT_RADIUS		45
+
+/* OBP R82: squad/group maintenance is intentionally cheaper than combat think.
+ * The per-frame processed flag is still reset every server frame, but expensive
+ * membership validation/merge/morale work is staggered across groups. */
+#define OBP_NPC_GROUP_REFRESH_BASE_MSEC 100
+#define OBP_NPC_GROUP_REFRESH_JITTER_MSEC 63
+static int obp_groupNextRefresh[MAX_FRAME_GROUPS];
 
 extern vmCvar_t		d_noGroupAI;
 extern qboolean G_ValidEnemy( gentity_t *self, gentity_t *enemy );
@@ -213,6 +220,43 @@ void AI_SortGroupByPathCostToEnemy( AIGroupInfo_t *group )
 qboolean AI_FindSelfInPreviousGroup( gentity_t *self )
 {//go through other groups made this frame and see if any of those contain me already
 	int	i, j;
+
+	/* OBP R95 C6011 hotfix: the complete-search fallback below also dereferences self and
+	 * self->NPC, so validate them once for the whole function.  Valid NPC
+	 * grouping behaviour is unchanged; malformed/non-NPC callers simply fail. */
+	if ( !self || !self->NPC )
+	{
+		return qfalse;
+	}
+
+	/* OBP R82: most grouped NPCs already carry the correct level.groups pointer.
+	 * Validate that pointer first instead of re-walking every group's members.
+	 * We still fall back to the original complete search if it is stale. */
+	if ( self->NPC->group )
+	{
+		for ( i = 0; i < MAX_FRAME_GROUPS; i++ )
+		{
+			if ( self->NPC->group != &level.groups[i] )
+			{
+				continue;
+			}
+			if ( level.groups[i].numGroup > 0 )
+			{
+				for ( j = 0; j < level.groups[i].numGroup; j++ )
+				{
+					if ( level.groups[i].member[j].number == self->s.number )
+					{
+						obp_aiNpcGroupFastHits++;
+						return qtrue;
+					}
+				}
+			}
+			self->NPC->group = NULL;
+			break;
+		}
+	}
+
+	obp_aiNpcGroupFullSearches++;
 	for ( i = 0; i < MAX_FRAME_GROUPS; i++ )
 	{
 		if ( level.groups[i].numGroup )//&& level.groups[i].enemy != NULL )
@@ -234,6 +278,14 @@ void AI_InsertGroupMember( AIGroupInfo_t *group, gentity_t *member )
 {
 	int i;
 
+	/* OBP R95 C6011 hotfix: this helper updates member->NPC state in every successful path.
+	 * Reject invalid input up front so the group array/state cannot be partially
+	 * modified and so member->NPC is guaranteed valid for the code below. */
+	if ( !group || !member || !member->NPC )
+	{
+		return;
+	}
+
 	//okay, you know what?  Check this damn group and make sure we're not already in here!
 	for ( i = 0; i < group->numGroup; i++ )
 	{
@@ -247,10 +299,14 @@ void AI_InsertGroupMember( AIGroupInfo_t *group, gentity_t *member )
 	}
 	else
 	{//add him in
+		if ( group->numGroup >= MAX_GROUP_MEMBERS )
+		{
+			return; // OBP R79: never write past the expanded 64-member group array
+		}
 		group->member[group->numGroup++].number = member->s.number;
 		group->numState[member->NPC->squadState]++;
 	}
-	if ( !group->commander || (member->NPC->rank > group->commander->NPC->rank) )
+	if ( !group->commander || !group->commander->NPC || (member->NPC->rank > group->commander->NPC->rank) )
 	{//keep track of highest rank
 		group->commander = member;
 	}
@@ -263,7 +319,7 @@ qboolean AI_TryJoinPreviousGroup( gentity_t *self )
 	for ( i = 0; i < MAX_FRAME_GROUPS; i++ )
 	{
 		if ( level.groups[i].numGroup 
-			&& level.groups[i].numGroup < (MAX_GROUP_MEMBERS - 1) 
+			&& level.groups[i].numGroup < MAX_GROUP_MEMBERS 
 			//&& level.groups[i].enemy != NULL 
 			&& level.groups[i].enemy == self->enemy )
 		{//has members, not full and has my enemy
@@ -516,7 +572,7 @@ void AI_GetGroup( gentity_t *self )
 		//store it
 		AI_InsertGroupMember( self->NPC->group, member );
 
-		if ( self->NPC->group->numGroup >= (MAX_GROUP_MEMBERS - 1) )
+		if ( self->NPC->group->numGroup >= MAX_GROUP_MEMBERS )
 		{//full
 			break;
 		}
@@ -767,7 +823,7 @@ qboolean AI_RefreshGroup( AIGroupInfo_t *group )
 		{
 			if ( level.groups[i].enemy == group->enemy )
 			{//2 groups with same enemy
-				if ( level.groups[i].numGroup+group->numGroup < (MAX_GROUP_MEMBERS - 1) )
+				if ( level.groups[i].numGroup + group->numGroup <= MAX_GROUP_MEMBERS )
 				{//combining the members would fit in one group
 					qboolean deleteWhenDone = qtrue;
 					int j;
@@ -862,7 +918,7 @@ qboolean AI_RefreshGroup( AIGroupInfo_t *group )
 	}
 	//Now add any new guys as long as we're not full
 	/*
-	for ( i = 0, member = &g_entities[0]; i < globals.num_entities && group->numGroup < (MAX_GROUP_MEMBERS - 1); i++, member++)
+	for ( i = 0, member = &g_entities[0]; i < globals.num_entities && group->numGroup < MAX_GROUP_MEMBERS; i++, member++)
 	{
 		if ( !AI_ValidateGroupMember( group, member ) )
 		{//FIXME: keep track of those who aren't angry yet and see if we should wake them after we assemble the core group
@@ -985,13 +1041,40 @@ void AI_UpdateGroups( void )
 	{
 		return;
 	}
-	//Clear all Groups
-	for ( i = 0; i < MAX_FRAME_GROUPS; i++ ) 
+
+	/* OBP R82: keep the per-frame tactical processed flag semantics, but do
+	 * expensive group merge/member validation/morale recomputation on a short
+	 * staggered cadence. New/empty groups are always handled immediately. */
+	for ( i = 0; i < MAX_FRAME_GROUPS; i++ )
 	{
-		if ( !level.groups[i].numGroup || AI_RefreshGroup( &level.groups[i] ) == qfalse )//level.groups[i].enemy == NULL || 
+		AIGroupInfo_t *group = &level.groups[i];
+
+		if ( !group->numGroup )
 		{
-			memset( &level.groups[i], 0, sizeof( level.groups[i] ) );
+			memset( group, 0, sizeof( *group ) );
+			obp_groupNextRefresh[i] = 0;
+			continue;
 		}
+
+		/* Stormtrooper group behavior uses this as a once-per-frame latch. */
+		group->processed = qfalse;
+
+		if ( obp_groupNextRefresh[i] > level.time )
+		{
+			obp_aiNpcGroupRefreshSkips++;
+			continue;
+		}
+
+		obp_aiNpcGroupRefreshes++;
+		if ( AI_RefreshGroup( group ) == qfalse )
+		{
+			memset( group, 0, sizeof( *group ) );
+			obp_groupNextRefresh[i] = 0;
+			continue;
+		}
+
+		obp_groupNextRefresh[i] = level.time + OBP_NPC_GROUP_REFRESH_BASE_MSEC
+			+ ((i * 23) & OBP_NPC_GROUP_REFRESH_JITTER_MSEC);
 	}
 }
 
@@ -1076,7 +1159,7 @@ AI_DistributeAttack
 -------------------------
 */
 
-#define	MAX_RADIUS_ENTS		128
+#define	MAX_RADIUS_ENTS		OBP_MAX_SPATIAL_QUERY_ENTITIES	// OBP R79: crowded 64-actor query headroom
 
 gentity_t *AI_DistributeAttack( gentity_t *attacker, gentity_t *enemy, npcteam_t team, int threshold )
 {
@@ -1267,7 +1350,7 @@ static int NPC_CombatSideForEnt( gentity_t *ent )
 		return -1;
 	}
 
-	if ( ( ent->client->NPC_class == CLASS_SEEKER || ent->client->NPC_class == CLASS_SQUADTEAM )
+	if ( ( ent->client->NPC_class == CLASS_SEEKER || G_IsSquadTeamClass(ent->client->NPC_class) )
 		&& ent->originalactivator && ent->originalactivator->client )
 	{
 		ent = ent->originalactivator;
@@ -1291,7 +1374,7 @@ static int NPC_CombatSideForEnt( gentity_t *ent )
 	}
 	if ( ent->client->sess.sessionTeam == TEAM_FREE )
 	{
-		if ( g_gametype.integer == GT_SINGLE_PLAYER )
+		if ( BG_IsCooperativeGametype(g_gametype.integer) )
 		{
 			return NPCTEAM_PLAYER;
 		}
@@ -1431,9 +1514,13 @@ qboolean InPlayersFOV(vec3_t position, int enemyTeam, int hFOV,
 			continue;
 		}
 
-		if(CheckClearLOS && !G_ClearLOS5(player, position))
-		{//check for clearLOS if we want to.
-			continue;
+		if ( CheckClearLOS )
+		{
+			/* OBP R80: never spend a LOS trace on a player outside the PVS. */
+			if ( !trap_InPVS( player->r.currentOrigin, position ) )
+				continue;
+			if ( !G_ClearLOS5( player, position ) )
+				continue;
 		}
 
 		return qtrue;
@@ -1516,3 +1603,11 @@ void NPC_NonSaber_GroupEnemyThink( int distributeThreshold )
 		}
 	}
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_AI_Utils
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_AI_Utils
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

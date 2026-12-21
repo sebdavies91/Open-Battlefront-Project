@@ -8,8 +8,8 @@ menuDef {
       	style WINDOW_STYLE_SHADER
 		descX				320
 		descY					421
-		descScale			1
-		descColor				0.82 0.84 0.88 1
+		descScale			0.75
+		descColor				1 1 1 1
 		descAlignment			ITEM_ALIGN_CENTER
 
 

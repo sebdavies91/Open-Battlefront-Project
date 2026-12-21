@@ -65,14 +65,18 @@ void CG_BuildSolidList( void ) {
 		ent = &cent->currentState;
 
 		if ( ent->eType == ET_ITEM || ent->eType == ET_PUSH_TRIGGER || ent->eType == ET_TELEPORT_TRIGGER ) {
-			cg_triggerEntities[cg_numTriggerEntities] = cent;
-			cg_numTriggerEntities++;
+			if (cg_numTriggerEntities < MAX_ENTITIES_IN_SNAPSHOT)
+			{
+				cg_triggerEntities[cg_numTriggerEntities++] = cent;
+			}
 			continue;
 		}
 
 		if ( cent->nextState.solid ) {
-			cg_solidEntities[cg_numSolidEntities] = cent;
-			cg_numSolidEntities++;
+			if (cg_numSolidEntities < MAX_ENTITIES_IN_SNAPSHOT)
+			{
+				cg_solidEntities[cg_numSolidEntities++] = cent;
+			}
 			continue;
 		}
 	}
@@ -127,10 +131,9 @@ void CG_BuildSolidList( void ) {
 			((difference[0]*difference[0]) + (difference[1]*difference[1]) + (difference[2]*difference[2])) <= dsquared)
 		{
 			cent->currentValid = qtrue;
-			if ( cent->nextState.solid ) 
+			if ( cent->nextState.solid && cg_numSolidEntities < MAX_ENTITIES_IN_SNAPSHOT ) 
 			{
-				cg_solidEntities[cg_numSolidEntities] = cent;
-				cg_numSolidEntities++;
+				cg_solidEntities[cg_numSolidEntities++] = cent;
 			}
 		}
 		else
@@ -211,6 +214,36 @@ CG_ClipMoveToEntities
 extern void BG_VehicleAdjustBBoxForOrientation( Vehicle_t *veh, vec3_t origin, vec3_t mins, vec3_t maxs,
 										int clientNum, int tracemask,
 										void (*localTrace)(trace_t *results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum, int contentMask)); // bg_pmove.c
+/* Conservative broad phase for encoded, axis-aligned entity boxes.
+ * Keep a one-unit margin beyond the full sweep so narrow-phase collision
+ * epsilon, touching contacts and startsolid cases still reach the CM trace.
+ * Rotating brush models continue through the original collision path. */
+static void CG_EntityTraceBounds( const vec3_t start, const vec3_t mins,
+	const vec3_t maxs, const vec3_t end, vec3_t sweepMins, vec3_t sweepMaxs )
+{
+	int axis;
+	for (axis = 0; axis < 3; ++axis)
+	{
+		sweepMins[axis] = (start[axis] < end[axis] ? start[axis] : end[axis]) +
+			(mins ? mins[axis] : 0.0f) - 1.0f;
+		sweepMaxs[axis] = (start[axis] > end[axis] ? start[axis] : end[axis]) +
+			(maxs ? maxs[axis] : 0.0f) + 1.0f;
+	}
+}
+
+static qboolean CG_EntityTraceBoundsOverlap( const vec3_t sweepMins, const vec3_t sweepMaxs,
+	const vec3_t origin, const vec3_t entityMins, const vec3_t entityMaxs )
+{
+	int axis;
+	for (axis = 0; axis < 3; ++axis)
+	{
+		if (sweepMins[axis] > origin[axis] + entityMaxs[axis] ||
+			sweepMaxs[axis] < origin[axis] + entityMins[axis])
+			return qfalse;
+	}
+	return qtrue;
+}
+
 static void CG_ClipMoveToEntities ( const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end,
 							int skipNumber, int mask, trace_t *tr, qboolean g2Check ) {
 	int			i, x, zd, zu;
@@ -221,6 +254,9 @@ static void CG_ClipMoveToEntities ( const vec3_t start, const vec3_t mins, const
 	vec3_t		origin, angles;
 	centity_t	*cent;
 	centity_t	*ignored = NULL;
+	vec3_t sweepMins, sweepMaxs;
+
+	CG_EntityTraceBounds(start, mins, maxs, end, sweepMins, sweepMaxs);
 
 	////lmo note, if skipNumber represents entity in the tzone, this wont be called.
 
@@ -237,7 +273,7 @@ static void CG_ClipMoveToEntities ( const vec3_t start, const vec3_t mins, const
 			continue;
 		}
 
-		if ( ent->number > MAX_CLIENTS && 
+		if ( ent->number >= MAX_CLIENTS && 
 			 (ent->genericenemyindex-MAX_GENTITIES==cg.predictedPlayerState.clientNum || ent->genericenemyindex-MAX_GENTITIES==cg.predictedVehicleState.clientNum) )
 //		if (ent->number > MAX_CLIENTS && cg.snap && ent->genericenemyindex && (ent->genericenemyindex-MAX_GENTITIES) == cg.snap->ps.clientNum)
 		{ //rww - method of keeping objects from colliding in client-prediction (in case of ownership)
@@ -261,6 +297,7 @@ static void CG_ClipMoveToEntities ( const vec3_t start, const vec3_t mins, const
 			bmaxs[2] = zu;
 
 			if (ent->eType == ET_NPC && ent->NPC_class == CLASS_VEHICLE &&
+				!(ent->userInt1 & FLAG2_SPECIAL_CHARACTER_BODY) &&
 				cent->m_pVehicle)
 			{ //try to dynamically adjust his bbox dynamically, if possible
 				float *old = cent->m_pVehicle->m_vOrientation;
@@ -270,10 +307,12 @@ static void CG_ClipMoveToEntities ( const vec3_t start, const vec3_t mins, const
 				cent->m_pVehicle->m_vOrientation = old;
 			}
 
+			VectorCopy( cent->lerpOrigin, origin );
+			/* Test the final bounds, including vehicle orientation adjustment. */
+			if (!CG_EntityTraceBoundsOverlap(sweepMins, sweepMaxs, origin, bmins, bmaxs))
+				continue;
 			cmodel = trap_CM_TempBoxModel( bmins, bmaxs );
 			VectorCopy( vec3_origin, angles );
-			
-			VectorCopy( cent->lerpOrigin, origin );
 		}
 
 
@@ -386,6 +425,9 @@ static void Crosshair_CG_ClipMoveToEntities ( const vec3_t start, const vec3_t m
 	vec3_t		origin, angles;
 	centity_t	*cent;
 	centity_t	*ignored = NULL;
+	vec3_t sweepMins, sweepMaxs;
+
+	CG_EntityTraceBounds(start, mins, maxs, end, sweepMins, sweepMaxs);
 
 	////lmo note, if skipNumber represents entity in the tzone, this wont be called.
 
@@ -402,7 +444,7 @@ static void Crosshair_CG_ClipMoveToEntities ( const vec3_t start, const vec3_t m
 			continue;
 		}
 
-		if ( ent->number > MAX_CLIENTS && 
+		if ( ent->number >= MAX_CLIENTS && 
 			 (ent->genericenemyindex-MAX_GENTITIES==cg.predictedPlayerState.clientNum || ent->genericenemyindex-MAX_GENTITIES==cg.predictedVehicleState.clientNum) )
 //		if (ent->number > MAX_CLIENTS && cg.snap && ent->genericenemyindex && (ent->genericenemyindex-MAX_GENTITIES) == cg.snap->ps.clientNum)
 		{ //rww - method of keeping objects from colliding in client-prediction (in case of ownership)
@@ -426,6 +468,7 @@ static void Crosshair_CG_ClipMoveToEntities ( const vec3_t start, const vec3_t m
 			bmaxs[2] = zu;
 
 			if (ent->eType == ET_NPC && ent->NPC_class == CLASS_VEHICLE &&
+				!(ent->userInt1 & FLAG2_SPECIAL_CHARACTER_BODY) &&
 				cent->m_pVehicle)
 			{ //try to dynamically adjust his bbox dynamically, if possible
 				float *old = cent->m_pVehicle->m_vOrientation;
@@ -435,10 +478,12 @@ static void Crosshair_CG_ClipMoveToEntities ( const vec3_t start, const vec3_t m
 				cent->m_pVehicle->m_vOrientation = old;
 			}
 
+			VectorCopy( cent->lerpOrigin, origin );
+			/* Test the final bounds, including vehicle orientation adjustment. */
+			if (!CG_EntityTraceBoundsOverlap(sweepMins, sweepMaxs, origin, bmins, bmaxs))
+				continue;
 			cmodel = trap_CM_TempBoxModel( bmins, bmaxs );
 			VectorCopy( vec3_origin, angles );
-			
-			VectorCopy( cent->lerpOrigin, origin );
 		}
 
 
@@ -928,6 +973,12 @@ static void CG_TouchTriggerPrediction( void ) {
 	centity_t	*cent;
 	qboolean	spectator;
 
+	// Campaign selection cameras never activate world/script triggers.
+	if (BG_IsCooperativeGametype(cgs.gametype) &&
+	    cg.predictedPlayerState.pm_type == PM_SPECTATOR &&
+	    cg.predictedPlayerState.persistant[PERS_TEAM] == TEAM_SPECTATOR)
+		return;
+
 	// dead clients don't activate triggers
 	if ( cg.predictedPlayerState.stats[STAT_HEALTH] <= 0 ) {
 		return;
@@ -996,10 +1047,10 @@ static ID_INLINE void CG_EntityStateToPlayerState( entityState_t *s, playerState
 	/*
 	VectorCopy( s->apos.trBase, ps->viewangles );
 
-	ps->fd.forceMindtrickTargetIndex = s->trickedentindex;
-	ps->fd.forceMindtrickTargetIndex2 = s->trickedentindex2;
-	ps->fd.forceMindtrickTargetIndex3 = s->trickedentindex3;
-	ps->fd.forceMindtrickTargetIndex4 = s->trickedentindex4;
+	ps->fd.mindTrickTargets[0] = s->trickedentindex[0];
+	ps->fd.mindTrickTargets[1] = s->trickedentindex[1];
+	ps->fd.mindTrickTargets[2] = s->trickedentindex[2];
+	ps->fd.mindTrickTargets[3] = s->trickedentindex[3];
 
 	ps->electrifyTime = s->emplacedOwner;
 
@@ -1166,6 +1217,14 @@ extern	vmCvar_t		cg_showVehBounds;
 pmove_t cg_vehPmove;
 qboolean cg_vehPmoveSet = qfalse;
 
+void CG_ResetPrediction(void)
+{
+    memset(&cg_pmove, 0, sizeof(cg_pmove));
+    memset(&cg_vehPmove, 0, sizeof(cg_vehPmove));
+    cg_vehPmoveSet = qfalse;
+    CG_PmoveClientPointerUpdate();
+}
+
 #pragma warning(disable : 4701) //local variable may be used without having been initialized
 void CG_PredictPlayerState( void ) {
 	int			cmdNum, current, i;
@@ -1188,6 +1247,20 @@ void CG_PredictPlayerState( void ) {
 		if (CG_Piloting(cg.snap->ps.m_iVehicleNum))
 		{
 			cg.predictedVehicleState = cg.snap->vps;
+		}
+	}
+
+	/* Never predict the failed actor while the checkpoint spectator snapshot
+	 * is still in flight. Once it arrives, the normal free-camera prediction
+	 * runs on its independent usercmd clock; Join remains server-authoritative. */
+	if (CG_CampaignCheckpointProfilePending()) {
+		if (cg.snap->ps.pm_type != PM_SPECTATOR ||
+		    cg.snap->ps.persistant[PERS_TEAM] != TEAM_SPECTATOR) {
+			cg.predictedPlayerState = cg.snap->ps;
+			cg.predictedVehicleState = cg.snap->vps;
+			cg.predictedErrorTime = 0;
+			VectorClear(cg.predictedError);
+			return;
 		}
 	}
 
@@ -1520,6 +1593,16 @@ void CG_PredictPlayerState( void ) {
 
 		}
 	
+		if (BG_IsCooperativeGametype(cgs.gametype) &&
+		    cg_pmove.ps->pm_type == PM_SPECTATOR &&
+		    cg_pmove.ps->persistant[PERS_TEAM] == TEAM_SPECTATOR) {
+			cg_pmove.cmd.buttons &= BUTTON_WALKING | BUTTON_ALT_ATTACK | BUTTON_TALK;
+			cg_pmove.cmd.generic_cmd = 0;
+			cg_pmove.cmd.weapon = WP_NONE;
+			cg_pmove.ps->speed = cg_pmove.ps->basespeed = 400;
+			cg_pmove.ps->legsAnim = cg_pmove.ps->legsTimer = 0;
+			cg_pmove.ps->torsoAnim = cg_pmove.ps->torsoTimer = 0;
+		}
 		Pmove (&cg_pmove);
 
 		if (CG_Piloting(cg.predictedPlayerState.m_iVehicleNum) &&

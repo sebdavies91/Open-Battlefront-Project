@@ -10,16 +10,17 @@
 		fullscreen				0
 		outOfBoundsClick							// this closes the window if it gets a click out of the rectangle
 		rect					0 45 640 440
-		focusColor			0.82 0.84 0.88 1
+		focusColor			1 1 1 1
 		style					1
 		border					1
         descX						320
 		descY					421
-		descScale					1
-		descColor			0.82 0.84 0.88 1
+		descScale					0.75
+		descColor			1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER	
 		onESC
 		{
+				hide obp_word_hover ;
 				hide			att_grp
 				hide			def_grp
 				hide			req_grp
@@ -28,9 +29,10 @@
 				hide			tac_grp
 				hide			main
 				close			all
-		}
+			}
 		onClose
 		{
+				hide obp_word_hover ;
 				hide			att_grp
 				hide			def_grp
 				hide			req_grp
@@ -38,11 +40,12 @@
 				hide			spot_grp
 				hide			tac_grp
 				hide			main
-		}
+			}
 
 		onOpen
 		{
-			disable			main		0
+				hide obp_word_hover ;
+				disable			main		0
 			disable			att_grp		0
 			disable			def_grp		0
 			disable			req_grp		0
@@ -51,7 +54,7 @@
 			disable			tac_grp		0
 			setFocus		attack
 			show			main
-		}
+			}
 
 	// Overall window backdrop
 		itemDef 
@@ -63,7 +66,7 @@
 			border				1
 			bordercolor			.33 .33 .33 1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -72,16 +75,16 @@
 		{
 			name				playerconfigtitle
 			style				WINDOW_STYLE_FILLED
-			text				"Voice Chat"
+			text				"@OBP_UI_VOICE_CHAT_EE2B8D0539"
 			rect				3 6 633 21
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			316
 			textaligny			-2
 			outlinecolor		.5 .5 .5 .5
 			backcolor			0.1 0.1 0.1 0.5
-			font				3
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.25
+			forecolor			1 1 1 1
 			border				0
 			bordercolor			.33 .33 .33 1
 			visible				1 
@@ -94,7 +97,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				112 45 245 135	
 			background			"gfx/menus/menu_box1"					// Frame
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -103,12 +106,14 @@
 	
 		itemDef 
 		{
+			bordersize 1
+
 			name				setup_background2
 			group				none
 			style				WINDOW_STYLE_FILLED
-			rect				195 45 360 330
+			rect				134 45 478 330
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				1
 			bordercolor			.33 .33 .33 1
 			visible				1
@@ -129,31 +134,37 @@
 		{
 			name				attack
 			group				main
-			rect				335 75 160 20	
+			rect				341 75 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_ATT
-			descText			"Send this voice command"
+			text				"@OBP_UI_1_ATTACK_2CC4FEB15E"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT	
 			ownerdraw			UI_CHAT_MAIN
-			textalignx			4
-			textaligny			-2    
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			textalignx			0
+			textaligny			0    
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	335 75 160 20 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_3 ;
 			}
 
 			mouseExit
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				hide			title_small_background
 				show			title_big_background
@@ -174,31 +185,37 @@ action
 		{
 			name				defend
 			group				main
-			rect				335 105 160 20	
+			rect				341 95 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_DEF
-			descText			"Send this voice command"
+			text				"@OBP_UI_2_DEFEND_E60D75DBA2"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
 			ownerdraw			UI_CHAT_MAIN
-			textalignx			4
-			textaligny			-2    
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			textalignx			0
+			textaligny			0    
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	335 105 160 20 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_4 ;
 			}
 
 			mouseExit
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				hide			title_small_background
 				show			title_big_background
@@ -218,31 +235,37 @@ action
 		{
 			name				request
 			group				main
-			rect				335 135 160 20	
+			rect				341 115 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_REQ
-			descText			"Send this voice command"
+			text				"@OBP_UI_3_REQUEST_E2C1644D7B"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
 			ownerdraw			UI_CHAT_MAIN
-			textalignx			4
-			textaligny			-2    
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			textalignx			0
+			textaligny			0    
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	335 135 160 20 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_5 ;
 			}
 
 			mouseExit
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				hide			title_small_background
 				show			title_big_background
@@ -262,31 +285,37 @@ action
 		{
 			name				reply
 			group				main
-			rect				335 165 160 20	
+			rect				341 135 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_REPLY
-			descText			"Send this voice command"
+			text				"@OBP_UI_4_REPLY_557C50B5B6"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
 			ownerdraw			UI_CHAT_MAIN
-			textalignx			4
-			textaligny			-2    
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			textalignx			0
+			textaligny			0    
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	335 165 160 20 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_6 ;
 			}
 
 			mouseExit
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				hide			title_small_background
 				show			title_big_background
@@ -306,31 +335,37 @@ action
 		{
 			name				spot
 			group				main
-			rect				335 195 160 20	
+			rect				341 155 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_SPOT
-			descText			"Send this voice command"
+			text				"@OBP_UI_5_SPOTTED_ACB4DCA6AE"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
 			ownerdraw			UI_CHAT_MAIN
-			textalignx			4
-			textaligny			-2    
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			textalignx			0
+			textaligny			0    
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	335 195 160 20 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_7 ;
 			}
 
 			mouseExit
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				hide			title_small_background
 				show			title_big_background
@@ -350,31 +385,37 @@ action
 		{
 			name				tactics
 			group				main
-			rect				335 225 160 20
+			rect				341 175 220 20
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_TACTIC
-			descText			"Send this voice command"
+			text				"@OBP_UI_6_TACTICS_99FB3E4B90"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
 			ownerdraw			UI_CHAT_MAIN
-			textalignx			4
-			textaligny			-2    
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			textalignx			0
+			textaligny			0    
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	335 225 160 20 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_8 ;
 			}
 
 			mouseExit
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				hide			title_small_background
 				show			title_big_background
@@ -394,30 +435,36 @@ action
 		{
 			name				cancel
 			group				none
-			rect				315 305 160 20
+			rect				325 305 185 20
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_CANCEL
-			descText			"Send this voice command"
+			text				"@OBP_UI_CANCEL_19766ED6CC"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_RIGHT		
-			textalignx			80
-			textaligny			-2    
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			textalignx			60
+			textaligny			0    
+			font				4
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	315 305 160 20 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_9 ;
 			}
 
 			mouseExit
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ;
 				
 				hide			att_grp
@@ -440,16 +487,16 @@ action
 		{
 			name				title
 			group				att_grp
-			rect				305 75 180 26
+			rect				283 75 180 20
 			style				WINDOW_STYLE_EMPTY
 			type				4
-			text				@MENUS_ATTACK_TITLE
+			text				"@OBP_UI_ATTACK_4CD548F3CC"
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			90
-			textaligny			2    
-			font				3
-			textscale			.9
-			forecolor			0.82 0.84 0.88 1
+			textaligny			0    
+			font				4
+			textscale			1.0
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 		}
@@ -458,25 +505,32 @@ action
 		{
 			name				att_01
 			group				att_grp
-			rect				305 95 160 20	
+			rect				290 95 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_ATT_PRIMARY
-			descText			"Send this voice command"
+			text				"@OBP_UI_1_ATTACK_PRIMARY_OBJECTIVE_7F77BB6B3D"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_ATTACK
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_11 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			att_grp	1
 				exec			"voice_cmd att_primary"
@@ -484,31 +538,43 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 		
 		itemDef 
 		{
 			name				att_02
 			group				att_grp
-			rect				305 125 160 20	
+			rect				290 115 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_ATT_SECONDARY
-			descText			"Send this voice command"
+			text				"@OBP_UI_2_ATTACK_SECONDARY_OBJECTIVE_4DE5FBA570"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_ATTACK
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_12 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			att_grp	1
 				exec			"voice_cmd att_second"
@@ -516,37 +582,54 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 		
 		itemDef 
 		{
 			name				att_03
 			group				att_grp
-			rect				305 155 160 20	
+			rect				290 135 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_ATT_POSITION
-			descText			"Send this voice command"
+			text				"@OBP_UI_3_ATTACK_POSITION_12E66E6161"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_ATTACK
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_13 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			att_grp	1
 				exec			"voice_cmd att_attack"
 				hide			att_grp
 				show			main
 				close			all
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
 			}
 		}
 
@@ -559,16 +642,16 @@ action
 		{
 			name				title
 			group				def_grp
-			rect				305 75 180 26
+			rect				283 75 180 20
 			style				WINDOW_STYLE_EMPTY
 			type				4
-			text				@MENUS_DEFEND_TITLE
+			text				"@OBP_UI_DEFEND_8E2B776178"
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			90
-			textaligny			2    
-			font				3
-			textscale			.9
-			forecolor			0.82 0.84 0.88 1
+			textaligny			0    
+			font				4
+			textscale			1.0
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 		}
@@ -577,25 +660,32 @@ action
 		{
 			name				def_01
 			group				def_grp
-			rect				305 95 160 20	
+			rect				290 95 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_DEF_PRIMARY
-			descText			"Send this voice command"
+			text				"@OBP_UI_1_DEFEND_PRIMARY_OBJECTIVE_A560693275"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_DEFEND
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_15 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			def_grp	1
 				exec			"voice_cmd def_primary"
@@ -603,31 +693,43 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 		
 		itemDef 
 		{
 			name				def_02
 			group				def_grp
-			rect				305 125 160 20	
+			rect				290 115 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_DEF_SECONDARY
-			descText			"Send this voice command"
+			text				"@OBP_UI_2_DEFEND_SECONDARY_OBJECTIVE_4531861E2B"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_DEFEND
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_16 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			def_grp	1
 				exec			"voice_cmd def_second"
@@ -635,31 +737,43 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 		
 		itemDef 
 		{
 			name				def_03
 			group				def_grp
-			rect				305 155 160 20	
+			rect				290 135 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_DEF_POSITION
-			descText			"Send this voice command"
+			text				"@OBP_UI_3_DEFEND_POSITION_0EE187B242"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_DEFEND
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_17 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			def_grp	1
 				exec			"voice_cmd def_position"
@@ -667,37 +781,54 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 		
 		itemDef 
 		{
 			name				def_04
 			group				def_grp
-			rect				305 185 160 20	
+			rect				290 155 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_DEF_GUNS
-			descText			"Send this voice command"
+			text				"@OBP_UI_4_GUN_POSITIONS_0A0047F491"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_DEFEND
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_18 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			def_grp	1
 				exec			"voice_cmd def_guns"
 				hide			def_grp
 				show			main
 				close			all
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
 			}
 		}
 		
@@ -710,16 +841,16 @@ action
 		{
 			name				title
 			group				req_grp
-			rect				305 75 180 26
+			rect				283 75 180 20
 			style				WINDOW_STYLE_EMPTY
 			type				4
-			text				@MENUS_REQUEST_TITLE
+			text				"@OBP_UI_REQUEST_59F03D642B"
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			90
-			textaligny			2    
-			font				3
-			textscale			.9
-			forecolor			0.82 0.84 0.88 1
+			textaligny			0    
+			font				4
+			textscale			1.0
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 		}
@@ -728,25 +859,32 @@ action
 		{
 			name				req_01
 			group				req_grp
-			rect				305 95 160 20	
+			rect				319 95 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_REQ_ASSIST
-			descText			"Send this voice command"
+			text				"@OBP_UI_1_ASSISTANCE_D9BA061ED8"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_REQUEST
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_20 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			req_grp	1
 				exec			"voice_cmd req_assist"
@@ -754,31 +892,43 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 		
 		itemDef 
 		{
 			name				req_02
 			group				req_grp
-			rect				305 125 160 20	
+			rect				319 115 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_REQ_MEDIC
-			descText			"Send this voice command"
+			text				"@OBP_UI_2_MEDIC_436A1C59F5"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_REQUEST
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_21 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			req_grp	1
 				exec			"voice_cmd req_medic"
@@ -786,31 +936,43 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 		
 		itemDef 
 		{
 			name				req_03
 			group				req_grp
-			rect				305 155 160 20	
+			rect				319 135 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_REQ_SUPPLY
-			descText			"Send this voice command"
+			text				"@OBP_UI_3_SUPPLIES_F73B61DE6A"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_REQUEST
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_22 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			req_grp	1
 				exec			"voice_cmd req_sup"
@@ -818,31 +980,43 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 		
 		itemDef 
 		{
 			name				req_04
 			group				req_grp
-			rect				305 185 160 20	
+			rect				319 155 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_REQ_TECH
-			descText			"Send this voice command"
+			text				"@OBP_UI_4_TECH_F6E70F633E"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_REQUEST
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_23 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			req_grp	1
 				exec			"voice_cmd req_tech"
@@ -850,31 +1024,43 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}		
 
 		itemDef 
 		{
 			name				req_05
 			group				req_grp
-			rect				305 215 160 20	
+			rect				319 175 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_REQ_HVY
-			descText			"Send this voice command"
+			text				"@OBP_UI_5_HEAVY_WEAPONS_AF24920DB8"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_REQUEST
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_24 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			req_grp	1
 				exec			"voice_cmd req_hvy"
@@ -882,37 +1068,54 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 
 		itemDef 
 		{
 			name				req_06
 			group				req_grp
-			rect				305 245 160 20	
+			rect				319 195 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_REQ_DEMO
-			descText			"Send this voice command"
+			text				"@OBP_UI_6_DEMOLITIONS_599D6EA58A"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_REQUEST
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_25 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			req_grp	1
 				exec			"voice_cmd req_demo"
 				hide			req_grp
 				show			main
 				close			all
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
 			}
 		}
 		
@@ -925,16 +1128,16 @@ action
 		{
 			name				title
 			group				rep_grp
-			rect				305 75 180 26
+			rect				283 75 180 20
 			style				WINDOW_STYLE_EMPTY
 			type				4
-			text				@MENUS_REPLY_TITLE
+			text				"@OBP_UI_REPLY_C253F451BD"
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			90
-			textaligny			2    
-			font				3
-			textscale			.9
-			forecolor			0.82 0.84 0.88 1
+			textaligny			0    
+			font				4
+			textscale			1.0
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 		}
@@ -943,25 +1146,32 @@ action
 		{
 			name				rep_01
 			group				rep_grp
-			rect				305 95 160 20	
+			rect				340 95 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_REPLY_YES
-			descText			"Send this voice command"
+			text				"@OBP_UI_1_ROGER_8B9C7ED0C4"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_REPLY
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_27 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			rep_grp	1
 				exec			"voice_cmd reply_yes"
@@ -969,31 +1179,43 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 		
 		itemDef 
 		{
 			name				rep_02
 			group				rep_grp
-			rect				305 125 160 20	
+			rect				340 115 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_REPLY_NO
-			descText			"Send this voice command"
+			text				"@OBP_UI_2_NEGATIVE_01B35867BD"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_REPLY
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_28 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			rep_grp	1
 				exec			"voice_cmd reply_no"
@@ -1001,31 +1223,43 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 		
 		itemDef 
 		{
 			name				rep_03
 			group				rep_grp
-			rect				305 155 160 20	
+			rect				340 135 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_REPLY_COMING
-			descText			"Send this voice command"
+			text				"@OBP_UI_3_COMING_98DDA29AFB"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_REPLY
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_29 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			rep_grp	1
 				exec			"voice_cmd reply_coming"
@@ -1033,31 +1267,43 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 		
 		itemDef 
 		{
 			name				rep_04
 			group				rep_grp
-			rect				305 185 160 20	
+			rect				340 155 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_REPLY_GO
-			descText			"Send this voice command"
+			text				"@OBP_UI_4_OFFENSE_322992E6D2"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_REPLY
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_30 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			rep_grp	1
 				exec			"voice_cmd reply_go"
@@ -1065,37 +1311,54 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}		
 
 		itemDef 
 		{
 			name				rep_05
 			group				rep_grp
-			rect				305 215 160 20	
+			rect				340 175 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_REPLY_STAY
-			descText			"Send this voice command"
+			text				"@OBP_UI_5_DEFENSE_1AC5867060"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_REPLY
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_31 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			rep_grp	1
 				exec			"voice_cmd reply_stay"
 				hide			rep_grp
 				show			main
 				close			all
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
 			}
 		}
 
@@ -1108,16 +1371,16 @@ action
 		{
 			name				title
 			group				spot_grp
-			rect				305 75 180 26
+			rect				283 75 180 20
 			style				WINDOW_STYLE_EMPTY
 			type				4
-			text				@MENUS_SPOTTED_TITLE
+			text				"@OBP_UI_SPOTTED_3BDEF25FAB"
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			90
-			textaligny			2    
-			font				3
-			textscale			.9
-			forecolor			0.82 0.84 0.88 1
+			textaligny			0    
+			font				4
+			textscale			1.0
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 		}
@@ -1126,25 +1389,32 @@ action
 		{
 			name				spot_01
 			group				spot_grp
-			rect				305 95 160 20	
+			rect				308 95 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_SPOT_DEF
-			descText			"Send this voice command"
+			text				"@OBP_UI_1_DEFENSES_9366064AAE"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_SPOT
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_33 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			spot_grp	1
 				exec			"voice_cmd spot_defenses"
@@ -1152,31 +1422,43 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 		
 		itemDef 
 		{
 			name				spot_02
 			group				spot_grp
-			rect				305 125 160 20	
+			rect				308 115 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_SPOT_TROOP
-			descText			"Send this voice command"
+			text				"@OBP_UI_2_TROOPS_40FA7304BF"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_SPOT
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_34 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			spot_grp	1
 				exec			"voice_cmd spot_troops"
@@ -1184,31 +1466,43 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 		
 		itemDef 
 		{
 			name				spot_03
 			group				spot_grp
-			rect				305 155 160 20	
+			rect				308 135 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_SPOT_SNIPER
-			descText			"Send this voice command"
+			text				"@OBP_UI_3_SNIPER_804983E376"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_SPOT
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_35 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			spot_grp	1
 				exec			"voice_cmd spot_sniper"
@@ -1216,37 +1510,54 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 		
 		itemDef 
 		{
 			name				spot_04
 			group				spot_grp
-			rect				305 185 160 20	
+			rect				308 155 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_SPOT_EMPLACED
-			descText			"Send this voice command"
+			text				"@OBP_UI_4_EMPLACED_WEAPONS_E9D6101EBC"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_SPOT
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_36 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			spot_grp	1
 				exec			"voice_cmd spot_emplaced"
 				hide			spot_grp
 				show			main
 				close			all
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
 			}
 		}		
 		
@@ -1259,16 +1570,16 @@ action
 		{
 			name				title
 			group				tac_grp
-			rect				305 75 180 26
+			rect				283 75 180 20
 			style				WINDOW_STYLE_EMPTY
 			type				4
-			text				@MENUS_TACTICS_TITLE
+			text				"@OBP_UI_TACTICS_0A8E74A4C9"
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			90
-			textaligny			2    
-			font				3
-			textscale			.9
-			forecolor			0.82 0.84 0.88 1
+			textaligny			0    
+			font				4
+			textscale			1.0
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 		}
@@ -1277,25 +1588,32 @@ action
 		{
 			name				tac_01
 			group				tac_grp
-			rect				305 95 160 20	
+			rect				325 95 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_TAC_COVER
-			descText			"Send this voice command"
+			text				"@OBP_UI_1_COVER_B82463F152"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_TACTICAL
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_38 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			tac_grp	1
 				exec			"voice_cmd tac_cover"
@@ -1303,31 +1621,43 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 		
 		itemDef 
 		{
 			name				tac_02
 			group				tac_grp
-			rect				305 125 160 20	
+			rect				325 115 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_TAC_HOLD
-			descText			"Send this voice command"
+			text				"@OBP_UI_2_HOLD_6D345971D1"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_TACTICAL
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_39 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			tac_grp	1
 				exec			"voice_cmd tac_hold"
@@ -1335,31 +1665,43 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 		
 		itemDef 
 		{
 			name				tac_03
 			group				tac_grp
-			rect				305 155 160 20	
+			rect				325 135 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_TAC_FOLLOW
-			descText			"Send this voice command"
+			text				"@OBP_UI_3_FOLLOW_B81B659F83"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_TACTICAL
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_40 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			tac_grp	1
 				exec			"voice_cmd tac_follow"
@@ -1367,31 +1709,43 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 		
 		itemDef 
 		{
 			name				tac_04
 			group				tac_grp
-			rect				305 185 160 20	
+			rect				325 155 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_TAC_FALLBACK
-			descText			"Send this voice command"
+			text				"@OBP_UI_4_RETREAT_7BE98FFD7A"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_TACTICAL
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_41 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ;
 				
 				disable			tac_grp	1
@@ -1400,31 +1754,43 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}		
 
 		itemDef 
 		{
 			name				tac_05
 			group				tac_grp
-			rect				305 215 160 20	
+			rect				325 175 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_TAC_TOGETHER
-			descText			"Send this voice command"
+			text				"@OBP_UI_5_STAY_TOGETHER_28F3C18170"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_TACTICAL
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_42 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			tac_grp	1
 				exec			"voice_cmd tac_together"
@@ -1432,31 +1798,43 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 
 		itemDef 
 		{
 			name				tac_06
 			group				tac_grp
-			rect				305 245 160 20	
+			rect				325 195 220 20	
 			type				ITEM_TYPE_BUTTON
-			text				@MENUS_VC_TAC_SPLIT
-			descText			"Send this voice command"
+			text				"@OBP_UI_6_SPLIT_UP_D3E58119E2"
+			descText			"@OBP_DESC_SEND_THIS_VOICE_COMMAND_18D4E4B029"
 			textalign			ITEM_ALIGN_LEFT		
-			textalignx			4
-			textaligny			12    
+			textalignx			0
+			textaligny			0    
 			font				4
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 			ownerdraw			UI_CHAT_TACTICAL
 			
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_43 ;
 			}
 action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				disable			tac_grp	1
 				exec			"voice_cmd tac_split"
@@ -1464,23 +1842,652 @@ action
 				show			main
 				close			all
 			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 
 	
 
 		// Shared hover glow for text buttons that use dynamic setitemrect.
+		
+
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
 		itemDef
 		{
-			name				button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				0 0 0 0
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
+			name obp_word_3
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 341 75 220 20
+			text "@OBP_UI_1_ATTACK_2CC4FEB15E"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
 			decoration
 		}
-}
+		itemDef
+		{
+			name obp_word_4
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 341 95 220 20
+			text "@OBP_UI_2_DEFEND_E60D75DBA2"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_5
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 341 115 220 20
+			text "@OBP_UI_3_REQUEST_E2C1644D7B"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_6
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 341 135 220 20
+			text "@OBP_UI_4_REPLY_557C50B5B6"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_7
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 341 155 220 20
+			text "@OBP_UI_5_SPOTTED_ACB4DCA6AE"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_8
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 341 175 220 20
+			text "@OBP_UI_6_TACTICS_99FB3E4B90"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_9
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 325 305 185 20
+			text "@OBP_UI_CANCEL_19766ED6CC"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 60
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_11
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 290 95 220 20
+			text "@OBP_UI_1_ATTACK_PRIMARY_OBJECTIVE_7F77BB6B3D"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_12
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 290 115 220 20
+			text "@OBP_UI_2_ATTACK_SECONDARY_OBJECTIVE_4DE5FBA570"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_13
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 290 135 220 20
+			text "@OBP_UI_3_ATTACK_POSITION_12E66E6161"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_15
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 290 95 220 20
+			text "@OBP_UI_1_DEFEND_PRIMARY_OBJECTIVE_A560693275"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_16
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 290 115 220 20
+			text "@OBP_UI_2_DEFEND_SECONDARY_OBJECTIVE_4531861E2B"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_17
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 290 135 220 20
+			text "@OBP_UI_3_DEFEND_POSITION_0EE187B242"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_18
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 290 155 220 20
+			text "@OBP_UI_4_GUN_POSITIONS_0A0047F491"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_20
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 319 95 220 20
+			text "@OBP_UI_1_ASSISTANCE_D9BA061ED8"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_21
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 319 115 220 20
+			text "@OBP_UI_2_MEDIC_436A1C59F5"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_22
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 319 135 220 20
+			text "@OBP_UI_3_SUPPLIES_F73B61DE6A"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_23
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 319 155 220 20
+			text "@OBP_UI_4_TECH_F6E70F633E"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_24
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 319 175 220 20
+			text "@OBP_UI_5_HEAVY_WEAPONS_AF24920DB8"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_25
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 319 195 220 20
+			text "@OBP_UI_6_DEMOLITIONS_599D6EA58A"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_27
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 340 95 220 20
+			text "@OBP_UI_1_ROGER_8B9C7ED0C4"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_28
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 340 115 220 20
+			text "@OBP_UI_2_NEGATIVE_01B35867BD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_29
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 340 135 220 20
+			text "@OBP_UI_3_COMING_98DDA29AFB"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_30
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 340 155 220 20
+			text "@OBP_UI_4_OFFENSE_322992E6D2"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_31
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 340 175 220 20
+			text "@OBP_UI_5_DEFENSE_1AC5867060"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_33
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 308 95 220 20
+			text "@OBP_UI_1_DEFENSES_9366064AAE"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_34
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 308 115 220 20
+			text "@OBP_UI_2_TROOPS_40FA7304BF"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_35
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 308 135 220 20
+			text "@OBP_UI_3_SNIPER_804983E376"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_36
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 308 155 220 20
+			text "@OBP_UI_4_EMPLACED_WEAPONS_E9D6101EBC"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_38
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 325 95 220 20
+			text "@OBP_UI_1_COVER_B82463F152"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_39
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 325 115 220 20
+			text "@OBP_UI_2_HOLD_6D345971D1"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_40
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 325 135 220 20
+			text "@OBP_UI_3_FOLLOW_B81B659F83"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_41
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 325 155 220 20
+			text "@OBP_UI_4_RETREAT_7BE98FFD7A"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_42
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 325 175 220 20
+			text "@OBP_UI_5_STAY_TOGETHER_28F3C18170"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_43
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 325 195 220 20
+			text "@OBP_UI_6_SPLIT_UP_D3E58119E2"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+	}
 }
 //[/NewMenus]
 

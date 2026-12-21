@@ -395,11 +395,12 @@ void SabBeh_AttackVsBlock( gentity_t *attacker, sabmech_t *mechAttacker,
 	qboolean parried = G_BlockIsParry(blocker, attacker, hitLoc);
 //	qboolean quickParried = G_BlockIsQuickParry(blocker,attacker,hitLoc);
 	qboolean atkparry = G_InAttackParry(blocker);
+	bot_state_t *blockerBot = BotAI_GetState(blocker->s.number);
 	qboolean atkfake = (attacker->client->ps.userInt3 & (1 << FLAG_ATTACKFAKE)) 
 		? qtrue : qfalse;
 
-	if(parried && blocker->r.svFlags & SVF_BOT 
-		&& BOT_ATTACKPARRYRATE * botstates[blocker->s.number]->settings.skill > Q_irand(0,999))
+	if(parried && (blocker->r.svFlags & SVF_BOT) && blockerBot
+		&& BOT_ATTACKPARRYRATE * blockerBot->settings.skill > Q_irand(0,999))
 	{//bot performed an attack parry (by cheating a bit)
 		//G_Printf("%i: %i: Bot Cheat Attack Parried\n", level.time, blocker->s.number);
 		atkparry = qtrue;
@@ -798,3 +799,10 @@ void BG_ReduceMishapLevel(playerState_t *ps)
 }
 //[/SaberSys]
 
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_saberbeh
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_saberbeh
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

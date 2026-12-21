@@ -1,8 +1,9 @@
-﻿// Copyright (C) 1999-2000 Id Software, Inc.
+// Copyright (C) 1999-2000 Id Software, Inc.
 //
 // g_utils.c -- misc utility functions for game module
 
 #include "g_local.h"
+#include "g_ICARUScb.h"
 #include "bg_saga.h"
 #include "q_shared.h"
 //[CoOp]
@@ -19,6 +20,97 @@ typedef struct {
 
 int remapCount = 0;
 shaderRemap_t remappedShaders[MAX_SHADER_REMAPS];
+
+unsigned int obp_entitySpawnCalls = 0;
+unsigned int obp_entityFreeCalls = 0;
+unsigned int obp_entityRecentSlotReuses = 0;
+unsigned int obp_entityPressureReclaims = 0;
+unsigned int obp_entityExpiredEventsFreed = 0;
+unsigned int obp_entityOrphanTrackersFreed = 0;
+unsigned int obp_entityNpcGoalsFreed = 0;
+unsigned int obp_entityBodiesFreed = 0;
+unsigned int obp_entityDeadNpcsFreed = 0;
+unsigned int obp_entityClientSabersFreed = 0;
+unsigned int obp_entityOrphanSabersFreed = 0;
+unsigned int obp_entityDisconnectTrackersFreed = 0;
+unsigned int obp_entityClientOwnedFreed = 0;
+unsigned int obp_entityDeployablesReclaimed = 0;
+unsigned int obp_entityMissilesReclaimed = 0;
+unsigned int obp_entitySoundTrackersReclaimed = 0;
+unsigned int obp_entityMuteEventsAvoided = 0;
+unsigned int obp_entitySpawnFailures = 0;
+unsigned int obp_entitySpawnSlotChecks = 0;
+unsigned int obp_entityFastAppends = 0;
+unsigned int obp_entityEventSweeps = 0;
+unsigned int obp_entityEarlyEventFrees = 0;
+
+/* R94 allocator state: maintained independently from resettable telemetry. */
+static int obp_entityFreeSlots = 0;
+static int obp_entitySpawnCursor = MAX_CLIENTS;
+static int obp_entityLastEventSweepTime = -1;
+static int obp_entityLastOldSlotMissTime = -1;
+unsigned int obp_g2QueueCommands = 0;
+unsigned int obp_g2QueueEntities = 0;
+unsigned int obp_g2QueueDuplicates = 0;
+unsigned int obp_g2QueueOverflowSends = 0;
+
+void OBP_ResetEntityLifecycleStats(void)
+{
+	obp_entitySpawnCalls = 0;
+	obp_entityFreeCalls = 0;
+	obp_entityRecentSlotReuses = 0;
+	obp_entityPressureReclaims = 0;
+	obp_entityExpiredEventsFreed = 0;
+	obp_entityOrphanTrackersFreed = 0;
+	obp_entityNpcGoalsFreed = 0;
+	obp_entityBodiesFreed = 0;
+	obp_entityDeadNpcsFreed = 0;
+	obp_entityClientSabersFreed = 0;
+	obp_entityOrphanSabersFreed = 0;
+	obp_entityDisconnectTrackersFreed = 0;
+	obp_entityClientOwnedFreed = 0;
+	obp_entityDeployablesReclaimed = 0;
+	obp_entityMissilesReclaimed = 0;
+	obp_entitySoundTrackersReclaimed = 0;
+	obp_entityMuteEventsAvoided = 0;
+	obp_entitySpawnFailures = 0;
+	obp_entitySpawnSlotChecks = 0;
+	obp_entityFastAppends = 0;
+	obp_entityEventSweeps = 0;
+	obp_entityEarlyEventFrees = 0;
+	obp_g2QueueCommands = 0;
+	obp_g2QueueEntities = 0;
+	obp_g2QueueDuplicates = 0;
+	obp_g2QueueOverflowSends = 0;
+}
+
+
+void OBP_ResetEntityAllocatorState(void)
+{
+	obp_entityFreeSlots = 0;
+	obp_entitySpawnCursor = MAX_CLIENTS;
+	obp_entityLastEventSweepTime = -1;
+	obp_entityLastOldSlotMissTime = -1;
+	/* Used for both map initialization and checkpoint world replacement. */
+	G_ResetPendingMissileLinks();
+}
+
+void OBP_RebuildEntityAllocatorState(void)
+{
+	int i;
+
+	/* A restored world replaces the freshly spawned map's slot table. Rebuild
+	 * its summary from G_FreeEntity's marker without treating untouched holes
+	 * or reserved entity numbers as allocator-owned free slots. Restart the
+	 * rotating scan and discard per-frame misses from the previous world. */
+	OBP_ResetEntityAllocatorState();
+	for (i = MAX_CLIENTS; i < level.num_entities && i < ENTITYNUM_MAX_NORMAL; ++i)
+	{
+		gentity_t *ent = &g_entities[i];
+		if (!ent->inuse && ent->classname && !Q_stricmp(ent->classname, "freed"))
+			++obp_entityFreeSlots;
+	}
+}
 
 void AddRemap(const char *oldShader, const char *newShader, float timeOffset) {
 	int i;
@@ -75,40 +167,146 @@ model / sound configstring indexes
 =========================================================================
 */
 
-/*
-================
-G_FindConfigstringIndex
+/* R182: sound/effect lookup is a firing hot path, as well as a loading path.
+ * Index each asset table once instead of crossing the VM boundary for every
+ * preceding configstring on every shot. Store hashes and indices, not copied
+ * paths: the engine remains the authority and hash matches are compared with
+ * the complete configstring. This also preserves case-sensitive names.
+ *
+ * All game writes pass through trap_SetConfigstring, which invalidates the
+ * affected table. G_InitGame resets the cache, including on map_restart. */
+#define OBP_CONFIG_INDEX_BUCKETS 1024
+typedef struct {
+	int start;
+	int max;
+	int firstEmpty;
+	qboolean ready;
+	int heads[OBP_CONFIG_INDEX_BUCKETS];
+} obpConfigIndexTable_t;
 
-================
-*/
-static int G_FindConfigstringIndex( const char *name, int start, int max, qboolean create ) {
-	int		i;
-	char	s[MAX_STRING_CHARS];
+static obpConfigIndexTable_t obp_configIndexTables[] = {
+	{ CS_MODELS, MAX_MODELS },
+	{ CS_SOUNDS, MAX_SOUNDS },
+	{ CS_ICONS, MAX_ICONS },
+	{ CS_G2BONES, MAX_G2BONES },
+	{ CS_AMBIENT_SET, MAX_AMBIENT_SETS },
+	{ CS_EFFECTS, MAX_FX },
+	{ CS_BSP_MODELS, MAX_SUB_BSP }
+};
+static unsigned int obp_configIndexHashes[MAX_CONFIGSTRINGS];
+static int obp_configIndexNext[MAX_CONFIGSTRINGS];
 
-	if ( !name || !name[0] ) {
+void G_ResetConfigstringIndexCache(void)
+{
+	unsigned int t;
+	for (t = 0; t < (sizeof(obp_configIndexTables) / sizeof(obp_configIndexTables[0])); ++t)
+	{
+		obp_configIndexTables[t].ready = qfalse;
+	}
+}
+
+void G_InvalidateConfigstringIndexCache(int num)
+{
+	unsigned int t;
+	for (t = 0; t < (sizeof(obp_configIndexTables) / sizeof(obp_configIndexTables[0])); ++t)
+	{
+		obpConfigIndexTable_t *table = &obp_configIndexTables[t];
+		if (num > table->start && num < table->start + table->max)
+		{
+			table->ready = qfalse;
+			return;
+		}
+	}
+}
+
+static unsigned int G_ConfigstringIndexHash(const char *name)
+{
+	unsigned int hash = 2166136261u;
+	while (*name)
+	{
+		hash = (hash ^ (unsigned char)*name++) * 16777619u;
+	}
+	return hash;
+}
+
+static void G_CacheConfigstringIndex(obpConfigIndexTable_t *table,
+	int index, const char *name)
+{
+	unsigned int hash = G_ConfigstringIndexHash(name);
+	unsigned int bucket = hash & (OBP_CONFIG_INDEX_BUCKETS - 1);
+	int absoluteIndex = table->start + index;
+	obp_configIndexHashes[absoluteIndex] = hash;
+	obp_configIndexNext[absoluteIndex] = table->heads[bucket];
+	table->heads[bucket] = index;
+}
+
+static int G_FindConfigstringIndex(const char *name, int start, int max, qboolean create)
+{
+	obpConfigIndexTable_t *table = NULL;
+	unsigned int t, hash;
+	int i, match = 0;
+	char s[MAX_STRING_CHARS];
+
+	if (!name || !name[0])
+	{
 		return 0;
 	}
-
-	for ( i=1 ; i<max ; i++ ) {
-		trap_GetConfigstring( start + i, s, sizeof( s ) );
-		if ( !s[0] ) {
+	for (t = 0; t < (sizeof(obp_configIndexTables) / sizeof(obp_configIndexTables[0])); ++t)
+	{
+		if (obp_configIndexTables[t].start == start && obp_configIndexTables[t].max == max)
+		{
+			table = &obp_configIndexTables[t];
 			break;
 		}
-		if ( !strcmp( s, name ) ) {
-			return i;
-		}
 	}
-
-	if ( !create ) {
+	if (!table)
+	{
+		G_Error("G_FindConfigstringIndex: unknown asset table %d/%d", start, max);
 		return 0;
 	}
-
-	if ( i == max ) {
-		G_Error( "G_FindConfigstringIndex: overflow" );
+	if (!table->ready)
+	{
+		memset(table->heads, 0, sizeof(table->heads));
+		for (i = 1; i < max; ++i)
+		{
+			trap_GetConfigstring(start + i, s, sizeof(s));
+			if (!s[0]) break;
+			G_CacheConfigstringIndex(table, i, s);
+		}
+		table->firstEmpty = i;
+		table->ready = qtrue;
 	}
 
-	trap_SetConfigstring( start + i, name );
+	hash = G_ConfigstringIndexHash(name);
+	for (i = table->heads[hash & (OBP_CONFIG_INDEX_BUCKETS - 1)]; i;
+		i = obp_configIndexNext[start + i])
+	{
+		if (obp_configIndexHashes[start + i] != hash) continue;
+		trap_GetConfigstring(start + i, s, sizeof(s));
+		if (!strcmp(s, name) && (!match || i < match)) match = i;
+	}
+	if (match) return match;
+	if (!create) return 0;
 
+	i = table->firstEmpty;
+	if (i == max)
+	{
+		G_Error("G_FindConfigstringIndex: overflow (%d/%d, %s)", start, max, name);
+		return 0;
+	}
+	trap_SetConfigstring(start + i, name);
+	G_CacheConfigstringIndex(table, i, name);
+
+	/* The setter invalidates the cache. This known append can update it directly.
+	 * Also read past a filled hole: external table edits must retain the original
+	 * first-empty allocation and lowest-index match behavior. */
+	for (table->firstEmpty = i + 1; table->firstEmpty < max; ++table->firstEmpty)
+	{
+		trap_GetConfigstring(start + table->firstEmpty, s, sizeof(s));
+		if (!s[0]) break;
+		G_CacheConfigstringIndex(table, table->firstEmpty, s);
+	}
+	table->ready = qtrue;
 	return i;
 }
 
@@ -154,8 +352,15 @@ int	G_IconIndex( const char* name )
 }
 
 int G_SoundIndex( const char *name ) {
+	int soundIndex;
+
 	assert(name && name[0]);
-	return G_FindConfigstringIndex (name, CS_SOUNDS, MAX_SOUNDS, qtrue);
+	soundIndex = G_FindConfigstringIndex(name, CS_SOUNDS, MAX_SOUNDS, qtrue);
+	if (soundIndex < 0 || soundIndex >= MAX_SOUNDS)
+	{
+		Com_Error(ERR_DROP, "G_SoundIndex: invalid sound index %d for %s", soundIndex, name);
+	}
+	return soundIndex;
 }
 
 
@@ -497,7 +702,7 @@ void G_FreeFakeClient(gclient_t **cl)
 }
 
 //allocate a veh object
-#define MAX_VEHICLES_AT_A_TIME		128
+#define MAX_VEHICLES_AT_A_TIME		(4 * MAX_CLIENTS)
 static Vehicle_t g_vehiclePool[MAX_VEHICLES_AT_A_TIME];
 static qboolean g_vehiclePoolOccupied[MAX_VEHICLES_AT_A_TIME];
 static qboolean g_vehiclePoolInit = qfalse;
@@ -543,8 +748,33 @@ void G_FreeVehicleObject(Vehicle_t *pVeh)
 
 gclient_t *gClPtrs[MAX_GENTITIES];
 
+void G_ResetVehiclePool(void)
+{
+	memset(g_vehiclePool, 0, sizeof(g_vehiclePool));
+	memset(g_vehiclePoolOccupied, 0, sizeof(g_vehiclePoolOccupied));
+	g_vehiclePoolInit = qtrue;
+}
+
+void G_ResetEntityPools(void)
+{
+	memset(gClPtrs, 0, sizeof(gClPtrs));
+	G_ResetVehiclePool();
+}
+
 void G_CreateFakeClient(int entNum, gclient_t **cl)
 {
+	if (!cl)
+	{
+		return;
+	}
+
+	*cl = NULL;
+	if (entNum < MAX_CLIENTS || entNum >= MAX_GENTITIES)
+	{
+		Com_Printf("G_CreateFakeClient: invalid NPC entity number %d\n", entNum);
+		return;
+	}
+
 	//trap_TrueMalloc((void **)cl, sizeof(gclient_t));
 	if (!gClPtrs[entNum])
 	{
@@ -796,10 +1026,106 @@ void G_SetMovedir( vec3_t angles, vec3_t movedir ) {
 	VectorClear( angles );
 }
 
+
+/*
+====================
+G_EntityActivatorRoot
+
+Resolve the controlling entity for spawned AI/helpers.  Keep this deliberately
+bounded: malformed map relationships must never form an infinite owner loop.
+====================
+*/
+static gentity_t *G_EntityActivatorRoot( gentity_t *ent )
+{
+	gentity_t *visited[8];
+	gentity_t *current = ent;
+	int depth;
+
+	if ( !current || !current->inuse )
+	{
+		return NULL;
+	}
+
+	for ( depth = 0; depth < 8; ++depth )
+	{
+		gentity_t *next = NULL;
+		int i;
+
+		visited[depth] = current;
+
+		if ( current->originalactivator && current->originalactivator->inuse &&
+			 current->originalactivator != current )
+		{
+			next = current->originalactivator;
+		}
+		else if ( current->activator && current->activator->inuse &&
+				  current->activator != current )
+		{
+			next = current->activator;
+		}
+		else if ( current->r.ownerNum >= 0 && current->r.ownerNum < ENTITYNUM_WORLD &&
+				  current->r.ownerNum != current->s.number &&
+				  g_entities[current->r.ownerNum].inuse )
+		{
+			next = &g_entities[current->r.ownerNum];
+		}
+		else if ( current->parent && current->parent->inuse && current->parent != current )
+		{
+			next = current->parent;
+		}
+
+		if ( !next )
+		{
+			break;
+		}
+
+		for ( i = 0; i <= depth; ++i )
+		{
+			if ( visited[i] == next )
+			{
+				return next;
+			}
+		}
+		current = next;
+	}
+
+	return current;
+}
+
+qboolean G_EntitiesShareActivator( gentity_t *first, gentity_t *second )
+{
+	gentity_t *firstRoot;
+	gentity_t *secondRoot;
+
+	if ( !first || !second || first == second )
+	{
+		return ( first && second && first == second ) ? qtrue : qfalse;
+	}
+
+	firstRoot = G_EntityActivatorRoot( first );
+	secondRoot = G_EntityActivatorRoot( second );
+
+	return ( firstRoot && secondRoot && firstRoot == secondRoot ) ? qtrue : qfalse;
+}
+
 void G_InitGentity( gentity_t *e ) {
+	const int entNum = (int)(e - g_entities);
+
+	/* Direct slot reuse must never inherit a previous missile's pending link. */
+	G_ClearPendingMissileLink(entNum);
+
+	/* G_FreeEntity marks allocator-owned free slots with classname "freed".
+	 * Account for direct slot reuse (notably saber helpers) as well as G_Spawn. */
+	if (!e->inuse && entNum >= MAX_CLIENTS && e->classname &&
+		!Q_stricmp(e->classname, "freed") && obp_entityFreeSlots > 0)
+	{
+		obp_entityFreeSlots--;
+	}
+
 	e->inuse = qtrue;
 	e->classname = "noclass";
-	e->s.number = e - g_entities;
+	e->s.number = entNum;
+	G_CampaignEntityInit(e);
 	e->r.ownerNum = ENTITYNUM_NONE;
 	e->s.modelGhoul2 = 0; //assume not
 
@@ -898,79 +1224,345 @@ void G_SpewEntList(void)
 
 
 //[NOBODYQUE]
-gentity_t *FindRemoveAbleGent(void)
-{//returns an entity that we can remove to prevent the game from overloading 
-	//on map entities.  
-	//We first search for stuff that's immediately safe to remove
-	//and then start searching for things that aren't mission critical to remove.
-	int i;
-	gentity_t *e = NULL;
+static qboolean G_SoundTrackerReferenced(const gentity_t *tracker)
+{
+	int ownerNum;
+	int ch;
+	gentity_t *owner;
 
-	e = &g_entities[MAX_CLIENTS];
-	for( i=MAX_CLIENTS; i <level.num_entities;i++)
+	if (!tracker || !tracker->inuse || !(tracker->s.eFlags & EF_SOUNDTRACKER))
 	{
-		if(!Q_stricmp(e->classname,"item_shield") || !Q_stricmp(e->classname,"item_seeker") 
-			|| !Q_stricmp(e->classname,"item_binoculars"))
+		return qfalse;
+	}
+
+	ownerNum = tracker->s.trickedentindex[0];
+	if (ownerNum < 0 || ownerNum >= level.num_entities)
+	{
+		return qfalse;
+	}
+
+	owner = &g_entities[ownerNum];
+	if (!owner->inuse || !owner->client)
+	{
+		return qfalse;
+	}
+
+	for (ch = 0; ch < TRACK_CHANNEL_MAX; ch++)
+	{
+		if (owner->client->ps.fd.killSoundEntIndex[ch] == tracker->s.number)
 		{
-			G_Printf("Warning, removing instant medpack to prevent entity overflow.\n");
-			return e;
+			return qtrue;
 		}
 	}
+	return qfalse;
+}
 
-	//we can easily dump player corpses
-	e = &g_entities[MAX_CLIENTS];
-	for ( i = MAX_CLIENTS ; i<level.num_entities ; i++, e++) 
+static qboolean G_ClientSaberReferenced(const gentity_t *saber)
+{
+	int ownerNum;
+	gentity_t *owner;
+
+	if (!saber || !saber->inuse || !saber->classname ||
+		Q_stricmp(saber->classname, "lightsaber"))
 	{
-		if(e->s.eType == ET_BODY)
-		{//found one!
-			G_Printf("Warning: FindRemoveAbleGent removed a corpse to prevent a max entity overflow.\n");
-			return e;
-		}
+		return qfalse;
 	}
 
-	//dead NPCs can be removed as well
-	e = &g_entities[MAX_CLIENTS];
-	for ( i = MAX_CLIENTS ; i<level.num_entities ; i++, e++) 
+	ownerNum = saber->r.ownerNum;
+	if (ownerNum < 0 || ownerNum >= level.num_entities)
 	{
-		if(e->s.eType == ET_NPC 
-			&& e->NPC
-			&& e->health <= 0 
-			&& e->NPC->timeOfDeath + 1000 < level.time ) //NPC has been dead long enough for all the death related code to run.
-		{//found one
-			G_Printf("Warning: FindRemoveAbleGent removed a dead NPC to prevent a max entity overflow.\n");
-			return e;
-		}
+		return qfalse;
 	}
 
-	//try looking for scripted NPCs that are acting like dead bodies next.
-	e = &g_entities[MAX_CLIENTS];
-	for ( i = MAX_CLIENTS ; i<level.num_entities ; i++, e++) 
+	owner = &g_entities[ownerNum];
+	if (!owner->inuse || !owner->client)
 	{
-		if(e->s.eType == ET_NPC && e->client && e->health > 0 
-			&& BG_InDeathAnim(e->client->ps.legsAnim))
-		{//found one
-			G_Printf("Warning: FindRemoveAbleGent removed a NPC that was faking death to prevent a max entity overflow.\n");
-			return e;
-		}
+		return qfalse;
 	}
-
-	//light entities?
-	e = &g_entities[MAX_CLIENTS];
-	for ( i = MAX_CLIENTS ; i<level.num_entities ; i++, e++) 
+	if (ownerNum < MAX_CLIENTS && owner->client->pers.connected == CON_DISCONNECTED)
 	{
-		if(!strcmp(e->classname, "light"))
-		{//found one
-			G_Printf("Warning: FindRemoveAbleGent removed a light entity to prevent a max entity overflow.\n");
+		return qfalse;
+	}
+
+	return owner->client->ps.saberEntityNum == saber->s.number ||
+		owner->client->saberStoredIndex == saber->s.number;
+}
+
+qboolean G_FinishSoundTrackerEvent(gentity_t *ent)
+{
+	if (!G_SoundTrackerReferenced(ent))
+	{
+		obp_entityOrphanTrackersFreed++;
+		G_FreeEntity(ent);
+		return qfalse;
+	}
+
+	ent->s.event = 0;
+	ent->s.eventParm = 0;
+	ent->s.eType = ET_GENERAL;
+	ent->eventTime = 0;
+	ent->freeAfterEvent = qfalse;
+	ent->classname = "soundTracker";
+	return qtrue;
+}
+
+static gentity_t *G_FindPressureReclaimEntity(void)
+{
+	int i;
+	gentity_t *e;
+
+	/* Client sabers are neverFree only while their owner still references them. */
+	for (i = MAX_CLIENTS; i < level.num_entities; i++)
+	{
+		e = &g_entities[i];
+		if (e->inuse && !e->isSaberEntity && e->classname &&
+			!Q_stricmp(e->classname, "lightsaber") &&
+			!G_ClientSaberReferenced(e))
+		{
+			e->neverFree = qfalse;
+			obp_entityOrphanSabersFreed++;
+			return e;
+		}
+	}
+
+	for (i = MAX_CLIENTS; i < level.num_entities; i++)
+	{
+		e = &g_entities[i];
+		if (!e->inuse || e->neverFree || e->isSaberEntity)
+		{
+			continue;
+		}
+		if (e->freeAfterEvent && level.time - e->eventTime > EVENT_VALID_MSEC)
+		{
+			if ((e->s.eFlags & EF_SOUNDTRACKER) && G_SoundTrackerReferenced(e))
+			{
+				G_FinishSoundTrackerEvent(e);
+				continue;
+			}
+			obp_entityExpiredEventsFreed++;
+			return e;
+		}
+	}
+
+	for (i = MAX_CLIENTS; i < level.num_entities; i++)
+	{
+		e = &g_entities[i];
+		if (e->inuse && !e->neverFree && !e->isSaberEntity &&
+			(e->s.eFlags & EF_SOUNDTRACKER) && !G_SoundTrackerReferenced(e))
+		{
+			obp_entityOrphanTrackersFreed++;
+			return e;
+		}
+	}
+
+	for (i = MAX_CLIENTS; i < level.num_entities; i++)
+	{
+		e = &g_entities[i];
+		if (!e->inuse || e->neverFree || e->isSaberEntity || !e->classname)
+		{
+			continue;
+		}
+		if (!Q_stricmp(e->classname, "NPC_goal") &&
+			(!e->parent || !e->parent->inuse || !e->parent->NPC || e->parent->NPC->tempGoal != e))
+		{
+			obp_entityNpcGoalsFreed++;
+			return e;
+		}
+	}
+
+	for (i = MAX_CLIENTS; i < level.num_entities; i++)
+	{
+		e = &g_entities[i];
+		if (e->inuse && !e->neverFree && !e->isSaberEntity && e->s.eType == ET_BODY)
+		{
+			obp_entityBodiesFreed++;
+			return e;
+		}
+	}
+
+	for (i = MAX_CLIENTS; i < level.num_entities; i++)
+	{
+		e = &g_entities[i];
+		if (e->inuse && !e->neverFree && !e->isSaberEntity &&
+			e->s.eType == ET_NPC && e->NPC && e->health <= 0 &&
+			/* Spawn_Do leaves health zero until NPC_Begin. Only a recorded
+			 * death makes this an aged corpse; a pending birth is not one. */
+			e->NPC->timeOfDeath > 0 &&
+			e->NPC->timeOfDeath + 1000 < level.time)
+		{
+			obp_entityDeadNpcsFreed++;
 			return e;
 		}
 	}
 
 
-	//crap!  we couldn't find anything.  Ideally, this function should have enough things
-	//to be able to remove to have this never happen.
+
+	/*
+	 * Sound trackers are passive bookkeeping entities: they never execute game
+	 * logic. Under hard pressure, retiring the oldest tracker is safe because
+	 * G_FreeEntity clears the owning client's channel reference and broadcasts
+	 * the reliable kls cleanup command. Never reclaim a live missile, sentry or
+	 * detpack from this generic allocator path; it may be the entity whose think
+	 * or impact routine is currently requesting the new slot.
+	 */
+	{
+		gentity_t *oldest = NULL;
+		int oldestTime = level.time + 1;
+		for (i = MAX_CLIENTS; i < level.num_entities; i++)
+		{
+			e = &g_entities[i];
+			if (!e->inuse || e->neverFree || e->isSaberEntity ||
+				!(e->s.eFlags & EF_SOUNDTRACKER))
+			{
+				continue;
+			}
+			if (e->eventTime < oldestTime)
+			{
+				oldest = e;
+				oldestTime = e->eventTime;
+			}
+		}
+		if (oldest)
+		{
+			obp_entitySoundTrackersReclaimed++;
+			return oldest;
+		}
+	}
+
 	return NULL;
 }
 //[/NOBODYQUE]
+
+
+/*
+=============================
+OBP_R94_SweepExpiredEvents
+
+If the allocator has no reusable slots, reclaim event entities whose mandatory
+EVENT_VALID_MSEC lifetime has already elapsed.  The sweep runs at most once per
+server frame, so a burst of 64 shooters cannot make every G_Spawn rescan the
+entire table.  Referenced sound trackers retain their existing transition to a
+persistent tracker entity.
+=============================
+*/
+static void OBP_R94_SweepExpiredEvents(void)
+{
+	int i;
+
+	if (obp_entityLastEventSweepTime == level.time)
+	{
+		return;
+	}
+	obp_entityLastEventSweepTime = level.time;
+	obp_entityEventSweeps++;
+
+	for (i = MAX_CLIENTS; i < level.num_entities; i++)
+	{
+		gentity_t *e = &g_entities[i];
+
+		if (!e->inuse || !e->freeAfterEvent ||
+			level.time - e->eventTime <= EVENT_VALID_MSEC)
+		{
+			continue;
+		}
+
+		if (e->s.eFlags & EF_SOUNDTRACKER)
+		{
+			if (G_FinishSoundTrackerEvent(e))
+			{
+				continue;
+			}
+			/* Orphan tracker was freed by G_FinishSoundTrackerEvent. */
+			obp_entityEarlyEventFrees++;
+			continue;
+		}
+
+		obp_entityEarlyEventFrees++;
+		G_FreeEntity(e);
+	}
+}
+
+/*
+=============================
+OBP_R94_FindReusableSlot
+
+Use a rotating cursor rather than starting every allocation at MAX_CLIENTS.
+The free-slot count lets G_Spawn skip this scan entirely when the allocated
+range is dense, which is the common case during a simultaneous weapon burst.
+=============================
+*/
+static gentity_t *OBP_R94_FindReusableSlot(qboolean forceRecentReuse)
+{
+	int range;
+	int start;
+	int step;
+
+	if (obp_entityFreeSlots <= 0)
+	{
+		return NULL;
+	}
+
+	/* R183: once every free slot has failed the one-second reuse delay, no
+	 * later allocation in this frame can discover an older slot. Slots freed
+	 * during this frame receive level.time, and consuming/appending slots
+	 * cannot create an older one. Avoid repeating the full unsuccessful scan
+	 * for every bolt/impact event; the forced pass keeps its original order.
+	 * During the map's first two seconds newly freed slots qualify immediately,
+	 * so do not use this negative result then. A new frame retries normally. */
+	if (!forceRecentReuse && level.time > level.startTime + 2000 &&
+		obp_entityLastOldSlotMissTime == level.time)
+	{
+		return NULL;
+	}
+
+	range = level.num_entities - MAX_CLIENTS;
+	if (range <= 0)
+	{
+		return NULL;
+	}
+
+	start = obp_entitySpawnCursor;
+	if (start < MAX_CLIENTS || start >= level.num_entities)
+	{
+		start = MAX_CLIENTS;
+	}
+
+	for (step = 0; step < range; step++)
+	{
+		int i = MAX_CLIENTS + ((start - MAX_CLIENTS + step) % range);
+		gentity_t *e = &g_entities[i];
+		obp_entitySpawnSlotChecks++;
+
+		if (e->inuse)
+		{
+			continue;
+		}
+		if (!forceRecentReuse && e->freetime > level.startTime + 2000 &&
+			level.time - e->freetime < 1000)
+		{
+			continue;
+		}
+
+		if (forceRecentReuse)
+		{
+			obp_entityRecentSlotReuses++;
+		}
+
+		obp_entitySpawnCursor = i + 1;
+		if (obp_entitySpawnCursor >= level.num_entities)
+		{
+			obp_entitySpawnCursor = MAX_CLIENTS;
+		}
+		G_InitGentity(e);
+		return e;
+	}
+
+	if (!forceRecentReuse)
+	{
+		obp_entityLastOldSlotMissTime = level.time;
+	}
+	return NULL;
+}
 
 /*
 =================
@@ -978,89 +1570,78 @@ G_Spawn
 
 Either finds a free entity, or allocates a new one.
 
-  The slots from 0 to MAX_CLIENTS-1 are always reserved for clients, and will
-never be used by anything else.
-
-Try to avoid reusing an entity that was recently freed, because it
-can cause the client to think the entity morphed into something else
-instead of being removed and recreated, which can cause interpolated
-angles and bad trails.
+The slots from 0 to MAX_CLIENTS-1 are always reserved for clients. The first
+pass avoids very recently freed slots; the second pass must reuse any free slot
+rather than reporting exhaustion while recyclable slots exist.
 =================
 */
-gentity_t *G_Spawn( void ) {
-	int			i, force;
-	gentity_t	*e;
+gentity_t *G_Spawn(void)
+{
+	gentity_t *e;
 
-	e = NULL;	// shut up warning
-	i = 0;		// shut up warning
-	for ( force = 0 ; force < 2 ; force++ ) {
-		// if we go through all entities and can't find one to free,
-		// override the normal minimum times before use
-		e = &g_entities[MAX_CLIENTS];
-		for ( i = MAX_CLIENTS ; i<level.num_entities ; i++, e++)
+	obp_entitySpawnCalls++;
+
+	/* R94: if known free slots exist, search from the rotating cursor. */
+	e = OBP_R94_FindReusableSlot(qfalse);
+	if (!e && obp_entityFreeSlots > 0)
+	{
+		/* Preserve the original emergency rule: a recently freed slot is still
+		 * preferable to growing/failing the table when no older free slot exists. */
+		e = OBP_R94_FindReusableSlot(qtrue);
+	}
+	if (e)
+	{
+		return e;
+	}
+
+	/* No free slot is known.  Before growing the high-water mark, sweep expired
+	 * event entities once this frame; impact/sound bursts otherwise leave valid
+	 * recyclable slots occupied until the main entity loop reaches them. */
+	if (obp_entityFreeSlots <= 0)
+	{
+		OBP_R94_SweepExpiredEvents();
+		if (obp_entityFreeSlots > 0)
 		{
-			if (force)
+			e = OBP_R94_FindReusableSlot(qfalse);
+			if (!e)
 			{
-				if (!e->tempEntity) 
-				{
-					continue;
-				}
+				e = OBP_R94_FindReusableSlot(qtrue);
 			}
-			else 
+			if (e)
 			{
-				if ( e->inuse )
-				{
-					continue;
-				}
+				return e;
 			}
-
-			// the first couple seconds of server time can involve a lot of
-			// freeing and allocating, so relax the replacement policy
-			if ( !force && e->freetime > level.startTime + 2000 && level.time - e->freetime < 1000 )
-			{
-				continue;
-			}
-
-			// reuse this slot
-			G_InitGentity( e );
-			return e;
-		}
-		if ( i != MAX_GENTITIES ) {
-			break;
 		}
 	}
-	if ( i == ENTITYNUM_MAX_NORMAL ) {
-		/*
-		for (i = 0; i < MAX_GENTITIES; i++) {
-			G_Printf("%4i: %s\n", i, g_entities[i].classname);
-		}
-		*/
-		//[NOBODYQUE]
-		//in case we can't find an open entity, search for something we can safely replace
-		//to keep the game running.  This isn't the best solution but it's better than
-		//having the game shut down.
-		e = FindRemoveAbleGent();
-		if(e)
-		{//found something we can replace
-			G_FreeEntity( e );
-			G_InitGentity( e );
-			return e;
-		}
-		//[/NOBODYQUE]
 
-		G_SpewEntList();
-		G_Error( "G_Spawn: no free entities" );
+	/* Dense allocated range: append in O(1) instead of rescanning every occupied
+	 * entity for every bolt/event in the same 64-shooter burst. */
+	if (level.num_entities < ENTITYNUM_MAX_NORMAL)
+	{
+		e = &g_entities[level.num_entities++];
+		trap_LocateGameData(level.gentities, level.num_entities, sizeof(gentity_t),
+			&level.clients[0].ps, sizeof(level.clients[0]));
+		obp_entityFastAppends++;
+		G_InitGentity(e);
+		return e;
 	}
-	
-	// open up a new slot
-	level.num_entities++;
 
-	// let the server system know that there are more entities
-	trap_LocateGameData( level.gentities, level.num_entities, sizeof( gentity_t ), 
-		&level.clients[0].ps, sizeof( level.clients[0] ) );
+	/* At the hard ceiling, retain the existing conservative pressure reclaim
+	 * policy.  Live missiles/deployables are never generically culled here. */
+	e = G_FindPressureReclaimEntity();
+	if (e)
+	{
+		obp_entityPressureReclaims++;
+		G_FreeEntity(e);
+		G_InitGentity(e);
+		return e;
+	}
 
-	G_InitGentity( e );
-	return e;
+	obp_entitySpawnFailures++;
+	G_SpewEntList();
+	G_Error("G_Spawn: no free entities (allocated %d, normal capacity %d)",
+		level.num_entities, ENTITYNUM_MAX_NORMAL);
+	return NULL;
 }
 
 /*
@@ -1069,69 +1650,249 @@ G_EntitiesFree
 =================
 */
 qboolean G_EntitiesFree( void ) {
-	int			i;
-	gentity_t	*e;
-
-	e = &g_entities[MAX_CLIENTS];
-	for ( i = MAX_CLIENTS; i < level.num_entities; i++, e++) {
-		if ( e->inuse ) {
-			continue;
-		}
-		// slot available
-		return qtrue;
-	}
-	return qfalse;
+	return (obp_entityFreeSlots > 0) ? qtrue : qfalse;
 }
 
-#define MAX_G2_KILL_QUEUE 256
+#define MAX_G2_KILL_QUEUE (4 * MAX_CLIENTS)
 
 int gG2KillIndex[MAX_G2_KILL_QUEUE];
 int gG2KillNum = 0;
 
+void G_DiscardG2KillQueue(void)
+{
+	// A loaded world reuses entity numbers but owns new model instances.
+	gG2KillNum = 0;
+}
+
 void G_SendG2KillQueue(void)
 {
 	char g2KillString[1024];
-	int i = 0;
-	
-	if (!gG2KillNum)
+	int sendCount;
+	int remaining;
+	int i;
+
+	if (gG2KillNum <= 0)
 	{
 		return;
 	}
 
-	Com_sprintf(g2KillString, 1024, "kg2");
-
-	while (i < gG2KillNum && i < 64)
-	{ //send 64 at once, max...
-		Q_strcat(g2KillString, 1024, va(" %i", gG2KillIndex[i]));
-		i++;
+	sendCount = gG2KillNum < 64 ? gG2KillNum : 64;
+	Com_sprintf(g2KillString, sizeof(g2KillString), "kg2");
+	for (i = 0; i < sendCount; i++)
+	{
+		Q_strcat(g2KillString, sizeof(g2KillString), va(" %i", gG2KillIndex[i]));
 	}
 
 	trap_SendServerCommand(-1, g2KillString);
+	obp_g2QueueCommands++;
+	obp_g2QueueEntities += sendCount;
 
-	//Clear the count because we just sent off the whole queue
-	gG2KillNum -= i;
-	if (gG2KillNum < 0)
-	{ //hmm, should be impossible, but I'm paranoid as we're far past beta.
-		assert(0);
-		gG2KillNum = 0;
+	remaining = gG2KillNum - sendCount;
+	if (remaining > 0)
+	{
+		memmove(gG2KillIndex, gG2KillIndex + sendCount, remaining * sizeof(gG2KillIndex[0]));
+	}
+	gG2KillNum = remaining;
+}
+
+void G_FlushG2KillQueue(void)
+{
+	while (gG2KillNum > 0)
+	{
+		G_SendG2KillQueue();
 	}
 }
 
 void G_KillG2Queue(int entNum)
 {
+	int i;
+
+	for (i = 0; i < gG2KillNum; i++)
+	{
+		if (gG2KillIndex[i] == entNum)
+		{
+			obp_g2QueueDuplicates++;
+			return;
+		}
+	}
+
 	if (gG2KillNum >= MAX_G2_KILL_QUEUE)
-	{ //This would be considered a Bad Thing.
-#ifdef _DEBUG
-		Com_Printf("WARNING: Exceeded the MAX_G2_KILL_QUEUE count for this frame!\n");
-#endif
-		//Since we're out of queue slots, just send it now as a seperate command (eats more bandwidth, but we have no choice)
+	{
+		obp_g2QueueOverflowSends++;
 		trap_SendServerCommand(-1, va("kg2 %i", entNum));
 		return;
 	}
 
-	gG2KillIndex[gG2KillNum] = entNum;
-	gG2KillNum++;
+	gG2KillIndex[gG2KillNum++] = entNum;
 }
+
+void G_FreeClientSoundTrackers(gclient_t *client)
+{
+	int ch;
+
+	if (!client)
+	{
+		return;
+	}
+
+	for (ch = 0; ch < TRACK_CHANNEL_MAX; ch++)
+	{
+		int trackerNum = client->ps.fd.killSoundEntIndex[ch];
+		client->ps.fd.killSoundEntIndex[ch] = 0;
+		if (trackerNum >= MAX_CLIENTS && trackerNum < level.num_entities &&
+			g_entities[trackerNum].inuse &&
+			(g_entities[trackerNum].s.eFlags & EF_SOUNDTRACKER))
+		{
+			obp_entityDisconnectTrackersFreed++;
+			G_FreeEntity(&g_entities[trackerNum]);
+		}
+	}
+}
+
+void G_FreeClientSaberEntity(gentity_t *owner)
+{
+	int saberNums[2];
+	int i;
+
+	if (!owner || !owner->client)
+	{
+		return;
+	}
+
+	saberNums[0] = owner->client->ps.saberEntityNum;
+	saberNums[1] = owner->client->saberStoredIndex;
+	owner->client->ps.saberEntityNum = 0;
+	owner->client->saberStoredIndex = 0;
+
+	for (i = 0; i < 2; i++)
+	{
+		int saberNum = saberNums[i];
+		gentity_t *saber;
+
+		if (saberNum < MAX_CLIENTS || saberNum >= level.num_entities ||
+			(i == 1 && saberNum == saberNums[0]))
+		{
+			continue;
+		}
+
+		saber = &g_entities[saberNum];
+		if (!saber->inuse || saber->isSaberEntity || !saber->classname ||
+			Q_stricmp(saber->classname, "lightsaber") ||
+			saber->r.ownerNum != owner->s.number)
+		{
+			continue;
+		}
+
+		saber->neverFree = qfalse;
+		obp_entityClientSabersFreed++;
+		G_FreeEntity(saber);
+	}
+}
+
+void G_ReclaimClientEntitySlot(int clientNum)
+{
+	int i;
+
+	if (clientNum < 0 || clientNum >= MAX_CLIENTS)
+	{
+		return;
+	}
+
+	for (i = MAX_CLIENTS; i < level.num_entities; i++)
+	{
+		gentity_t *ent = &g_entities[i];
+		if (!ent->inuse)
+		{
+			continue;
+		}
+
+		if ((ent->s.eFlags & EF_SOUNDTRACKER) &&
+			ent->s.trickedentindex[0] == clientNum)
+		{
+			obp_entityOrphanTrackersFreed++;
+			G_FreeEntity(ent);
+			continue;
+		}
+
+		if (!ent->isSaberEntity && ent->classname &&
+			!Q_stricmp(ent->classname, "lightsaber") &&
+			ent->r.ownerNum == clientNum)
+		{
+			ent->neverFree = qfalse;
+			obp_entityOrphanSabersFreed++;
+			G_FreeEntity(ent);
+		}
+	}
+}
+
+
+static qboolean G_IsOwnedTransientEntity(const gentity_t *ent, const gentity_t *owner)
+{
+	const int ownerNum = owner ? owner->s.number : ENTITYNUM_NONE;
+
+	if (!ent || !owner || !ent->inuse || ent == owner || ent->isSaberEntity)
+	{
+		return qfalse;
+	}
+
+	if (ent->s.eType == ET_MISSILE &&
+		(ent->r.ownerNum == ownerNum || ent->parent == owner || ent->activator == owner))
+	{
+		return qtrue;
+	}
+
+	if (!ent->classname)
+	{
+		return qfalse;
+	}
+
+	if ((!Q_stricmp(ent->classname, "detpack") ||
+		 !Q_stricmp(ent->classname, "sentryGun") ||
+		 !Q_stricmp(ent->classname, "hook") ||
+		 !Q_stricmp(ent->classname, "deadsaber") ||
+		 !Q_stricmp(ent->classname, "playerlimb")) &&
+		(ent->r.ownerNum == ownerNum || ent->s.owner == ownerNum ||
+		 ent->parent == owner || ent->activator == owner ||
+		 ent->originalactivator == owner || ent->genericValue3 == ownerNum))
+	{
+		return qtrue;
+	}
+
+	return qfalse;
+}
+
+void G_FreeClientOwnedEntities(gentity_t *owner)
+{
+	int i;
+
+	if (!owner)
+	{
+		return;
+	}
+
+	for (i = MAX_CLIENTS; i < level.num_entities; i++)
+	{
+		gentity_t *ent = &g_entities[i];
+		if (!G_IsOwnedTransientEntity(ent, owner))
+		{
+			continue;
+		}
+		ent->neverFree = qfalse;
+		G_FreeEntity(ent);
+		obp_entityClientOwnedFreed++;
+	}
+
+	if (owner->client && owner->client->remote &&
+		owner->client->remote != owner && owner->client->remote->inuse)
+	{
+		gentity_t *remote = owner->client->remote;
+		owner->client->remote = NULL;
+		remote->neverFree = qfalse;
+		G_FreeEntity(remote);
+		obp_entityClientOwnedFreed++;
+	}
+}
+
 
 /*
 =================
@@ -1143,6 +1904,11 @@ Marks the entity as free
 void G_FreeEntity( gentity_t *ed ) {
 	//gentity_t *te;
 
+	if (!ed || !ed->inuse)
+	{
+		return;
+	}
+
 	if (ed->isSaberEntity)
 	{
 #ifdef _DEBUG
@@ -1151,6 +1917,46 @@ void G_FreeEntity( gentity_t *ed ) {
 		return;
 	}
 
+	/* Retire the owning player's reference before this entity slot can be
+	 * reused. Ordinary vehicles and companion ownership are unaffected. */
+	if (ed->specialCharacterMaxShields > 0 && ed->originalactivator &&
+		ed->originalactivator->inuse && ed->originalactivator->client &&
+		ed->originalactivator->client->SpecialCharacter == ed)
+	{
+		ed->originalactivator->client->SpecialCharacter = NULL;
+		ed->originalactivator->client->specialcharacterSpawn = 0;
+		ed->originalactivator->client->ps.stats[STAT_SPECIAL_CHARACTER] = 0;
+	}
+
+	/* CLASS_SQUADTEAM entities are referenced directly by their owning
+	 * player's three squad slots.  Clear those references before the entity
+	 * number becomes reusable; otherwise a later entity occupying the same
+	 * slot can be mistaken for the old follower.  This runs only when the
+	 * follower is actually being freed, so live owner/follow semantics are
+	 * untouched. */
+	if ( ed->client && G_IsSquadTeamClass(ed->client->NPC_class) )
+	{
+		gentity_t *owner = ed->originalactivator;
+
+		if ( owner && owner->inuse && owner->client )
+		{
+			if ( owner->client->SquadTeam == ed )
+			{
+				owner->client->SquadTeam = NULL;
+			}
+			if ( owner->client->SquadTeam2 == ed )
+			{
+				owner->client->SquadTeam2 = NULL;
+			}
+			if ( owner->client->SquadTeam3 == ed )
+			{
+				owner->client->SquadTeam3 = NULL;
+			}
+		}
+	}
+
+	/* This also cancels a neverFree entity's pending birth when it is hidden. */
+	G_ClearPendingMissileLink((int)(ed - g_entities));
 	trap_UnlinkEntity (ed);		// unlink from world
 
 	trap_ICARUS_FreeEnt( ed );	//ICARUS information must be added after this point
@@ -1180,6 +1986,22 @@ void G_FreeEntity( gentity_t *ed ) {
 		trap_G2API_CleanGhoul2Models(&(ed->ghoul2));
 	}
 
+	if (ed->s.eType == ET_NPC && ed->NPC && ed->NPC->tempGoal)
+	{
+		gentity_t *tempGoal = ed->NPC->tempGoal;
+		ed->NPC->tempGoal = NULL;
+		if (tempGoal != ed && tempGoal->inuse)
+		{
+			obp_entityNpcGoalsFreed++;
+			G_FreeEntity(tempGoal);
+		}
+	}
+
+	if (ed->s.eType == ET_NPC && ed->client)
+	{
+		G_FreeClientSoundTrackers(ed->client);
+	}
+
 	if (ed->s.eType == ET_NPC && ed->m_pVehicle)
 	{ //tell the "vehicle pool" that this one is now free
 		// Make sure no rider keeps a stale m_iVehicleNum after a vehicle is removed.
@@ -1197,22 +2019,9 @@ void G_FreeEntity( gentity_t *ed ) {
 
 	if (ed->s.eType == ET_NPC && ed->client)
 	{ //this "client" structure is one of our dynamically allocated ones, so free the memory
-		int saberEntNum = -1;
 		int i = 0;
-		if (ed->client->ps.saberEntityNum)
-		{
-			saberEntNum = ed->client->ps.saberEntityNum;
-		}
-		else if (ed->client->saberStoredIndex)
-		{
-			saberEntNum = ed->client->saberStoredIndex;
-		}
 
-		if (saberEntNum > 0 && g_entities[saberEntNum].inuse)
-		{
-			g_entities[saberEntNum].neverFree = qfalse;
-			G_FreeEntity(&g_entities[saberEntNum]);
-		}
+		G_FreeClientSaberEntity(ed);
 
 		while (i < MAX_SABERS)
 		{
@@ -1231,7 +2040,7 @@ void G_FreeEntity( gentity_t *ed ) {
 		int i = 0;
 		gentity_t *ent;
 
-		while (i < MAX_CLIENTS)
+		while (i < level.num_entities)
 		{
 			ent = &g_entities[i];
 
@@ -1254,9 +2063,23 @@ void G_FreeEntity( gentity_t *ed ) {
 		}
 
 		//make sure clientside loop sounds are killed on the tracker and client
-		trap_SendServerCommand(-1, va("kls %i %i", ed->s.trickedentindex, ed->s.number));
+		trap_SendServerCommand(-1, va("kls %i %i", ed->s.trickedentindex[0], ed->s.number));
 	}
 
+	obp_entityFreeCalls++;
+	{
+		const int freedNum = (int)(ed - g_entities);
+		if (freedNum >= MAX_CLIENTS && freedNum < level.num_entities)
+		{
+			obp_entityFreeSlots++;
+			/* Keep the same-frame miss valid, but discard it if a slot is freed
+			 * under a different clock value (including a clock rollback). */
+			if (obp_entityLastOldSlotMissTime != level.time)
+			{
+				obp_entityLastOldSlotMissTime = -1;
+			}
+		}
+	}
 	memset (ed, 0, sizeof(*ed));
 	ed->classname = "freed";
 	ed->freetime = level.time;
@@ -1563,26 +2386,99 @@ gentity_t *G_ScreenShake(vec3_t org, gentity_t *target, float intensity, int dur
 }
 
 /*
+=========================
+G_TrackedSoundEntityLimit
+
+Keep looping sound bookkeeping proportional to the client capacity. Five
+channels per client can otherwise consume 320 server entities before missiles,
+deployables, corpses and map helpers are considered. Two concurrent trackers
+per configured client is sufficient for the common movement/Force loops and
+preserves a large entity reserve on 64-client matches.
+=========================
+*/
+static int G_TrackedSoundEntityLimit(void)
+{
+	int clientCapacity = level.maxclients > 0 ? level.maxclients : MAX_CLIENTS;
+	int limit = clientCapacity * 2;
+	if (limit < 32) limit = 32;
+	if (limit > 128) limit = 128;
+	return limit;
+}
+
+static void G_EnforceTrackedSoundEntityLimit(void)
+{
+	int count;
+	int i;
+	const int limit = G_TrackedSoundEntityLimit();
+
+	for (;;)
+	{
+		gentity_t *oldest = NULL;
+		int oldestTime = level.time + 1;
+		count = 0;
+		for (i = MAX_CLIENTS; i < level.num_entities; i++)
+		{
+			gentity_t *candidate = &g_entities[i];
+			if (!candidate->inuse || !(candidate->s.eFlags & EF_SOUNDTRACKER))
+			{
+				continue;
+			}
+			count++;
+			if (!candidate->neverFree && candidate->eventTime < oldestTime)
+			{
+				oldest = candidate;
+				oldestTime = candidate->eventTime;
+			}
+		}
+		if (count < limit || !oldest)
+		{
+			break;
+		}
+		obp_entitySoundTrackersReclaimed++;
+		G_FreeEntity(oldest);
+	}
+}
+
+/*
 =============
 G_MuteSound
 =============
 */
 void G_MuteSound( int entnum, int channel )
 {
-	gentity_t	*te, *e;
+	gentity_t *te;
+
+	/*
+	 * Tracked sounds already use the reliable kls cleanup in G_FreeEntity.
+	 * Release the tracker first and avoid allocating a mute temp entity, so
+	 * stopping a loop can never fail merely because the entity table is full.
+	 */
+	if (entnum >= MAX_CLIENTS && entnum < level.num_entities)
+	{
+		gentity_t *e = &g_entities[entnum];
+		if (e->inuse && (e->s.eFlags & EF_SOUNDTRACKER))
+		{
+			obp_entityMuteEventsAvoided++;
+			G_FreeEntity(e);
+			return;
+		}
+	}
 
 	te = G_TempEntity( vec3_origin, EV_MUTE_SOUND );
 	te->r.svFlags = SVF_BROADCAST;
-	te->s.trickedentindex2 = entnum;
-	te->s.trickedentindex = channel;
+	te->s.trickedentindex[1] = entnum;
+	te->s.trickedentindex[0] = channel;
+}
 
-	e = &g_entities[entnum];
-
-	if (e && (e->s.eFlags & EF_SOUNDTRACKER))
+static qboolean G_ValidateSoundIndex( int soundIndex, const char *caller )
+{
+	if (soundIndex <= 0 || soundIndex >= MAX_SOUNDS)
 	{
-		G_FreeEntity(e);
-		e->s.eFlags = 0;
+		Com_Printf("%s: rejected invalid sound index %d\n", caller, soundIndex);
+		return qfalse;
 	}
+
+	return qtrue;
 }
 
 /*
@@ -1593,7 +2489,27 @@ G_Sound
 void G_Sound( gentity_t *ent, int channel, int soundIndex ) {
 	gentity_t	*te;
 
-	assert(soundIndex);
+	if (!G_ValidateSoundIndex(soundIndex, "G_Sound"))
+	{
+		return;
+	}
+
+	if (ent && ent->client && channel > TRACK_CHANNEL_NONE)
+	{
+		const int oldSoundEnt = ent->client->ps.fd.killSoundEntIndex[channel-50];
+		if (oldSoundEnt >= MAX_CLIENTS && oldSoundEnt < level.num_entities &&
+			g_entities[oldSoundEnt].inuse &&
+			(g_entities[oldSoundEnt].s.eFlags & EF_SOUNDTRACKER))
+		{
+			G_MuteSound(oldSoundEnt, CHAN_VOICE);
+		}
+		ent->client->ps.fd.killSoundEntIndex[channel-50] = 0;
+	}
+
+	if (ent && ent->client && channel > TRACK_CHANNEL_NONE)
+	{
+		G_EnforceTrackedSoundEntityLimit();
+	}
 
 	te = G_SoundTempEntity( ent->r.currentOrigin, EV_GENERAL_SOUND, channel );
 	te->s.eventParm = soundIndex;
@@ -1601,20 +2517,10 @@ void G_Sound( gentity_t *ent, int channel, int soundIndex ) {
 
 	if (ent && ent->client && channel > TRACK_CHANNEL_NONE)
 	{ //let the client remember the index of the player entity so he can kill the most recent sound on request
-		if (g_entities[ent->client->ps.fd.killSoundEntIndex[channel-50]].inuse &&
-			ent->client->ps.fd.killSoundEntIndex[channel-50] > MAX_CLIENTS)
-		{
-			G_MuteSound(ent->client->ps.fd.killSoundEntIndex[channel-50], CHAN_VOICE);
-			if (ent->client->ps.fd.killSoundEntIndex[channel-50] > MAX_CLIENTS && g_entities[ent->client->ps.fd.killSoundEntIndex[channel-50]].inuse)
-			{
-				G_FreeEntity(&g_entities[ent->client->ps.fd.killSoundEntIndex[channel-50]]);
-			}
-			ent->client->ps.fd.killSoundEntIndex[channel-50] = 0;
-		}
-
 		ent->client->ps.fd.killSoundEntIndex[channel-50] = te->s.number;
-		te->s.trickedentindex = ent->s.number;
+		te->s.trickedentindex[0] = ent->s.number;
 		te->s.eFlags = EF_SOUNDTRACKER;
+		te->classname = "soundTracker";
 		//te->freeAfterEvent = qfalse;
 	}
 }
@@ -1626,6 +2532,11 @@ G_SoundAtLoc
 */
 void G_SoundAtLoc( vec3_t loc, int channel, int soundIndex ) {
 	gentity_t	*te;
+
+	if (!G_ValidateSoundIndex(soundIndex, "G_SoundAtLoc"))
+	{
+		return;
+	}
 
 	te = G_TempEntity( loc, EV_GENERAL_SOUND );
 	te->s.eventParm = soundIndex;
@@ -1640,10 +2551,15 @@ G_EntitySound
 void G_EntitySound( gentity_t *ent, int channel, int soundIndex ) {
 	gentity_t	*te;
 
+	if (!G_ValidateSoundIndex(soundIndex, "G_EntitySound"))
+	{
+		return;
+	}
+
 	te = G_TempEntity( ent->r.currentOrigin, EV_ENTITY_SOUND );
 	te->s.eventParm = soundIndex;
 	te->s.clientNum = ent->s.number;
-	te->s.trickedentindex = channel;
+	te->s.trickedentindex[0] = channel;
 }
 
 //To make porting from SP easier.
@@ -1654,7 +2570,7 @@ void G_SoundOnEnt( gentity_t *ent, int channel, const char *soundPath )
 	te = G_TempEntity( ent->r.currentOrigin, EV_ENTITY_SOUND );
 	te->s.eventParm = G_SoundIndex((char *)soundPath);
 	te->s.clientNum = ent->s.number;
-	te->s.trickedentindex = channel;
+	te->s.trickedentindex[0] = channel;
 
 }
 
@@ -1664,10 +2580,15 @@ void G_SoundIndexOnEnt( gentity_t *ent, int channel, int soundIndex )
 {
 	gentity_t	*te;
 
+	if (!G_ValidateSoundIndex(soundIndex, "G_SoundIndexOnEnt"))
+	{
+		return;
+	}
+
 	te = G_TempEntity( ent->r.currentOrigin, EV_ENTITY_SOUND );
 	te->s.eventParm = soundIndex;
 	te->s.clientNum = ent->s.number;
-	te->s.trickedentindex = channel;
+	te->s.trickedentindex[0] = channel;
 
 }
 //[/CloakingVehicles]
@@ -1782,9 +2703,11 @@ static vec3_t	playerMaxs = {15, 15, DEFAULT_MAXS_2};
 void TryUse( gentity_t *ent )
 {
 	gentity_t	*target;
+	gentity_t	*characterBody;
 	trace_t		trace;
 	vec3_t		src, dest, vf;
 	vec3_t		viewspot;
+	int			traceEntityNum;
 
 	if (g_gametype.integer == GT_SIEGE &&
 		!gSiegeRoundBegun)
@@ -1803,14 +2726,16 @@ void TryUse( gentity_t *ent )
 	{ //on an emplaced gun or using a vehicle, don't do anything when hitting use key
 		return;
 	}
+	characterBody = G_IsSpecialCharacterPilot(ent) ? ent->client->SpecialCharacter : NULL;
+	traceEntityNum = characterBody ? characterBody->s.number : ent->s.number;
 
-	if (ent->s.number < MAX_CLIENTS && ent->client && ent->client->ps.m_iVehicleNum)
+	if (!characterBody && ent->s.number < MAX_CLIENTS && ent->client && ent->client->ps.m_iVehicleNum)
 	{
 		gentity_t *currentVeh = &g_entities[ent->client->ps.m_iVehicleNum];
 		if (currentVeh->inuse && currentVeh->m_pVehicle)
 		{
 			Vehicle_t *pVeh = currentVeh->m_pVehicle;
-			if (!pVeh->m_iBoarding)
+			if (!pVeh->m_iBoarding && (pVeh->m_pVehicleInfo->type != VH_FLOATER || !(ent->client->buttons & BUTTON_USE)))
 			{
 				pVeh->m_pVehicleInfo->Eject( pVeh, (bgEntity_t *)ent, qfalse );
 			}
@@ -1848,6 +2773,14 @@ void TryUse( gentity_t *ent )
 
 	VectorCopy(ent->client->ps.origin, viewspot);
 	viewspot[2] += ent->client->ps.viewheight;
+	if (characterBody)
+	{
+		/* Use from the droid itself, with eye height inside its actual hull.
+		 * The hidden controller's driver socket can sit above a small droid. */
+		VectorCopy(characterBody->client->ps.origin, viewspot);
+		viewspot[2] += Com_Clamp(characterBody->r.mins[2] + 4.0f,
+			characterBody->r.maxs[2] - 4.0f, ent->client->ps.viewheight);
+	}
 
 	VectorCopy( viewspot, src );
 	AngleVectors( ent->client->ps.viewangles, vf, NULL, NULL );
@@ -1855,7 +2788,7 @@ void TryUse( gentity_t *ent )
 	VectorMA( src, USE_DISTANCE, vf, dest );
 
 	//Trace ahead to find a valid target
-	trap_Trace( &trace, src, vec3_origin, vec3_origin, dest, ent->s.number, MASK_OPAQUE|CONTENTS_SOLID|CONTENTS_BODY|CONTENTS_ITEM|CONTENTS_CORPSE );
+	trap_Trace( &trace, src, vec3_origin, vec3_origin, dest, traceEntityNum, MASK_OPAQUE|CONTENTS_SOLID|CONTENTS_BODY|CONTENTS_ITEM|CONTENTS_CORPSE );
 		if ( trace.fraction == 1.0f || trace.entityNum < 1 )
 	{
 		goto tryJetPack;
@@ -1890,9 +2823,19 @@ void TryUse( gentity_t *ent )
 		!ent->client->ps.zoomMode)
 	{ //if target is a vehicle then perform appropriate checks
 		Vehicle_t *pVeh = target->m_pVehicle;
+		if (characterBody)
+		{
+			/* This entity is the character's body, not a seat to leave or
+			 * recursively board into another vehicle with the same client. */
+			return;
+		}
 
 		if (pVeh->m_pVehicleInfo)
-		{	
+		{
+			if ( pVeh->m_pVehicleInfo->type == VH_FLOATER && (ent->client->buttons & BUTTON_USE) )
+			{
+				return;
+			}
 
 			if ( ent->r.ownerNum == target->s.number )
 			{ //user is already on this vehicle so eject him
@@ -1902,15 +2845,18 @@ void TryUse( gentity_t *ent )
 			}
 			else
 			{ // Otherwise board this vehicle.
-				if (g_gametype.integer < GT_TEAM ||
+				if (!BG_IsTeamGametype(g_gametype.integer) ||
 					!target->alliedTeam ||
 					(target->alliedTeam == ent->client->sess.sessionTeam))
 				{ //not belonging to a team, or client is on same team
 					pVeh->m_pVehicleInfo->Board( pVeh, (bgEntity_t *)ent );
 				}
 			}
-			//clear the damn button!
-			ent->client->pers.cmd.buttons &= ~BUTTON_USE;
+			// Floaters use the original button state to detect the next press.
+			if ( pVeh->m_pVehicleInfo->type != VH_FLOATER )
+			{
+				ent->client->pers.cmd.buttons &= ~BUTTON_USE;
+			}
 			return;
 		}
 		
@@ -2544,3 +3490,11 @@ gentity_t *ViewTarget(gentity_t *ent, int length, vec3_t *target, cplane_t *plan
 		return &g_entities[tr.entityNum];
 }
 //[/SeekerItemNpc]
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_utils
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_utils
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

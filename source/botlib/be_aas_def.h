@@ -19,11 +19,12 @@
 #ifdef _XBOX
 #define MAX_CLIENTS			16
 #else
-#define MAX_CLIENTS			32
+#include "../shared/qcommon/obp_limits.h"
+#define MAX_CLIENTS			OBP_MAX_CLIENTS
 #endif
 #define MAX_RADAR_ENTITIES	MAX_GENTITIES
-#define	MAX_MODELS			512		// these are sent over the net as 8 bits
-#define	MAX_SOUNDS			256		// so they cannot be blindly increased
+#define	MAX_MODELS			OBP_MAX_MODELS	// shared OBP networked model table
+#define	MAX_SOUNDS			OBP_MAX_SOUNDS	// shared OBP networked sound table
 
 // these are also in bg_public.h - argh (rjr)
 #define	CS_SCORES			32

@@ -104,6 +104,18 @@ void G_WriteClientSessionData( gclient_t *client ) {
 		i++;
 	}
 
+	/* R96: %s cannot represent an empty field.  Fresh sessions intentionally
+	 * start with no saved saber snapshot; writing two empty strings collapsed
+	 * the 18-field session layout and made the immediate read-back ambiguous. */
+	if (!saberType[0])
+	{
+		Q_strncpyz(saberType, "none", sizeof(saberType));
+	}
+	if (!saber2Type[0])
+	{
+		Q_strncpyz(saber2Type, "none", sizeof(saber2Type));
+	}
+
 	//[ExpSys]
 	s = va("%i %i %i %i %i %i %i %i %i %i %i %i %s %s %s %s %s %f",
 	//s = va("%i %i %i %i %i %i %i %i %i %i %i %i %s %s %s",
@@ -147,72 +159,151 @@ void G_ReadSessionData(gclient_t* client) {
 	char s[MAX_STRING_CHARS];
 	const char* var;
 	int i = 0;
-
-	// bk001205 - format
-	int teamLeader;
-	int spectatorState;
-	int sessionTeam;
+	int parsed;
+	int teamLeader = qfalse;
+	int spectatorState = SPECTATOR_FREE;
+	int sessionTeam = TEAM_SPECTATOR;
+	int spectatorTime = level.time;
+	int spectatorClient = 0;
+	int wins = 0;
+	int losses = 0;
+	int setForce = 0;
+	int saberLevel = 0;
+	int selectedFP = 0;
+	int duelTeam = DUELTEAM_FREE;
+	int siegeDesiredTeam = TEAM_FREE;
+	float skillPoints = g_minForceRank.value;
+	char siegeClass[64] = "";
+	char siegeClassTeam1[64] = "";
+	char siegeClassTeam2[64] = "";
+	char saberType[64] = "";
+	char saber2Type[64] = "";
 
 	var = va("session%i", client - level.clients);
 	trap_Cvar_VariableStringBuffer(var, s, sizeof(s));
 
-	// Newer session data remembers the last valid Siege class per side.
-	// Fall back cleanly to the older 16-field format for existing configs.
-	if (sscanf(s, "%i %i %i %i %i %i %i %i %i %i %i %i %s %s %s %s %s %f",
+	/*
+	 * R96 session integrity:
+	 * - G_WriteClientSessionData writes exactly 18 fields.
+	 * - R95 accidentally supplied saberLevel twice to this sscanf. Every
+	 *   destination after it was shifted, including string data into an integer
+	 *   and the trailing float into a saber buffer.
+	 * Parse into locals first so a malformed/stale cvar cannot partially corrupt
+	 * client->sess before the legacy fallback gets a chance to run.
+	 */
+	parsed = sscanf(s,
+		"%i %i %i %i %i %i %i %i %i %i %i %i %63s %63s %63s %63s %63s %f",
 		&sessionTeam,
-		&client->sess.spectatorTime,
+		&spectatorTime,
 		&spectatorState,
-		&client->sess.spectatorClient,
-		&client->sess.wins,
-		&client->sess.losses,
+		&spectatorClient,
+		&wins,
+		&losses,
 		&teamLeader,
-		&client->sess.setForce,
-		&client->sess.saberLevel,
-		&client->sess.selectedFP,
-		&client->sess.duelTeam,
-		&client->sess.siegeDesiredTeam,
-		&client->sess.siegeClass[0],
-		&client->sess.siegeClassTeam1[0],
-		&client->sess.siegeClassTeam2[0],
-		&client->sess.saberType[0],
-		&client->sess.saber2Type[0],
-		&client->sess.skillPoints
-	) != 18)
-	{
-		client->sess.siegeClassTeam1[0] = '\0';
-		client->sess.siegeClassTeam2[0] = '\0';
+		&setForce,
+		&saberLevel,
+		&selectedFP,
+		&duelTeam,
+		&siegeDesiredTeam,
+		siegeClass,
+		siegeClassTeam1,
+		siegeClassTeam2,
+		saberType,
+		saber2Type,
+		&skillPoints);
 
-		if (sscanf(s, "%i %i %i %i %i %i %i %i %i %i %i %i %s %s %s %f",
+	if (parsed != 18)
+	{
+		/* Legacy 16-field sessions did not store a per-side Siege class. */
+		teamLeader = qfalse;
+		spectatorState = SPECTATOR_FREE;
+		sessionTeam = TEAM_SPECTATOR;
+		spectatorTime = level.time;
+		spectatorClient = 0;
+		wins = 0;
+		losses = 0;
+		setForce = 0;
+		saberLevel = 0;
+		selectedFP = 0;
+		duelTeam = DUELTEAM_FREE;
+		siegeDesiredTeam = TEAM_FREE;
+		skillPoints = g_minForceRank.value;
+		siegeClass[0] = '\0';
+		siegeClassTeam1[0] = '\0';
+		siegeClassTeam2[0] = '\0';
+		saberType[0] = '\0';
+		saber2Type[0] = '\0';
+
+		parsed = sscanf(s,
+			"%i %i %i %i %i %i %i %i %i %i %i %i %63s %63s %63s %f",
 			&sessionTeam,
-			&client->sess.spectatorTime,
+			&spectatorTime,
 			&spectatorState,
-			&client->sess.spectatorClient,
-			&client->sess.wins,
-			&client->sess.losses,
+			&spectatorClient,
+			&wins,
+			&losses,
 			&teamLeader,
-			&client->sess.setForce,
-			&client->sess.saberLevel,
-			&client->sess.selectedFP,
-			&client->sess.duelTeam,
-			&client->sess.siegeDesiredTeam,
-			&client->sess.siegeClass[0],
-			&client->sess.saberType[0],
-			&client->sess.saber2Type[0],
-			&client->sess.skillPoints
-		) != 16)
-		{
-			client->sess.siegeClass[0] = '\0';
-			client->sess.saberType[0] = '\0';
-			client->sess.saber2Type[0] = '\0';
-		}
+			&setForce,
+			&saberLevel,
+			&selectedFP,
+			&duelTeam,
+			&siegeDesiredTeam,
+			siegeClass,
+			saberType,
+			saber2Type,
+			&skillPoints);
 	}
 
+	if (parsed != 18 && parsed != 16)
+	{
+		/* A bad session must fail closed as a spectator, never as TEAM_FREE. */
+		sessionTeam = TEAM_SPECTATOR;
+		spectatorState = SPECTATOR_FREE;
+		spectatorTime = level.time;
+		spectatorClient = 0;
+		teamLeader = qfalse;
+		setForce = 0;
+		saberLevel = 0;
+		selectedFP = 0;
+		duelTeam = DUELTEAM_FREE;
+		siegeDesiredTeam = TEAM_FREE;
+		skillPoints = g_minForceRank.value;
+		siegeClass[0] = '\0';
+		siegeClassTeam1[0] = '\0';
+		siegeClassTeam2[0] = '\0';
+		saberType[0] = '\0';
+		saber2Type[0] = '\0';
+	}
 
-	while (client->sess.siegeClass[i]) { // Convert back to spaces from unused chars
+	if (sessionTeam < TEAM_FREE || sessionTeam >= TEAM_NUM_TEAMS)
+	{
+		sessionTeam = TEAM_SPECTATOR;
+	}
+
+	client->sess.spectatorTime = spectatorTime;
+	client->sess.spectatorClient = spectatorClient;
+	client->sess.wins = wins;
+	client->sess.losses = losses;
+	client->sess.setForce = setForce;
+	client->sess.saberLevel = saberLevel;
+	client->sess.selectedFP = selectedFP;
+	client->sess.duelTeam = (duelTeam_t)duelTeam;
+	client->sess.siegeDesiredTeam = (team_t)siegeDesiredTeam;
+	client->sess.skillPoints = skillPoints;
+	Q_strncpyz(client->sess.siegeClass, siegeClass, sizeof(client->sess.siegeClass));
+	Q_strncpyz(client->sess.siegeClassTeam1, siegeClassTeam1, sizeof(client->sess.siegeClassTeam1));
+	Q_strncpyz(client->sess.siegeClassTeam2, siegeClassTeam2, sizeof(client->sess.siegeClassTeam2));
+	Q_strncpyz(client->sess.saberType, saberType, sizeof(client->sess.saberType));
+	Q_strncpyz(client->sess.saber2Type, saber2Type, sizeof(client->sess.saber2Type));
+
+	while (client->sess.siegeClass[i]) {
 		if (client->sess.siegeClass[i] == 1) {
 			client->sess.siegeClass[i] = ' ';
 		}
 		i++;
+	}
+	if (!Q_stricmp(client->sess.siegeClass, "none")) {
+		client->sess.siegeClass[0] = '\0';
 	}
 
 	i = 0;
@@ -238,12 +329,14 @@ void G_ReadSessionData(gclient_t* client) {
 	}
 
 	i = 0;
-	// And do the same for the saber type
 	while (client->sess.saberType[i]) {
 		if (client->sess.saberType[i] == 1) {
 			client->sess.saberType[i] = ' ';
 		}
 		i++;
+	}
+	if (!Q_stricmp(client->sess.saberType, "none")) {
+		client->sess.saberType[0] = '\0';
 	}
 
 	i = 0;
@@ -253,8 +346,10 @@ void G_ReadSessionData(gclient_t* client) {
 		}
 		i++;
 	}
+	if (!Q_stricmp(client->sess.saber2Type, "none")) {
+		client->sess.saber2Type[0] = '\0';
+	}
 
-	// bk001205 - format issues
 	client->sess.sessionTeam = (team_t)sessionTeam;
 	client->sess.spectatorState = (spectatorState_t)spectatorState;
 	client->sess.teamLeader = (qboolean)teamLeader;
@@ -263,7 +358,6 @@ void G_ReadSessionData(gclient_t* client) {
 	client->ps.fd.saberDrawAnimLevel = client->sess.saberLevel;
 	client->ps.fd.forcePowerSelected = client->sess.selectedFP;
 }
-
 
 
 /*
@@ -285,29 +379,25 @@ void G_InitSessionData(gclient_t* client, char* userinfo, qboolean isBot, qboole
 	client->sess.siegeClassTeam1[0] = '\0';
 	client->sess.siegeClassTeam2[0] = '\0';
 
-	// initial team determination
-	if (g_gametype.integer >= GT_SINGLE_PLAYER) {
-		if (g_teamAutoJoin.integer) {
-			sess->sessionTeam = PickTeam(-1, isBot);
-			BroadcastTeamChange(client, -1);
+	// Explicit bot rosters keep their requested faction even with auto-join.
+	// Humans retain the existing auto-join/spectator policy.
+	if (BG_IsTeamGametype(g_gametype.integer)) {
+		value = Info_ValueForKey(userinfo, "team");
+		if (isBot && (value[0] == 'r' || value[0] == 'R')) {
+			sess->sessionTeam = TEAM_RED;
+		}
+		else if (isBot && (value[0] == 'b' || value[0] == 'B')) {
+			sess->sessionTeam = TEAM_BLUE;
+		}
+		else if (g_teamAutoJoin.integer || isBot) {
+			// Singleplayer follows the same auto-join policy, without choosing a faction.
+			sess->sessionTeam = (g_gametype.integer == GT_SINGLEPLAYER) ? TEAM_RED : PickTeam(-1, isBot);
 		}
 		else {
-			if (!isBot) {
-				sess->sessionTeam = TEAM_SPECTATOR;
-			}
-			else {
-				value = Info_ValueForKey(userinfo, "team");
-				if (value[0] == 'r' || value[0] == 'R') {
-					sess->sessionTeam = TEAM_RED;
-				}
-				else if (value[0] == 'b' || value[0] == 'B') {
-					sess->sessionTeam = TEAM_BLUE;
-				}
-				else {
-					sess->sessionTeam = PickTeam(-1, isBot);
-				}
-				BroadcastTeamChange(client, -1);
-			}
+			sess->sessionTeam = TEAM_SPECTATOR;
+		}
+		if (sess->sessionTeam != TEAM_SPECTATOR) {
+			BroadcastTeamChange(client, -1);
 		}
 	}
 	else {
@@ -381,22 +471,27 @@ void G_InitSessionData(gclient_t* client, char* userinfo, qboolean isBot, qboole
 		sess->skillPoints = g_minForceRank.value;
 	}
 	else {
-		// Remember the data from the last time
+		/* R96: skillPoints is the final field in both the legacy 16-field and
+		 * current 18-field session formats.  The old recovery sscanf still used
+		 * the 16-field layout, so current sessions failed conversion at the new
+		 * saber/class fields and silently left skillPoints at zero on a new
+		 * session/gametype transition.  Read the final token instead. */
 		char s[MAX_STRING_CHARS];
-		const char* var;
-		int tempInt;
-		char tempChar[64];
+		const char *var;
+		const char *lastField;
+		float savedSkillPoints = g_minForceRank.value;
 
 		var = va("session%i", client - level.clients);
 		trap_Cvar_VariableStringBuffer(var, s, sizeof(s));
 
-
-		// Optional check for correctness: ensure 16 items were read
-		if (sscanf(s, "%i %i %i %i %i %i %i %i %i %i %i %i %s %s %s %f",
-			&tempInt, &tempInt, &tempInt, &tempInt, &tempInt,
-			&tempInt, &tempInt, &tempInt, &tempInt, &tempInt,
-			&tempInt, &tempInt, &tempChar[0], &tempChar[0],
-			&tempChar[0], &client->sess.skillPoints) != 16) {
+		lastField = strrchr(s, ' ');
+		if (lastField && lastField[1] && sscanf(lastField + 1, "%f", &savedSkillPoints) == 1)
+		{
+			client->sess.skillPoints = savedSkillPoints;
+		}
+		else
+		{
+			client->sess.skillPoints = g_minForceRank.value;
 		}
 	}
 

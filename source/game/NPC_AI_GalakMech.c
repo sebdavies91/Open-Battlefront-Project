@@ -892,7 +892,7 @@ void NPC_BSGM_Attack( void )
 	}
 
 	//can we see our target?
-	if ( NPC_ClearLOS4( NPC->enemy ) )
+	if ( NPC_OBPSpecializedClearLOS4( NPC->enemy ) )
 	{
 		NPCInfo->enemyLastSeenTime = level.time;//used here for aim debouncing, not always a clear LOS
 		enemyLOS4 = qtrue;
@@ -1296,3 +1296,11 @@ void NPC_BSGM_Default( void )
 		NPC_BSGM_Attack();
 	}
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_AI_GalakMech
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_AI_GalakMech
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

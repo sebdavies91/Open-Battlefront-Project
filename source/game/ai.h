@@ -96,7 +96,7 @@ void NPC_BSAnimal_Default( void );
 
 //Utilities
 //Group AI
-#define	MAX_FRAME_GROUPS	32
+#define	MAX_FRAME_GROUPS	OBP_MAX_CLIENTS
 // !!!!!!!!!! LOADSAVE-affecting structure !!!!!!!!!!
 typedef struct AIGroupMember_s
 {
@@ -106,7 +106,7 @@ typedef struct AIGroupMember_s
 	int	closestBuddy;
 } AIGroupMember_t;
 
-#define MAX_GROUP_MEMBERS 32
+#define MAX_GROUP_MEMBERS OBP_MAX_CLIENTS
 // !!!!!!!!!! LOADSAVE-affecting structure !!!!!!!!!!
 typedef struct AIGroupInfo_s
 {

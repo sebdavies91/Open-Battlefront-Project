@@ -1,0 +1,17 @@
+{
+	"InstallScripts" : 
+	[
+		"E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/cmake_install.cmake",
+		"E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/lib/jpeg-9a/cmake_install.cmake",
+		"E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/lib/zlib/cmake_install.cmake",
+		"E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/lib/libpng/cmake_install.cmake",
+		"E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/lib/minizip/cmake_install.cmake",
+		"E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/codemp/cmake_install.cmake",
+		"E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/obp-game/cmake_install.cmake",
+		"E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/obp-cgame/cmake_install.cmake",
+		"E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/obp-ui/cmake_install.cmake",
+		"E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/codemp/rd-vanilla/cmake_install.cmake",
+		"E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/codemp/rd-rend2/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

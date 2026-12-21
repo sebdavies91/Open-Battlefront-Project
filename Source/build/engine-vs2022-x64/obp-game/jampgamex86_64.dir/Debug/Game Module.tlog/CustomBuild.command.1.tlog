@@ -1,0 +1,10 @@
+^E:\PROGRAM FILES (X86)\LUCASARTS\STAR WARS JEDI KNIGHT JEDI ACADEMY CODE AND SERVER\GAMEDATA\SOURCE\GAME\CMAKELISTS.TXT
+setlocal
+"C:\Program Files\CMake\bin\cmake.exe" "-SE:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source" "-BE:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64" --check-stamp-file "E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/obp-game/CMakeFiles/generate.stamp"
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd

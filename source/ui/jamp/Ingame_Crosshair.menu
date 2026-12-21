@@ -10,13 +10,13 @@
 		fullscreen				0
 		outOfBoundsClick							// this closes the window if it gets a click out of the rectangle
 		rect					0 45 640 440
-		focusColor				0 0.4 0.8 1
+		focusColor			1 1 1 1
 		style					1
 		border					1
-            descX						380
-		descY						400
-		descScale					1
-		descColor				1 1 1 1					// Focus color for text and items
+            descX						320
+		descY					421
+		descScale					0.75
+		descColor			1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER	
 	// Overall window backdrop
 		itemDef 
@@ -24,9 +24,9 @@
 			name				background_pic
 			group				none
 			style				WINDOW_STYLE_FILLED
-			rect				0 0 640 440
+			rect				0 3 639 437
 			border				1
-			bordercolor			0 0 0 1
+			bordercolor			.33 .33 .33 1
 			backcolor			0.1 0.1 0.1 0.5
 			forecolor			1 1 1 1
 			visible				1
@@ -37,18 +37,18 @@
 		{
 			name				playerconfigtitle
 			style				WINDOW_STYLE_FILLED
-			text				"Crosshair"
-			rect				0 0 640 25
+			text				"@OBP_UI_CROSSHAIR_8B3214B0CE"
+			rect				3 6 633 21
 			textalign			ITEM_ALIGN_CENTER		
-			textalignx			255
-			textaligny			2
-			outlinecolor		1 .5 .5 .5
-			backcolor			0 0 0 1
-			font				3
-			textscale			0.9
+			textalignx			316
+			textaligny			-2
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0.1 0.1 0.1 0.5
+			font				4
+			textscale			1.25
 			forecolor			1 1 1 1
 			border				0
-			bordercolor			0 0 0 0
+			bordercolor			.33 .33 .33 1
 			visible				1 
 		}
 
@@ -68,14 +68,16 @@
 	
 		itemDef 
 		{
+			bordersize 1
+
 			name				setup_background2
 			group				none
 			style				WINDOW_STYLE_FILLED
-			rect				195 45 360 330
-			backcolor			0 0 0 .6
+			rect				134 45 478 330
+			backcolor			0.1 0.1 0.1 0.5
 			forecolor			1 1 1 1
 			border				1
-			bordercolor			0 0 0 1
+			bordercolor			.33 .33 .33 1
 			visible				1
 			decoration
 		}
@@ -84,29 +86,33 @@
 		{
 			name				icon1
 			group				cicons
-			descText			"Select this crosshair"
+			descText			"@OBP_DESC_SELECT_THIS_CROSSHAIR_E6CEE940BE"
 			style				WINDOW_STYLE_SHADER
 			type				ITEM_TYPE_BUTTON
-			rect				320 75 32 32
+			rect				321 75 32 32
 			background			"gfx/2d/crosshairb"
-			forecolor			.75 .75 .75 1
+			forecolor			1 1 1 1
 			border				1
 			bordersize			1
-			bordercolor			.33 .33 .5 1
+			bordercolor			.33 .33 .33 1
 			visible			1
 			mouseEnter 
-			{ 
-				setitemcolor		icon1 forecolor 1 1 1 1
-				setitemcolor		icon1 bordercolor .66 .66 1 1
+			{
+				setitemcolor		icon1	forecolor 1 1 1 1 ;
+				setitemcolor		icon1 bordercolor .33 .33 .33 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
-				setitemcolor		icon1 forecolor .75 .75 .75 1
-				setitemcolor		icon1 bordercolor .33 .33 .5 1
+			{
+				setitemcolor		icon1	forecolor 1 1 1 1 ;
+				setitemcolor		icon1 bordercolor .33 .33 .33 1 ;
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
-				play			"sound/weapons/change.wav"
+				play				"sound/interface/button1.mp3" ;
 				exec			"cg_drawcrosshair 1"
 			}
 		}
@@ -115,29 +121,33 @@
 		{
 			name				icon2
 			group				cicons
-			descText			"Select this crosshair"
+			descText			"@OBP_DESC_SELECT_THIS_CROSSHAIR_E6CEE940BE"
 			style				WINDOW_STYLE_SHADER
 			type				ITEM_TYPE_BUTTON
-			rect				356 75 32 32
+			rect				357 75 32 32
 			background			"gfx/2d/crosshairc"
-			forecolor			.75 .75 .75 1
+			forecolor			1 1 1 1
 			border				1
 			bordersize			1
-			bordercolor			.33 .33 .5 1
+			bordercolor			.33 .33 .33 1
 			visible			1
 			mouseEnter 
-			{ 
-				setitemcolor		icon2 forecolor 1 1 1 1
-				setitemcolor		icon2 bordercolor .66 .66 1 1
+			{
+				setitemcolor		icon2	forecolor 1 1 1 1 ;
+				setitemcolor		icon2 bordercolor .33 .33 .33 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
-				setitemcolor		icon2 forecolor .75 .75 .75 1
-				setitemcolor		icon2 bordercolor .33 .33 .5 1
+			{
+				setitemcolor		icon2	forecolor 1 1 1 1 ;
+				setitemcolor		icon2 bordercolor .33 .33 .33 1 ;
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
-				play			"sound/weapons/change.wav"
+				play				"sound/interface/button1.mp3" ;
 				exec			"cg_drawcrosshair 2"
 			}
 		}
@@ -146,29 +156,33 @@
 		{
 			name				icon3
 			group				cicons
-			descText			"Select this crosshair"
+			descText			"@OBP_DESC_SELECT_THIS_CROSSHAIR_E6CEE940BE"
 			style				WINDOW_STYLE_SHADER
 			type				ITEM_TYPE_BUTTON
-			rect				392 75 32 32
+			rect				393 75 32 32
 			background			"gfx/2d/crosshaird"
-			forecolor			.75 .75 .75 1
+			forecolor			1 1 1 1
 			border				1
 			bordersize			1
-			bordercolor			.33 .33 .5 1
+			bordercolor			.33 .33 .33 1
 			visible			1
 			mouseEnter 
-			{ 
-				setitemcolor		icon3 forecolor 1 1 1 1
-				setitemcolor		icon3 bordercolor .66 .66 1 1
+			{
+				setitemcolor		icon3	forecolor 1 1 1 1 ;
+				setitemcolor		icon3 bordercolor .33 .33 .33 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
-				setitemcolor		icon3 forecolor .75 .75 .75 1
-				setitemcolor		icon3 bordercolor .33 .33 .5 1
+			{
+				setitemcolor		icon3	forecolor 1 1 1 1 ;
+				setitemcolor		icon3 bordercolor .33 .33 .33 1 ;
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
-				play			"sound/weapons/change.wav"
+				play				"sound/interface/button1.mp3" ;
 				exec			"cg_drawcrosshair 3"
 			}
 		}
@@ -177,29 +191,33 @@
 		{
 			name				icon4
 			group				cicons
-			descText			"Select this crosshair"
+			descText			"@OBP_DESC_SELECT_THIS_CROSSHAIR_E6CEE940BE"
 			style				WINDOW_STYLE_SHADER
 			type				ITEM_TYPE_BUTTON
-			rect				320 111 32 32
+			rect				321 111 32 32
 			background			"gfx/2d/crosshaire"
-			forecolor			.75 .75 .75 1
+			forecolor			1 1 1 1
 			border				1
 			bordersize			1
-			bordercolor			.33 .33 .5 1
+			bordercolor			.33 .33 .33 1
 			visible			1
 			mouseEnter 
-			{ 
-				setitemcolor		icon4 forecolor 1 1 1 1
-				setitemcolor		icon4 bordercolor .66 .66 1 1
+			{
+				setitemcolor		icon4	forecolor 1 1 1 1 ;
+				setitemcolor		icon4 bordercolor .33 .33 .33 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
-				setitemcolor		icon4 forecolor .75 .75 .75 1
-				setitemcolor		icon4 bordercolor .33 .33 .5 1
+			{
+				setitemcolor		icon4	forecolor 1 1 1 1 ;
+				setitemcolor		icon4 bordercolor .33 .33 .33 1 ;
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
-				play			"sound/weapons/change.wav"
+				play				"sound/interface/button1.mp3" ;
 				exec			"cg_drawcrosshair 4"
 			}
 		}
@@ -208,29 +226,33 @@
 		{
 			name				icon5
 			group				cicons
-			descText			"Select this crosshair"
+			descText			"@OBP_DESC_SELECT_THIS_CROSSHAIR_E6CEE940BE"
 			style				WINDOW_STYLE_SHADER
 			type				ITEM_TYPE_BUTTON
-			rect				356 111 32 32
+			rect				357 111 32 32
 			background			"gfx/2d/crosshairf"
-			forecolor			.75 .75 .75 1
+			forecolor			1 1 1 1
 			border				1
 			bordersize			1
-			bordercolor			.33 .33 .5 1
+			bordercolor			.33 .33 .33 1
 			visible			1
 			mouseEnter 
-			{ 
-				setitemcolor		icon5 forecolor 1 1 1 1
-				setitemcolor		icon5 bordercolor .66 .66 1 1
+			{
+				setitemcolor		icon5	forecolor 1 1 1 1 ;
+				setitemcolor		icon5 bordercolor .33 .33 .33 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
-				setitemcolor		icon5 forecolor .75 .75 .75 1
-				setitemcolor		icon5 bordercolor .33 .33 .5 1
+			{
+				setitemcolor		icon5	forecolor 1 1 1 1 ;
+				setitemcolor		icon5 bordercolor .33 .33 .33 1 ;
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
-				play			"sound/weapons/change.wav"
+				play				"sound/interface/button1.mp3" ;
 				exec			"cg_drawcrosshair 5"
 			}
 		}
@@ -239,29 +261,33 @@
 		{
 			name				icon6
 			group				cicons
-			descText			"Select this crosshair"
+			descText			"@OBP_DESC_SELECT_THIS_CROSSHAIR_E6CEE940BE"
 			style				WINDOW_STYLE_SHADER
 			type				ITEM_TYPE_BUTTON
-			rect				392 111 32 32
+			rect				393 111 32 32
 			background			"gfx/2d/crosshairg"
-			forecolor			.75 .75 .75 1
+			forecolor			1 1 1 1
 			border				1
 			bordersize			1
-			bordercolor			.33 .33 .5 1
+			bordercolor			.33 .33 .33 1
 			visible			1
 			mouseEnter 
-			{ 
-				setitemcolor		icon6 forecolor 1 1 1 1
-				setitemcolor		icon6 bordercolor .66 .66 1 1
+			{
+				setitemcolor		icon6	forecolor 1 1 1 1 ;
+				setitemcolor		icon6 bordercolor .33 .33 .33 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
-				setitemcolor		icon6 forecolor .75 .75 .75 1
-				setitemcolor		icon6 bordercolor .33 .33 .5 1
+			{
+				setitemcolor		icon6	forecolor 1 1 1 1 ;
+				setitemcolor		icon6 bordercolor .33 .33 .33 1 ;
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
-				play			"sound/weapons/change.wav"
+				play				"sound/interface/button1.mp3" ;
 				exec			"cg_drawcrosshair 6"
 			}
 		}
@@ -270,29 +296,33 @@
 		{
 			name				icon7
 			group				cicons
-			descText			"Select this crosshair"
+			descText			"@OBP_DESC_SELECT_THIS_CROSSHAIR_E6CEE940BE"
 			style				WINDOW_STYLE_SHADER
 			type				ITEM_TYPE_BUTTON
-			rect				320 147 32 32
+			rect				321 147 32 32
 			background			"gfx/2d/crosshairh"
-			forecolor			.75 .75 .75 1
+			forecolor			1 1 1 1
 			border				1
 			bordersize			1
-			bordercolor			.33 .33 .5 1
+			bordercolor			.33 .33 .33 1
 			visible			1
 			mouseEnter 
-			{ 
-				setitemcolor		icon7 forecolor 1 1 1 1
-				setitemcolor		icon7 bordercolor .66 .66 1 1
+			{
+				setitemcolor		icon7	forecolor 1 1 1 1 ;
+				setitemcolor		icon7 bordercolor .33 .33 .33 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
-				setitemcolor		icon7 forecolor .75 .75 .75 1
-				setitemcolor		icon7 bordercolor .33 .33 .5 1
+			{
+				setitemcolor		icon7	forecolor 1 1 1 1 ;
+				setitemcolor		icon7 bordercolor .33 .33 .33 1 ;
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
-				play			"sound/weapons/change.wav"
+				play				"sound/interface/button1.mp3" ;
 				exec			"cg_drawcrosshair 7"
 			}
 		}
@@ -301,29 +331,33 @@
 		{
 			name				icon8
 			group				cicons
-			descText			"Select this crosshair"
+			descText			"@OBP_DESC_SELECT_THIS_CROSSHAIR_E6CEE940BE"
 			style				WINDOW_STYLE_SHADER
 			type				ITEM_TYPE_BUTTON
-			rect				356 147 32 32
+			rect				357 147 32 32
 			background			"gfx/2d/crosshairi"
-			forecolor			.75 .75 .75 1
+			forecolor			1 1 1 1
 			border				1
 			bordersize			1
-			bordercolor			.33 .33 .5 1
+			bordercolor			.33 .33 .33 1
 			visible			1
 			mouseEnter 
-			{ 
-				setitemcolor		icon8 forecolor 1 1 1 1
-				setitemcolor		icon8 bordercolor .66 .66 1 1
+			{
+				setitemcolor		icon8	forecolor 1 1 1 1 ;
+				setitemcolor		icon8 bordercolor .33 .33 .33 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
-				setitemcolor		icon8 forecolor .75 .75 .75 1
-				setitemcolor		icon8 bordercolor .33 .33 .5 1
+			{
+				setitemcolor		icon8	forecolor 1 1 1 1 ;
+				setitemcolor		icon8 bordercolor .33 .33 .33 1 ;
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
-				play			"sound/weapons/change.wav"
+				play				"sound/interface/button1.mp3" ;
 				exec			"cg_drawcrosshair 8"
 			}
 		}
@@ -332,29 +366,33 @@
 		{
 			name				icon9
 			group				cicons
-			descText			"Select this crosshair"
+			descText			"@OBP_DESC_SELECT_THIS_CROSSHAIR_E6CEE940BE"
 			style				WINDOW_STYLE_SHADER
 			type				ITEM_TYPE_BUTTON
-			rect				392 147 32 32
+			rect				393 147 32 32
 			background			"gfx/2d/crosshaira"
-			forecolor			.75 .75 .75 1
+			forecolor			1 1 1 1
 			border				1
 			bordersize			1
-			bordercolor			.33 .33 .5 1
+			bordercolor			.33 .33 .33 1
 			visible			1
 			mouseEnter 
-			{ 
-				setitemcolor		icon9 forecolor 1 1 1 1
-				setitemcolor		icon9 bordercolor .66 .66 1 1
+			{
+				setitemcolor		icon9	forecolor 1 1 1 1 ;
+				setitemcolor		icon9 bordercolor .33 .33 .33 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
-				setitemcolor		icon9 forecolor .75 .75 .75 1
-				setitemcolor		icon9 bordercolor .33 .33 .5 1
+			{
+				setitemcolor		icon9	forecolor 1 1 1 1 ;
+				setitemcolor		icon9 bordercolor .33 .33 .33 1 ;
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
-				play			"sound/weapons/change.wav"
+				play				"sound/interface/button1.mp3" ;
 				exec			"cg_drawcrosshair 9"
 			}
 		}
@@ -363,29 +401,33 @@
 		{
 			name				icon0
 			group				cicons
-			descText			"Don't use crosshair"
+			descText			"@OBP_DESC_DON_T_USE_CROSSHAIR_E8A4D9DABB"
 			style				WINDOW_STYLE_SHADER
 			type				ITEM_TYPE_BUTTON
-			rect				356 183 32 32
+			rect				357 183 32 32
 			background			"gfx/2d/defer"
-			forecolor			.75 .75 .75 1
+			forecolor			1 1 1 1
 			border				1
 			bordersize			1
-			bordercolor			.33 .33 .5 1
+			bordercolor			.33 .33 .33 1
 			visible			1
 			mouseEnter 
-			{ 
-				setitemcolor		icon0 forecolor 1 1 1 1
-				setitemcolor		icon0 bordercolor .66 .66 1 1
+			{
+				setitemcolor		icon0	forecolor 1 1 1 1 ;
+				setitemcolor		icon0 bordercolor .33 .33 .33 1 ;
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
-				setitemcolor		icon0 forecolor .75 .75 .75 1
-				setitemcolor		icon0 bordercolor .33 .33 .5 1
+			{
+				setitemcolor		icon0	forecolor 1 1 1 1 ;
+				setitemcolor		icon0 bordercolor .33 .33 .33 1 ;
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
-				play			"sound/weapons/change.wav"
+				play				"sound/interface/button1.mp3" ;
 				exec			"cg_drawcrosshair 0"
 
 			}
@@ -397,30 +439,37 @@
 			name				Crosshairsize
 			group				video2
 			type				ITEM_TYPE_SLIDER
-			text				"Crosshair Size:"
+			text				"@OBP_UI_CROSSHAIR_SIZE_72EF07F832"
 			cvarfloat			"cg_crosshairsize" 10 10 400
-			rect				150 225 340 14
+			rect				203 225 340 20
 	   		textalign			ITEM_ALIGN_CENTER
-			textalignx			174
+			textalignx			170
 			textaligny			0
 			font 				4
-			textscale 			1
-			forecolor			.615 .615 .956 1
+			textscale 			1.0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
-			descText			Crosshairsize
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			descText			"@OBP_DESC_CROSSHAIRSIZE_515138380A"
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_13 ;
 			}
 
-			mouseenter 
+			action 
 			{ 
-				hide 			button_glow
-				setitemrect		button_glow	260 427 340 20
+				
 			}
+
+			
 			mouseexit 
-			{ 
-				hide			button_glow		
+			{
+				hide obp_word_hover ;
 			} 
 
 }
@@ -428,37 +477,94 @@
 
 		itemDef 
 		{
+			textaligny			0
 			name				defa
 			group				none
 			style				WINDOW_STYLE_EMPTY
 			type				ITEM_TYPE_BUTTON
-			rect				305 240 340 14
-			text				"Default:" 
-			descText			defa
+			rect				325 305 185 20
+			text				"@OBP_UI_DEFAULT_21B111CBFE" 
+			descText			"@OBP_DESC_DEFA_13D38761E2"
 			font				4
-			textscale			1
+			textscale			1.0
 			textalignx			60
 			textalign			ITEM_ALIGN_RIGHT
-			forecolor			.615 .615 .956 1
+			forecolor			0.8 0.8 0.8 1
 			visible			1  	  
 			mouseEnter 
-			{ 
-				hide			button_glow
-				setitemrect		button_glow	140 400 340 14
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_14 ;
 			}
 			mouseExit 
-			{ 
-				hide			button_glow 
+			{
+				hide obp_word_hover ;
 			}	  	  
 						
  	            action 
-			{ 
-				play			"sound/interface/button1.wav" ; 
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
 				setcvar		 cg_crosshairsize	"24"
 			}	
 
 		}
 
+	
+
+		// Shared hover glow for text buttons that use dynamic setitemrect.
+		
+
+			onopen
+			{
+				hide obp_word_hover ;
+				
+			}
+		
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+			name obp_word_13
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 203 225 340 20
+			text "@OBP_UI_CROSSHAIR_SIZE_72EF07F832"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 170
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			textaligny			0
+			name obp_word_14
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 325 305 185 20
+			text "@OBP_UI_DEFAULT_21B111CBFE"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 60
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
 	}
 }
 

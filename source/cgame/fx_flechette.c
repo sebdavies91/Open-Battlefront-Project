@@ -193,7 +193,10 @@ void FX_FlechetteAltProjectileThink6( centity_t *cent, const struct weaponInfo_s
 
 	if ( VectorNormalize2( cent->currentState.pos.trDelta, forward ) == 0.0f )
 	{
-		forward[2] = 1.0f;
+		if (cent->currentState.eFlags & EF_MISSILE_STICK)
+			AngleVectors(cent->currentState.apos.trBase, forward, NULL, NULL);
+		else
+			forward[2] = 1.0f;
 	}
 
 	trap_FX_PlayEffectID( cgs.effects.flechetteAltShotEffect3, cent->lerpOrigin, forward, -1, -1 );

@@ -660,7 +660,7 @@ void Mark1_AttackDecision( void )
 	// Rate our distance to the target and visibility
 	distance	= (int) DistanceHorizontalSquared( NPC->r.currentOrigin, NPC->enemy->r.currentOrigin );	
 	distRate	= ( distance > MIN_MELEE_RANGE_SQR ) ? DIST_LONG : DIST_MELEE;
-	visible		= NPC_ClearLOS4( NPC->enemy );
+	visible		= NPC_OBPSpecializedClearLOS4( NPC->enemy );
 	advance		= (qboolean)(distance > MIN_DISTANCE_SQR);
 
 	// If we cannot see our target, move to see it
@@ -772,3 +772,11 @@ void NPC_BSMark1_Default( void )
 		Mark1_Idle();
 	}
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_AI_Mark1
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_AI_Mark1
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

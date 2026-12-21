@@ -68,7 +68,7 @@ typedef enum {
 #define CROUCH_VIEWHEIGHT	(CROUCH_MAXS_2+STANDARD_VIEWHEIGHT_OFFSET)//12
 #define	DEAD_VIEWHEIGHT		-16
 
-#define MAX_CLIENT_SCORE_SEND 32
+#define MAX_CLIENT_SCORE_SEND MAX_CLIENTS
 
 //[DodgeSys]
 //[/DodgeDefines]
@@ -274,7 +274,9 @@ Ghoul2 Insert End
 //[CoOp]
 //giving this a shot
 #define CS_CAMERA				(CS_BSP_MODELS + MAX_SUB_BSP)
-#define CS_MAX					(CS_CAMERA + 1)
+#define CS_CAMPAIGN_OBJECTIVES	(CS_CAMERA + 1)
+#define CS_CAMPAIGN_STATUS		(CS_CAMERA + 2)
+#define CS_MAX					(CS_CAMERA + 3)
 //#define CS_MAX					(CS_BSP_MODELS + MAX_SUB_BSP)
 //[/CoOp]
 
@@ -338,21 +340,26 @@ typedef enum
 #define TOSS_DEBOUNCE_TIME				5000
 
 typedef enum {
-	GT_FFA,				// free for all
-	GT_HOLOCRON,		// holocron ffa
-	GT_JEDIMASTER,		// jedi master
-	GT_DUEL,		// one on one tournament
-	GT_POWERDUEL,
-	GT_SINGLE_PLAYER,	// single player ffa
-
-	//-- team games go after this --
-
-	GT_TEAM,			// team deathmatch
-	GT_SIEGE,			// siege
-	GT_CTF,				// capture the flag
-	GT_CTY,
-	GT_MAX_GAME_TYPE
+	GT_SINGLEPLAYER = 0, // local New Game; one human, no multiplayer bots
+	GT_FFA = 1,         // free for all
+	GT_HOLOCRON = 2,    // holocron ffa
+	GT_JEDIMASTER = 3,  // jedi master
+	GT_DUEL = 4,        // one on one tournament
+	GT_POWERDUEL = 5,
+	GT_COOPERATIVE = 6, // former GT_SINGLE_PLAYER; Solo/Create Game
+	GT_TEAM = 7,        // team deathmatch
+	GT_SIEGE = 8,       // siege
+	GT_CTF = 9,         // capture the flag
+	GT_CTY = 10,
+	GT_MAX_GAME_TYPE = 11
 } gametype_t;
+
+// Shared gameplay rules for the original cooperative mode and its local clone.
+int BG_GetArenaTypeBits(const char *type);
+qboolean BG_IsCooperativeGametype(int gametype);
+// Factions/scoring stay shared; this does not grant access to team menus.
+// Use explicit membership, never enum order, to classify team gameplay.
+qboolean BG_IsTeamGametype(int gametype);
 
 typedef enum { GENDER_MALE, GENDER_FEMALE, GENDER_NEUTER } gender_t;
 
@@ -405,9 +412,9 @@ extern qboolean			BGPAFtextLoaded;
 extern animation_t		bgHumanoidAnimations[MAX_TOTALANIMATIONS];
 
 //[Asteroids]
-#define MAX_ANIM_FILES	64
+#define MAX_ANIM_FILES	OBP_MAX_ANIM_FILES
 //[/Asteroids]
-#define MAX_ANIM_EVENTS 300
+#define MAX_ANIM_EVENTS	OBP_MAX_ANIM_EVENTS
 
 typedef enum
 {
@@ -562,6 +569,8 @@ extern int forceMasteryPoints[NUM_FORCE_MASTERY_LEVELS];
 //more skills makes this thingy longer
 //moved from ai_main.h since we need now need it in other areas as well.
 #define DEFAULT_FORCEPOWERS		"5-1-00000000000000000000000000000000000"
+/* OBP extended profiles contain NUM_TOTAL_SKILLS single-digit ranks. */
+#define MAX_FORCE_PROFILE_STRING	2048	/* internal profile buffer; current serialized profile remains well below MAX_INFO_STRING */
 //[/ExpSys]
 
 //Made defines for saber offense/defense level 1 since UpdateForceUsed() manually changes this values based on if sabers are given for free or not.
@@ -679,6 +688,7 @@ typedef struct {
 	int			(*pointcontents)( const vec3_t point, int passEntityNum );
 	playerState_t	*bgClients[MAX_CLIENTS];
 	int			checkDuelLoss;
+	qboolean campaignPreview; // local server-only passive NPC move; not a wire/save field
 
 	//rww - bg entitystate access method
 	bgEntity_t	*baseEnt; //base address of the entity array (g_entities or cg_entities)
@@ -725,7 +735,7 @@ typedef enum {
 	STAT_WEAPONS = 4,					// 16 bit fields
 	STAT_ARMOR,				
 	STAT_DEAD_YAW,					// look this direction when dead (FIXME: get rid of?)
-	STAT_CLIENTS_READY,				// bit mask of clients wishing to exit the intermission (FIXME: configstring?)
+	STAT_CLIENTS_READY, // Reserved former intermission stat.
 	//[DodgeSys]
 	STAT_MAX_HEALTH,					// health / armor limit, changable by handicap
 	STAT_DODGE,			//number of Dodge Points the player has.  DP is used for evading/blocking attacks before they hurt you.
@@ -735,9 +745,20 @@ typedef enum {
 	STAT_AMMOPOOL,//[Reload]
 	STAT_MAX_ARMOR,
 	//[OverheatSys]
-	STAT_HEAT				// attack heat / overheat meter, 0..HEAT_MAX
+	STAT_HEAT,				// attack heat / overheat meter, 0..HEAT_MAX
 	//[/OverheatSys]
+	STAT_CLIENTS_READY2, // Reserved former intermission stat; reused by special-character pilots.
+	STAT_SPECIAL_CHARACTER = STAT_CLIENTS_READY2, // owned body entity number, zero when on foot
+	STAT_RADAR_LEVEL // slot 15: server-authoritative passive radar skill
 } statIndex_t;
+
+/* HUD-only deployment summary in the reserved 16-bit stat. This does not
+ * change any stat index or the network playerState layout. */
+#define STAT_HUD_DEPLOYED_ITEMS STAT_CLIENTS_READY
+#define OBP_HUD_DEPLOYED_SEEKER 0x0001
+#define OBP_HUD_DEPLOYED_SHIELD 0x0002
+#define OBP_HUD_DEPLOYED_SENTRY 0x0004
+#define OBP_HUD_DEPLOYED_MASK (OBP_HUD_DEPLOYED_SEEKER | OBP_HUD_DEPLOYED_SHIELD | OBP_HUD_DEPLOYED_SENTRY)
 
 
 // player_state->persistant[] indexes
@@ -801,11 +822,8 @@ typedef enum {
 //#define	EF_NOT_USED_6			(1<<15)		// not used
 //#define EF_WALK					(1<<15)
 
-#define EF_WP_OPTION_2			(1<<14)	// Additional Weapons Options..
-#define	EF_WP_OPTION_3			(1<<15)		// Additional Weapons Options..
-#define EF_WP_OPTION_4				(1<<16) // Additional Weapons Options..
-#define EF_HI_OPTION_2			(1<<17) // Additional Items Options..
-#define EF_HI_OPTION_3			(1<<18) // Additional Items Options..
+// Bits 14-18 are intentionally free for future core EF_ states.  Weapon and
+// holdable-item variants are replicated through the expanded eFlags2 field.
 //[CoOp]
 //#define	EF_NOT_USED_2			(1<<16)		// not used
 //#define	EF_NOT_USED_3			(1<<17)		// not used
@@ -816,7 +834,7 @@ typedef enum {
 //[/CoOp]
 #define EF_ANIM_ALLFAST			(1<<19)		// automatically cycle through all frames at 10hz
 //#define	EF_BODYPUSH				(1<<19)		//rww - claiming this for fullbody push effect
-#define EF_FP_OPTION_2			(1<<20) // Additional Force Power Options..
+// Bit 20 is intentionally free. Force-power variants now use eFlags2.
 //#define	EF_DOUBLE_AMMO			(1<<20)		// Hacky way to get around ammo max
 
 #define EF_SEEKERDRONE			(1<<21)		// show seeker drone floating around head
@@ -832,24 +850,91 @@ typedef enum {
 #define EF_JETPACK_FLAMING		(1<<30)		//rww - jetpack fire effect
 
 //[CoOp]
-#define EF_FORCE_VISIBLE		(1<<31)		// Always visible with force sight
+#define EF_FORCE_VISIBLE		(1u<<31)		// Always visible with force sight
 //#define EF_NOT_USED_5			(1<<31)		// not used
 //[/CoOp]
 
-#define	EF_DUAL_WEAPONS			(1<<31) //[DualPistols]
+#define	EF_DUAL_WEAPONS			(1u<<31) //[DualPistols]
 
-//These new EF2_??? flags were added for NPCs, they really should not be used often.
-//NOTE: we only allow 10 of these!
-#define	EF2_HELD_BY_MONSTER		(1<<0)		// Being held by something, like a Rancor or a Wampa
-#define	EF2_USE_ALT_ANIM		(1<<1)		// For certain special runs/stands for creatures like the Rancor and Wampa whose runs/stands are conditional
-#define	EF2_ALERTED				(1<<2)		// For certain special anims, for Rancor: means you've had an enemy, so use the more alert stand
-#define	EF2_GENERIC_NPC_FLAG	(1<<3)		// So far, used for Rancor...
-#define	EF2_FLYING				(1<<4)		// Flying FIXME: only used on NPCs doesn't *really* have to be passed over, does it?
-#define	EF2_HYPERSPACE			(1<<5)		// Used to both start the hyperspace effect on the predicted client and to let the vehicle know it can now jump into hyperspace (after turning to face the proper angle)
-#define	EF2_BRACKET_ENTITY		(1<<6)		// Draw as bracketed
-#define	EF2_SHIP_DEATH			(1<<7)		// "died in ship" mode
-#define	EF2_NOALTFIRE			(1<<8)		// no alternative fire
-#define EF2_BOWCASTERSCOPE		(1<<9)//[BowcasterScope]
+// eFlags2 is transmitted as a full 32-bit field in OBP protocol 35.
+#define	EF2_HELD_BY_MONSTER		(1u<<0)		// Being held by something, like a Rancor or a Wampa
+#define	EF2_USE_ALT_ANIM		(1u<<1)		// Conditional creature animations
+#define	EF2_ALERTED				(1u<<2)		// Alerted creature animation state
+#define	EF2_GENERIC_NPC_FLAG	(1u<<3)		// Generic NPC state
+#define	EF2_FLYING				(1u<<4)		// Flying NPC state
+#define	EF2_HYPERSPACE			(1u<<5)		// Vehicle hyperspace state
+#define	EF2_BRACKET_ENTITY		(1u<<6)		// Draw as bracketed
+#define	EF2_SHIP_DEATH			(1u<<7)		// "died in ship" mode
+#define	EF2_NOALTFIRE			(1u<<8)		// No alternate fire
+/* R212: packed generic1 markers on projectile entities. Do not overload
+ * weapon type to select an impact effect: rocket flight and explosions differ. */
+#define OBP_PROJTAG_BACKPACK_THERMAL  211
+#define OBP_PROJTAG_BACKPACK_CONC    212
+#define OBP_PROJTAG_BACKPACK_ROCKET  213
+#define OBP_PROJTAG_EWEB            214
+
+#define EF2_BOWCASTERSCOPE		(1u<<9)		// Bowcaster scope
+
+// Force-power variants. Option 1 is represented by no EF2_FP_OPTION_* bit.
+#define EF2_FP_OPTION_2			(1u<<10)
+#define EF2_FP_OPTION_3			(1u<<11)
+#define EF2_FP_OPTION_MASK		(EF2_FP_OPTION_2|EF2_FP_OPTION_3)
+
+// Weapon variants. Option 1 is represented by no EF2_WP_OPTION_* bit.
+// Options 5 and 6 are dedicated bits, not combinations of options 2/3/4.
+#define EF2_WP_OPTION_2			(1u<<12)
+#define EF2_WP_OPTION_3			(1u<<13)
+#define EF2_WP_OPTION_4			(1u<<14)
+#define EF2_WP_OPTION_5			(1u<<15)
+#define EF2_WP_OPTION_6			(1u<<16)
+#define EF2_WP_OPTION_MASK		(EF2_WP_OPTION_2|EF2_WP_OPTION_3|EF2_WP_OPTION_4|EF2_WP_OPTION_5|EF2_WP_OPTION_6)
+
+// Holdable-item variants. Option 1 is represented by no EF2_HI_OPTION_* bit.
+// These remain the generic holdable variant bits used by flamethrower/electroshocker/etc.
+#define EF2_HI_OPTION_2			(1u<<17)
+#define EF2_HI_OPTION_3			(1u<<18)
+#define EF2_HI_OPTION_4			(1u<<19)
+#define EF2_HI_OPTION_5			(1u<<20)
+#define EF2_HI_OPTION_6			(1u<<21)
+#define EF2_HI_OPTION_7			(1u<<22)
+#define EF2_HI_OPTION_8			(1u<<23)
+#define EF2_HI_OPTION_9			(1u<<24)
+#define EF2_HI_OPTION_MASK		(EF2_HI_OPTION_2|EF2_HI_OPTION_3|EF2_HI_OPTION_4|EF2_HI_OPTION_5|EF2_HI_OPTION_6|EF2_HI_OPTION_7|EF2_HI_OPTION_8|EF2_HI_OPTION_9)
+
+// [SquadTeamFactionEF2]
+// Each SQUADTEAM faction selector has its own one-hot EF2 flag.  A-H deliberately
+// share the generic holdable bit positions because the meaning is contextual: these
+// names are interpreted only while HI_SQUADTEAM is the selected holdable.  I-L use
+// previously free EF2 bits.  The twelve squad flags are unique with respect to each
+// other, so faction identity never depends on the selector's rank.
+#define EF2_SQUADTEAMA			(1u<<17) // Old Republic
+#define EF2_SQUADTEAMB			(1u<<18) // Sith Empire
+#define EF2_SQUADTEAMC			(1u<<19) // Mandalorians
+#define EF2_SQUADTEAMD			(1u<<20) // Republic
+#define EF2_SQUADTEAME			(1u<<21) // Separatists
+#define EF2_SQUADTEAMF			(1u<<22) // Bounty Hunters
+#define EF2_SQUADTEAMG			(1u<<23) // Rebellion
+#define EF2_SQUADTEAMH			(1u<<24) // Empire
+#define EF2_SQUADTEAMI			(1u<<25) // Pirates
+#define EF2_SQUADTEAMJ			(1u<<26) // Resistance
+#define EF2_SQUADTEAMK			(1u<<27) // First Order
+#define EF2_SQUADTEAML			(1u<<28) // Civilians
+#define EF2_SQUADTEAM_MASK		(EF2_SQUADTEAMA|EF2_SQUADTEAMB|EF2_SQUADTEAMC|EF2_SQUADTEAMD|EF2_SQUADTEAME|EF2_SQUADTEAMF|EF2_SQUADTEAMG|EF2_SQUADTEAMH|EF2_SQUADTEAMI|EF2_SQUADTEAMJ|EF2_SQUADTEAMK|EF2_SQUADTEAML)
+// [/SquadTeamFactionEF2]
+
+/* The existing 32-bit snapshot field carries the active Overload timing tier.
+ * Neither bit set uses the level-two default of pickup-granted Overload. */
+#define EF2_OVERLOAD_LEVEL1 (1u << 30)
+#define EF2_OVERLOAD_LEVEL3 (1u << 31)
+#define EF2_OVERLOAD_MASK (EF2_OVERLOAD_LEVEL1 | EF2_OVERLOAD_LEVEL3)
+
+#define EF2_VEHICLE_DRIVE_INPUT (1u<<29) // MAL-40 drive command for remote exhaust playback
+
+#if ((EF2_FP_OPTION_MASK & EF2_WP_OPTION_MASK) != 0) || \
+    ((EF2_FP_OPTION_MASK & EF2_HI_OPTION_MASK) != 0) || \
+    ((EF2_WP_OPTION_MASK & EF2_HI_OPTION_MASK) != 0)
+#error EF2 option masks overlap
+#endif
 
 typedef enum {
 	EFFECT_NONE = 0,
@@ -1002,9 +1087,21 @@ typedef enum {
 	HT_JETPACKA,
 	HT_JETPACKB,
 	HT_JETPACKC,
+	HT_JETPACKD,
+	HT_JETPACKE,
+	HT_JETPACKF,
 	HT_SQUADTEAMA,
 	HT_SQUADTEAMB,
 	HT_SQUADTEAMC,
+	HT_SQUADTEAMD,
+	HT_SQUADTEAME,
+	HT_SQUADTEAMF,
+	HT_SQUADTEAMG,
+	HT_SQUADTEAMH,
+	HT_SQUADTEAMI,
+	HT_SQUADTEAMJ,
+	HT_SQUADTEAMK,
+	HT_SQUADTEAML,
 	HT_NUM_TYPE
 } itemtypes_t;
 
@@ -1360,7 +1457,7 @@ typedef enum {
 #define TEAM_LOCATION_UPDATE_TIME		1000
 
 // How many players on the overlay
-#define TEAM_MAXOVERLAY		32
+#define TEAM_MAXOVERLAY		MAX_CLIENTS
 
 //team task
 typedef enum {
@@ -1558,6 +1655,7 @@ typedef enum {
 	ET_BODY,
 	ET_TERRAIN,
 	ET_FX,																					 
+	ET_CAMPAIGN_CLOUD, // Authored SP cloud layer; all prior concrete entity IDs unchanged.
 	ET_EVENTS				// any of the EV_* events can be added freestanding
 							// by setting eType to ET_EVENTS + eventNum
 							// this avoids having to set eFlags and eventNum
@@ -1861,6 +1959,10 @@ extern saberMoveData_t	saberMoveData[LS_MOVE_MAX];
 
 bgEntity_t *PM_BGEntForNum( int num );
 qboolean BG_KnockDownable(playerState_t *ps);
+qboolean BG_UpgradeSpecialCharacterProfile(char *profile, size_t profileSize);
+void BG_NormalizeSpecialCharacterSkills(int *skillLevels);
+qboolean BG_IsSpecialCharacterPilot(const playerState_t *ps);
+qboolean BG_IsSpecialCharacterBody(const playerState_t *ps);
 qboolean BG_LegalizedForcePowers(char *powerOut, int maxRank, qboolean freeSaber, int teamForce, int gametype, int fpDisabled);
 
 #ifdef __LCC__ //can't inline it then, it is declared over in bg_misc in this case
@@ -1961,6 +2063,8 @@ int BG_BrokenParryForAttack( int move );
 int BG_BrokenParryForParry( int move );
 int BG_KnockawayForParry( int move );
 qboolean BG_InRoll( playerState_t *ps, int anim );
+// Pure speed query; grounded selects the ground-only movement penalties.
+float BG_CalculateClientSpeed(const playerState_t *ps, const usercmd_t *cmd, int svTime, int baseSpeed, qboolean grounded);
 qboolean BG_InDeathAnim( int anim );
 qboolean BG_InSaberLockOld( int anim );
 qboolean BG_InSaberLock( int anim );
@@ -2059,6 +2163,9 @@ extern void BG_AttachToWampa( void *ghoul2,float wampaYaw,vec3_t wampaOrigin,int
 extern void BG_AttachToSandCreature( void *ghoul2, float rancYaw, vec3_t rancOrigin, int time, qhandle_t *modelList, vec3_t modelScale, vec3_t out_origin, vec3_t out_angles, vec3_t out_axis[3] );
 //[/NPCSandCreature]
 
+float BG_PunchPlaybackRate(unsigned int userInt1, const animation_t *anim);
+float BG_OverloadDelayScale(int eFlags2);
+float BG_OverloadAttackAnimRate(int active, int eFlags2, int weapon, int anim);
 extern int WeaponReadyAnim[WP_NUM_WEAPONS];
 extern int WeaponAttackAnim[WP_NUM_WEAPONS];
 extern int WeaponReadyAnim3[WP_NUM_WEAPONS];

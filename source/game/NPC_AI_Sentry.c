@@ -492,7 +492,7 @@ void Sentry_AttackDecision( void )
 
 	// Rate our distance to the target and visibilty
 	distance	= (int) DistanceHorizontalSquared( NPC->r.currentOrigin, NPC->enemy->r.currentOrigin );	
-	visible		= NPC_ClearLOS4( NPC->enemy );
+	visible		= NPC_OBPSpecializedClearLOS4( NPC->enemy );
 	advance		= (qboolean)(distance > MIN_DISTANCE_SQR);
 
 	// If we cannot see our target, move to see it
@@ -576,3 +576,11 @@ void NPC_BSSentry_Default( void )
 		Sentry_Idle();
 	}
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_AI_Sentry
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_AI_Sentry
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

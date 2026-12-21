@@ -19,6 +19,207 @@ qboolean G_ValidEnemy( gentity_t *self, gentity_t *enemy );
 
 void ChangeWeapon( gentity_t *ent, int newWeapon );
 
+
+/*
+ * OBP R84: short-lived cache for a recently BLOCKED NPC firing line.
+ *
+ * Safety rule: a clear/successful firing line is NEVER cached.  Every shot
+ * that could actually be fired still performs a live trace, so a teammate
+ * stepping into the line of fire is detected immediately.  Only a recent
+ * failed line is reused briefly while shooter, target, blocker and (for the
+ * forward-aim path) view angles remain essentially unchanged.
+ */
+#define OBP_NPC_BLOCKED_SHOT_BASE_MSEC       70
+#define OBP_NPC_BLOCKED_SHOT_JITTER_MSEC     31
+#define OBP_NPC_BLOCKED_SHOT_MOVE_SQ         (12.0f * 12.0f)
+#define OBP_NPC_BLOCKED_SHOT_AIM_DEGREES     3.0f
+
+typedef enum
+{
+	OBP_NPC_SHOTCACHE_DIRECT = 1,
+	OBP_NPC_SHOTCACHE_FACING = 2
+} obpNpcShotCacheMode_t;
+
+typedef struct
+{
+	qboolean valid;
+	int mode;
+	int targetNum;
+	int blockerNum;
+	int weapon;
+	int expireTime;
+	vec3_t npcOrigin;
+	vec3_t targetOrigin;
+	vec3_t blockerOrigin;
+	vec3_t viewAngles;
+	qboolean blockerTracked;
+} obpNpcBlockedShotCache_t;
+
+static obpNpcBlockedShotCache_t obp_npcBlockedShotCache[MAX_GENTITIES];
+static int obp_npcBlockedShotCacheMapStart = -1;
+
+unsigned int obp_aiNpcFiringLineTraces = 0;
+unsigned int obp_aiNpcBlockedShotCacheHits = 0;
+unsigned int obp_aiNpcBlockedShotCacheStores = 0;
+
+static void NPC_OBPEnsureBlockedShotCacheMap(void)
+{
+	if (obp_npcBlockedShotCacheMapStart != level.startTime)
+	{
+		memset(obp_npcBlockedShotCache, 0, sizeof(obp_npcBlockedShotCache));
+		obp_npcBlockedShotCacheMapStart = level.startTime;
+	}
+}
+
+void NPC_OBPResetCombatExecutionStats(void)
+{
+	obp_aiNpcFiringLineTraces = 0;
+	obp_aiNpcBlockedShotCacheHits = 0;
+	obp_aiNpcBlockedShotCacheStores = 0;
+	memset(obp_npcBlockedShotCache, 0, sizeof(obp_npcBlockedShotCache));
+	obp_npcBlockedShotCacheMapStart = level.startTime;
+}
+
+static void NPC_OBPInvalidateBlockedShot(gentity_t *self)
+{
+	int entNum;
+	if (!self)
+	{
+		return;
+	}
+	entNum = self->s.number;
+	if (entNum < 0 || entNum >= MAX_GENTITIES)
+	{
+		return;
+	}
+	NPC_OBPEnsureBlockedShotCacheMap();
+	obp_npcBlockedShotCache[entNum].valid = qfalse;
+}
+
+static qboolean NPC_OBPWeaponUsesBlockedShotCache(const gentity_t *self)
+{
+	if (!self || !self->client)
+	{
+		return qfalse;
+	}
+	if (self->s.weapon == WP_NONE || self->s.weapon == WP_SABER ||
+		self->s.weapon == WP_STUN_BATON || self->s.weapon == WP_MELEE)
+	{
+		return qfalse;
+	}
+	return qtrue;
+}
+
+static qboolean NPC_OBPBlockedShotStillValid(gentity_t *self, gentity_t *target,
+	obpNpcShotCacheMode_t mode, const vec3_t viewAngles)
+{
+	obpNpcBlockedShotCache_t *cache;
+	int entNum;
+
+	if (!NPC_OBPWeaponUsesBlockedShotCache(self) || !target)
+	{
+		return qfalse;
+	}
+
+	entNum = self->s.number;
+	if (entNum < 0 || entNum >= MAX_GENTITIES)
+	{
+		return qfalse;
+	}
+
+	NPC_OBPEnsureBlockedShotCacheMap();
+	cache = &obp_npcBlockedShotCache[entNum];
+	if (!cache->valid || cache->expireTime < level.time || cache->mode != (int)mode ||
+		cache->targetNum != target->s.number || cache->weapon != self->s.weapon)
+	{
+		return qfalse;
+	}
+
+	if (DistanceSquared(cache->npcOrigin, self->r.currentOrigin) > OBP_NPC_BLOCKED_SHOT_MOVE_SQ ||
+		DistanceSquared(cache->targetOrigin, target->r.currentOrigin) > OBP_NPC_BLOCKED_SHOT_MOVE_SQ)
+	{
+		return qfalse;
+	}
+
+	if (mode == OBP_NPC_SHOTCACHE_FACING)
+	{
+		if (!viewAngles ||
+			fabs(AngleDelta(cache->viewAngles[PITCH], viewAngles[PITCH])) > OBP_NPC_BLOCKED_SHOT_AIM_DEGREES ||
+			fabs(AngleDelta(cache->viewAngles[YAW], viewAngles[YAW])) > OBP_NPC_BLOCKED_SHOT_AIM_DEGREES)
+		{
+			return qfalse;
+		}
+	}
+
+	if (cache->blockerTracked)
+	{
+		gentity_t *blocker;
+		if (cache->blockerNum < 0 || cache->blockerNum >= level.num_entities)
+		{
+			return qfalse;
+		}
+		blocker = &g_entities[cache->blockerNum];
+		if (!blocker->inuse ||
+			DistanceSquared(cache->blockerOrigin, blocker->r.currentOrigin) > OBP_NPC_BLOCKED_SHOT_MOVE_SQ)
+		{
+			return qfalse;
+		}
+	}
+	else if (cache->blockerNum != ENTITYNUM_WORLD)
+	{
+		return qfalse;
+	}
+
+	obp_aiNpcBlockedShotCacheHits++;
+	return qtrue;
+}
+
+static void NPC_OBPStoreBlockedShot(gentity_t *self, gentity_t *target,
+	obpNpcShotCacheMode_t mode, int blockerNum, const vec3_t viewAngles)
+{
+	obpNpcBlockedShotCache_t *cache;
+	int entNum;
+
+	if (!NPC_OBPWeaponUsesBlockedShotCache(self) || !target)
+	{
+		return;
+	}
+	if (blockerNum != ENTITYNUM_WORLD &&
+		(blockerNum < 0 || blockerNum >= level.num_entities || !g_entities[blockerNum].inuse))
+	{
+		return;
+	}
+
+	entNum = self->s.number;
+	if (entNum < 0 || entNum >= MAX_GENTITIES)
+	{
+		return;
+	}
+
+	NPC_OBPEnsureBlockedShotCacheMap();
+	cache = &obp_npcBlockedShotCache[entNum];
+	memset(cache, 0, sizeof(*cache));
+	cache->valid = qtrue;
+	cache->mode = (int)mode;
+	cache->targetNum = target->s.number;
+	cache->blockerNum = blockerNum;
+	cache->weapon = self->s.weapon;
+	cache->expireTime = level.time + OBP_NPC_BLOCKED_SHOT_BASE_MSEC +
+		((entNum * 17 + target->s.number * 7) % OBP_NPC_BLOCKED_SHOT_JITTER_MSEC);
+	VectorCopy(self->r.currentOrigin, cache->npcOrigin);
+	VectorCopy(target->r.currentOrigin, cache->targetOrigin);
+	if (viewAngles)
+	{
+		VectorCopy(viewAngles, cache->viewAngles);
+	}
+	if (blockerNum != ENTITYNUM_WORLD)
+	{
+		cache->blockerTracked = qtrue;
+		VectorCopy(g_entities[blockerNum].r.currentOrigin, cache->blockerOrigin);
+	}
+	obp_aiNpcBlockedShotCacheStores++;
+}
+
 void G_ClearEnemy (gentity_t *self)
 {
 	NPC_CheckLookTarget( self );
@@ -441,12 +642,7 @@ void G_SetEnemy( gentity_t *self, gentity_t *enemy )
 {//racc - set this enemy for this NPC
 	int	event = 0;
 	
-	//Must be valid
-	if ( enemy == NULL )
-		return;
-
-	//Must be valid
-	if ( enemy->inuse == 0 )
+	if ( !self || !enemy || enemy == self || !enemy->inuse )
 	{
 		return;
 	}
@@ -455,7 +651,7 @@ void G_SetEnemy( gentity_t *self, gentity_t *enemy )
 	//check to see if this enemy is actually a turret, if so.  We want to set enemy
 	//to the turret's user.
 	enemy = G_CheckControlledTurretEnemy(self, enemy, qtrue);
-	if (!enemy)
+	if ( !enemy || enemy == self || !enemy->inuse )
 	{
 		return;
 	}
@@ -463,6 +659,11 @@ void G_SetEnemy( gentity_t *self, gentity_t *enemy )
 
 	//Don't take the enemy if in notarget
 	if ( enemy->flags & FL_NOTARGET )
+		return;
+
+	// Empty or friendly-only vehicles must not enter the NPC target through
+	// group alerts, retaliation or explicit squad attack orders either.
+	if (G_IsVehicleEntity(enemy) && !G_VehicleEnemyOccupant(self, enemy))
 		return;
 
 	if ( !self->NPC )
@@ -492,8 +693,8 @@ void G_SetEnemy( gentity_t *self, gentity_t *enemy )
 	if ( self->client && self->NPC && enemy->client && !G_ValidEnemy( self, enemy ) )
 	{//Probably a damn script!
 		//racc - attacking ally.
-		if ( self->NPC->charmedTime > level.time )
-		{//Probably a damn script!
+		if ( self->NPC->charmedTime > level.time || G_IsSquadTeamClass(self->client->NPC_class) )
+		{// Squad members must also reject allied group and script targets.
 			return;
 		}
 	}
@@ -526,7 +727,7 @@ void G_SetEnemy( gentity_t *self, gentity_t *enemy )
 		}
 
 		//Special case- if player is being hunted by his own people, set their enemy team correctly
-		if (self->client && self->client->playerTeam == NPCTEAM_PLAYER 
+		if (self->client && !G_IsSquadTeamClass(self->client->NPC_class) && self->client->playerTeam == NPCTEAM_PLAYER
 			&& enemy->s.number >= 0
 			&& enemy->s.number < level.maxclients
 			&& enemy->client
@@ -1733,6 +1934,75 @@ float NPC_MaxDistSquaredForWeapon (void)
 	}
 }
 
+/* R193: a rideable hull is an AI enemy only while it carries a live enemy.
+ * Its old faction, old pilot index and passenger count do not prove that a
+ * rider is still aboard. Keep one live seat resolver for bots and NPCs. */
+qboolean G_IsVehicleEntity( const gentity_t *entity )
+{
+	return entity && (entity->m_pVehicle || entity->s.NPC_class == CLASS_VEHICLE ||
+		(entity->client && entity->client->NPC_class == CLASS_VEHICLE)) ? qtrue : qfalse;
+}
+
+void G_CancelAIWeaponCharge( gentity_t *self )
+{
+	if (self && self->client &&
+		(self->client->ps.weaponstate == WEAPON_CHARGING ||
+		 self->client->ps.weaponstate == WEAPON_CHARGING_ALT))
+	{
+		/* Merely releasing ATTACK fires a charged shot in Pmove. Cancel that
+		 * pending AI shot when its occupied-vehicle target ceases to be hostile. */
+		self->client->ps.weaponstate = WEAPON_READY;
+		self->client->ps.weaponChargeTime = 0;
+		self->client->ps.weaponChargeSubtractTime = 0;
+	}
+}
+
+gentity_t *G_VehicleOccupant( const gentity_t *vehicle, int seat )
+{
+	const bgEntity_t *rider;
+	gentity_t *occupant;
+	uintptr_t address, base, offset;
+	if (!vehicle || !vehicle->inuse || vehicle->health <= 0 || !vehicle->m_pVehicle ||
+		seat < 0 || seat > VEH_MAX_PASSENGERS)
+		return NULL;
+	rider = seat == 0 ? vehicle->m_pVehicle->m_pPilot :
+		vehicle->m_pVehicle->m_ppPassengers[seat - 1];
+	if (!rider) return NULL;
+	/* Validate the stored pointer before dereferencing it. Freed/reused seats
+	 * must not turn a bystander elsewhere in the map into a vehicle occupant. */
+	address = (uintptr_t)rider;
+	base = (uintptr_t)&g_entities[0];
+	if (address < base || address - base >= sizeof(g_entities)) return NULL;
+	offset = address - base;
+	if (offset % sizeof(g_entities[0])) return NULL;
+	occupant = &g_entities[offset / sizeof(g_entities[0])];
+	if (occupant->s.number != (int)(offset / sizeof(g_entities[0])) ||
+		!occupant->inuse || !occupant->client || occupant->health <= 0 ||
+		G_IsVehicleEntity(occupant) || occupant->client->ps.m_iVehicleNum != vehicle->s.number ||
+		occupant->client->ps.pm_type == PM_DEAD || occupant->client->ps.pm_type == PM_SPECTATOR ||
+		occupant->client->ps.pm_type == PM_INTERMISSION || occupant->client->ps.pm_type == PM_SPINTERMISSION)
+		return NULL;
+	if (occupant->s.eType != ET_NPC && occupant->client->pers.connected != CON_CONNECTED)
+		return NULL;
+	return occupant;
+}
+
+gentity_t *G_VehicleEnemyOccupant( gentity_t *self, gentity_t *vehicle )
+{
+	int seat;
+	if (!self || !G_IsVehicleEntity(vehicle) || !vehicle->inuse ||
+		vehicle->health <= 0 || (vehicle->flags & FL_NOTARGET))
+		return NULL;
+	/* The passenger array can be sparse during exit/pilot promotion. Inspect
+	 * every bounded seat instead of trusting an old count or the pilot alone. */
+	for (seat = 0; seat <= VEH_MAX_PASSENGERS; ++seat)
+	{
+		gentity_t *occupant = G_VehicleOccupant(vehicle, seat);
+		if (occupant && G_ValidEnemy(self, occupant)) return occupant;
+	}
+	return NULL;
+}
+
 //[CoOp]
 //This replaces ValidEnemy.
 qboolean G_ValidEnemy( gentity_t *self, gentity_t *enemy )
@@ -1762,42 +2032,48 @@ qboolean G_ValidEnemy( gentity_t *self, gentity_t *enemy )
 	if ( enemy->flags & FL_NOTARGET )
 		return qfalse;
 	
-	// Treat vehicles as their pilot for hostility checks.
-	if ( self && self->m_pVehicle )
+	// An enemy vehicle inherits hostility from any live rider, including a
+	// passenger when no pilot remains. Malformed/empty vehicle hulls are neutral.
+	if (G_IsVehicleEntity(enemy))
+		return G_VehicleEnemyOccupant(self, enemy) ? qtrue : qfalse;
+	// A vehicle acting as the attacker still obeys its current live pilot.
+	if (G_IsVehicleEntity(self))
 	{
-		if ( self->m_pVehicle->m_pPilot )
-		{
-			self = (gentity_t *)self->m_pVehicle->m_pPilot;
-		}
-		else
-		{
-			return qfalse;
-		}
-	}
-	if ( enemy && enemy->m_pVehicle )
-	{
-		if ( !enemy->m_pVehicle->m_pPilot )
-		{
-			return qfalse;
-		}
-		enemy = (gentity_t *)enemy->m_pVehicle->m_pPilot;
+		self = G_VehicleOccupant(self, 0);
+		if (!self) return qfalse;
 	}
 
 	if ( self && enemy == self )
 		return qfalse;
 
-	if ( !self || !self->client || !enemy->client )
+	// Spawned helpers/NPCs controlled by the same activator are allied even when
+	// their transient team fields differ or have not been initialized yet.
+	if ( G_EntitiesShareActivator( self, enemy ) )
+		return qfalse;
+
+	if ( !self || !self->client )
 	{
 		return qfalse;
 	}
+	if ( !enemy->client )
+	{
+		/* SP maps can explicitly lock an AT-ST onto a moving brush target
+		 * (artus_topside's atst_aim). Keep that authored aim target without
+		 * making scenery a candidate for ordinary enemy acquisition. */
+		return self->inuse && self->health > 0 && self->NPC &&
+			self->client->NPC_class == CLASS_ATST && self->enemy == enemy &&
+			(self->NPC->aiFlags & NPCAI_LOCKEDENEMY) &&
+			self->client->sess.sessionTeam != TEAM_SPECTATOR &&
+			self->client->playerTeam != NPCTEAM_NEUTRAL ? qtrue : qfalse;
+	}
 
 	// Seeker/squadteam obey their originalactivator for allegiance.
-	if ( ( self->client->NPC_class == CLASS_SEEKER || self->client->NPC_class == CLASS_SQUADTEAM )
+	if ( ( self->client->NPC_class == CLASS_SEEKER || G_IsSquadTeamClass(self->client->NPC_class) )
 		&& self->originalactivator && self->originalactivator->client )
 	{
 		selfOwner = self->originalactivator;
 	}
-	if ( ( enemy->client->NPC_class == CLASS_SEEKER || enemy->client->NPC_class == CLASS_SQUADTEAM )
+	if ( ( enemy->client->NPC_class == CLASS_SEEKER || G_IsSquadTeamClass(enemy->client->NPC_class) )
 		&& enemy->originalactivator && enemy->originalactivator->client )
 	{
 		enemyOwner = enemy->originalactivator;
@@ -1816,9 +2092,11 @@ qboolean G_ValidEnemy( gentity_t *self, gentity_t *enemy )
 		return qfalse;
 
 	// Neutral/spectator never fights.
-	if ( self->client->sess.sessionTeam == TEAM_SPECTATOR || self->client->playerTeam == NPCTEAM_NEUTRAL )
+	if ( (self->client->sess.sessionTeam == TEAM_SPECTATOR &&
+		!( self->NPC && BG_IsCooperativeGametype(g_gametype.integer))) || self->client->playerTeam == NPCTEAM_NEUTRAL )
 		return qfalse;
-	if ( enemy->client->sess.sessionTeam == TEAM_SPECTATOR || enemy->client->playerTeam == NPCTEAM_NEUTRAL )
+	if ( (enemy->client->sess.sessionTeam == TEAM_SPECTATOR &&
+		!( enemy->NPC && BG_IsCooperativeGametype(g_gametype.integer))) || enemy->client->playerTeam == NPCTEAM_NEUTRAL )
 		return qfalse;
 
 	if ( enemy->client->ps.powerups[PW_CLOAKED] )
@@ -1875,34 +2153,44 @@ qboolean G_ValidEnemy( gentity_t *self, gentity_t *enemy )
 		}
 	}
 
-	// Map both directions into the same combat sides.
-	if ( self->client->sess.sessionTeam == TEAM_BLUE || self->client->playerTeam == NPCTEAM_PLAYER || self->client->sess.duelTeam == DUELTEAM_DOUBLE )
+	// Campaign scripts and the SP protagonist use NPC allegiance, not MP slots.
+	if (BG_IsCooperativeGametype(g_gametype.integer))
 	{
-		selfSide = NPCTEAM_PLAYER;
+		selfSide = self->client->playerTeam;
+		enemySide = enemy->client->playerTeam;
 	}
-	else if ( self->client->sess.sessionTeam == TEAM_RED || self->client->playerTeam == NPCTEAM_ENEMY || self->client->sess.duelTeam == DUELTEAM_LONE )
+	else
 	{
-		selfSide = NPCTEAM_ENEMY;
-	}
-	else if ( self->client->sess.sessionTeam == TEAM_FREE || self->client->playerTeam == NPCTEAM_FREE || self->client->sess.duelTeam == DUELTEAM_FREE)
-	{
-		selfSide = NPCTEAM_FREE;
-	}
+		// Map both directions into the same combat sides.
+		if ( self->client->sess.sessionTeam == TEAM_BLUE || self->client->playerTeam == NPCTEAM_PLAYER || self->client->sess.duelTeam == DUELTEAM_DOUBLE )
+		{
+			selfSide = NPCTEAM_PLAYER;
+		}
+		else if ( self->client->sess.sessionTeam == TEAM_RED || self->client->playerTeam == NPCTEAM_ENEMY || self->client->sess.duelTeam == DUELTEAM_LONE )
+		{
+			selfSide = NPCTEAM_ENEMY;
+		}
+		else if ( self->client->sess.sessionTeam == TEAM_FREE || self->client->playerTeam == NPCTEAM_FREE || self->client->sess.duelTeam == DUELTEAM_FREE)
+		{
+			selfSide = NPCTEAM_FREE;
+		}
 
 
-	if ( enemy->client->sess.sessionTeam == TEAM_BLUE || enemy->client->playerTeam == NPCTEAM_PLAYER || enemy->client->sess.duelTeam == DUELTEAM_DOUBLE )
-	{
-		enemySide = NPCTEAM_PLAYER;
-	}
-	else if ( enemy->client->sess.sessionTeam == TEAM_RED || enemy->client->playerTeam == NPCTEAM_ENEMY || enemy->client->sess.duelTeam == DUELTEAM_LONE )
-	{
-		enemySide = NPCTEAM_ENEMY;
-	}
-	else if ( enemy->client->sess.sessionTeam == TEAM_FREE || enemy->client->playerTeam == NPCTEAM_FREE || enemy->client->sess.duelTeam == DUELTEAM_FREE )
-	{
-		enemySide = NPCTEAM_FREE;
-	}
+		if ( enemy->client->sess.sessionTeam == TEAM_BLUE || enemy->client->playerTeam == NPCTEAM_PLAYER || enemy->client->sess.duelTeam == DUELTEAM_DOUBLE )
+		{
+			enemySide = NPCTEAM_PLAYER;
+		}
+		else if ( enemy->client->sess.sessionTeam == TEAM_RED || enemy->client->playerTeam == NPCTEAM_ENEMY || enemy->client->sess.duelTeam == DUELTEAM_LONE )
+		{
+			enemySide = NPCTEAM_ENEMY;
+		}
+		else if ( enemy->client->sess.sessionTeam == TEAM_FREE || enemy->client->playerTeam == NPCTEAM_FREE || enemy->client->sess.duelTeam == DUELTEAM_FREE )
+		{
+			enemySide = NPCTEAM_FREE;
+		}
 
+
+	}
 
 	if ( selfSide == -1 || enemySide == -1 )
 	{
@@ -2064,10 +2352,165 @@ You can mix and match any of those options (example: find closest visible player
 
 FIXME: this should go through the snapshot and find the closest enemy
 */
+static void NPC_AddRandomEnemyChoice( int entityNum, int *numChoices, int *randomChoice )
+{
+	/* OBP R79: reservoir sampling keeps a uniform random enemy without the old
+	 * fixed choice[128] stack array. This remains safe with hundreds of NPCs. */
+	(*numChoices)++;
+	if ( Q_irand( 1, *numChoices ) == 1 )
+	{
+		*randomChoice = entityNum;
+	}
+}
+
+/*
+ * OBP R80 NPC acquisition scheduler.
+ *
+ * NPC_PickEnemy can walk every game entity and perform PVS/visibility work.
+ * With many NPCs, letting every actor launch that search in the same server
+ * frame causes large CPU spikes.  Keep a very short per-NPC result cache and
+ * cap only NEW full acquisition scans per server frame.  Existing enemies,
+ * scripted enemies, damage reactions and G_SetEnemy() are not delayed here.
+ */
+#define OBP_NPC_ENEMY_SCANS_PER_FRAME 16
+#define OBP_NPC_ENEMY_CACHE_SUCCESS_MS 120
+#define OBP_NPC_ENEMY_CACHE_FAIL_MS 220
+
+typedef struct obpNpcEnemyScanCache_s
+{
+    qboolean valid;
+    int nextSearchTime;
+    int resultEntNum;
+    int closestToNum;
+    int enemyTeam;
+    int queryFlags;
+} obpNpcEnemyScanCache_t;
+
+static obpNpcEnemyScanCache_t obp_npcEnemyScanCache[MAX_GENTITIES];
+static int obp_npcEnemyScanFrameTime = -1;
+static int obp_npcEnemyScansThisFrame = 0;
+
+static int OBP_NPC_EnemyQueryFlags( qboolean checkVis, qboolean findPlayersFirst, qboolean findClosest )
+{
+    return (checkVis ? 1 : 0) | (findPlayersFirst ? 2 : 0) | (findClosest ? 4 : 0);
+}
+
+static qboolean OBP_NPC_CachedEnemyStillValid( gentity_t *target )
+{
+    if ( !target || !target->inuse || target->health <= 0 )
+        return qfalse;
+    if ( target->flags & FL_NOTARGET || target->s.eFlags & EF_NODRAW )
+        return qfalse;
+    return NPC_ValidEnemy( target );
+}
+
+static gentity_t *OBP_NPC_CacheEnemyResult( gentity_t *self, gentity_t *closestTo, int enemyTeam,
+                                            qboolean checkVis, qboolean findPlayersFirst, qboolean findClosest,
+                                            gentity_t *result )
+{
+    int npcNum;
+    obpNpcEnemyScanCache_t *cache;
+
+    if ( !self )
+        return result;
+    npcNum = self->s.number;
+    if ( npcNum < 0 || npcNum >= MAX_GENTITIES )
+        return result;
+
+    cache = &obp_npcEnemyScanCache[npcNum];
+    cache->valid = qtrue;
+    cache->resultEntNum = result ? result->s.number : ENTITYNUM_NONE;
+    cache->closestToNum = closestTo ? closestTo->s.number : ENTITYNUM_NONE;
+    cache->enemyTeam = enemyTeam;
+    cache->queryFlags = OBP_NPC_EnemyQueryFlags( checkVis, findPlayersFirst, findClosest );
+    cache->nextSearchTime = level.time + (result ? OBP_NPC_ENEMY_CACHE_SUCCESS_MS : OBP_NPC_ENEMY_CACHE_FAIL_MS)
+                          + ((npcNum * 17) & 31);
+    return result;
+}
+
+static qboolean OBP_NPC_UseCachedOrDeferEnemyScan( gentity_t *self, gentity_t *closestTo, int enemyTeam,
+                                                    qboolean checkVis, qboolean findPlayersFirst, qboolean findClosest,
+                                                    gentity_t **result )
+{
+    int npcNum, flags, closestToNum;
+    obpNpcEnemyScanCache_t *cache;
+
+    *result = NULL;
+    if ( !self )
+        return qfalse;
+    npcNum = self->s.number;
+    if ( npcNum < 0 || npcNum >= MAX_GENTITIES )
+        return qfalse;
+
+    flags = OBP_NPC_EnemyQueryFlags( checkVis, findPlayersFirst, findClosest );
+    closestToNum = closestTo ? closestTo->s.number : ENTITYNUM_NONE;
+    cache = &obp_npcEnemyScanCache[npcNum];
+
+    if ( cache->valid && cache->enemyTeam == enemyTeam && cache->queryFlags == flags &&
+         cache->closestToNum == closestToNum && level.time < cache->nextSearchTime )
+    {
+        if ( cache->resultEntNum >= 0 && cache->resultEntNum < level.num_entities )
+        {
+            gentity_t *cached = &g_entities[cache->resultEntNum];
+            if ( OBP_NPC_CachedEnemyStillValid( cached ) )
+            {
+                *result = cached;
+                return qtrue;
+            }
+            cache->valid = qfalse;
+        }
+        else
+        {
+            /* A cached failed search is intentional: retry soon, not every think.
+             * If this query was trying to improve an existing target, keep that
+             * target during the short defer instead of making the caller drop it. */
+            if ( self->enemy && OBP_NPC_CachedEnemyStillValid( self->enemy ) )
+                *result = self->enemy;
+            return qtrue;
+        }
+    }
+
+    if ( obp_npcEnemyScanFrameTime != level.time )
+    {
+        obp_npcEnemyScanFrameTime = level.time;
+        obp_npcEnemyScansThisFrame = 0;
+    }
+
+    if ( obp_npcEnemyScansThisFrame >= OBP_NPC_ENEMY_SCANS_PER_FRAME )
+    {
+        cache->valid = qtrue;
+        cache->resultEntNum = ENTITYNUM_NONE;
+        cache->closestToNum = closestToNum;
+        cache->enemyTeam = enemyTeam;
+        cache->queryFlags = flags;
+        cache->nextSearchTime = level.time + 40 + ((npcNum * 13) & 63);
+        if ( self->enemy && OBP_NPC_CachedEnemyStillValid( self->enemy ) )
+            *result = self->enemy;
+        return qtrue;
+    }
+
+    obp_npcEnemyScansThisFrame++;
+    return qfalse;
+}
+
+/* OBP R80: NPC_PickEnemy already gates candidates through PVS before
+ * reaching this helper.  Keep the remaining checks cheap-first so a LOS trace
+ * (CanSee) is never spent on a candidate outside visrange/FOV. */
+static qboolean OBP_NPC_VisibilityAfterPVS( gentity_t *target, int checks )
+{
+	if ( (checks & CHECK_VISRANGE) && !InVisrange( target ) )
+		return qfalse;
+	if ( (checks & CHECK_FOV) && !InFOV( target, NPC, NPCInfo->stats.hfov, NPCInfo->stats.vfov ) )
+		return qfalse;
+	if ( (checks & CHECK_360) && !CanSee( target ) )
+		return qfalse;
+	return qtrue;
+}
+
 gentity_t *NPC_PickEnemy( gentity_t *closestTo, int enemyTeam, qboolean checkVis, qboolean findPlayersFirst, qboolean findClosest )
 {
 	int			num_choices = 0;
-	int			choice[128];//FIXME: need a different way to determine how many choices?
+	int			randomChoice = ENTITYNUM_NONE;	// OBP R79: reservoir selection avoids the old choice[128] overflow
 	gentity_t	*newenemy = NULL;
 	gentity_t	*closestEnemy = NULL;
 	int			entNum;
@@ -2076,14 +2519,22 @@ gentity_t *NPC_PickEnemy( gentity_t *closestTo, int enemyTeam, qboolean checkVis
 	float		bestDist = Q3_INFINITE;
 	qboolean	failed = qfalse;
 	int			visChecks = (CHECK_360|CHECK_FOV|CHECK_VISRANGE);
-	int			minVis = VIS_FOV;
 	//[CoOp]
 	int			i;
 	//[/CoOp]
 
 	if ( enemyTeam == NPCTEAM_NEUTRAL )
 	{
-		return NULL;
+		return OBP_NPC_CacheEnemyResult( NPC, closestTo, enemyTeam, checkVis, findPlayersFirst, findClosest, NULL );
+	}
+
+	/* OBP R80: reuse/defer only the expensive full acquisition query. */
+	{
+		gentity_t *cachedEnemy = NULL;
+		if ( OBP_NPC_UseCachedOrDeferEnemyScan( NPC, closestTo, enemyTeam, checkVis, findPlayersFirst, findClosest, &cachedEnemy ) )
+		{
+			return cachedEnemy;
+		}
 	}
 
 	if ( NPCInfo->behaviorState == BS_STAND_AND_SHOOT || 
@@ -2092,7 +2543,6 @@ gentity_t *NPC_PickEnemy( gentity_t *closestTo, int enemyTeam, qboolean checkVis
 		//These other behavior states are active battle states and should not
 		//use FOV.  FOV checks are for enemies who are patrolling, guarding, etc.
 		visChecks &= ~CHECK_FOV;
-		minVis = VIS_360;
 	}
 
 	if( findPlayersFirst )
@@ -2100,6 +2550,8 @@ gentity_t *NPC_PickEnemy( gentity_t *closestTo, int enemyTeam, qboolean checkVis
 		//[CoOp]
 		for (i = 0; i < level.maxclients; i++)
 		{
+			/* OBP R80: visibility failure is per candidate, never sticky across clients. */
+			failed = qfalse;
 			newenemy = &g_entities[i];
 			//newenemy = &g_entities[0];
 			if( newenemy->client && !(newenemy->flags & FL_NOTARGET) && !(newenemy->s.eFlags & EF_NODRAW))
@@ -2121,7 +2573,7 @@ gentity_t *NPC_PickEnemy( gentity_t *closestTo, int enemyTeam, qboolean checkVis
 										{
 											failed = qtrue;
 										}
-										else if(NPC_CheckVisibility ( newenemy, CHECK_360|CHECK_FOV|CHECK_VISRANGE ) != VIS_FOV)
+										else if ( !OBP_NPC_VisibilityAfterPVS( newenemy, CHECK_360|CHECK_FOV|CHECK_VISRANGE ) )
 										{
 											failed = qtrue;
 										}
@@ -2172,7 +2624,7 @@ gentity_t *NPC_PickEnemy( gentity_t *closestTo, int enemyTeam, qboolean checkVis
 												{
 													if(checkVis)
 													{
-														if( NPC_CheckVisibility ( newenemy, visChecks ) == minVis )
+														if ( OBP_NPC_VisibilityAfterPVS( newenemy, visChecks ) )
 														{
 															bestDist = relDist;
 															closestEnemy = newenemy;
@@ -2190,14 +2642,14 @@ gentity_t *NPC_PickEnemy( gentity_t *closestTo, int enemyTeam, qboolean checkVis
 										{
 											if(checkVis)
 											{
-												if( NPC_CheckVisibility ( newenemy, CHECK_360|CHECK_FOV|CHECK_VISRANGE ) == VIS_FOV )
+												if ( OBP_NPC_VisibilityAfterPVS( newenemy, CHECK_360|CHECK_FOV|CHECK_VISRANGE ) )
 												{
-													choice[num_choices++] = newenemy->s.number;
+													NPC_AddRandomEnemyChoice( newenemy->s.number, &num_choices, &randomChoice );
 												}
 											}
 											else
 											{
-												choice[num_choices++] = newenemy->s.number;
+												NPC_AddRandomEnemyChoice( newenemy->s.number, &num_choices, &randomChoice );
 											}
 										}
 									}
@@ -2213,23 +2665,24 @@ gentity_t *NPC_PickEnemy( gentity_t *closestTo, int enemyTeam, qboolean checkVis
 
 	if (findClosest && closestEnemy)
 	{
-		return closestEnemy;
+		return OBP_NPC_CacheEnemyResult( NPC, closestTo, enemyTeam, checkVis, findPlayersFirst, findClosest, closestEnemy );
 	}
 
 	if (num_choices)
 	{
-		return &g_entities[ choice[rand() % num_choices] ];
+		return OBP_NPC_CacheEnemyResult( NPC, closestTo, enemyTeam, checkVis, findPlayersFirst, findClosest, &g_entities[randomChoice] );
 	}
 
 	/*
 	//FIXME: used to have an option to look *only* for the player... now...?  Still need it?
 	if ( enemyTeam == TEAM_PLAYER )
 	{//couldn't find the player
-		return NULL;
+		return OBP_NPC_CacheEnemyResult( NPC, closestTo, enemyTeam, checkVis, findPlayersFirst, findClosest, NULL );
 	}
 	*/
 
 	num_choices = 0;
+	randomChoice = ENTITYNUM_NONE;
 	bestDist = Q3_INFINITE;
 	closestEnemy = NULL;
 
@@ -2270,7 +2723,7 @@ gentity_t *NPC_PickEnemy( gentity_t *closestTo, int enemyTeam, qboolean checkVis
 								{
 									continue;
 								}
-								else if ( NPC_CheckVisibility ( newenemy, CHECK_360|CHECK_FOV|CHECK_VISRANGE ) != VIS_FOV )
+								else if ( !OBP_NPC_VisibilityAfterPVS( newenemy, CHECK_360|CHECK_FOV|CHECK_VISRANGE ) )
 								{
 									continue;
 								}
@@ -2320,8 +2773,8 @@ gentity_t *NPC_PickEnemy( gentity_t *closestTo, int enemyTeam, qboolean checkVis
 									{
 										//FIXME: NPCs need to be able to pick up other NPCs behind them,
 										//but for now, commented out because it was picking up enemies it shouldn't
-										//if ( NPC_CheckVisibility ( newenemy, CHECK_360|CHECK_VISRANGE ) >= VIS_360 )
-										if ( NPC_CheckVisibility ( newenemy, visChecks ) == minVis )
+										//if ( OBP_NPC_VisibilityAfterPVS( newenemy, CHECK_360|CHECK_VISRANGE ) )
+										if ( OBP_NPC_VisibilityAfterPVS( newenemy, visChecks ) )
 										{
 											bestDist = relDist;
 											closestEnemy = newenemy;
@@ -2339,15 +2792,15 @@ gentity_t *NPC_PickEnemy( gentity_t *closestTo, int enemyTeam, qboolean checkVis
 						{
 							if ( checkVis )
 							{
-								//if( NPC_CheckVisibility ( newenemy, CHECK_360|CHECK_FOV|CHECK_VISRANGE ) == VIS_FOV )
-								if ( NPC_CheckVisibility ( newenemy, CHECK_360|CHECK_VISRANGE ) >= VIS_360 )
+								//if ( OBP_NPC_VisibilityAfterPVS( newenemy, CHECK_360|CHECK_FOV|CHECK_VISRANGE ) )
+								if ( OBP_NPC_VisibilityAfterPVS( newenemy, CHECK_360|CHECK_VISRANGE ) )
 								{
-									choice[num_choices++] = newenemy->s.number;
+									NPC_AddRandomEnemyChoice( newenemy->s.number, &num_choices, &randomChoice );
 								}
 							}
 							else
 							{
-								choice[num_choices++] = newenemy->s.number;
+								NPC_AddRandomEnemyChoice( newenemy->s.number, &num_choices, &randomChoice );
 							}
 						}
 					}
@@ -2359,15 +2812,15 @@ gentity_t *NPC_PickEnemy( gentity_t *closestTo, int enemyTeam, qboolean checkVis
 	
 	if (findClosest)
 	{//FIXME: you can pick up an enemy around a corner this way.
-		return closestEnemy;
+		return OBP_NPC_CacheEnemyResult( NPC, closestTo, enemyTeam, checkVis, findPlayersFirst, findClosest, closestEnemy );
 	}
 
 	if (!num_choices)
 	{
-		return NULL;
+		return OBP_NPC_CacheEnemyResult( NPC, closestTo, enemyTeam, checkVis, findPlayersFirst, findClosest, NULL );
 	}
 
-	return &g_entities[ choice[rand() % num_choices] ];
+	return OBP_NPC_CacheEnemyResult( NPC, closestTo, enemyTeam, checkVis, findPlayersFirst, findClosest, &g_entities[randomChoice] );
 }
 
 /*
@@ -2486,8 +2939,8 @@ gentity_t *NPC_CheckEnemy( qboolean findNew, qboolean tooFarOk, qboolean setEnem
 
 	if ( NPC->enemy )
 	{
-		if ( !NPC->enemy->inuse )//|| NPC->enemy == NPC )//wtf?  NPCs should never get mad at themselves!
-		{//racc - our enemy is no longer in use.
+		if ( NPC->enemy == NPC || !NPC->enemy->inuse )
+		{
 			if ( setEnemy )
 			{
 				G_ClearEnemy( NPC );
@@ -2611,7 +3064,7 @@ gentity_t *NPC_CheckEnemy( qboolean findNew, qboolean tooFarOk, qboolean setEnem
 	{//Trying to protect someone
 		if ( NPCInfo->defendEnt->health > 0 )
 		{//Still alive, We presume we're close to them, navigation should handle this?
-			if ( NPCInfo->defendEnt->enemy )
+			if ( NPCInfo->defendEnt->enemy && NPCInfo->defendEnt->enemy != NPC )
 			{//They were shot or acquired an enemy
 				if ( NPC->enemy != NPCInfo->defendEnt->enemy )
 				{//They have a different enemy, take it!
@@ -2692,7 +3145,11 @@ gentity_t *NPC_CheckEnemy( qboolean findNew, qboolean tooFarOk, qboolean setEnem
 			//[CoOp]
 			int enemySide = -1;
 
-			if ( NPC->enemy->client->sess.sessionTeam == TEAM_BLUE || NPC->enemy->client->playerTeam == NPCTEAM_PLAYER )
+			if (BG_IsCooperativeGametype(g_gametype.integer))
+			{
+				enemySide = NPC->enemy->client->playerTeam;
+			}
+			else if ( NPC->enemy->client->sess.sessionTeam == TEAM_BLUE || NPC->enemy->client->playerTeam == NPCTEAM_PLAYER )
 			{
 				enemySide = NPCTEAM_PLAYER;
 			}
@@ -2736,6 +3193,11 @@ qboolean NPC_ClearShot( gentity_t *ent )
 
 	CalcEntitySpot( NPC, SPOT_WEAPON, muzzle );
 
+	if (NPC_OBPBlockedShotStillValid(NPC, ent, OBP_NPC_SHOTCACHE_DIRECT, NULL))
+	{
+		return qfalse;
+	}
+
 	// add aim error
 	// use weapon instead of specific npc types, although you could add certain npc classes if you wanted
 //	if ( NPC->client->playerTeam == TEAM_SCAVENGERS )
@@ -2751,15 +3213,21 @@ qboolean NPC_ClearShot( gentity_t *ent )
 	{
 		trap_Trace ( &tr, muzzle, NULL, NULL, ent->r.currentOrigin, NPC->s.number, MASK_SHOT );
 	}
+	obp_aiNpcFiringLineTraces++;
 	
 	if ( tr.startsolid || tr.allsolid )
 	{
+		NPC_OBPStoreBlockedShot(NPC, ent, OBP_NPC_SHOTCACHE_DIRECT, tr.entityNum, NULL);
 		return qfalse;
 	}
 
 	if ( tr.entityNum == ent->s.number ) 
+	{
+		NPC_OBPInvalidateBlockedShot(NPC);
 		return qtrue;
-	
+	}
+
+	NPC_OBPStoreBlockedShot(NPC, ent, OBP_NPC_SHOTCACHE_DIRECT, tr.entityNum, NULL);
 	return qfalse;
 }
 
@@ -2970,12 +3438,19 @@ qboolean NPC_CheckCanAttack (float attack_scale, qboolean stationary)
 
 		if(attack_ok)
 		{
+			if (NPC_OBPBlockedShotStillValid(NPC, NPC->enemy, OBP_NPC_SHOTCACHE_FACING, client->ps.viewangles))
+			{
+				return qfalse;
+			}
+
 			//are we gonna hit him
 			//NEW: use actual forward facing
 			AngleVectors( client->ps.viewangles, forward, NULL, NULL );
 			VectorMA( muzzle, distanceToEnemy, forward, hitspot );
 			trap_Trace( &tr, muzzle, NULL, NULL, hitspot, NPC->s.number, MASK_SHOT );
 			ShotThroughGlass( &tr, NPC->enemy, hitspot, MASK_SHOT );
+			NPC_OBPInvalidateBlockedShot(NPC);
+			obp_aiNpcFiringLineTraces++;
 			/*
 			//OLD: trace regardless of facing
 			trap_Trace ( &tr, muzzle, NULL, NULL, enemy_org, NPC->s.number, MASK_SHOT );
@@ -3016,6 +3491,7 @@ qboolean NPC_CheckCanAttack (float attack_scale, qboolean stationary)
 						if ( !G_ValidEnemy( NPC, traceEnt ) )
 						{//Don't shoot our own team
 							attack_ok = qfalse;
+							NPC_OBPStoreBlockedShot(NPC, NPC->enemy, OBP_NPC_SHOTCACHE_FACING, tr.entityNum, client->ps.viewangles);
 						}
 					}
 				}
@@ -3209,6 +3685,12 @@ void CP_FindCombatPointWaypoints( void )
 NPC_CollectCombatPoints
 -------------------------
 */
+unsigned int obp_aiNpcCombatPointSearches = 0;
+unsigned int obp_aiNpcCombatPointCandidates = 0;
+unsigned int obp_aiNpcCombatPointLOSChecks = 0;
+unsigned int obp_aiNpcCombatPointRouteChecks = 0;
+unsigned int obp_aiNpcCombatPointSolidChecks = 0;
+
 typedef struct
 {
 	float dist;
@@ -3216,73 +3698,82 @@ typedef struct
 } combatPt_t;
 static int NPC_CollectCombatPoints( const vec3_t origin, const float radius, combatPt_t *points, const int flags )
 {
-	float	radiusSqr = (radius*radius);
-	float	distance;
-	float	bestDistance = Q3_INFINITE;
-	int		bestPoint = 0;
-	int		numPoints = 0;
-	int		i;
+	const float radiusSqr = radius * radius;
+	int numPoints = 0;
+	int i;
 
-	//Collect all nearest
+	/* OBP R81: retain the nearest bounded tactical candidates.  The previous
+	 * code could feed all 512 combat points into LOS/trace/path tests. */
 	for ( i = 0; i < level.numCombatPoints; i++ )
 	{
-		if (numPoints >= MAX_COMBAT_POINTS)
-		{
-			break;
-		}
+		float distance;
+		int insertAt;
 
-		//Must be vacant
 		if ( level.combatPoints[i].occupied == (int) qtrue )
+		{
 			continue;
-
-		//If we want a duck space, make sure this is one
+		}
 		if ( ( flags & CP_DUCK ) && ( level.combatPoints[i].flags & CPF_DUCK ) )
+		{
 			continue;
-
-		//If we want a duck space, make sure this is one
+		}
 		if ( ( flags & CP_FLEE ) && ( level.combatPoints[i].flags & CPF_FLEE ) )
+		{
 			continue;
-
-		///Make sure this is an investigate combat point
+		}
 		if ( ( flags & CP_INVESTIGATE ) && ( level.combatPoints[i].flags & CPF_INVESTIGATE ) )
+		{
 			continue;
-		
-		//Squad points are only valid if we're looking for them
-		if ( ( level.combatPoints[i].flags & CPF_SQUAD ) && ( ( flags & CP_SQUAD ) == qfalse ) )
+		}
+		if ( ( level.combatPoints[i].flags & CPF_SQUAD ) && !( flags & CP_SQUAD ) )
+		{
 			continue;
-
-		if ( flags&CP_NO_PVS )
-		{//must not be within PVS of mu current origin
-			if ( trap_InPVS( origin, level.combatPoints[i].origin ) )
-			{
-				continue;
-			}
 		}
 
-		if ( flags&CP_HORZ_DIST_COLL )
+		/* Distance is much cheaper than a PVS query, so reject out-of-radius
+		 * points before CP_NO_PVS performs any visibility work. */
+		if ( flags & CP_HORZ_DIST_COLL )
 		{
-			distance = 	DistanceHorizontalSquared( origin, level.combatPoints[i].origin );
+			distance = DistanceHorizontalSquared( origin, level.combatPoints[i].origin );
 		}
 		else
 		{
-			distance = 	DistanceSquared( origin, level.combatPoints[i].origin );
+			distance = DistanceSquared( origin, level.combatPoints[i].origin );
 		}
-
-		if ( distance < radiusSqr )
+		if ( distance >= radiusSqr )
 		{
-			if (distance < bestDistance)
-			{
-				bestDistance = distance;
-				bestPoint = numPoints;
-			}
-
-			points[numPoints].dist = distance;
-			points[numPoints].index = i;
-			numPoints++;
+			continue;
 		}
+
+		if ( ( flags & CP_NO_PVS ) && trap_InPVS( origin, level.combatPoints[i].origin ) )
+		{
+			continue;
+		}
+
+		if ( numPoints < MAX_COMBAT_POINT_CHECK )
+		{
+			insertAt = numPoints++;
+		}
+		else
+		{
+			if ( distance >= points[numPoints - 1].dist )
+			{
+				continue;
+			}
+			insertAt = numPoints - 1;
+		}
+
+		while ( insertAt > 0 && points[insertAt - 1].dist > distance )
+		{
+			points[insertAt] = points[insertAt - 1];
+			insertAt--;
+		}
+		points[insertAt].dist = distance;
+		points[insertAt].index = i;
 	}
 
-	return numPoints;//bestPoint;
+	obp_aiNpcCombatPointCandidates += (unsigned int)numPoints;
+	return numPoints;
 }
 
 /*
@@ -3298,7 +3789,8 @@ NPC_FindCombatPoint
 
 int NPC_FindCombatPoint( const vec3_t position, const vec3_t avoidPosition, vec3_t enemyPosition, const int flags, const float avoidDist, const int ignorePoint )
 {
-	combatPt_t		points[MAX_COMBAT_POINTS];
+	obp_aiNpcCombatPointSearches++;
+	combatPt_t		points[MAX_COMBAT_POINT_CHECK];
 	int				best = -1, cost, bestCost = Q3_INFINITE, waypoint = WAYPOINT_NONE;
 	float			dist;
 	trace_t			tr;
@@ -3345,32 +3837,6 @@ int NPC_FindCombatPoint( const vec3_t position, const vec3_t avoidPosition, vec3
 		//Must not be one we want to ignore
 		if ( i == ignorePoint )
 			continue;
-
-		//FIXME: able to mark certain ones as too dangerous to go to for now?  Like a tripmine/thermal/detpack is near or something?
-		//If we need a cover point, check this point
-		if ( ( flags & CP_COVER ) && ( NPC_ClearLOS( level.combatPoints[i].origin, enemyPosition ) == qtrue ) )//Used to use NPC->enemy
-			continue;
-
-		//Need a clear LOS to our target... and be within shot range to enemy position (FIXME: make this a separate CS_ flag? and pass in a range?)
-		if ( flags & CP_CLEAR )
-		{
-			if ( NPC_ClearLOS3( level.combatPoints[i].origin, NPC->enemy ) == qfalse )
-			{
-				continue;
-			}
-			if ( NPC->s.weapon == WP_THERMAL )
-			{//horizontal
-				dist = DistanceHorizontalSquared( level.combatPoints[i].origin, NPC->enemy->r.currentOrigin );
-			}
-			else
-			{//actual
-				dist = DistanceSquared( level.combatPoints[i].origin, NPC->enemy->r.currentOrigin );
-			}
-			if ( dist > (NPCInfo->stats.visrange*NPCInfo->stats.visrange) )
-			{
-				continue;
-			}
-		}
 
 		//Avoid this position?
 		if ( ( flags & CP_AVOID ) && ( DistanceSquared( level.combatPoints[i].origin, position ) < modifiedAvoidDist ) )//was using MIN_AVOID_DISTANCE_SQUARED, not passed in modifiedAvoidDist
@@ -3468,7 +3934,44 @@ int NPC_FindCombatPoint( const vec3_t position, const vec3_t avoidPosition, vec3
 				continue;
 		}
 		
+		/* OBP R81: all cheap geometric rejection above happens before LOS/path
+		 * work.  This preserves eligibility while avoiding traces for points that
+		 * were going to fail distance/flank/avoid tests anyway. */
+		if ( flags & CP_CLEAR )
+		{
+			if ( NPC->s.weapon == WP_THERMAL )
+			{
+				dist = DistanceHorizontalSquared( level.combatPoints[i].origin, NPC->enemy->r.currentOrigin );
+			}
+			else
+			{
+				dist = DistanceSquared( level.combatPoints[i].origin, NPC->enemy->r.currentOrigin );
+			}
+			if ( dist > (NPCInfo->stats.visrange * NPCInfo->stats.visrange) )
+			{
+				continue;
+			}
+		}
+
+		if ( flags & CP_COVER )
+		{
+			obp_aiNpcCombatPointLOSChecks++;
+			if ( NPC_ClearLOS( level.combatPoints[i].origin, enemyPosition ) == qtrue )
+			{
+				continue;
+			}
+		}
+		if ( flags & CP_CLEAR )
+		{
+			obp_aiNpcCombatPointLOSChecks++;
+			if ( NPC_ClearLOS3( level.combatPoints[i].origin, NPC->enemy ) == qfalse )
+			{
+				continue;
+			}
+		}
+
 		//Okay, now make sure it's not blocked
+		obp_aiNpcCombatPointSolidChecks++;
 		trap_Trace( &tr, level.combatPoints[i].origin, NPC->r.mins, NPC->r.maxs, level.combatPoints[i].origin, NPC->s.number, NPC->clipmask );
 		if ( tr.allsolid || tr.startsolid )
 		{
@@ -3485,6 +3988,7 @@ int NPC_FindCombatPoint( const vec3_t position, const vec3_t avoidPosition, vec3
 			}
 			*/
 
+			obp_aiNpcCombatPointRouteChecks++;
 			if ( waypoint == WAYPOINT_NONE || level.combatPoints[i].waypoint == WAYPOINT_NONE || trap_Nav_GetBestNodeAltRoute2( waypoint, level.combatPoints[i].waypoint, NODE_NONE ) == WAYPOINT_NONE )
 			{//can't possibly have a route to any OR can't possibly have a route to this one OR don't have a route to this one
 				if ( !NAV_ClearPathToPoint( NPC, NPC->r.mins, NPC->r.maxs, level.combatPoints[i].origin, NPC->clipmask, ENTITYNUM_NONE ) )
@@ -3497,6 +4001,7 @@ int NPC_FindCombatPoint( const vec3_t position, const vec3_t avoidPosition, vec3
 		//We want the one with the shortest path from current pos
 		if ( flags & CP_NEAREST && waypoint != WAYPOINT_NONE && level.combatPoints[i].waypoint != WAYPOINT_NONE )
 		{
+			obp_aiNpcCombatPointRouteChecks++;
 			cost = trap_Nav_GetPathCost( waypoint, level.combatPoints[i].waypoint );
 			if ( cost < bestCost )
 			{
@@ -3929,3 +4434,11 @@ void G_AimSet( gentity_t *self, int aim )
 	//	TIMER_Set( self, "aimDebounce", Q_irand( debounce,debounce+2000 ) );
 	}
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_combat
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_combat
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

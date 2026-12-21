@@ -5,6 +5,10 @@
 //
 //---------------------------------------------------------
 {
+	loadMenu { "ui/jamp/campaign_saves.menu" }
+	loadMenu { "ui/jamp/campaign_missions.menu" }
+	loadMenu { "ui/missionfailed.menu" }
+	loadMenu { "ui/missioncomplete.menu" }
 	loadMenu { "ui/jamp/connect.menu"			}
 
 	loadMenu { "ui/jamp/ingame_about.menu" 		}
@@ -12,7 +16,7 @@
 	loadMenu { "ui/jamp/ingame_callvote.menu" 		}
 	loadMenu { "ui/jamp/ingame_controls.menu" 		}
 	loadMenu { "ui/jamp/ingame_join.menu" 			}
-      loadMenu { "ui/jamp/ingame_crosshair.menu" 		  }
+      loadMenu { "ui/jamp/Ingame_Crosshair.menu" 		  }
       
      loadMenu { "ui/jamp/ingame_music.menu" 			  }
   
@@ -23,6 +27,7 @@
  	loadMenu { "ui/jamp/ingame.menu" 			}
 	loadMenu { "ui/jamp/ingame_player.menu" 		}
 	loadMenu { "ui/jamp/ingame_player2.menu" 		}
+	loadMenu { "ui/jamp/ingame_player3.menu" 		}
 	loadMenu { "ui/jamp/ingame_playerforce1.menu" 		}
 	loadMenu { "ui/jamp/ingame_playerforce2.menu" 		}
 	//[NewMenus]
@@ -32,7 +37,8 @@
 	loadMenu { "ui/jamp/ingame_playergadgets1.menu"		}
 	loadMenu { "ui/jamp/ingame_playergadgets2.menu"		}
 	loadMenu { "ui/jamp/ingame_playerabilities.menu"	}
-	loadMenu { "ui/jamp/ingame_playervehicles.menu"	}
+	loadMenu { "ui/jamp/ingame_playervehicles1.menu"	}
+	loadMenu { "ui/jamp/ingame_playervehicles2.menu"	}
 	//[/NewMenus]
 
 	loadMenu { "ui/jamp/ingame_saber.menu" 		}

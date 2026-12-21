@@ -1,0 +1,688 @@
+﻿  Configuring Open Battlefront Project V38 x64...
+  -- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.19045.
+  -- The C compiler identification is MSVC 19.42.34444.0
+  -- The CXX compiler identification is MSVC 19.42.34444.0
+  -- Detecting C compiler ABI info
+  -- Detecting C compiler ABI info - done
+  -- Check for working C compiler: C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.42.34433/bin/Hostx64/x64/cl.exe - skipped
+  -- Detecting C compile features
+  -- Detecting C compile features - done
+  -- Detecting CXX compiler ABI info
+  -- Detecting CXX compiler ABI info - done
+  -- Check for working CXX compiler: C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.42.34433/bin/Hostx64/x64/cl.exe - skipped
+  -- Detecting CXX compile features
+  -- Detecting CXX compile features - done
+  -- Architecture is x86_64
+  -- Open Battlefront Project native Windows x64 build enabled
+  -- SOURCE_DATE_EPOCH is not set: SOURCE_DATE will be set to the compile-time date
+  fatal: not a git repository (or any of the parent directories): .git
+  CMake Warning at CMakeLists.txt:451 (message):
+    Unable to determine Git tag
+  
+  -- Git tag is vUNKNOWN
+  
+  -- Found OpenGL: opengl32
+  -- Configuring done (3.6s)
+  -- Generating done (0.2s)
+  -- Build files have been written to: E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64
+  Building x64 targets (Debug)...
+  MSBuild version 17.14.18+a338add32 for .NET Framework
+  
+    1>Checking Build System
+    Building Custom Rule E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/codemp/CMakeLists.txt
+    be_aas_bspq3.cpp
+    be_aas_cluster.cpp
+    be_aas_debug.cpp
+    be_aas_entity.cpp
+    be_aas_file.cpp
+    be_aas_main.cpp
+    be_aas_move.cpp
+    be_aas_optimize.cpp
+    be_aas_reach.cpp
+    be_aas_route.cpp
+    be_aas_routealt.cpp
+    be_aas_sample.cpp
+    be_ai_char.cpp
+    be_ai_chat.cpp
+    be_ai_gen.cpp
+    be_ai_goal.cpp
+    be_ai_move.cpp
+    be_ai_weap.cpp
+    be_ai_weight.cpp
+    be_ea.cpp
+    be_interface.cpp
+    l_crc.cpp
+    l_libvar.cpp
+    l_log.cpp
+    l_memory.cpp
+    l_precomp.cpp
+    l_script.cpp
+    l_struct.cpp
+    string.cpp
+    q_color.c
+    q_math.c
+    q_string.c
+    botlib.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\codemp\Debug\botlib.lib
+    Building Custom Rule E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/lib/minizip/CMakeLists.txt
+    ioapi.c
+    unzip.c
+    bundled_minizip.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\lib\minizip\Debug\bundled_minizip.lib
+    Building Custom Rule E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/lib/zlib/CMakeLists.txt
+    adler32.c
+    compress.c
+    crc32.c
+    deflate.c
+    gzclose.c
+    gzlib.c
+    gzread.c
+    gzwrite.c
+    infback.c
+    inffast.c
+    inflate.c
+    inftrees.c
+    trees.c
+    uncompr.c
+    zutil.c
+    bundled_zlib.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\lib\zlib\Debug\bundled_zlib.lib
+    Building Custom Rule E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/cgame/CMakeLists.txt
+    cg_main.c
+    cg_camera.c
+    cg_campaign.c
+    cg_consolecmds.c
+    cg_draw.c
+    cg_drawtools.c
+    cg_effects.c
+    cg_ents.c
+    cg_event.c
+    cg_holster.c
+    cg_info.c
+    cg_light.c
+    cg_localents.c
+    cg_marks.c
+    cg_newDraw.c
+    cg_players.c
+    cg_playerstate.c
+    cg_predict.c
+    cg_saga.c
+    cg_scoreboard.c
+    cg_servercmds.c
+    cg_snapshot.c
+    cg_strap.c
+    cg_syscalls.c
+    cg_turret.c
+    cg_view.c
+    cg_weaponinit.c
+    cg_weapons.c
+    fx_blaster.c
+    fx_bowcaster.c
+    fx_bryarpistol.c
+    fx_demp2.c
+    fx_disruptor.c
+    fx_flechette.c
+    fx_force.c
+    fx_heavyrepeater.c
+    fx_rocketlauncher.c
+    AnimalNPC.c
+    bg_g2_utils.c
+    bg_misc.c
+    bg_panimate.c
+    bg_pmove.c
+    bg_saber.c
+    bg_saberLoad.c
+    bg_saga.c
+    bg_slidemove.c
+    bg_vehicleLoad.c
+    bg_weapons.c
+    FighterNPC.c
+    FloaterNPC.c
+    q_math.c
+    q_shared.c
+    SpeederNPC.c
+    WalkerNPC.c
+    ui_shared.c
+       Creating library E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/obp-cgame/Debug/cgamex86_64.lib and object E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/obp-cgame/Debug/cgamex86_64.exp
+    cgamex86_64.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\openbattlefrontproject\cgamex86_64.dll
+    Building Custom Rule E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/game/CMakeLists.txt
+    g_main.c
+    ai_main.c
+    ai_util.c
+    ai_wpnav.c
+    AnimalNPC.c
+    aotctc_holocron.c
+    bg_g2_utils.c
+    bg_misc.c
+    bg_panimate.c
+    bg_pmove.c
+    bg_saber.c
+    bg_saberLoad.c
+    bg_saga.c
+    bg_slidemove.c
+    bg_vehicleLoad.c
+    bg_weapons.c
+    FighterNPC.c
+    FloaterNPC.c
+    g_active.c
+    g_ai_ordnance.c
+    g_arenas.c
+    g_autosave.c
+    g_bot.c
+    g_breakable.c
+    g_camera.c
+    g_campaign.c
+    g_campaign_rail.c
+    g_campaign_entities.c
+    g_savegame.c
+    g_savegame_functions.c
+    g_client.c
+    g_cmds.c
+    g_combat.c
+    g_dynmusic.c
+    g_exphysics.c
+    g_ICARUScb.c
+    g_items.c
+    g_log.c
+    g_mem.c
+    g_misc.c
+    g_missile.c
+    g_mover.c
+    g_nav.c
+    g_navnew.c
+    g_object.c
+    g_roff.c
+    g_saberbeh.c
+    g_saga.c
+    g_session.c
+    g_spawn.c
+    g_strap.c
+    g_svcmds.c
+    g_syscalls.c
+    g_target.c
+    g_team.c
+    g_timer.c
+    g_trigger.c
+    g_turret.c
+    g_turret_G2.c
+    g_utils.c
+    g_vehicles.c
+    g_vehicleTurret.c
+    g_weapon.c
+    NPC.c
+    NPC_AI_BobaFett.c
+    NPC_AI_Animal.c
+    NPC_AI_AssassinDroid.c
+    NPC_AI_Atst.c
+    NPC_AI_Civilian.c
+    NPC_AI_Default.c
+    NPC_AI_Droid.c
+    NPC_AI_GalakMech.c
+    NPC_AI_Grenadier.c
+    NPC_AI_Howler.c
+    NPC_AI_HazardTrooper.c
+    NPC_AI_ImperialProbe.c
+    NPC_AI_Interrogator.c
+    NPC_AI_Jedi.c
+    NPC_AI_Mark1.c
+    NPC_AI_Mark2.c
+    NPC_AI_MineMonster.c
+    NPC_AI_Rancor.c
+    NPC_AI_Remote.c
+    NPC_AI_RocketTrooper.c
+    NPC_AI_SaberDroid.c
+    NPC_AI_Sand_creature.c
+    NPC_AI_Seeker.c
+    NPC_AI_Sentry.c
+    NPC_AI_Sniper.c
+    NPC_AI_Stormtrooper.c
+    NPC_AI_Tusken.c
+    NPC_AI_Utils.c
+    NPC_AI_Wampa.c
+    NPC_behavior.c
+    NPC_combat.c
+    NPC_goal.c
+    NPC_misc.c
+    NPC_move.c
+    NPC_reactions.c
+    NPC_senses.c
+    NPC_sounds.c
+    NPC_spawn.c
+    NPC_stats.c
+    NPC_utils.c
+    NPC_Vehicle.c
+    q_math.c
+    q_shared.c
+    SpeederNPC.c
+    tri_coll_test.c
+    w_force.c
+    w_saber.c
+    WalkerNPC.c
+       Creating library E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/obp-game/Debug/jampgamex86_64.lib and object E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/obp-game/Debug/jampgamex86_64.exp
+    jampgamex86_64.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\openbattlefrontproject\jampgamex86_64.dll
+    Building Custom Rule E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/ui/CMakeLists.txt
+    ui_main.c
+    ui_atoms.c
+    ui_force.c
+    ui_gameinfo.c
+    ui_saber.c
+    ui_shared.c
+    ui_syscalls.c
+    bg_misc.c
+    bg_saga.c
+    bg_vehicleLoad.c
+    bg_weapons.c
+    q_math.c
+    q_shared.c
+       Creating library E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/obp-ui/Debug/uix86_64.lib and object E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/obp-ui/Debug/uix86_64.exp
+    uix86_64.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\openbattlefrontproject\uix86_64.dll
+    Building Custom Rule E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/codemp/CMakeLists.txt
+    cm_load.cpp
+    cm_patch.cpp
+    cm_polylib.cpp
+    cm_test.cpp
+    cm_trace.cpp
+    cmd.cpp
+    common.cpp
+    cvar.cpp
+    GenericParser2.cpp
+    huffman.cpp
+    md4.cpp
+    md5.cpp
+    msg.cpp
+    matcomp.cpp
+    net_chan.cpp
+    net_ip.cpp
+    persistence.cpp
+    q_shared.cpp
+    RoffSystem.cpp
+    stringed_ingame.cpp
+    stringed_interface.cpp
+    vm.cpp
+    z_memman_pc.cpp
+    BlockStream.cpp
+    GameInterface.cpp
+    Instance.cpp
+    Interface.cpp
+    Memory.cpp
+    Q3_Interface.cpp
+    Q3_Registers.cpp
+    Sequence.cpp
+    Sequencer.cpp
+    TaskManager.cpp
+    navigator.cpp
+    sv_bot.cpp
+    sv_ccmds.cpp
+    sv_savegame.cpp
+    sv_challenge.cpp
+    sv_client.cpp
+    sv_game.cpp
+    sv_init.cpp
+    sv_main.cpp
+    sv_net_chan.cpp
+    sv_snapshot.cpp
+    sv_world.cpp
+    sv_gameapi.cpp
+    snapvector.cpp
+    cl_avi.cpp
+    cl_cgame.cpp
+    cl_cgameapi.cpp
+    cl_cin.cpp
+    cl_console.cpp
+    cl_input.cpp
+    cl_keys.cpp
+    cl_lan.cpp
+    cl_main.cpp
+    cl_net_chan.cpp
+    cl_parse.cpp
+    cl_scrn.cpp
+    cl_ui.cpp
+    cl_uiapi.cpp
+    FXExport.cpp
+    FxPrimitives.cpp
+    FxScheduler.cpp
+    FxSystem.cpp
+    FxTemplate.cpp
+    FxUtil.cpp
+    snd_ambient.cpp
+    snd_dma.cpp
+    snd_mem.cpp
+    snd_mix.cpp
+    snd_mp3.cpp
+    snd_music.cpp
+    sdl_window.cpp
+    sdl_input.cpp
+    sdl_sound.cpp
+    sys_main.cpp
+    sys_event.cpp
+    con_log.cpp
+    sys_win32.cpp
+    con_passive.cpp
+    files.cpp
+    q_color.c
+    q_math.c
+    q_string.c
+    cdct.c
+    csbt.c
+    csbtb.c
+    csbtl3.c
+    cup.c
+    cupini.c
+    cupl1.c
+    cupl3.c
+    cwin.c
+    cwinb.c
+    cwinm.c
+    hwin.c
+    l3dq.c
+    l3init.c
+    mdct.c
+    mhead.c
+    msis.c
+    towave.c
+    uph.c
+    upsf.c
+    wavep.c
+    files.cpp
+       Creating library E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/codemp/Debug/openbattlefrontproject.lib and object E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/codemp/Debug/openbattlefrontproject.exp
+    openbattlefrontproject.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\openbattlefrontproject.exe
+    Copying architecture-matched SDL2.dll to GameData
+  MSBuild version 17.14.18+a338add32 for .NET Framework
+  
+    botlib.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\codemp\Debug\botlib.lib
+    bundled_minizip.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\lib\minizip\Debug\bundled_minizip.lib
+    bundled_zlib.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\lib\zlib\Debug\bundled_zlib.lib
+    jampgamex86_64.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\openbattlefrontproject\jampgamex86_64.dll
+    Building Custom Rule E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/codemp/CMakeLists.txt
+    cm_load.cpp
+    cm_patch.cpp
+    cm_polylib.cpp
+    cm_test.cpp
+    cm_trace.cpp
+    cmd.cpp
+    common.cpp
+    cvar.cpp
+    GenericParser2.cpp
+    huffman.cpp
+    md4.cpp
+    md5.cpp
+    msg.cpp
+    matcomp.cpp
+    net_chan.cpp
+    net_ip.cpp
+    persistence.cpp
+    q_shared.cpp
+    RoffSystem.cpp
+    stringed_ingame.cpp
+    stringed_interface.cpp
+    vm.cpp
+    z_memman_pc.cpp
+    BlockStream.cpp
+    GameInterface.cpp
+    Instance.cpp
+    Interface.cpp
+    Memory.cpp
+    Q3_Interface.cpp
+    Q3_Registers.cpp
+    Sequence.cpp
+    Sequencer.cpp
+    TaskManager.cpp
+    navigator.cpp
+    sv_bot.cpp
+    sv_ccmds.cpp
+    sv_savegame.cpp
+    sv_challenge.cpp
+    sv_client.cpp
+    sv_game.cpp
+    sv_init.cpp
+    sv_main.cpp
+    sv_net_chan.cpp
+    sv_snapshot.cpp
+    sv_world.cpp
+    sv_gameapi.cpp
+    snapvector.cpp
+    G2_gore.cpp
+    G2_API.cpp
+    G2_bolts.cpp
+    G2_bones.cpp
+    G2_misc.cpp
+    G2_surfaces.cpp
+    tr_backend.cpp
+    tr_ghoul2.cpp
+    tr_init.cpp
+    tr_main.cpp
+    tr_mesh.cpp
+    tr_model.cpp
+    tr_shader.cpp
+    tr_skin.cpp
+    null_client.cpp
+    null_input.cpp
+    null_renderer.cpp
+    null_snddma.cpp
+    sys_main.cpp
+    sys_event.cpp
+    sys_win32.cpp
+    con_log.cpp
+    con_win32.cpp
+    files.cpp
+    q_color.c
+    q_math.c
+    q_string.c
+    files.cpp
+       Creating library E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/codemp/Debug/openbattlefrontprojectded.lib and object E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/codemp/Debug/openbattlefrontprojectded.exp
+    openbattlefrontprojectded.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\openbattlefrontprojectded.exe
+  MSBuild version 17.14.18+a338add32 for .NET Framework
+  
+    jampgamex86_64.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\openbattlefrontproject\jampgamex86_64.dll
+  MSBuild version 17.14.18+a338add32 for .NET Framework
+  
+    cgamex86_64.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\openbattlefrontproject\cgamex86_64.dll
+  MSBuild version 17.14.18+a338add32 for .NET Framework
+  
+    uix86_64.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\openbattlefrontproject\uix86_64.dll
+  MSBuild version 17.14.18+a338add32 for .NET Framework
+  
+    Building Custom Rule E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/lib/jpeg-9a/CMakeLists.txt
+    jaricom.c
+    jcapimin.c
+    jcapistd.c
+    jcarith.c
+    jccoefct.c
+    jccolor.c
+    jcdctmgr.c
+    jchuff.c
+    jcinit.c
+    jcmainct.c
+    jcmarker.c
+    jcmaster.c
+    jcomapi.c
+    jcparam.c
+    jcprepct.c
+    jcsample.c
+    jctrans.c
+    jdapimin.c
+    jdapistd.c
+    jdarith.c
+    jdatadst.c
+    jdatasrc.c
+    jdcoefct.c
+    jdcolor.c
+    jddctmgr.c
+    jdhuff.c
+    jdinput.c
+    jdmainct.c
+    jdmarker.c
+    jdmaster.c
+    jdmerge.c
+    jdpostct.c
+    jdsample.c
+    jdtrans.c
+    jerror.c
+    jfdctflt.c
+    jfdctfst.c
+    jfdctint.c
+    jidctflt.c
+    jidctfst.c
+    jidctint.c
+    jmemmgr.c
+    jmemnobs.c
+    jquant1.c
+    jquant2.c
+    jutils.c
+    rdbmp.c
+    rdcolmap.c
+    rdgif.c
+    rdppm.c
+    rdrle.c
+    rdswitch.c
+    rdtarga.c
+    wrbmp.c
+    wrgif.c
+    wrppm.c
+    wrrle.c
+    wrtarga.c
+    bundled_libjpeg.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\lib\jpeg-9a\Debug\bundled_libjpeg.lib
+    Building Custom Rule E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/lib/libpng/CMakeLists.txt
+    png.c
+    pngerror.c
+    pngget.c
+    pngmem.c
+    pngpread.c
+    pngread.c
+    pngrio.c
+    pngrtran.c
+    pngrutil.c
+    pngset.c
+    pngtrans.c
+    pngwio.c
+    pngwrite.c
+    pngwtran.c
+    pngwutil.c
+    bundled_libpng.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\lib\libpng\Debug\bundled_libpng.lib
+    bundled_minizip.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\lib\minizip\Debug\bundled_minizip.lib
+    bundled_zlib.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\lib\zlib\Debug\bundled_zlib.lib
+    Building Custom Rule E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/codemp/rd-vanilla/CMakeLists.txt
+    G2_API.cpp
+    G2_bolts.cpp
+    G2_bones.cpp
+    G2_misc.cpp
+    G2_surfaces.cpp
+    tr_arb.cpp
+    tr_backend.cpp
+    tr_bsp.cpp
+    tr_cmds.cpp
+    tr_curve.cpp
+    tr_decals.cpp
+    tr_ghoul2.cpp
+    tr_image.cpp
+    tr_init.cpp
+    tr_light.cpp
+    tr_main.cpp
+    tr_marks.cpp
+    tr_mesh.cpp
+    tr_model.cpp
+    tr_quicksprite.cpp
+    tr_scene.cpp
+    tr_shade.cpp
+    tr_shade_calc.cpp
+    tr_shader.cpp
+    tr_shadows.cpp
+    tr_skin.cpp
+    tr_sky.cpp
+    tr_subs.cpp
+    tr_surface.cpp
+    tr_surfacesprites.cpp
+    tr_world.cpp
+    tr_WorldEffects.cpp
+    G2_gore.cpp
+    tr_font.cpp
+    tr_image_load.cpp
+    tr_image_jpg.cpp
+    tr_image_tga.cpp
+    tr_image_png.cpp
+    tr_noise.cpp
+    matcomp.cpp
+    q_shared.cpp
+    string.cpp
+    q_color.c
+    q_math.c
+    q_string.c
+       Creating library E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/codemp/rd-vanilla/Debug/rd-vanilla_x86_64.lib and object E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/codemp/rd-vanilla/Debug/rd-vanilla_x86_64.exp
+    rd-vanilla_x86_64.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\rd-vanilla_x86_64.dll
+  MSBuild version 17.14.18+a338add32 for .NET Framework
+  
+    bundled_libjpeg.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\lib\jpeg-9a\Debug\bundled_libjpeg.lib
+    bundled_libpng.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\lib\libpng\Debug\bundled_libpng.lib
+    bundled_minizip.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\lib\minizip\Debug\bundled_minizip.lib
+    bundled_zlib.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\lib\zlib\Debug\bundled_zlib.lib
+    Building Custom Rule E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/codemp/rd-rend2/CMakeLists.txt
+    compact.cpp
+    tr_allocator.cpp
+    tr_glsl_parse.cpp
+    compact_glsl.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\Source\build\engine-vs2022-x64\Debug\compact_glsl.exe
+    1>Generating glsl_shaders.cpp, glsl_shaders.h
+    Outputting to 'E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/codemp/rd-rend2/glsl_shaders.cpp' and 'E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/codemp/rd-rend2/glsl_shaders.h'
+    Building Custom Rule E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/codemp/rd-rend2/CMakeLists.txt
+    G2_API.cpp
+    G2_bolts.cpp
+    G2_bones.cpp
+    G2_gore_r2.cpp
+    G2_misc.cpp
+    G2_surfaces.cpp
+    tr_allocator.cpp
+    tr_animation.cpp
+    tr_backend.cpp
+    tr_bsp.cpp
+    tr_cache.cpp
+    tr_cmds.cpp
+    tr_curve.cpp
+    tr_decals.cpp
+    tr_extensions.cpp
+    tr_extramath.cpp
+    tr_fbo.cpp
+    tr_flares.cpp
+    tr_ghoul2.cpp
+    tr_glsl.cpp
+    tr_glsl_parse.cpp
+    tr_image.cpp
+    tr_image_stb.cpp
+    tr_init.cpp
+    tr_light.cpp
+    tr_main.cpp
+    tr_marks.cpp
+    tr_mesh.cpp
+    tr_model.cpp
+    tr_model_iqm.cpp
+    tr_postprocess.cpp
+    tr_scene.cpp
+    tr_shade.cpp
+    tr_shade_calc.cpp
+    tr_shader.cpp
+    tr_shadows.cpp
+    tr_skin.cpp
+    tr_sky.cpp
+    tr_subs.cpp
+    tr_surface.cpp
+    tr_tangentspace.cpp
+    tr_vbo.cpp
+    tr_world.cpp
+    tr_weather.cpp
+    G2_gore.cpp
+    tr_font.cpp
+    tr_image_load.cpp
+    tr_image_jpg.cpp
+    tr_image_tga.cpp
+    tr_image_png.cpp
+    tr_noise.cpp
+    matcomp.cpp
+    q_shared.cpp
+    string.cpp
+    glsl_shaders.cpp
+    mikktspace.c
+    q_color.c
+    q_math.c
+    q_string.c
+       Creating library E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/codemp/rd-rend2/Debug/rd-rend2_x86_64.lib and object E:/Program Files (x86)/LucasArts/Star Wars Jedi Knight Jedi Academy Code and Server/GameData/Source/build/engine-vs2022-x64/codemp/rd-rend2/Debug/rd-rend2_x86_64.exp
+    rd-rend2_x86_64.vcxproj -> E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\rd-rend2_x86_64.dll
+  Installing SDL2 runtime...
+  
+  Open Battlefront Project V38 x64 build completed successfully.
+  Install the separate OBP_UI.pk3 in "E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData\openbattlefrontproject".
+  For a packaged distribution, run STAMP_OBP_PACKAGES.cmd --gamedata "E:\Program Files (x86)\LucasArts\Star Wars Jedi Knight Jedi Academy Code and Server\GameData" after both architectures are ready.

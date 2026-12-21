@@ -59,9 +59,9 @@
 #define CURSOR_SIZER				0x00000004
 
 #ifdef CGAME
-#define STRING_POOL_SIZE 128*1024
+#define STRING_POOL_SIZE (512*1024)
 #else
-#define STRING_POOL_SIZE 384*1024
+#define STRING_POOL_SIZE (1024*1024)
 #endif
 
 #define MAX_STRING_HANDLES 4096
@@ -209,6 +209,9 @@ typedef struct modelDef_s {
 	vec3_t g2scale; //optional
 	int g2skin; //optional
 	int g2anim; //optional
+	char g2PreviewModel[MAX_QPATH];
+	char g2PreviewSkin[MAX_QPATH];
+	int g2PreviewAnim;
 	//JLF
 //Transition extras
 	vec3_t g2mins2, g2maxs2, g2minsEffect, g2maxsEffect;

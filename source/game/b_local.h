@@ -31,6 +31,10 @@ extern void G_SoundOnEnt( gentity_t *ent, int channel, const char *soundPath );
 #define MIN_ANGLE_ERROR 0.01f
 
 #define MIN_ROCKET_DIST_SQUARED 16384//128*128
+/* Boba closes to rifle range when possible. Keep a hull-sized margin outside
+ * the real rocket splash radius for a rocket-only or scripted rocket loadout. */
+#define BOBA_ROCKET_SAFE_DISTANCE (ROCKET_SPLASH_RADIUS + 64.0f)
+extern int Boba_CloseRangeWeapon( const gentity_t *self );
 //
 // NPC.cpp
 //
@@ -179,8 +183,8 @@ qboolean NPC_JumpBackingUp( void );
 #define CHECK_VISRANGE	16
 extern qboolean CanSee ( gentity_t *ent );
 extern qboolean InFOV ( gentity_t *ent, gentity_t *from, int hFOV, int vFOV );
-extern qboolean InFOV2( vec3_t origin, gentity_t *from, int hFOV, int vFOV );
-extern qboolean InFOV3( vec3_t spot, vec3_t from, vec3_t fromAngles, int hFOV, int vFOV );
+extern qboolean InFOV2( const vec3_t origin, gentity_t *from, int hFOV, int vFOV );
+extern qboolean InFOV3( const vec3_t spot, const vec3_t from, const vec3_t fromAngles, int hFOV, int vFOV );
 extern visibility_t NPC_CheckVisibility ( gentity_t *ent, int flags );
 extern qboolean InVisrange ( gentity_t *ent );
 
@@ -244,6 +248,8 @@ void NPC_SetSurfaceOnOff(gentity_t *ent, const char *surfaceName, int surfaceFla
 extern qboolean NPC_ClearLOS( const vec3_t start, const vec3_t end );
 extern qboolean NPC_ClearLOS5( const vec3_t end );
 extern qboolean NPC_ClearLOS4( gentity_t *ent ) ;
+extern qboolean NPC_OBPSpecializedClearLOS4( gentity_t *ent );
+extern qboolean NPC_OBPJediClearLOS4( gentity_t *ent );
 extern qboolean NPC_ClearLOS3( const vec3_t start, gentity_t *ent );
 extern qboolean NPC_ClearLOS2( gentity_t *ent, const vec3_t end );
 
@@ -294,7 +300,7 @@ extern qboolean NPC_SetCombatPoint( int combatPointID );
 #define	CPF_LEAN		0x00000010
 #define	CPF_SNIPE		0x00000020
 
-#define	MAX_COMBAT_POINT_CHECK	32
+#define	MAX_COMBAT_POINT_CHECK	OBP_MAX_CLIENTS
 
 extern qboolean NPC_ValidEnemy( gentity_t *ent );
 extern qboolean NPC_CheckEnemyExt( qboolean checkAlerts ); //checkAlerts = qfalse

@@ -19,7 +19,7 @@ void FX_DisruptorMainShot( vec3_t start, vec3_t end )
 	trap_FX_AddLine( start, end, 0.1f, 6.0f, 0.0f, 
 							1.0f, 0.0f, 0.0f,
 							WHITE, WHITE, 0.0f,
-							150, trap_R_RegisterShader( "gfx/effects/orangeLine" ), 
+							150, trap_R_RegisterShader( "gfx/effects/yellowLine" ), 
 							FX_SIZE_LINEAR | FX_ALPHA_LINEAR );
 	
 
@@ -117,7 +117,7 @@ void FX_DisruptorMainShot5( vec3_t start, vec3_t end )
 	trap_FX_AddLine( start, end, 0.1f, 6.0f, 0.0f, 
 							1.0f, 0.0f, 0.0f,
 							WHITE, WHITE, 0.0f,
-							150, trap_R_RegisterShader( "gfx/effects/yellowLine" ), 
+							150, trap_R_RegisterShader( "gfx/effects/orangeLine" ), 
 							FX_SIZE_LINEAR | FX_ALPHA_LINEAR );
 	
 
@@ -170,13 +170,13 @@ void FX_DisruptorAltShot( vec3_t start, vec3_t end, qboolean fullCharge )
 	trap_FX_AddLine( start, end, 0.1f, 10.0f, 0.0f, 
 							1.0f, 0.0f, 0.0f,
 							WHITE, WHITE, 0.0f,
-							175, trap_R_RegisterShader( "gfx/effects/orangeLine" ), 
+							175, trap_R_RegisterShader( "gfx/effects/yellowLine" ), 
 							FX_SIZE_LINEAR | FX_ALPHA_LINEAR );
 	
 	
 	if ( fullCharge )
 	{
-		vec3_t	YELLER={0.8f,0.7f,0.0f};
+		vec3_t	YELLER={1.0f,0.94f,0.04f};
 
 		// add some beef
 		trap_FX_AddLine( start, end, 0.1f, 7.0f, 0.0f, 
@@ -269,13 +269,13 @@ void FX_DisruptorAltShot5( vec3_t start, vec3_t end, qboolean fullCharge )
 	trap_FX_AddLine( start, end, 0.1f, 10.0f, 0.0f, 
 							1.0f, 0.0f, 0.0f,
 							WHITE, WHITE, 0.0f,
-							175, trap_R_RegisterShader( "gfx/effects/yellowLine" ), 
+							175, trap_R_RegisterShader( "gfx/effects/orangeLine" ), 
 							FX_SIZE_LINEAR | FX_ALPHA_LINEAR );
 	
 	
 	if ( fullCharge )
 	{
-		vec3_t	YELLER={0.8f,0.7f,0.0f};
+		vec3_t	YELLER={1.0f,0.46f,0.08f};
 
 		// add some beef
 		trap_FX_AddLine( start, end, 0.1f, 7.0f, 0.0f, 
@@ -395,4 +395,13 @@ FX_DisruptorHitPlayer
 void FX_DisruptorHitPlayer( vec3_t origin, vec3_t normal, qboolean humanoid )
 {
 	trap_FX_PlayEffectID( cgs.effects.disruptorFleshImpactEffect, origin, normal, -1, -1 );
+}
+
+/* R209: PSG uses the Cycler projectile style while keeping its own red shot.
+ * The protected core in CG_Missile also covers snapshot-skipped impacts. */
+void FX_PSGProjectileThink(centity_t *cent, const struct weaponInfo_s *weapon)
+{
+    /* This authored trail is red, matching the original PSG beam.  Its
+     * local LOD helper preserves the R193 dense-scene scheduling. */
+    FX_BlasterProjectileThink6(cent, weapon);
 }

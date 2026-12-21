@@ -4,6 +4,7 @@
 // of event processing
 
 #include "cg_local.h"
+#include "../shared/obp_projectile_visibility.h"
 
 /*
 ==================
@@ -161,6 +162,127 @@ int CGDEBUG_SaberColor( int saberColor )
 			return saberColor;
 			break;
 	}
+}
+
+qhandle_t CG_OBP_ProjectileCoreShader( void )
+{
+	/* cgs is cleared by every CG_Init, including map loads and vid_restart.
+	 * A function-static renderer handle could survive a VM restart. */
+	if (!cgs.media.obpProjectileCoreShader)
+		cgs.media.obpProjectileCoreShader = trap_R_RegisterShader("*obp_projectile_core");
+	return cgs.media.obpProjectileCoreShader;
+}
+
+/* One direct core, independent of the decorative FX allocation budget.  Keep
+ * ordinary depth/frustum tests: distant readability must not reveal bolts
+ * through walls.  The 1.5-pixel diameter floor is capped at eight world units
+ * of radius so extreme FOVs/distances cannot create huge tracer ribbons. */
+qboolean CG_OBP_ProjectileVectorIsFinite( const vec3_t value )
+{
+    int i;
+    for (i = 0; i < 3; ++i)
+    {
+        /* Ordered comparisons reject both NaN and infinity on the native
+         * Windows and C game toolchains without relying on isfinite macros. */
+        if (!(value[i] >= -FLT_MAX && value[i] <= FLT_MAX))
+            return qfalse;
+    }
+    return qtrue;
+}
+
+qboolean CG_OBP_DrawProjectileCore( const vec3_t start, const vec3_t end, int r, int g, int b, float radius )
+{
+	refEntity_t bolt;
+	vec3_t toViewer;
+	float depth, pixelRadius;
+	static int cachedWidth;
+	static float cachedFov, pixelScale;
+
+	if (!CG_OBP_ProjectileVectorIsFinite(start) || !CG_OBP_ProjectileVectorIsFinite(end) ||
+		!(radius > 0.0f && radius <= FLT_MAX))
+		return qfalse;
+
+	if (cg.refdef.width > 0 && cg.refdef.fov_x > 0.0f && cg.refdef.fov_x < 179.0f)
+	{
+		if (cachedWidth != cg.refdef.width || cachedFov != cg.refdef.fov_x)
+		{
+			cachedWidth = cg.refdef.width;
+			cachedFov = cg.refdef.fov_x;
+			pixelScale = 1.5f * tan(cachedFov * (M_PI / 360.0f)) / cachedWidth;
+		}
+		VectorAdd(start, end, toViewer);
+		VectorScale(toViewer, 0.5f, toViewer);
+		VectorSubtract(toViewer, cg.refdef.vieworg, toViewer);
+		depth = DotProduct(toViewer, cg.refdef.viewaxis[0]);
+		pixelRadius = depth * pixelScale;
+		if (pixelRadius > 8.0f)
+			pixelRadius = 8.0f;
+		if (pixelRadius > radius)
+			radius = pixelRadius;
+	}
+
+	memset(&bolt, 0, sizeof(bolt));
+	bolt.reType = RT_LINE;
+	VectorCopy(start, bolt.origin);
+	VectorCopy(end, bolt.oldorigin);
+	bolt.radius = radius;
+	bolt.customShader = CG_OBP_ProjectileCoreShader();
+	bolt.shaderTexCoord[0] = bolt.shaderTexCoord[1] = 1.0f;
+	bolt.shaderRGBA[0] = (byte)(r < 0 ? 0 : (r > 255 ? 255 : r));
+	bolt.shaderRGBA[1] = (byte)(g < 0 ? 0 : (g > 255 ? 255 : g));
+	bolt.shaderRGBA[2] = (byte)(b < 0 ? 0 : (b > 255 ? 255 : b));
+	bolt.shaderRGBA[3] = 255;
+	trap_R_AddRefEntityToScene(&bolt);
+	return qtrue;
+}
+
+/* The central missile path supplies a core even on full-FX frames.  Legacy
+ * far-trail fallbacks may still call here; only the first submission in this
+ * CG_Missile invocation is needed.  Do not deduplicate by cg.time/clientFrame:
+ * paused views and separate eyes/portal scenes still need their own core. */
+void CG_OBP_DrawCheapProjectileBolt( centity_t *cent, const vec3_t forward, int r, int g, int b, float length, float radius )
+{
+	vec3_t tail, head;
+
+	if (!cent || cent->projectileCoreSubmitted)
+		return;
+
+	/* Preserve the existing mass-battle streak length without extra entities. */
+	if (cg.snap && cg.snap->numEntities >= 384) {
+		length *= 1.85f;
+		radius += 0.8f;
+	}
+
+	{
+		float tailLength = length * 0.82f;
+		const entityState_t *es = &cent->currentState;
+		if (((unsigned)es->time2 & OBP_MUZZLE_TAG_MASK) == OBP_MUZZLE_TAG &&
+			es->pos.trType == TR_LINEAR && cg.time >= es->pos.trTime &&
+			cg.time - es->pos.trTime < 150)
+		{
+			float travelled = (cg.time - es->pos.trTime) * 0.001f * VectorLength(es->pos.trDelta);
+			if (travelled < tailLength) tailLength = travelled;
+		}
+		VectorMA(cent->lerpOrigin, -tailLength, forward, tail);
+	}
+	VectorMA(cent->lerpOrigin, length * 0.18f, forward, head);
+	cent->projectileCoreSubmitted = CG_OBP_DrawProjectileCore(tail, head, r, g, b, radius);
+}
+
+/* E-Web teams deliberately share identical geometry, without a second stock
+ * green/orange effect underneath.  Keep that rule in every load mode. */
+void CG_OBP_DrawEWebProjectileBolt( centity_t *cent, const vec3_t forward, int team )
+{
+	vec3_t tail, head;
+
+	if (!cent || cent->projectileCoreSubmitted)
+		return;
+	VectorMA(cent->lerpOrigin, -36.0f, forward, tail);
+	VectorMA(cent->lerpOrigin, 12.0f, forward, head);
+	if (team == TEAM_RED)
+		cent->projectileCoreSubmitted = CG_OBP_DrawProjectileCore(tail, head, 255, 122, 20, 5.0f);
+	else
+		cent->projectileCoreSubmitted = CG_OBP_DrawProjectileCore(tail, head, 31, 255, 31, 5.0f);
 }
 
 void CG_TestLine( vec3_t start, vec3_t end, int time, unsigned int color, int radius) {
@@ -1136,10 +1258,10 @@ void CG_Chunks( int owner, vec3_t origin, const vec3_t normal, const vec3_t mins
 		if ( customChunk > 0 )
 		{
 			// Try to use a custom chunk.
-			if ( cgs.gameModels[customChunk] )
+			chunkModel = CG_GameModelForIndex(customChunk);
+			if ( chunkModel )
 			{
 				chunk = qtrue;
-				chunkModel = cgs.gameModels[customChunk];
 			}
 		}
 

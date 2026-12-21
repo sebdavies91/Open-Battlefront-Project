@@ -1,6 +1,7 @@
 // Copyright (C) 1999-2000 Id Software, Inc.
 //
 #include "g_local.h"
+#include "../game/obp_localization.h"
 #include "bg_saga.h"
 
 //[SVN]
@@ -40,82 +41,87 @@ DeathmatchScoreboardMessage
 */
 void DeathmatchScoreboardMessage( gentity_t *ent ) {
 	char		entry[1024];
-	char		string[1400];
-	int			stringlength;
+	char		chunk[MAX_STRING_CHARS];
+	int			chunkLength;
+	int			chunkFirst;
+	int			chunkCount;
 	int			i, j;
 	gclient_t	*cl;
 	int			numSorted, scoreFlags, accuracy, perfect;
 
-	// send the latest information on all clients
-	string[0] = 0;
-	stringlength = 0;
-	scoreFlags = 0;
-
+	/* A 64-player scoreboard must be sent as ordered reliable chunks. */
 	numSorted = level.numConnectedClients;
-	
-	if (numSorted > MAX_CLIENT_SCORE_SEND)
-	{
-		numSorted = MAX_CLIENT_SCORE_SEND;
+	if ( numSorted > MAX_CLIENTS ) {
+		numSorted = MAX_CLIENTS;
 	}
 
-	for (i=0 ; i < numSorted ; i++) {
-		int		ping;
+	trap_SendServerCommand( ent - g_entities,
+		va( "scores_begin %i %i %i", numSorted,
+			level.teamScores[TEAM_RED], level.teamScores[TEAM_BLUE] ) );
+
+	chunk[0] = '\0';
+	chunkLength = 0;
+	chunkFirst = 0;
+	chunkCount = 0;
+	scoreFlags = 0;
+
+	for ( i = 0; i < numSorted; i++ ) {
+		int ping;
 
 		cl = &level.clients[level.sortedClients[i]];
-
 		if ( cl->pers.connected == CON_CONNECTING ) {
 			ping = -1;
-		//[BotTweaks] 
-		//[ClientNumFix]
-		} else if ( g_entities[level.sortedClients[i]].r.svFlags & SVF_BOT )
-		//} else if ( g_entities[cl->ps.clientNum]r.svFlags & SVF_BOT )
-		//[/ClientNumFix]
-		{//make fake pings for bots.
-			ping = Q_irand(50, 150);
-		//[/BotTweaks]
+		} else if ( g_entities[level.sortedClients[i]].r.svFlags & SVF_BOT ) {
+			ping = Q_irand( 50, 150 );
 		} else {
 			ping = cl->ps.ping < 999 ? cl->ps.ping : 999;
 		}
 
-		if( cl->accuracy_shots ) {
-			accuracy = cl->accuracy_hits * 100 / cl->accuracy_shots;
-		}
-		else {
-			accuracy = 0;
-		}
-		perfect = ( cl->ps.persistant[PERS_RANK] == 0 && cl->ps.persistant[PERS_KILLED] == 0 ) ? 1 : 0;
+		accuracy = cl->accuracy_shots
+			? cl->accuracy_hits * 100 / cl->accuracy_shots
+			: 0;
+		perfect = ( cl->ps.persistant[PERS_RANK] == 0 &&
+			cl->ps.persistant[PERS_KILLED] == 0 ) ? 1 : 0;
 
-		Com_sprintf (entry, sizeof(entry),
-			//[ExpSys]
-			" %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i ", level.sortedClients[i],
-			//" %i %i %i %i %i %i %i %i %i %i %i %i %i %i", level.sortedClients[i],
-			//[/ExpSys]
-			cl->ps.persistant[PERS_SCORE], ping, (level.time - cl->pers.enterTime)/60000,
-			scoreFlags, g_entities[level.sortedClients[i]].s.powerups, accuracy, 
+		Com_sprintf( entry, sizeof(entry),
+			" %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i",
+			level.sortedClients[i],
+			cl->ps.persistant[PERS_SCORE], ping,
+			(level.time - cl->pers.enterTime) / 60000,
+			scoreFlags, g_entities[level.sortedClients[i]].s.powerups,
+			accuracy,
 			cl->ps.persistant[PERS_IMPRESSIVE_COUNT],
 			cl->ps.persistant[PERS_EXCELLENT_COUNT],
-			cl->ps.persistant[PERS_GAUNTLET_FRAG_COUNT], 
-			cl->ps.persistant[PERS_DEFEND_COUNT], 
-			cl->ps.persistant[PERS_ASSIST_COUNT], 
+			cl->ps.persistant[PERS_GAUNTLET_FRAG_COUNT],
+			cl->ps.persistant[PERS_DEFEND_COUNT],
+			cl->ps.persistant[PERS_ASSIST_COUNT],
 			perfect,
-			//[ExpSys]
 			cl->ps.persistant[PERS_CAPTURES],
-			//cl->ps.persistant[PERS_CAPTURES]);
-			(int) cl->sess.skillPoints);
-			//[/ExpSys]
-		j = strlen(entry);
-		if (stringlength + j > 1022)
-			break;
-		strcpy (string + stringlength, entry);
-		stringlength += j;
+			(int)cl->sess.skillPoints );
+
+		j = strlen( entry );
+		if ( chunkCount && chunkLength + j > (int)sizeof(chunk) - 96 ) {
+			trap_SendServerCommand( ent - g_entities,
+				va( "scores_chunk %i %i%s", chunkFirst, chunkCount, chunk ) );
+			chunk[0] = '\0';
+			chunkLength = 0;
+			chunkCount = 0;
+		}
+		if ( !chunkCount ) {
+			chunkFirst = i;
+		}
+		if ( j >= (int)sizeof(chunk) ) {
+			continue;
+		}
+		memcpy( chunk + chunkLength, entry, j + 1 );
+		chunkLength += j;
+		chunkCount++;
 	}
 
-	//still want to know the total # of clients
-	i = level.numConnectedClients;
-
-	trap_SendServerCommand( ent-g_entities, va("scores %i %i %i%s", i, 
-		level.teamScores[TEAM_RED], level.teamScores[TEAM_BLUE],
-		string ) );
+	if ( chunkCount ) {
+		trap_SendServerCommand( ent - g_entities,
+			va( "scores_chunk %i %i%s", chunkFirst, chunkCount, chunk ) );
+	}
 }
 
 
@@ -223,13 +229,13 @@ int ClientNumberFromString( gentity_t *to, char *s ) {
 	if (s[0] >= '0' && s[0] <= '9') {
 		idnum = atoi( s );
 		if ( idnum < 0 || idnum >= level.maxclients ) {
-			trap_SendServerCommand( to-g_entities, va("print \"Bad client slot: %i\n\"", idnum));
+			trap_SendServerCommand( to-g_entities, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_BAD_CLIENT_SLOT_I_232C9888DA", "Bad client slot: %i\n", "print \"Bad client slot: %i\n\""), idnum));
 			return -1;
 		}
 
 		cl = &level.clients[idnum];
 		if ( cl->pers.connected != CON_CONNECTED ) {
-			trap_SendServerCommand( to-g_entities, va("print \"Client %i is not active\n\"", idnum));
+			trap_SendServerCommand( to-g_entities, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_CLIENT_I_IS_NOT_ACTIVE_9679EDABC3", "Client %i is not active\n", "print \"Client %i is not active\n\""), idnum));
 			return -1;
 		}
 		return idnum;
@@ -247,7 +253,7 @@ int ClientNumberFromString( gentity_t *to, char *s ) {
 		}
 	}
 
-	trap_SendServerCommand( to-g_entities, va("print \"User %s is not on the server\n\"", s));
+	trap_SendServerCommand( to-g_entities, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_USER_S_IS_NOT_ON_THE_SERVER_4AC8AC4CC7", "User %s is not on the server\n", "print \"User %s is not on the server\n\""), s));
 	return -1;
 }
 
@@ -621,9 +627,9 @@ void Cmd_LevelShot_f( gentity_t *ent ) {
 	}
 
 	// doesn't work in single player
-	if ( g_gametype.integer != 0 ) {
+	if ( g_gametype.integer != GT_FFA ) {
 		trap_SendServerCommand( ent-g_entities, 
-			"print \"Must be in g_gametype 0 for levelshot\n\"" );
+			"print \"@@@OBP_EVENTS_MUST_BE_IN_FREE_FOR_ALL_FOR_LEVELSHOT_77A31FA671\"" );
 		return;
 	}
 
@@ -844,52 +850,40 @@ void BroadcastTeamChange( gclient_t *client, int oldTeam )
 		return;
 	}
 
-	//[CoOp]
-	if ( g_gametype.integer == GT_SINGLE_PLAYER ) {
-		if ( client->sess.sessionTeam == TEAM_SPECTATOR && oldTeam != TEAM_SPECTATOR ) {
-			trap_SendServerCommand( -1, va("cp \"%s" S_COLOR_WHITE " %s\n\"",
-			client->pers.netname, G_GetStringEdString("MP_SVGAME", "JOINEDTHESPECTATORS")));
-		} else if ( client->sess.sessionTeam == TEAM_FREE ) {
-			trap_SendServerCommand( -1, va("cp \"%s" S_COLOR_WHITE " %s\n\"",
-			client->pers.netname, G_GetStringEdString("MP_SVGAME", "JOINEDTHEBATTLE")));
-		}
-	} else {
-		if ( client->sess.sessionTeam == TEAM_RED ) {
-			trap_SendServerCommand( -1, va("cp \"%s" S_COLOR_WHITE " %s\n\"",
-				client->pers.netname, G_GetStringEdString("MP_SVGAME", "JOINEDTHEREDTEAM")) );
-		} else if ( client->sess.sessionTeam == TEAM_BLUE ) {
-			trap_SendServerCommand( -1, va("cp \"%s" S_COLOR_WHITE " %s\n\"",
-			client->pers.netname, G_GetStringEdString("MP_SVGAME", "JOINEDTHEBLUETEAM")));
-		} else if ( client->sess.sessionTeam == TEAM_SPECTATOR && oldTeam != TEAM_SPECTATOR ) {
-			trap_SendServerCommand( -1, va("cp \"%s" S_COLOR_WHITE " %s\n\"",
-			client->pers.netname, G_GetStringEdString("MP_SVGAME", "JOINEDTHESPECTATORS")));
-		} else if ( client->sess.sessionTeam == TEAM_FREE ) {
-			if (g_gametype.integer == GT_DUEL || g_gametype.integer == GT_POWERDUEL)
-			{
-				/*
-				gentity_t *currentWinner = G_GetDuelWinner(client);
+	if ( client->sess.sessionTeam == TEAM_RED ) {
+		trap_SendServerCommand( -1, va("cp \"%s" S_COLOR_WHITE " %s\n\"",
+			client->pers.netname, G_GetStringEdString("MP_SVGAME", "JOINEDTHEREDTEAM")) );
+	} else if ( client->sess.sessionTeam == TEAM_BLUE ) {
+		trap_SendServerCommand( -1, va("cp \"%s" S_COLOR_WHITE " %s\n\"",
+		client->pers.netname, G_GetStringEdString("MP_SVGAME", "JOINEDTHEBLUETEAM")));
+	} else if ( client->sess.sessionTeam == TEAM_SPECTATOR && oldTeam != TEAM_SPECTATOR ) {
+		trap_SendServerCommand( -1, va("cp \"%s" S_COLOR_WHITE " %s\n\"",
+		client->pers.netname, G_GetStringEdString("MP_SVGAME", "JOINEDTHESPECTATORS")));
+	} else if ( client->sess.sessionTeam == TEAM_FREE ) {
+		if (g_gametype.integer == GT_DUEL || g_gametype.integer == GT_POWERDUEL)
+		{
+			/*
+			gentity_t *currentWinner = G_GetDuelWinner(client);
 
-				if (currentWinner && currentWinner->client)
-				{
-					trap_SendServerCommand( -1, va("cp \"%s" S_COLOR_WHITE " %s %s\n\"",
-					currentWinner->client->pers.netname, G_GetStringEdString("MP_SVGAME", "VERSUS"), client->pers.netname));
-				}
-				else
-				{
-					trap_SendServerCommand( -1, va("cp \"%s" S_COLOR_WHITE " %s\n\"",
-					client->pers.netname, G_GetStringEdString("MP_SVGAME", "JOINEDTHEBATTLE")));
-				}
-				*/
-				//NOTE: Just doing a vs. once it counts two players up
+			if (currentWinner && currentWinner->client)
+			{
+				trap_SendServerCommand( -1, va("cp \"%s" S_COLOR_WHITE " %s %s\n\"",
+				currentWinner->client->pers.netname, G_GetStringEdString("MP_SVGAME", "VERSUS"), client->pers.netname));
 			}
 			else
 			{
 				trap_SendServerCommand( -1, va("cp \"%s" S_COLOR_WHITE " %s\n\"",
 				client->pers.netname, G_GetStringEdString("MP_SVGAME", "JOINEDTHEBATTLE")));
 			}
+			*/
+			//NOTE: Just doing a vs. once it counts two players up
+		}
+		else
+		{
+			trap_SendServerCommand( -1, va("cp \"%s" S_COLOR_WHITE " %s\n\"",
+			client->pers.netname, G_GetStringEdString("MP_SVGAME", "JOINEDTHEBATTLE")));
 		}
 	}
-	//[/CoOp]
 
 	G_LogPrintf ( "setteam:  %i %s %s\n",
 				  client - &level.clients[0],
@@ -1059,12 +1053,7 @@ void SetTeam( gentity_t *ent, char *s ) {
 	} else if ( !Q_stricmp( s, "spectator" ) || !Q_stricmp( s, "s" ) ) {
 		team = TEAM_SPECTATOR;
 		specState = SPECTATOR_FREE;
-	//[CoOp]
-	} else if ( g_gametype.integer == GT_SINGLE_PLAYER ) 
-	{//players spawn on NPCTEAM_PLAYER
-		team = NPCTEAM_PLAYER;
-	//[/CoOp]
-	} else if ( g_gametype.integer >= GT_TEAM ) {
+	} else if ( BG_IsTeamGametype(g_gametype.integer) ) {
 		// if running a team game, assign player to one of the teams
 		specState = SPECTATOR_NOT;
 		if ( !Q_stricmp( s, "red" ) || !Q_stricmp( s, "r" ) ) {
@@ -1096,7 +1085,8 @@ void SetTeam( gentity_t *ent, char *s ) {
 			//}
 		}
 
-		if ( g_teamForceBalance.integer>1 && !g_trueJedi.integer ) 
+		if ( g_teamForceBalance.integer>1 && !g_trueJedi.integer &&
+			 !((ent->r.svFlags & SVF_BOT) && trap_Cvar_VariableIntegerValue("g_obpArmyRosterLock")) ) 
 		{//racc - override player's choice if the team balancer is in effect.
 			int		counts[TEAM_NUM_TEAMS];
 			qboolean siegeAllowEmptyOpposingTeam = qfalse;
@@ -1288,9 +1278,16 @@ void SetTeam( gentity_t *ent, char *s ) {
 				client->sess.siegeDesiredTeam = team;
 				client->sess.spectatorState = SPECTATOR_FREE;
 				trap_SendServerCommand(ent-g_entities, va("sb %i", client->sess.siegeDesiredTeam));
-				trap_SendServerCommand(ent-g_entities, "scl 1");
+				/* Cmd_SiegeClass_f is already applying a validated class and
+				 * defers ClientBegin with this flag. Its SetTeam call happens
+				 * before storing the new class: do not queue a second picker
+				 * which arrives after Okay closed the menu and the player spawned. */
+				if (!g_preventTeamBegin)
+				{
+					trap_SendServerCommand(ent-g_entities, "scl 1");
+				}
 
-				if (g_debugSiegeJoin.integer)
+				if (g_debugSiegeJoin.integer && !g_preventTeamBegin)
 				{
 					G_Printf("SiegeJoin: %s selected %s but needs a valid class first; opening class menu\n",
 						client->pers.netname, TeamName(team));
@@ -1414,6 +1411,12 @@ void SetTeam( gentity_t *ent, char *s ) {
 	client->sess.sessionTeam = team;
 	client->sess.spectatorState = specState;
 	client->sess.spectatorClient = specClient;
+
+	if (team == TEAM_SPECTATOR && oldTeam != TEAM_SPECTATOR)
+	{
+		/* Owned combat support must not survive an owner becoming spectator. */
+		G_CleanupOwnedSupportEntities(ent);
+	}
 
 	if ( team == TEAM_SPECTATOR )
 	{
@@ -1595,39 +1598,39 @@ void Cmd_Team_f( gentity_t *ent ) {
 	int			oldTeam;
 	char		s[MAX_TOKEN_CHARS];
 
+	if (g_gametype.integer == GT_SINGLEPLAYER) {
+		char command[MAX_TOKEN_CHARS];
+		trap_Argv(0, command, sizeof(command));
+		trap_Argv(1, s, sizeof(s));
+		// Only the profile menu's neutral Join request may leave spectator mode.
+		// Cmd_ForceChanged_f commits skills and both sabers before reaching here.
+		if (Q_stricmp(command, "forcechanged") || Q_stricmp(s, "auto") ||
+			ent->client->sess.sessionTeam != TEAM_SPECTATOR) {
+			trap_SendServerCommand(ent-g_entities, "print \"@@@OBP_EVENTS_TEAM_SELECTION_IS_UNAVAILABLE_IN_SINGLEPLAYER_C35F737980\"");
+			return;
+		}
+	}
+
 	//[ExpSys]
 	//changed this so that we can link to this function thru the "forcechanged" behavior with its new design.
 	if ( trap_Argc() < 2 ) {
 	//if ( trap_Argc() != 2 ) {
 	//[/ExpSys]
 		oldTeam = ent->client->sess.sessionTeam;
-		//[CoOp]
-		if ( g_gametype.integer == GT_SINGLE_PLAYER ) {
-			switch ( oldTeam ) {
-			case NPCTEAM_PLAYER:
-				trap_SendServerCommand( ent-g_entities, va("print \"%s\n\"", G_GetStringEdString("MP_SVGAME", "PRINTFREETEAM")) );
-				break;
-			case TEAM_SPECTATOR:
-				trap_SendServerCommand( ent-g_entities, va("print \"%s\n\"", G_GetStringEdString("MP_SVGAME", "PRINTSPECTEAM")) );
-				break;
-			}
-		} else {
-			switch ( oldTeam ) {
-			case TEAM_BLUE:
-				trap_SendServerCommand( ent-g_entities, va("print \"%s\n\"", G_GetStringEdString("MP_SVGAME", "PRINTBLUETEAM")) );
-				break;
-			case TEAM_RED:
-				trap_SendServerCommand( ent-g_entities, va("print \"%s\n\"", G_GetStringEdString("MP_SVGAME", "PRINTREDTEAM")) );
-				break;
-			case TEAM_FREE:
-				trap_SendServerCommand( ent-g_entities, va("print \"%s\n\"", G_GetStringEdString("MP_SVGAME", "PRINTFREETEAM")) );
-				break;
-			case TEAM_SPECTATOR:
-				trap_SendServerCommand( ent-g_entities, va("print \"%s\n\"", G_GetStringEdString("MP_SVGAME", "PRINTSPECTEAM")) );
-				break;
-			}
+		switch ( oldTeam ) {
+		case TEAM_BLUE:
+			trap_SendServerCommand( ent-g_entities, va("print \"%s\n\"", G_GetStringEdString("MP_SVGAME", "PRINTBLUETEAM")) );
+			break;
+		case TEAM_RED:
+			trap_SendServerCommand( ent-g_entities, va("print \"%s\n\"", G_GetStringEdString("MP_SVGAME", "PRINTREDTEAM")) );
+			break;
+		case TEAM_FREE:
+			trap_SendServerCommand( ent-g_entities, va("print \"%s\n\"", G_GetStringEdString("MP_SVGAME", "PRINTFREETEAM")) );
+			break;
+		case TEAM_SPECTATOR:
+			trap_SendServerCommand( ent-g_entities, va("print \"%s\n\"", G_GetStringEdString("MP_SVGAME", "PRINTSPECTEAM")) );
+			break;
 		}
-		//[/CoOp]
 		return;
 	}
 
@@ -1648,7 +1651,7 @@ void Cmd_Team_f( gentity_t *ent ) {
 	if ( g_gametype.integer == GT_DUEL
 		&& ent->client->sess.sessionTeam == TEAM_FREE ) {//in a tournament game
 		//disallow changing teams
-		trap_SendServerCommand( ent-g_entities, "print \"Cannot switch teams in Duel\n\"" );
+		trap_SendServerCommand( ent-g_entities, "print \"@@@OBP_EVENTS_CANNOT_SWITCH_TEAMS_IN_DUEL_CD1CF2A4AA\"" );
 		return;
 		//FIXME: why should this be a loss???
 		//ent->client->sess.losses++;
@@ -1656,11 +1659,15 @@ void Cmd_Team_f( gentity_t *ent ) {
 
 	if (g_gametype.integer == GT_POWERDUEL)
 	{ //don't let clients change teams manually at all in powerduel, it will be taken care of through automated stuff
-		trap_SendServerCommand( ent-g_entities, "print \"Cannot switch teams in Power Duel\n\"" );
+		trap_SendServerCommand( ent-g_entities, "print \"@@@OBP_EVENTS_CANNOT_SWITCH_TEAMS_IN_POWER_DUEL_AF1F0DA125\"" );
 		return;
 	}
 
 	trap_Argv( 1, s, sizeof( s ) );
+	if (g_gametype.integer == GT_SINGLEPLAYER) {
+		// Automatic internal faction; no red/blue/spectator choice is exposed.
+		Q_strncpyz(s, "red", sizeof(s));
+	}
 
 	SetTeam( ent, s );
 
@@ -1735,7 +1742,7 @@ void Cmd_DuelTeam_f(gentity_t *ent)
 	}
 	else
 	{
-		trap_SendServerCommand( ent-g_entities, va("print \"'%s' not a valid duel team.\n\"", s) );
+		trap_SendServerCommand( ent-g_entities, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_S_NOT_A_VALID_DUEL_TEAM_21F8C87F1E", "'%s' not a valid duel team.\n", "print \"'%s' not a valid duel team.\n\""), s) );
 	}
 
 	if (oldTeam == ent->client->sess.duelTeam)
@@ -1927,6 +1934,7 @@ Cmd_ForceChanged_f
 */
 void Cmd_ForceChanged_f( gentity_t *ent )
 {
+	qboolean checkpointProfile = G_CampaignCheckpointProfilePending();
 	if (!ent || !ent->client)
 	{
 		return;
@@ -1964,24 +1972,89 @@ argCheck:
 	if (trap_Argc() > 1)
 	{
 		char	arg[MAX_TOKEN_CHARS];
+		char	saber1[MAX_QPATH];
+		char	saber2[MAX_QPATH];
 		char	userinfo[MAX_INFO_STRING];
+		qboolean userinfoChanged = qfalse;
 
-		trap_Argv( 2, arg, sizeof( arg ) );
+		trap_GetUserinfo(ent->s.number, userinfo, sizeof(userinfo));
+
+		trap_Argv(2, arg, sizeof(arg));
+		if (checkpointProfile)
+		{
+			BG_UpgradeSpecialCharacterProfile(arg, sizeof(arg));
+			if (!Info_Validate(userinfo) || !WP_ForceProfileStructurallyValid(arg))
+			{
+				trap_SendServerCommand(ent-g_entities, "print \"@@@OBP_EVENTS_CHOOSE_A_VALID_PROFILE_BEFORE_CONTINUING_FROM_THE_CH_D0A5F07C79\"");
+				return;
+			}
+		}
 		if (arg[0] && ent->client)
-		{//new force power string, update the forcepower string.
-			trap_GetUserinfo( ent->s.number, userinfo, sizeof( userinfo ) );
-			Info_SetValueForKey( userinfo, "forcepowers", arg );
-			trap_SetUserinfo( ent->s.number, userinfo );	
+		{
+			Info_SetValueForKey(userinfo, "forcepowers", arg);
+			userinfoChanged = qtrue;
+		}
 
+		/* R97: optional saber args are sent by the OBP UI together with the
+		 * profile. Commit all three userinfo keys before any Cmd_Team_f path can
+		 * reach ClientBegin/ClientSpawn. Older clients without these args remain
+		 * compatible and simply use their normal userinfo saber fields. */
+		saber1[0] = '\0';
+		saber2[0] = '\0';
+		if (trap_Argc() > 3)
+		{
+			trap_Argv(3, saber1, sizeof(saber1));
+			if (saber1[0])
+			{
+				Info_SetValueForKey(userinfo, "saber1", saber1);
+				userinfoChanged = qtrue;
+			}
+		}
+		if (trap_Argc() > 4)
+		{
+			trap_Argv(4, saber2, sizeof(saber2));
+			if (saber2[0])
+			{
+				Info_SetValueForKey(userinfo, "saber2", saber2);
+				userinfoChanged = qtrue;
+			}
+		}
+
+		if (checkpointProfile && (!Info_Validate(userinfo) ||
+			strcmp(Info_ValueForKey(userinfo, "forcepowers"), arg) ||
+			(saber1[0] && strcmp(Info_ValueForKey(userinfo, "saber1"), saber1)) ||
+			(saber2[0] && strcmp(Info_ValueForKey(userinfo, "saber2"), saber2))))
+		{
+			// Info_SetValueForKey can reject invalid or overfull userinfo. Never
+			// resume using an older profile when the selected one did not fit.
+			trap_SendServerCommand(ent-g_entities, "print \"@@@OBP_EVENTS_THE_SELECTED_CHECKPOINT_PROFILE_COULD_NOT_BE_APPLIED_AA4FEBB2F9\"");
+			return;
+		}
+
+		if (userinfoChanged)
+		{
+			trap_SetUserinfo(ent->s.number, userinfo);
+		}
+
+		// Apply alone updates the pending selection. Only the profile menu's
+		// explicit Join Game command can release the restored checkpoint actor.
+		if (checkpointProfile)
+		{
+			trap_Argv(1, arg, sizeof(arg));
+			if (!Q_stricmp(arg, "auto")) G_CampaignConfirmCheckpointProfile(ent);
+			return;
+		}
+
+		if (userinfoChanged)
+		{
 			if (ent->client->sess.sessionTeam == TEAM_SPECTATOR)
-			{ //if it's a spec, just make the changes now
-				//No longer print it, as the UI calls this a lot.
-				WP_InitForcePowers( ent );
+			{
+				WP_InitForcePowers(ent);
 			}
 			else
-			{//wait til respawn and tell the player that.
-				trap_SendServerCommand( ent-g_entities, va("print \"%s%s\n\n\"", S_COLOR_GREEN, G_GetStringEdString("MP_SVGAME", "FORCEPOWERCHANGED")) );
-
+			{
+				trap_SendServerCommand(ent-g_entities, va("print \"%s%s\n\n\"",
+					S_COLOR_GREEN, G_GetStringEdString("MP_SVGAME", "FORCEPOWERCHANGED")));
 				ent->client->ps.fd.forceDoInit = 1;
 			}
 		}
@@ -2473,7 +2546,7 @@ void G_Say( gentity_t *ent, gentity_t *target, int mode, const char *chatText ) 
 	char		location[64];
 	char		*locMsg = NULL;
 
-	if ( g_gametype.integer < GT_TEAM && mode == SAY_TEAM ) {
+	if ( !BG_IsTeamGametype(g_gametype.integer) && mode == SAY_TEAM ) {
 		mode = SAY_ALL;
 	}
 
@@ -2539,7 +2612,7 @@ void G_Say( gentity_t *ent, gentity_t *target, int mode, const char *chatText ) 
 	case SAY_TELL:
 		if (ent->client)
 		{
-			if (target && g_gametype.integer >= GT_TEAM &&
+			if (target && BG_IsTeamGametype(g_gametype.integer) &&
 				target->client->sess.sessionTeam == ent->client->sess.sessionTeam &&
 				Team_GetLocationMsg(ent, location, sizeof(location)))
 			{
@@ -2644,7 +2717,7 @@ static void Cmd_VoiceCommand_f(gentity_t *ent)
 	char *s;
 	int i = 0;
 
-	if (g_gametype.integer < GT_TEAM)
+	if (!BG_IsTeamGametype(g_gametype.integer))
 	{
 		return;
 	}
@@ -2747,13 +2820,14 @@ void Cmd_Where_f( gentity_t *ent ) {
 	//[/BugFix31]
 }
 
-static const char *gameNames[] = {
+static const char *gameNames[GT_MAX_GAME_TYPE] = {
+	"Singleplayer",
 	"Free For All",
 	"Holocron FFA",
 	"Jedi Master",
 	"Duel",
 	"Power Duel",
-	"Single Player",
+	"Cooperative",
 	"Team FFA",
 	"Siege",
 	"Capture the Flag",
@@ -2923,7 +2997,7 @@ void Cmd_CallVote_f( gentity_t *ent ) {
 	trap_Argv( 2, arg2, sizeof( arg2 ) );
 
 	if( strchr( arg1, ';' ) || strchr( arg2, ';' ) ) {
-		trap_SendServerCommand( ent-g_entities, "print \"Invalid vote string.\n\"" );
+		trap_SendServerCommand( ent-g_entities, "print \"@@@OBP_EVENTS_INVALID_VOTE_STRING_44383222ED\"" );
 		return;
 	}
 
@@ -2937,8 +3011,8 @@ void Cmd_CallVote_f( gentity_t *ent ) {
 	} else if ( !Q_stricmp( arg1, "timelimit" ) ) {
 	} else if ( !Q_stricmp( arg1, "fraglimit" ) ) {
 	} else {
-		trap_SendServerCommand( ent-g_entities, "print \"Invalid vote string.\n\"" );
-		trap_SendServerCommand( ent-g_entities, "print \"Vote commands are: map_restart, nextmap, map <mapname>, g_gametype <n>, kick <player>, clientkick <clientnum>, g_doWarmup, timelimit <time>, fraglimit <frags>.\n\"" );
+		trap_SendServerCommand( ent-g_entities, "print \"@@@OBP_EVENTS_INVALID_VOTE_STRING_44383222ED\"" );
+		trap_SendServerCommand( ent-g_entities, "print \"@@@OBP_EVENTS_VOTE_COMMANDS_ARE_MAP_RESTART_NEXTMAP_MAP_MAPNAME_G_A22BCB560A\"" );
 		return;
 	}
 
@@ -2954,14 +3028,14 @@ void Cmd_CallVote_f( gentity_t *ent ) {
 		//[AdminSys]
 		if(!g_allowGametypeVote.integer)
 		{
-			trap_SendServerCommand( ent-g_entities, "print \"Gametype voting is disabled.\n\"" );
+			trap_SendServerCommand( ent-g_entities, "print \"@@@OBP_EVENTS_GAMETYPE_VOTING_IS_DISABLED_D8A51F9DF3\"" );
 			return;
 		}
 		//[/AdminSys]
 
 		i = atoi( arg2 );
-		if( i == GT_SINGLE_PLAYER || i < GT_FFA || i >= GT_MAX_GAME_TYPE) {
-			trap_SendServerCommand( ent-g_entities, "print \"Invalid gametype.\n\"" );
+		if( i == GT_SINGLEPLAYER || i < GT_FFA || i >= GT_MAX_GAME_TYPE) {
+			trap_SendServerCommand( ent-g_entities, "print \"@@@OBP_EVENTS_INVALID_GAMETYPE_E09231C1F8\"" );
 			return;
 		}
 
@@ -2982,11 +3056,11 @@ void Cmd_CallVote_f( gentity_t *ent ) {
 		{
 			if(g_AllowMapVote.integer == 1)
 			{
-				trap_SendServerCommand( ent-g_entities, "print \"You can only do map restart and nextmap votes while in restricting mode voting mode.\n\"" );
+				trap_SendServerCommand( ent-g_entities, "print \"@@@OBP_EVENTS_YOU_CAN_ONLY_DO_MAP_RESTART_AND_NEXTMAP_VOTES_WHILE_C1256E0343\"" );
 			}
 			else
 			{
-				trap_SendServerCommand( ent-g_entities, "print \"Map voting is disabled.\n\"" );
+				trap_SendServerCommand( ent-g_entities, "print \"@@@OBP_EVENTS_MAP_VOTING_IS_DISABLED_33D3E41957\"" );
 			}
 			return;
 		}
@@ -3026,20 +3100,20 @@ void Cmd_CallVote_f( gentity_t *ent ) {
 		//[AdminSys]
 		if(!g_AllowKickVote.integer)
 		{
-			trap_SendServerCommand( ent-g_entities, "print \"Kick voting is disabled.\n\"" );
+			trap_SendServerCommand( ent-g_entities, "print \"@@@OBP_EVENTS_KICK_VOTING_IS_DISABLED_8E233E461B\"" );
 			return;
 		}
 		//[/AdminSys]
 
 		if ( n < 0 || n >= MAX_CLIENTS )
 		{
-			trap_SendServerCommand( ent-g_entities, va("print \"invalid client number %d.\n\"", n ) );
+			trap_SendServerCommand( ent-g_entities, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_INVALID_CLIENT_NUMBER_D_FE8539E013", "invalid client number %d.\n", "print \"invalid client number %d.\n\""), n ) );
 			return;
 		}
 
 		if ( g_entities[n].client->pers.connected == CON_DISCONNECTED )
 		{
-			trap_SendServerCommand( ent-g_entities, va("print \"there is no client with the client number %d.\n\"", n ) );
+			trap_SendServerCommand( ent-g_entities, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_THERE_IS_NO_CLIENT_WITH_THE_CLIENT_NUMBER_D_75944DF92E", "there is no client with the client number %d.\n", "print \"there is no client with the client number %d.\n\""), n ) );
 			return;
 		}
 			
@@ -3053,7 +3127,7 @@ void Cmd_CallVote_f( gentity_t *ent ) {
 		//[AdminSys]
 		if(!g_AllowKickVote.integer)
 		{
-			trap_SendServerCommand( ent-g_entities, "print \"Kick voting is disabled.\n\"" );
+			trap_SendServerCommand( ent-g_entities, "print \"@@@OBP_EVENTS_KICK_VOTING_IS_DISABLED_8E233E461B\"" );
 			return;
 		}
 		//[/AdminSys]
@@ -3064,7 +3138,7 @@ void Cmd_CallVote_f( gentity_t *ent ) {
 
 			if (clientid == -1)
 			{
-				trap_SendServerCommand( ent-g_entities, va("print \"there is no client named '%s' currently on the server.\n\"", arg2 ) );
+				trap_SendServerCommand( ent-g_entities, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_THERE_IS_NO_CLIENT_NAMED_S_CURRENTLY_ON_THE_SERVER_4B76AA67CB", "there is no client named '%s' currently on the server.\n", "print \"there is no client named '%s' currently on the server.\n\""), arg2 ) );
 				return;
 			}
 		}
@@ -3079,14 +3153,14 @@ void Cmd_CallVote_f( gentity_t *ent ) {
 		//[AdminSys]
 		if(!g_AllowMapVote.integer)
 		{
-			trap_SendServerCommand( ent-g_entities, "print \"Map voting is disabled.\n\"" );
+			trap_SendServerCommand( ent-g_entities, "print \"@@@OBP_EVENTS_MAP_VOTING_IS_DISABLED_33D3E41957\"" );
 			return;
 		}
 		//[/AdminSys]
 
 		trap_Cvar_VariableStringBuffer( "nextmap", s, sizeof(s) );
 		if (!*s) {
-			trap_SendServerCommand( ent-g_entities, "print \"nextmap not set.\n\"" );
+			trap_SendServerCommand( ent-g_entities, "print \"@@@OBP_EVENTS_NEXTMAP_NOT_SET_D09B996156\"" );
 			return;
 		}
 		SiegeClearSwitchData();
@@ -3098,7 +3172,7 @@ void Cmd_CallVote_f( gentity_t *ent ) {
 		//[AdminSys]
 		if(!g_AllowMapVote.integer && !Q_stricmp( arg1, "map_restart" ))
 		{
-			trap_SendServerCommand( ent-g_entities, "print \"Map voting is disabled.\n\"" );
+			trap_SendServerCommand( ent-g_entities, "print \"@@@OBP_EVENTS_MAP_VOTING_IS_DISABLED_33D3E41957\"" );
 			return;
 		}
 		//[/AdminSys]
@@ -3210,9 +3284,9 @@ void Cmd_CallTeamVote_f( gentity_t *ent ) {
 	char	arg2[MAX_STRING_TOKENS];
 
 	//[AdminSys]
-	if ( g_gametype.integer < GT_TEAM )
+	if ( !BG_IsTeamGametype(g_gametype.integer) )
 	{
-		trap_SendServerCommand( ent-g_entities, "print \"Cannot call a team vote in a non-team gametype!\n\"" );
+		trap_SendServerCommand( ent-g_entities, "print \"@@@OBP_EVENTS_CANNOT_CALL_A_TEAM_VOTE_IN_A_NON_TEAM_GAMETYPE_A3EEF1336D\"" );
 		return;
 	}
 	//[/AdminSys]
@@ -3224,7 +3298,7 @@ void Cmd_CallTeamVote_f( gentity_t *ent ) {
 	else
 	//[AdminSys]
 	{
-		trap_SendServerCommand( ent-g_entities, "print \"Cannot call a team vote if not on a team!\n\"" );
+		trap_SendServerCommand( ent-g_entities, "print \"@@@OBP_EVENTS_CANNOT_CALL_A_TEAM_VOTE_IF_NOT_ON_A_TEAM_640D3643A7\"" );
 		return;
 	}
 	
@@ -3259,7 +3333,7 @@ void Cmd_CallTeamVote_f( gentity_t *ent ) {
 	}
 
 	if( strchr( arg1, ';' ) || strchr( arg2, ';' ) ) {
-		trap_SendServerCommand( ent-g_entities, "print \"Invalid vote string.\n\"" );
+		trap_SendServerCommand( ent-g_entities, "print \"@@@OBP_EVENTS_INVALID_VOTE_STRING_44383222ED\"" );
 		return;
 	}
 
@@ -3286,14 +3360,14 @@ void Cmd_CallTeamVote_f( gentity_t *ent ) {
 				//	trap_SendServerCommand( ent-g_entities, va("print \"Bad client slot: %i\n\"", i) );
 				targetClientNum = atoi( arg2 );
 				if ( targetClientNum < 0 || targetClientNum >= level.maxclients ) {
-					trap_SendServerCommand( ent-g_entities, va("print \"Bad client slot: %i\n\"", targetClientNum) );
+					trap_SendServerCommand( ent-g_entities, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_BAD_CLIENT_SLOT_I_232C9888DA", "Bad client slot: %i\n", "print \"Bad client slot: %i\n\""), targetClientNum) );
 					return;
 				}
 
 				//if ( !g_entities[i].inuse ) {
 				//	trap_SendServerCommand( ent-g_entities, va("print \"Client %i is not active\n\"", i) );
 				if ( !g_entities[targetClientNum].inuse ) {
-					trap_SendServerCommand( ent-g_entities, va("print \"Client %i is not active\n\"", targetClientNum) );
+					trap_SendServerCommand( ent-g_entities, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_CLIENT_I_IS_NOT_ACTIVE_9679EDABC3", "Client %i is not active\n", "print \"Client %i is not active\n\""), targetClientNum) );
 					return;
 				}
 			}
@@ -3318,27 +3392,27 @@ void Cmd_CallTeamVote_f( gentity_t *ent ) {
 				}
 				if ( targetClientNum >= level.maxclients ) {
 				//if ( i >= level.maxclients ) {
-					trap_SendServerCommand( ent-g_entities, va("print \"%s is not a valid player on your team.\n\"", arg2) );
+					trap_SendServerCommand( ent-g_entities, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_S_IS_NOT_A_VALID_PLAYER_ON_YOUR_TEAM_637BEAC5F0", "%s is not a valid player on your team.\n", "print \"%s is not a valid player on your team.\n\""), arg2) );
 					return;
 				}
 			}
 		}
 		if ( targetClientNum >= MAX_CLIENTS )
 		{//wtf?
-			trap_SendServerCommand( ent-g_entities, va("print \"%s is not a valid player on your team.\n\"", arg2) );
+			trap_SendServerCommand( ent-g_entities, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_S_IS_NOT_A_VALID_PLAYER_ON_YOUR_TEAM_637BEAC5F0", "%s is not a valid player on your team.\n", "print \"%s is not a valid player on your team.\n\""), arg2) );
 			return;
 		}
 		if ( level.clients[targetClientNum].sess.sessionTeam != ent->client->sess.sessionTeam )
 		{//can't call a team vote on someone not on your team!
-			trap_SendServerCommand( ent-g_entities, va("print \"Cannot call a team vote on someone not on your team (%s).\n\"", level.clients[targetClientNum].pers.netname) );
+			trap_SendServerCommand( ent-g_entities, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_CANNOT_CALL_A_TEAM_VOTE_ON_SOMEONE_NOT_ON_YOUR_TEAM_4A7B8DA279", "Cannot call a team vote on someone not on your team (%s).\n", "print \"Cannot call a team vote on someone not on your team (%s).\n\""), level.clients[targetClientNum].pers.netname) );
 			return;
 		}
 		//just use the client number
 		Com_sprintf(arg2, sizeof(arg2), "%d", targetClientNum);
 		//Com_sprintf(arg2, sizeof(arg2), "%d", i);
 	} else {
-		trap_SendServerCommand( ent-g_entities, "print \"Invalid vote string.\n\"" );
-		trap_SendServerCommand( ent-g_entities, "print \"Team vote commands are: leader <player on your team> OR kick <player on your team>.\n\"" );
+		trap_SendServerCommand( ent-g_entities, "print \"@@@OBP_EVENTS_INVALID_VOTE_STRING_44383222ED\"" );
+		trap_SendServerCommand( ent-g_entities, "print \"@@@OBP_EVENTS_TEAM_VOTE_COMMANDS_ARE_LEADER_PLAYER_ON_YOUR_TEAM_OR_12BBBACE00\"" );
 		//trap_SendServerCommand( ent-g_entities, "print \"Team vote commands are: leader <player>.\n\"" );
 		return;
 	}
@@ -3357,7 +3431,7 @@ void Cmd_CallTeamVote_f( gentity_t *ent ) {
 		if ( level.clients[i].pers.connected == CON_DISCONNECTED )
 			continue;
 		if (level.clients[i].sess.sessionTeam == team)
-			trap_SendServerCommand( i, va("print \"%s called a team vote.\n\"", ent->client->pers.netname ) );
+			trap_SendServerCommand( i, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_S_CALLED_A_TEAM_VOTE_3787C545EB", "%s called a team vote.\n", "print \"%s called a team vote.\n\""), ent->client->pers.netname ) );
 	}
 
 	// start the voting, the caller autoamtically votes yes
@@ -3483,8 +3557,13 @@ void Cmd_Stats_f( gentity_t *ent ) {
 
 //[BugFix38]
 void G_LeaveVehicle( gentity_t* ent, qboolean ConCheck ) {
-
-
+	if (G_IsSpecialCharacterPilot(ent) && ent->health > 0 &&
+		ent->client->SpecialCharacter->health > 0)
+	{
+		/* The droid is this client's character. Lifecycle cleanup explicitly
+		 * clears ownership before calling the ordinary vehicle teardown. */
+		return;
+	}
 
 	if (ent->client->ps.m_iVehicleNum)
 	{ //tell it I'm getting off
@@ -3515,10 +3594,33 @@ int G_ItemUsable(playerState_t *ps, int forcedUse)
 	vec3_t mins, maxs;
 	vec3_t trtest;
 	trace_t tr;
+	const playerState_t *bodyPS = ps;
+	gentity_t *characterBody = NULL;
+	int traceEntityNum;
+
+	if (!ps)
+	{
+		return 0;
+	}
+	traceEntityNum = ps->clientNum;
 
 	if (ps->m_iVehicleNum)
 	{
-		return 0;
+		gentity_t *player;
+		if (ps->clientNum < 0 || ps->clientNum >= MAX_CLIENTS)
+		{
+			return 0;
+		}
+		player = &g_entities[ps->clientNum];
+		if (!G_IsSpecialCharacterPilot(player))
+		{
+			return 0;
+		}
+		/* Inventory belongs to the client; healing and placement use the
+		 * actual droid body, which must not obstruct its own item trace. */
+		characterBody = player->client->SpecialCharacter;
+		bodyPS = &characterBody->client->ps;
+		traceEntityNum = characterBody->s.number;
 	}
 	
 	if (ps->pm_flags & PMF_USE_ITEM_HELD)
@@ -3539,24 +3641,25 @@ int G_ItemUsable(playerState_t *ps, int forcedUse)
 	switch (forcedUse)
 	{
 	case HI_MEDPAC:
-		if (ps->stats[STAT_HEALTH] >= ps->stats[STAT_MAX_HEALTH])
+		if (bodyPS->stats[STAT_HEALTH] >= bodyPS->stats[STAT_MAX_HEALTH])
 		{
 			return 0;
 		}
 
-		if (ps->stats[STAT_HEALTH] <= 0)
+		if (bodyPS->stats[STAT_HEALTH] <= 0)
 		{
 			return 0;
 		}
 
 		return 1;
 	case HI_SHIELDBOOSTER:
-		if (ps->stats[STAT_ARMOR] >= ps->stats[STAT_MAX_ARMOR])
+		if ((characterBody ? G_SpecialCharacterCurrentShields(characterBody) : bodyPS->stats[STAT_ARMOR]) >=
+			bodyPS->stats[STAT_MAX_ARMOR])
 		{
 			return 0;
 		}
 
-		if (ps->stats[STAT_HEALTH] <= 0)
+		if (bodyPS->stats[STAT_HEALTH] <= 0)
 		{
 			return 0;
 		}
@@ -3598,7 +3701,7 @@ int G_ItemUsable(playerState_t *ps, int forcedUse)
 		trtest[1] = fwdorg[1] + fwd[1]*16;
 		trtest[2] = fwdorg[2] + fwd[2]*16;
 
-		trap_Trace(&tr, ps->origin, mins, maxs, trtest, ps->clientNum, MASK_PLAYERSOLID);
+		trap_Trace(&tr, ps->origin, mins, maxs, trtest, traceEntityNum, MASK_PLAYERSOLID);
 
 		if ((tr.fraction != 1 && tr.entityNum != ps->clientNum) || tr.startsolid || tr.allsolid)
 		{
@@ -3619,12 +3722,12 @@ int G_ItemUsable(playerState_t *ps, int forcedUse)
 		AngleVectors (ps->viewangles, fwd, NULL, NULL);
 		fwd[2] = 0;
 		VectorMA(ps->origin, 64, fwd, dest);
-		trap_Trace(&tr, ps->origin, mins, maxs, dest, ps->clientNum, MASK_SHOT );
+		trap_Trace(&tr, ps->origin, mins, maxs, dest, traceEntityNum, MASK_SHOT );
 		if (tr.fraction > 0.9 && !tr.startsolid && !tr.allsolid)
 		{
 			VectorCopy(tr.endpos, pos);
 			VectorSet( dest, pos[0], pos[1], pos[2] - 4096 );
-			trap_Trace( &tr, pos, mins, maxs, dest, ps->clientNum, MASK_SOLID );
+			trap_Trace( &tr, pos, mins, maxs, dest, traceEntityNum, MASK_SOLID );
 			if ( !tr.startsolid && !tr.allsolid )
 			{
 				return 1;
@@ -3749,10 +3852,7 @@ void Cmd_ToggleSaber_f(gentity_t *ent)
 	if (ent->client->ps.m_iVehicleNum) { //in a vehicle like at-st
 		gentity_t *veh = &g_entities[ent->client->ps.m_iVehicleNum];
 
-		if ( veh->m_pVehicle && veh->m_pVehicle->m_pVehicleInfo->type == VH_WALKER )
-			return;
-
-		if ( veh->m_pVehicle && veh->m_pVehicle->m_pVehicleInfo->type == VH_FIGHTER )
+		if ( veh->m_pVehicle && BG_VehicleOwnsWeapons( veh->m_pVehicle->m_pVehicleInfo->type ) )
 			return;
 	}
 	//[/TAUNTFIX]
@@ -3921,10 +4021,7 @@ void Cmd_SaberAttackCycle_f(gentity_t *ent)
 	{ //in a vehicle like at-st
 		gentity_t *veh = &g_entities[ent->client->ps.m_iVehicleNum];
 
-		if ( veh->m_pVehicle && veh->m_pVehicle->m_pVehicleInfo->type == VH_WALKER )
-			return;
-
-		if ( veh->m_pVehicle && veh->m_pVehicle->m_pVehicleInfo->type == VH_FIGHTER )
+		if ( veh->m_pVehicle && BG_VehicleOwnsWeapons( veh->m_pVehicle->m_pVehicleInfo->type ) )
 			return;
 	}
 	//[/TAUNTFIX]
@@ -4315,7 +4412,7 @@ void Cmd_EngageDuel_f(gentity_t *ent)
 		}
 		//[DuelSys]
 		// MJN - added friendly fire check. Allows private duels in team games where friendly fire is on.
-		if (!g_friendlyFire.integer && (g_gametype.integer >= GT_TEAM && OnSameTeam(ent, challenged)))
+		if (!g_friendlyFire.integer && (BG_IsTeamGametype(g_gametype.integer) && OnSameTeam(ent, challenged)))
 		//if (g_gametype.integer >= GT_TEAM && OnSameTeam(ent, challenged))
 		//[/DuelSys]
 		{
@@ -4607,6 +4704,7 @@ void ClientCommand( int clientNum ) {
 //	gentity_t *targetplayer;
 	static char	cmd[MAX_TOKEN_CHARS];
 	static char	cmd2[MAX_TOKEN_CHARS];
+	char missionTime[32];
 	//char	cmd3[MAX_TOKEN_CHARS];
 //	float		bounty;
 //	int clientid = 0;
@@ -4618,6 +4716,77 @@ void ClientCommand( int clientNum ) {
 
 
 	trap_Argv( 0, cmd, sizeof( cmd ) );
+
+	// The restored world remains live while checkpoint skills are chosen.
+	// Block gameplay mutations, but let its movie replies reach their existing
+	// owner/token checks so playback can start, finish, fail or be skipped.
+	// Camera skip requests are deferred until the private actor's world frame.
+	if (G_CampaignCheckpointProfilePending() && Q_stricmp(cmd, "forcechanged") &&
+		Q_stricmp(cmd, "spSync") && Q_stricmp(cmd, "score") &&
+		Q_stricmp(cmd, "spCinematicSkip") &&
+		Q_stricmp(cmd, "spVideoStarted") && Q_stricmp(cmd, "spVideoDone") &&
+		Q_stricmp(cmd, "spVideoFailed") && Q_stricmp(cmd, "spVideoSkip") &&
+		Q_stricmp(cmd, "say") && Q_stricmp(cmd, "say_team") && Q_stricmp(cmd, "tell")) return;
+
+	if (BG_IsCooperativeGametype(g_gametype.integer)) {
+		if (!Q_stricmp(cmd, "spCinematicSkip")) {
+			if (trap_Argc() == 1) G_CampaignSkipCinematic(ent);
+			return;
+		}
+		if (!Q_stricmp(cmd, "spSync")) {
+			G_CampaignSync(clientNum);
+			return;
+		}
+		if (!Q_stricmp(cmd, "spMissionChoose")) {
+			if (trap_Argc() == 2) {
+				trap_Argv(1, cmd2, sizeof(cmd2));
+				G_CampaignChooseMission(ent, cmd2);
+			}
+			return;
+		}
+		if (!Q_stricmp(cmd, "spRetry")) {
+			if (!(ent->r.svFlags & SVF_BOT) &&
+				(G_CampaignMissionStatusActive() || ent->health <= 0) &&
+				!G_CampaignMissionStatusRemaining()) G_CampaignRetry();
+			return;
+		}
+		if (!Q_stricmp(cmd, "spMissionRetry")) {
+			if (trap_Argc() == 3) {
+				trap_Argv(1, cmd2, sizeof(cmd2));
+				trap_Argv(2, missionTime, sizeof(missionTime));
+				G_CampaignMissionRetry(ent, cmd2, missionTime);
+			}
+			return;
+		}
+		if (!Q_stricmp(cmd, "spMissionComplete")) {
+			if (trap_Argc() == 3) {
+				trap_Argv(1, cmd2, sizeof(cmd2));
+				trap_Argv(2, missionTime, sizeof(missionTime));
+				G_CampaignMissionComplete(ent, cmd2, missionTime);
+			}
+			return;
+		}
+		if (!Q_stricmp(cmd, "spVideoStarted") || !Q_stricmp(cmd, "spVideoDone") ||
+			!Q_stricmp(cmd, "spVideoFailed") || !Q_stricmp(cmd, "spVideoSkip")) {
+			if (trap_Argc() != 2) return;
+			trap_Argv(1, cmd2, sizeof(cmd2));
+			if (!Q_stricmp(cmd, "spVideoSkip")) G_CampaignVideoSkip(clientNum, cmd2);
+			else G_CampaignVideoReply(clientNum, cmd2, Q_stricmp(cmd, "spVideoStarted") != 0);
+			return;
+		}
+	}
+
+	// Menus and console commands use the same Singleplayer restrictions.
+	if (g_gametype.integer == GT_SINGLEPLAYER &&
+		(!Q_stricmpn(cmd, "bot_", 4) || !Q_stricmp(cmd, "addbot") ||
+		 !Q_stricmp(cmd, "team") || !Q_stricmp(cmd, "duelteam") ||
+		 !Q_stricmp(cmd, "siegeclass") || !Q_stricmp(cmd, "teamtask") ||
+		 !Q_stricmp(cmd, "follow") || !Q_stricmp(cmd, "follownext") ||
+		 !Q_stricmp(cmd, "followprev") || !Q_stricmp(cmd, "callteamvote") ||
+		 !Q_stricmp(cmd, "teamvote"))) {
+		trap_SendServerCommand(ent-g_entities, "print \"@@@OBP_EVENTS_BOTS_AND_TEAM_COMMANDS_ARE_UNAVAILABLE_IN_SINGLEPLAY_73472E388E\"");
+		return;
+	}
 
 	//rww - redirect bot commands
 	if (strstr(cmd, "bot_") && AcceptBotCommand(cmd, ent))
@@ -4636,7 +4805,7 @@ void ClientCommand( int clientNum ) {
 		}
 		if(trap_Argc()!=2)
 		{
-			trap_SendServerCommand( ent-g_entities, va("print \"Current modelscale is %i.\n\"", (ent->client->ps.iModelScale ? ent->client->ps.iModelScale : 100)) );
+			trap_SendServerCommand( ent-g_entities, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_CURRENT_MODELSCALE_IS_I_4B593259D9", "Current modelscale is %i.\n", "print \"Current modelscale is %i.\n\""), (ent->client->ps.iModelScale ? ent->client->ps.iModelScale : 100)) );
 			return;
 		}
 		trap_Argv(1,cmd2,sizeof(cmd2));
@@ -4653,7 +4822,7 @@ void ClientCommand( int clientNum ) {
 	}
 
 	if (Q_stricmp (cmd, "say_team") == 0) {
-		if (g_gametype.integer < GT_TEAM)
+		if (!BG_IsTeamGametype(g_gametype.integer))
 		{ //not a team game, just refer to regular say.
 			Cmd_Say_f (ent, SAY_ALL, qfalse);
 		}
@@ -4684,7 +4853,7 @@ void ClientCommand( int clientNum ) {
 	//[ROQFILES]
 	if (Q_stricmp (cmd, "EndCinematic") == 0)
 	{//one of the clients just finished their cutscene, start rendering server frames again.
-		inGameCinematic = qfalse;
+		if (!BG_IsCooperativeGametype(g_gametype.integer)) inGameCinematic = qfalse;
 		return;
 	}
 	//[/ROQFILES]
@@ -5581,7 +5750,7 @@ void ClientCommand( int clientNum ) {
 			trap_TrueMalloc((void **)&blah, i);
 			if (!blah)
 			{ //pointer is returned null if allocation failed
-				trap_SendServerCommand( -1, va("print \"Failed to alloc at %i!\n\"", i));
+				trap_SendServerCommand( -1, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_FAILED_TO_ALLOC_AT_I_8396D69C9D", "Failed to alloc at %i!\n", "print \"Failed to alloc at %i!\n\""), i));
 				break;
 			}
 			while (x < i)
@@ -5599,14 +5768,14 @@ void ClientCommand( int clientNum ) {
 			trap_TrueFree((void **)&blah);
 			if (blah)
 			{ //should be nullified in the engine after being freed
-				trap_SendServerCommand( -1, va("print \"Failed to free at %i!\n\"", i));
+				trap_SendServerCommand( -1, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_FAILED_TO_FREE_AT_I_05F638DD21", "Failed to free at %i!\n", "print \"Failed to free at %i!\n\""), i));
 				break;
 			}
 
 			i++;
 		}
 
-		trap_SendServerCommand( -1, "print \"Finished allocation test\n\"");
+		trap_SendServerCommand( -1, "print \"@@@OBP_EVENTS_FINISHED_ALLOCATION_TEST_C02CD1B8CB\"");
 	}
 #endif
 #ifndef FINAL_BUILD
@@ -5633,7 +5802,15 @@ void ClientCommand( int clientNum ) {
 		}
 		else
 		{
-			trap_SendServerCommand( clientNum, va("print \"unknown cmd %s\n\"", cmd ) );
+			trap_SendServerCommand( clientNum, va((char *)OBP_ServerFormat("print", "OBP_EVENTS_UNKNOWN_CMD_S_A9C56DC76A", "unknown cmd %s\n", "print \"unknown cmd %s\n\""), cmd ) );
 		}
 	}
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_cmds
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_cmds
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

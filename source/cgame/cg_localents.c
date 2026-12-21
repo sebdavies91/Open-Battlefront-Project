@@ -5,11 +5,73 @@
 // processed entities, like smoke puffs, gibs, shells, etc.
 
 #include "cg_local.h"
+#include "fx_local.h"
 
-#define	MAX_LOCAL_ENTITIES	2048
+#define	MAX_LOCAL_ENTITIES	OBP_CG_MAX_LOCAL_ENTITIES
 localEntity_t	cg_localEntities[MAX_LOCAL_ENTITIES];
 localEntity_t	cg_activeLocalEntities;		// double linked list
 localEntity_t	*cg_freeLocalEntities;		// single linked list
+
+// OBP R76: local-entity telemetry for the legacy cgame path.
+static int cg_obpLocalEntityCount = 0;
+static int cg_obpLocalEntityPeak = 0;
+
+// R193: keep local Force sprites alive before they reach renderer admission.
+// Two FIFO queues make allocation, retirement and promotion constant-time.
+// Sidecar indices leave localEntity_t and its draw/update fields unchanged.
+enum { OBP_LE_FREE, OBP_LE_ORDINARY, OBP_LE_IMPORTANT, OBP_LE_CLASSES };
+typedef struct {
+	int older, newer;
+	unsigned char priority;
+} obpLocalEntityQueue_t;
+static obpLocalEntityQueue_t cg_obpLocalEntityQueue[MAX_LOCAL_ENTITIES];
+static int cg_obpLocalEntityOldest[OBP_LE_CLASSES];
+static int cg_obpLocalEntityNewest[OBP_LE_CLASSES];
+static localEntity_t *cg_obpLocalEntityUpdating;
+static localEntity_t *cg_obpLocalEntityNext;
+
+static int CG_OBP_LocalEntitySlot(const localEntity_t *le) {
+	const uintptr_t offset = (uintptr_t)le - (uintptr_t)cg_localEntities;
+	if (!le || offset >= sizeof(cg_localEntities) || offset % sizeof(*le)) {
+		CG_Error("CG_LocalEntity: invalid pool pointer");
+		return -1;
+	}
+	return (int)(offset / sizeof(*le));
+}
+
+static void CG_OBP_UnlinkLocalEntityPriority(int slot) {
+	obpLocalEntityQueue_t *entry = &cg_obpLocalEntityQueue[slot];
+	const int priority = entry->priority;
+	if (entry->older >= 0) cg_obpLocalEntityQueue[entry->older].newer = entry->newer;
+	else cg_obpLocalEntityOldest[priority] = entry->newer;
+	if (entry->newer >= 0) cg_obpLocalEntityQueue[entry->newer].older = entry->older;
+	else cg_obpLocalEntityNewest[priority] = entry->older;
+	entry->priority = OBP_LE_FREE;
+}
+
+static void CG_OBP_LinkLocalEntityPriority(int slot, int priority) {
+	obpLocalEntityQueue_t *entry = &cg_obpLocalEntityQueue[slot];
+	entry->priority = (unsigned char)priority;
+	entry->older = cg_obpLocalEntityNewest[priority];
+	entry->newer = -1;
+	if (entry->older >= 0) cg_obpLocalEntityQueue[entry->older].newer = slot;
+	else cg_obpLocalEntityOldest[priority] = slot;
+	cg_obpLocalEntityNewest[priority] = slot;
+}
+
+void CG_MarkLocalEntityImportant(localEntity_t *le) {
+	const int slot = CG_OBP_LocalEntitySlot(le);
+	if (slot < 0) return;
+	if (cg_obpLocalEntityQueue[slot].priority == OBP_LE_FREE) {
+		CG_Error("CG_MarkLocalEntityImportant: inactive local entity");
+		return;
+	}
+	if (cg_obpLocalEntityQueue[slot].priority != OBP_LE_IMPORTANT) {
+		CG_OBP_UnlinkLocalEntityPriority(slot);
+		CG_OBP_LinkLocalEntityPriority(slot, OBP_LE_IMPORTANT);
+	}
+	le->refEntity.renderfx |= RF_OBP_IMPORTANT_FX;
+}
 
 /*
 ===================
@@ -21,9 +83,17 @@ This is called at startup and for tournement restarts
 void	CG_InitLocalEntities( void ) {
 	int		i;
 
+	FX_ResetGeonosianShockwaves();
 	memset( cg_localEntities, 0, sizeof( cg_localEntities ) );
 	cg_activeLocalEntities.next = &cg_activeLocalEntities;
 	cg_activeLocalEntities.prev = &cg_activeLocalEntities;
+	cg_obpLocalEntityCount = 0;
+	cg_obpLocalEntityPeak = 0;
+	memset(cg_obpLocalEntityQueue, 0, sizeof(cg_obpLocalEntityQueue));
+	for (i = 0; i < OBP_LE_CLASSES; ++i) {
+		cg_obpLocalEntityOldest[i] = cg_obpLocalEntityNewest[i] = -1;
+	}
+	cg_obpLocalEntityUpdating = cg_obpLocalEntityNext = NULL;
 	cg_freeLocalEntities = cg_localEntities;
 	for ( i = 0 ; i < MAX_LOCAL_ENTITIES - 1 ; i++ ) {
 		cg_localEntities[i].next = &cg_localEntities[i+1];
@@ -37,6 +107,12 @@ CG_FreeLocalEntity
 ==================
 */
 void CG_FreeLocalEntity(localEntity_t* le) {
+	const int slot = CG_OBP_LocalEntitySlot(le);
+	if (slot < 0) return;
+	if (cg_obpLocalEntityQueue[slot].priority == OBP_LE_FREE) {
+		CG_Error("CG_FreeLocalEntity: inactive local entity");
+		return;
+	}
 	// Check if the localEntity pointer is NULL right away
 	if (!le) {
 		CG_Error("CG_FreeLocalEntity: NULL localEntity passed!");
@@ -61,7 +137,15 @@ void CG_FreeLocalEntity(localEntity_t* le) {
 		return; // Prevent continuing with the function if the entity is not properly linked
 	}
 
+	// An allocation inside a trail callback may retire the next update node.
+	// Advance the saved cursor before unlinking it, preserving the live walk.
+	if (cg_obpLocalEntityNext == le) cg_obpLocalEntityNext = le->prev;
+	if (cg_obpLocalEntityUpdating == le) cg_obpLocalEntityUpdating = NULL;
+	CG_OBP_UnlinkLocalEntityPriority(slot);
 	// Now proceed with removing the local entity from the active list
+	if ( cg_obpLocalEntityCount > 0 ) {
+		cg_obpLocalEntityCount--;
+	}
 	if (le->prev) {
 		le->prev->next = le->next;
 	}
@@ -71,6 +155,7 @@ void CG_FreeLocalEntity(localEntity_t* le) {
 	}
 
 	// Free the entity by adding it to the free list (this is a singly linked list)
+	le->prev = NULL;
 	le->next = cg_freeLocalEntities;
 	cg_freeLocalEntities = le;
 }
@@ -90,8 +175,21 @@ localEntity_t* CG_AllocLocalEntity(void) {
 
 	// If there are no free local entities
 	if (!cg_freeLocalEntities) {
-		// Free the oldest active entity if no free entities are available
-		CG_FreeLocalEntity(cg_activeLocalEntities.prev);
+		int priority, victim = -1;
+		// Evict the oldest ordinary entity first. If every available slot is
+		// important, retain the legacy always-succeed contract by recycling
+		// the oldest important one. Never overwrite a running trail callback.
+		for (priority = OBP_LE_ORDINARY; priority < OBP_LE_CLASSES; ++priority) {
+			victim = cg_obpLocalEntityOldest[priority];
+			if (victim >= 0 && &cg_localEntities[victim] == cg_obpLocalEntityUpdating)
+				victim = cg_obpLocalEntityQueue[victim].newer;
+			if (victim >= 0) break;
+		}
+		if (victim < 0) {
+			CG_Error("CG_AllocLocalEntity: no recyclable local entity");
+			return NULL;
+		}
+		CG_FreeLocalEntity(&cg_localEntities[victim]);
 	}
 
 	// Get the next free local entity
@@ -114,6 +212,11 @@ localEntity_t* CG_AllocLocalEntity(void) {
 	le->prev = &cg_activeLocalEntities;
 	cg_activeLocalEntities.next->prev = le;
 	cg_activeLocalEntities.next = le;
+	CG_OBP_LinkLocalEntityPriority((int)(le - cg_localEntities), OBP_LE_ORDINARY);
+	cg_obpLocalEntityCount++;
+	if ( cg_obpLocalEntityCount > cg_obpLocalEntityPeak ) {
+		cg_obpLocalEntityPeak = cg_obpLocalEntityCount;
+	}
 
 	return le;
 }
@@ -841,15 +944,23 @@ CG_AddLocalEntities
 ===================
 */
 void CG_AddLocalEntities( void ) {
-	localEntity_t	*le, *next;
+	localEntity_t	*le;
+	char obpStats[16];
+
+	trap_Cvar_VariableStringBuffer( "obp_renderstats", obpStats, sizeof( obpStats ) );
+	if ( atoi( obpStats ) != 0 ) {
+		trap_Cvar_Set( "obp_rs_localentities", va( "%d", cg_obpLocalEntityCount ) );
+		trap_Cvar_Set( "obp_rs_localpeak", va( "%d", cg_obpLocalEntityPeak ) );
+	}
 
 	// walk the list backwards, so any new local entities generated
 	// (trails, marks, etc) will be present this frame
 	le = cg_activeLocalEntities.prev;
-	for ( ; le != &cg_activeLocalEntities ; le = next ) {
+	for ( ; le != &cg_activeLocalEntities ; le = cg_obpLocalEntityNext ) {
 		// grab next now, so if the local entity is freed we
 		// still have it
-		next = le->prev;
+		cg_obpLocalEntityNext = le->prev;
+		cg_obpLocalEntityUpdating = le;
 
 		if ( cg.time >= le->endTime ) {
 			CG_FreeLocalEntity( le );
@@ -911,11 +1022,50 @@ void CG_AddLocalEntities( void ) {
 			CG_AddRefEntity( le );
 			break;
 
+        case LE_OBP_SONIC_RING:
+            if (cg.time >= le->startTime)
+            {
+                enum { SEGMENTS = 16 };
+                polyVert_t verts[SEGMENTS * 4];
+                refEntity_t *re = &le->refEntity;
+                float frac = (float)(cg.time - le->startTime) / (le->endTime - le->startTime);
+                float radius = 20.0f + (le->radius - 20.0f) * frac;
+                float thickness = 5.0f + radius * 0.19f;
+                /* Keep the front bright for most of its traversal, then fade. */
+                float opacity = le->color[3] * (1.0f - frac * frac * frac);
+                int i, j;
+                BG_EvaluateTrajectory(&le->pos, cg.time, re->origin);
+                for (i = 0; i < SEGMENTS; i++)
+                {
+                    for (j = 0; j < 4; j++)
+                    {
+                        polyVert_t *v = &verts[i * 4 + j];
+                        int inner = j == 0 || j == 3;
+                        float theta = (float)(i + (j >= 2)) * (2.0f * M_PI / SEGMENTS);
+                        float r = inner ? radius - thickness : radius;
+                        /* The band has axial depth: visible from the side as
+                         * well as head-on, not an edge-on invisible flat quad. */
+                        VectorMA(re->origin, inner ? 0.0f : -thickness * 1.4f, re->axis[0], v->xyz);
+                        VectorMA(v->xyz, r * cos(theta), re->axis[1], v->xyz);
+                        VectorMA(v->xyz, r * sin(theta), re->axis[2], v->xyz);
+                        /* Sample bright centre of the built-in radial image. */
+                        v->st[0] = v->st[1] = 0.5f;
+                        v->modulate[0] = 255;
+                        v->modulate[1] = inner ? 245 : 210;
+                        v->modulate[2] = inner ? 95 : 15;
+                        v->modulate[3] = (byte)(255.0f * opacity * (inner ? 1.0f : 0.55f));
+                    }
+                }
+                trap_R_AddPolysToScene(re->customShader, 4, verts, SEGMENTS);
+            }
+            break;
+
 		case LE_LINE:					// oriented lines for FX
 			CG_AddLine( le );
 			break;
 		}
 	}
+	cg_obpLocalEntityUpdating = cg_obpLocalEntityNext = NULL;
 }
 
 

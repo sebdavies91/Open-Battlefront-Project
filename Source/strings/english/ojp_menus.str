@@ -1,0 +1,584 @@
+// Note to translators:
+// If a sentence is the same in your language then please change it to "#same"
+//
+// eg:
+// LANG_ENGLISH  "HALT"
+// LANG_GERMAN   "#same"
+//
+// (This is so we can tell which strings have been signed-off as ok to be the same words for QA
+//  and because we do not store duplicate strings, which will then get exported again next time
+//  as being untranslated.)
+//
+VERSION             "1"
+CONFIG              "W:\bin\stringed.cfg"
+FILENOTES           "OJP menu strings"
+
+//[ExpSys]
+REFERENCE	    ADVANCED
+LANG_ENGLISH	    "Advanced"
+
+REFERENCE	    ADVANCED_DESC
+LANG_ENGLISH	    "Advanced Settings"
+
+REFERENCE	   ALLOWS_FOR_QUICK_PARRY
+LANG_ENGLISH	"Holding this allows firing the grapple hook to escape"
+
+REFERENCE           BANISH_AN_ALLY_FROM
+LANG_ENGLISH        "Banish an ally from the server."
+
+REFERENCE           BEGIN_VOTE_TO_BANISH_ALLY
+LANG_ENGLISH        "Begin vote to banish this ally."
+
+REFERENCE           COOP
+LANG_ENGLISH        "Cooperative"
+//[/CoOp]
+
+//[AdminSys]
+
+REFERENCE	    CROSSHAIRSIZE
+LANG_ENGLISH	    "Crosshair Size: "
+
+REFERENCE	    CROSSHAIRSIZE_DESC
+LANG_ENGLISH	   "Sets crosshair size"
+
+REFERENCE	    DESC_NOTFORCESENSITIVE
+LANG_ENGLISH	    "Must acquire a minimum rank of 1 in Force Seeing to use other Force Powers."
+
+REFERENCE	    DESC_SKILL_BACTA
+LANG_ENGLISH	"Gains the user a emergency medical bacta pack.  Additional points makes the pack larger."
+
+REFERENCE	    DESC_SKILL_BLASTER
+LANG_ENGLISH	"Gains the user a blaster rifle. Secondary rapid fire."
+
+REFERENCE	    DESC_SKILL_BLUESTYLE
+LANG_ENGLISH	"Soresu: less cost for parries, reduced DP damage from deflecting blasters."
+
+REFERENCE	    DESC_SKILL_BOWCASTER
+LANG_ENGLISH	"Gains the user a Blaster Carbine.  Lvl 3: Chargeable primary fire, secondary zoom."
+
+REFERENCE	    DESC_SKILL_CLOAK
+LANG_ENGLISH	"Gains the user a Cloak Generator."
+
+REFERENCE	    DESC_SKILL_DETPACK
+LANG_ENGLISH	"Gains the user detpacks."
+
+REFERENCE	    DESC_SKILL_DISRUPTOR
+LANG_ENGLISH	"Gains the user the Disruptor."
+
+//[StanceSelection]
+
+REFERENCE	    DESC_SKILL_DUALSTYLE
+LANG_ENGLISH	"Dual: Cheap power attacks, no disarm; Jar Kai: Cheap acrobatics, better run hit."
+
+REFERENCE	    DESC_SKILL_ELECTROSHOCKER
+LANG_ENGLISH	"Gains the user a Advanced Thrower."
+
+REFERENCE	    DESC_SKILL_FLAMETHROWER
+LANG_ENGLISH	"Gains the user a Standard Thrower."
+
+REFERENCE	    DESC_SKILL_FORCEFIELD
+LANG_ENGLISH	"Gains the user a portable ray shield."
+
+REFERENCE	    DESC_SKILL_GRAPPLE
+LANG_ENGLISH	"Gains the user a grapple hook.  Additional points give the hook higher firing speed."
+
+REFERENCE	    DESC_SKILL_GREENSTYLE
+LANG_ENGLISH	"Makashi: Nonparried hits do Mishap damage; disarms enemies in slow bounce."
+
+REFERENCE	    DESC_SKILL_JETPACK
+LANG_ENGLISH	"Gains the user a jetpack.  Additional points give the pack additional fuel."
+
+REFERENCE	    DESC_SKILL_OVERLOAD
+LANG_ENGLISH	"The user becomes faster."
+
+REFERENCE	    DESC_SKILL_PISTOL
+LANG_ENGLISH	"Gains the user a blaster pistol. Dual pistols at Lvl 3: charged secondary fire does mishap damage."
+
+REFERENCE	    DESC_SKILL_PURPLESTYLE
+LANG_ENGLISH	"Juyo: Power attacks do Mishap damage; enemies vulnerable to Force/kicks at low Mishap."
+
+REFERENCE	    DESC_SKILL_REDSTYLE
+LANG_ENGLISH	"Djem So: Powerful attack combos, strongest power attacks; nonparried hits do FP damage."
+
+REFERENCE	    DESC_SKILL_REPEATER
+LANG_ENGLISH	"Gains the user the Clone Rifle.  Primary rapid fire, secondary (lvl 3) blob."
+
+REFERENCE	    DESC_SKILL_ROCKET
+LANG_ENGLISH	"Gains the user a Rocket Launcher."
+
+REFERENCE	    DESC_SKILL_SEEKER
+LANG_ENGLISH	"Gains the user a seeker droid. Use item button relays commands to the seeker."
+
+REFERENCE	    DESC_SKILL_SENTRY
+LANG_ENGLISH	"Gains the user a sentry gun.  Requires time to activate."
+
+REFERENCE	    DESC_SKILL_SHIELDBOOSTER
+LANG_ENGLISH	"Gains the user a Orbital Strike."
+
+REFERENCE	    DESC_SKILL_SPHERESHIELD
+LANG_ENGLISH	"Gains the user a Shield Generator."
+
+REFERENCE	    DESC_SKILL_STAFFSTYLE
+LANG_ENGLISH	"Staff: Little extra damage; Niman: Faster FP regen."
+//[/StanceSelection]
+//[/ExpSys]
+
+//[Flamethrower]
+
+REFERENCE	    DESC_SKILL_THERMALS
+LANG_ENGLISH	"Gains the user grenades."
+
+REFERENCE	    DESC_SKILL_YELLOWSTYLE
+LANG_ENGLISH	"Gains the user a lightsaber and Shii-Cho: Faster mishap regen."
+
+REFERENCE	    DISABLEFORCEPOWERS
+LANG_ENGLISH	    "Force Powers:"
+
+REFERENCE	    DISABLEFORCEPOWERS_ALLOFF
+LANG_ENGLISH	    "No Force"
+
+REFERENCE	    DISABLEFORCEPOWERS_ALLON
+LANG_ENGLISH	    "All On"
+
+REFERENCE	    DISABLEFORCEPOWERS_DESC
+LANG_ENGLISH	    "Sets which force powers are useable."
+
+REFERENCE	    DISABLEFORCEPOWERS_JUMPONLY
+LANG_ENGLISH	    "Jump Only"
+
+REFERENCE	    DISABLEFORCEPOWERS_NEUTRALSONLY
+LANG_ENGLISH	    "Neutrals Only"	
+//[/MOREFORCEOPTIONS]
+
+//[VisualWeapons]
+
+REFERENCE	    DRAWCROSSHAIR_DESC
+LANG_ENGLISH	    "Hide/Show and choose crosshair"
+
+REFERENCE	    ENEMYTEAM
+LANG_ENGLISH	    "Enemies"
+//[/CoOp]
+
+//Control Menu
+
+REFERENCE		FORCE_RAGE
+LANG_ENGLISH		"Force Enhancement:"
+
+//[OLDGAMETYPES]
+
+REFERENCE	    FORCE_SABERTHROW
+LANG_ENGLISH	    "Saber Throw:"
+
+REFERENCE	    HOLSTEREDWEAPONS
+LANG_ENGLISH	    "Display Holstered Weapons:"
+
+REFERENCE	    HOLSTEREDWEAPONSALL
+LANG_ENGLISH	    "On everyone"
+//[/VisualWeapons]
+
+//[RGBSabers]
+
+REFERENCE	    HOLSTEREDWEAPONSPLAYER
+LANG_ENGLISH	    "On you only"
+
+REFERENCE	    HOLSTEREDWEAPONS_DESC
+LANG_ENGLISH	    "Displays weaponry on players' models."
+
+REFERENCE	    ITEMDISABLE
+LANG_ENGLISH	    "Items:"
+
+REFERENCE	    ITEMDISABLE_ALLOFF
+LANG_ENGLISH	    "No Items"
+
+REFERENCE	   ITEMDISABLE_ALLON
+LANG_ENGLISH	    "All On"
+
+REFERENCE	    ITEMDISABLE_DESC
+LANG_ENGLISH	    "Sets which items are useable."
+
+REFERENCE	    ITEMDISABLE_GRAPPLEHOOKJETPACKS
+LANG_ENGLISH	    "Grapple & Jetpacks"
+
+REFERENCE	    ITEMDISABLE_GRAPPLEHOOKJETPACKSVEHICLES
+LANG_ENGLISH	    "Grapple, Jetpacks & Vehicles"
+
+REFERENCE	    ITEMDISABLE_NOVEHICLES
+LANG_ENGLISH	    "No Vehicles"
+//[/MOREWEAPOPTIONS]
+
+
+//[MOREFORCEOPTIONS]
+
+REFERENCE           ITEM_CLOAK
+LANG_ENGLISH        "Cloak Generator"
+
+//[SaberThrowSys]
+
+REFERENCE	    ITEM_ELECTROSHOCKER
+LANG_ENGLISH	    "Advanced Thrower"
+//[/Poisongas]
+
+
+//[Sphereshield]
+
+REFERENCE	    ITEM_FLAMETHROWER
+LANG_ENGLISH	    "Standard Thrower"
+//[/Flamethrower]
+
+//[Poisongas]
+
+REFERENCE	    ITEM_OVERLOAD
+LANG_ENGLISH	    "Overload"
+//[/Overload]
+
+REFERENCE	    ITEM_SPHERESHIELD
+LANG_ENGLISH	    "Shield Generator"
+//[/Sphereshield]
+
+//[Overload]
+
+REFERENCE           JEDIMASTER
+LANG_ENGLISH        "Jedi Master"
+//[/OLDGAMETYPES]
+
+//[HSABERS]
+
+REFERENCE           KICKALLY
+LANG_ENGLISH        "Kick Ally"
+
+REFERENCE           KICK_ALLY
+LANG_ENGLISH        "Kick Ally:"
+
+REFERENCE	    LAGOMETER
+LANG_ENGLISH	    "Display Lag Meter:"
+
+REFERENCE	    LAGOMETER_DESC
+LANG_ENGLISH	    "Displays Lag Meter on right side"
+//[/UITweaks]
+
+//[MOREWEAPOPTIONS]
+
+REFERENCE	    LARGE
+LANG_ENGLISH	    "Large"
+
+REFERENCE	    MAXSKILLPOINTS
+LANG_ENGLISH	    "Maximum Skill Points:"
+
+REFERENCE	    NORMAL
+LANG_ENGLISH	    "Normal"
+
+REFERENCE	    NOTFORCESENSITIVE
+LANG_ENGLISH	    "No Force Powers"
+
+REFERENCE	    OJP_BASIC
+LANG_ENGLISH        "OJP Basic"
+
+REFERENCE	    OJP_ENHANCED
+LANG_ENGLISH        "OJP Enhanced"
+//[/SERVERFILTERS]
+
+//[CoOp]
+
+REFERENCE	    PLAYERTEAM
+LANG_ENGLISH	    "Friendlies"
+
+REFERENCE	   QUICK_PARRY_HOLDBUTTON
+LANG_ENGLISH	"Grapple Hook:"
+
+REFERENCE		RELOAD
+LANG_ENGLISH	"Reload Button:"
+
+REFERENCE	REQUIRES_BLUESTYLE
+LANG_ENGLISH	"(requires Shii-Cho 1)"
+
+REFERENCE	    RGBSABERS_COLOR1
+LANG_ENGLISH	    "Color 1"
+
+REFERENCE	    RGBSABERS_COLOR2
+LANG_ENGLISH	    "Color 2"
+
+REFERENCE	    RGBSABERS_PIMP_DESC
+LANG_ENGLISH	    "A lightsaber blade that pulses with multiple colors. Consult the OJP documentation on how to make your own."
+
+REFERENCE	    RGBSABERS_RGB_DESC
+LANG_ENGLISH	    "Customize this lightsaber blade's color in the RGB Setup Menu."
+//[/RGBSabers]
+
+//[TrueView]
+
+REFERENCE	    RGBSABERS_SETUP
+LANG_ENGLISH	    "RGB Saber Setup"
+
+REFERENCE	    RGBSABERS_SETUP_APPLY_DESC
+LANG_ENGLISH	    "Apply these settings to your RGB saber blades and close the window."
+
+REFERENCE	    RGBSABERS_SETUP_BLUE1_DESC
+LANG_ENGLISH	    "The blue color component of your first lightsaber blade."
+
+REFERENCE	    RGBSABERS_SETUP_BLUE2_DESC
+LANG_ENGLISH	    "The blue color component of your second lightsaber blade."
+
+REFERENCE	    RGBSABERS_SETUP_DESC
+LANG_ENGLISH	    "Customize your sabers using RGB color channels."
+
+REFERENCE	    RGBSABERS_SETUP_GREEN1_DESC
+LANG_ENGLISH	    "The green color component of your first lightsaber blade."
+
+REFERENCE	    RGBSABERS_SETUP_GREEN2_DESC
+LANG_ENGLISH	    "The green color component of your second lightsaber blade."
+
+REFERENCE	    RGBSABERS_SETUP_PROFILE
+LANG_ENGLISH	    "RGB Setup"	
+
+REFERENCE	    RGBSABERS_SETUP_RED1_DESC
+LANG_ENGLISH	    "The red color component of your first lightsaber blade."
+
+REFERENCE	    RGBSABERS_SETUP_RED2_DESC
+LANG_ENGLISH	    "The red color component of your second lightsaber blade."
+
+REFERENCE	    RGBSABERS_SETUP_SLIDER_BLUE1
+LANG_ENGLISH	    "Move this slider to select the blue color component of your first lightsaber blade."
+
+REFERENCE	    RGBSABERS_SETUP_SLIDER_BLUE2
+LANG_ENGLISH	    "Move this slider to select the blue color component of your second lightsaber blade."
+
+REFERENCE	    RGBSABERS_SETUP_SLIDER_GREEN1
+LANG_ENGLISH	    "Move this slider to select the green color component of your first lightsaber blade."
+
+REFERENCE	    RGBSABERS_SETUP_SLIDER_GREEN2
+LANG_ENGLISH	    "Move this slider to select the green color component of your second lightsaber blade."
+
+REFERENCE	    RGBSABERS_SETUP_SLIDER_RED1
+LANG_ENGLISH	    "Move this slider to select the red color component of your first lightsaber blade."
+
+REFERENCE	    RGBSABERS_SETUP_SLIDER_RED2
+LANG_ENGLISH	    "Move this slider to select the red color component of your second lightsaber blade."
+
+REFERENCE           SELECT_ALLY_TO_KICK
+LANG_ENGLISH        "Select ally to kick."
+
+REFERENCE	    SFXSABERS
+LANG_ENGLISH	    "SFX Sabers:"
+
+REFERENCE	    SFXSABERS_DESC
+LANG_ENGLISH	    "Toggle whether to use the SFX Saber effects."
+
+REFERENCE	    SHOWFRAMERATE
+LANG_ENGLISH	    "Show Framerate:"
+
+REFERENCE	    SHOWFRAMERATE_DESC
+LANG_ENGLISH	    "Show framerate in upper right corner"
+
+REFERENCE	    SINGLE_HILT10
+NOTES               "HSABERS"
+LANG_ENGLISH        "Retribution"
+
+REFERENCE	    SINGLE_HILT11
+NOTES               "HSABERS"
+LANG_ENGLISH        "Skywalker"
+
+REFERENCE	    SINGLE_HILT12
+NOTES               "HSABERS"
+LANG_ENGLISH        "Stinger"
+//[/HSABERS]
+
+//[SERVERFILTERS]
+
+REFERENCE	    SKILL
+LANG_ENGLISH	    "Skill"
+
+REFERENCE	    SKILL_BACTA
+LANG_ENGLISH	    "Bacta:"
+
+REFERENCE	    SKILL_BLASTER
+LANG_ENGLISH	    "Blaster:"
+
+REFERENCE	SKILL_BLUESTYLE
+LANG_ENGLISH	"Soresu:"
+
+REFERENCE	    SKILL_BOWCASTER
+LANG_ENGLISH	    "Blaster Carbine:"
+
+REFERENCE	    SKILL_CLOAK
+LANG_ENGLISH	    "Cloak Generator:"
+
+REFERENCE	    SKILL_DETPACK
+LANG_ENGLISH	    "Detpack:"
+
+REFERENCE	    SKILL_DISRUPTOR
+LANG_ENGLISH	"Disruptor:"
+
+REFERENCE	SKILL_DUALSTYLE
+LANG_ENGLISH	"Dual/Jar Kai:"
+
+REFERENCE	    SKILL_ELECTROSHOCKER
+LANG_ENGLISH	    "Advanced Thrower:"
+
+REFERENCE	    SKILL_FLAMETHROWER
+LANG_ENGLISH	    "Standard Thrower:"
+
+REFERENCE	    SKILL_FORCEFIELD
+LANG_ENGLISH	    "Force Field Projector Projector:"
+
+REFERENCE	    SKILL_GRAPPLE
+LANG_ENGLISH	    "Grapple:"
+
+REFERENCE	SKILL_GREENSTYLE
+LANG_ENGLISH	"Makashi:"
+
+REFERENCE	    SKILL_JETPACK
+LANG_ENGLISH	    "Jetpack:"
+
+REFERENCE	    SKILL_OVERLOAD
+LANG_ENGLISH	    "Overload:"
+
+REFERENCE	    SKILL_PISTOL
+LANG_ENGLISH	    "Pistol:"
+
+REFERENCE	SKILL_PURPLESTYLE
+LANG_ENGLISH	"Juyo:"
+
+REFERENCE	SKILL_REDSTYLE
+LANG_ENGLISH	"Djem So:"
+
+REFERENCE	    SKILL_REPEATER
+LANG_ENGLISH	"Clone Rifle:"
+
+REFERENCE	    SKILL_ROCKET
+LANG_ENGLISH	    "Rocket Launcher:"
+
+REFERENCE	    SKILL_SEEKER
+LANG_ENGLISH	    "Seeker Droid:"
+
+REFERENCE	    SKILL_SENTRY
+LANG_ENGLISH	    "Sentry Gun:"
+
+REFERENCE	    SKILL_SHIELDBOOSTER
+LANG_ENGLISH	    "Shield Booster:"
+
+REFERENCE	    SKILL_SPHERESHIELD
+LANG_ENGLISH	    "Shield generator:"
+
+REFERENCE	SKILL_STAFFSTYLE
+LANG_ENGLISH	"Staff/Niman:"
+
+REFERENCE	    SKILL_THERMALS
+LANG_ENGLISH	    "Grenades:"
+
+REFERENCE	SKILL_YELLOWSTYLE
+LANG_ENGLISH	"Shii-Cho:"
+
+REFERENCE	    SMALL
+LANG_ENGLISH	    "Small"
+
+REFERENCE	    STARTINGSKILLPOINTS
+LANG_ENGLISH	    "Initial Skill Points:"
+
+REFERENCE           SUICIDEBAN
+LANG_ENGLISH        "BANNED for suicide spamming!"
+
+REFERENCE           SUICIDEKICK
+LANG_ENGLISH        "KICKED for suicide spamming!"
+
+REFERENCE	    TEAMRGBSABERS
+LANG_ENGLISH	    "Team RGB Sabers:"
+
+REFERENCE	    TEAMRGBSABERSALL
+LANG_ENGLISH	    "Everyone's"
+
+REFERENCE	    TEAMRGBSABERSPLAYER
+LANG_ENGLISH	    "Yours only"
+
+REFERENCE	    TEAMRGBSABERS_DESC
+LANG_ENGLISH	    "Displays custom colored sabers in team games."
+
+REFERENCE	    THERMAL_DETONATOR_THROW
+LANG_ENGLISH	"Grenade Autothrow:"
+
+REFERENCE       THERMAL_DETONATOR_THROW_AVAILABLE
+LANG_ENGLISH	"Automatically Throws available Grenade without being selected in inventory"
+
+REFERENCE           TKBAN
+LANG_ENGLISH        "BANNED for team-kill spamming!"
+
+REFERENCE           TKKICK
+LANG_ENGLISH        "KICKED for team-kill spamming!"
+//[/AdminSys]
+
+//[UITweaks]
+
+REFERENCE	   	TRUEGUNSVIEW
+LANG_ENGLISH	"Weapons First Person Style:"
+
+REFERENCE	   	TRUEGUNSVIEW2D
+LANG_ENGLISH	"2D HUD image"
+
+REFERENCE	   	TRUEGUNSVIEW3D
+LANG_ENGLISH	"3D Real Model "
+
+REFERENCE	   	TRUEGUNSVIEWDESC
+LANG_ENGLISH	"Choose between 2D-HUD or 3D-model weapons view in first person"
+
+REFERENCE	    TRUEINVERTSABER
+LANG_ENGLISH	    "3rd Person Invert:"
+
+REFERENCE	    TRUEINVERTSABERALWAYSTHIRDPERSON
+LANG_ENGLISH	    "Sabers/Melee Always 3rd Person"
+//[/TrueView]
+
+//[CoOp]
+
+REFERENCE	    TRUEINVERTSABERINVERT 
+LANG_ENGLISH	    "Saber/Melee Inverted"
+
+REFERENCE	    TRUEINVERTSABERSAME
+LANG_ENGLISH	    "All Same"
+
+REFERENCE	    TRUEINVERTSABER_DESC
+LANG_ENGLISH	    "Determines how the current third/first person setting affects sabers, melee, and guns."
+
+REFERENCE	   	USESRELOAD
+LANG_ENGLISH	"Reloads weapon. Cancels reload if you tap it again."
+
+REFERENCE	    USES_FORCE_SABERTHROW_ABILITY
+LANG_ENGLISH	    "Uses Force Saber Throw ability.  Control and range increase with mastery."
+//[/SaberThrowSys]
+
+REFERENCE           WARNINGSUICIDEBAN
+LANG_ENGLISH        "Warning: Suicide spammers WILL be BANNED"
+
+REFERENCE           WARNINGSUICIDEKICK
+LANG_ENGLISH        "Warning: Suicide spammers WILL be KICKED"
+
+REFERENCE           WARNINGTKBAN
+LANG_ENGLISH        "Warning: Team-kill spammers WILL be BANNED"
+
+REFERENCE           WARNINGTKKICK
+LANG_ENGLISH        "Warning: Team-kill spammers WILL be KICKED"
+
+REFERENCE	    WEAPONDISABLE
+LANG_ENGLISH	    "Weapons:"
+
+REFERENCE	    WEAPONDISABLE_ALLON
+LANG_ENGLISH	    "All On"
+
+REFERENCE	    WEAPONDISABLE_DESC
+LANG_ENGLISH	    "Sets which weapons are useable."
+
+REFERENCE	    WEAPONDISABLE_MELEEONLY
+LANG_ENGLISH	    "Melee Only"
+
+REFERENCE	    WEAPONDISABLE_NOEXPLOSIVES
+LANG_ENGLISH	    "No Explosives"
+//[/MOREWEAPOPTIONS]
+
+
+//[MOREWEAPOPTIONS]
+
+REFERENCE	    WEAPONDISABLE_SABERSMELEE
+LANG_ENGLISH	    "Sabers & Melee"
+
+REFERENCE	    WEAPONDISABLE_SABERSONLY
+LANG_ENGLISH	    "Sabers Only"
+
+ENDMARKER

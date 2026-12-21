@@ -14,27 +14,30 @@
 		fullscreen					0
 //		outOfBoundsClick									// this closes the window if it gets a click out of the rectangle
 		rect						120 45 570 400
-		focusColor					0 0.4 0.8 1								// Focus color for text and items
+		focusColor			1 1 1 1
 		style						1
 		border						1
-		descX						380
-		descY						422
-		descScale					1
-		descColor					0 0.4 0.8 1
+		descX						320
+		descY					421
+		descScale					0.75
+		descColor			1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER		
 		onOpen  
-		{ 
-			uiScript setForce "none"
-		}
+		{
+				hide obp_word_hover ;
+				uiScript setForce "none"
+			}
 		onClose 
-		{ 
-			uiScript setForce "none"
-		//	open			ingame_player 
-		}
+		{
+				hide obp_word_hover ;
+				uiScript setForce "none"
+		//	open			ingame_player
+			}
 		onEsc
 		{
-			close ingame_playergunnery2 ;
-		}
+				hide obp_word_hover ;
+				close ingame_playergunnery2 ;
+			}
 		
 //------------------------------------------------------------------------------------------------
 // Gunnery2
@@ -45,18 +48,18 @@
 		{
 			name 				gunnery2title
 			style				WINDOW_STYLE_FILLED
-			text				"Choose your heavy weapons"
-			rect				5 0 520 25
+			text				"@OBP_UI_CHOOSE_YOUR_HEAVY_WEAPONS_F318B8A23C"
+			rect			8 6 508 21
 			textalign			ITEM_ALIGN_CENTER		
-			textalignx			255
-			textaligny			0
-			outlinecolor		1 .5 .5 .5
-			backcolor			0 0 0 1
-			font				3
-			textscale			1
+			textalignx			254
+			textaligny			-2
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0.1 0.1 0.1 0.5
+			font				4
+			textscale			1.25
 			forecolor			1 1 1 1
 			border				0
-			bordercolor			0 0 0 0
+			bordercolor			.33 .33 .33 1
 			visible				1 
 		}
 		
@@ -65,7 +68,7 @@
 			name				descbackground
 			style				0
 			rect				5 390 520 20
-			backcolor			0 0 0 1
+			backcolor			0.1 0.1 0.1 0.5
 			forecolor			1 1 1 1
 			border				0
 			visible				1
@@ -77,19 +80,19 @@
 			name				siderank
 			group				"playersettingforcegroup"
 			style				WINDOW_STYLE_EMPTY	
-			text				@MENUS_POINTS_REMAINING
+			text				"@OBP_UI_POINTS_REMAINING_0290BF4E21"
 			ownerdraw			UI_FORCE_POINTS
 			rect				180 45 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			0
 			textaligny			0
-			font				2
-			textscale			0.7
+			font				4
+			textscale			1.0
 			forecolor			1 1 1 1
-			outlinecolor		1 .5 .5 .5
+			outlinecolor		.5 .5 .5 .5
 			backcolor			0 0 0 0
 			border				0
-			bordercolor			0 0 0 0
+			bordercolor			.33 .33 .33 1
 			visible				1 
 			decoration
 		}
@@ -105,18 +108,18 @@
 			name				forceranktitle
 			group				"playersettingforcegroup"
 			style				0	
-			text				"Sniper Rifles"
+			text				"@OBP_UI_SNIPER_RIFLES_640F568302"
 			rect				180 75 0 0
 			textalign			ITEM_ALIGN_RIGHT		
 			textalignx			0
 			textaligny			0
-			forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		   	1 
+			textscale		   	1.0 
 			visible				1 
 			decoration
 		}
@@ -126,18 +129,18 @@
 			name				forceranktitle2
 			group				"playersettingforcegroup"
 			style				0	
-			text				@MENUS_1_2_3
+			text				" 1     2     3"
 			rect				130 75 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			115
 			textaligny			0
-			forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		    1
+			textscale		    1.0
 			visible				1 
 			decoration
 		}
@@ -148,21 +151,23 @@
 			name					setsk_disruptor
 			group					gunpowers
 			style					0	
-			text					"Sniper Rifle:"
+			text					"@OBP_UI_SNIPER_RIFLE_70582A8600"
 			rect					180 90 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-						forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			textscale				1.0
+						forecolor			0.8 0.8 0.8 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
+		
+
 		
 				// diruptor assign by JRHockney
 		itemDef 
@@ -176,27 +181,41 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-					forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+					forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
-			descText				"Sniper Rifle"
+			bordercolor				.33 .33 .33 1
+			descText				"@OBP_DESC_SNIPER_RIFLE_3B33696EE1"
 			visible					1 
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_7 ;
 			}
 
-			mouseenter 
+			action 
 			{ 
-				setitemcolor	setsk_disruptor forecolor .7 1 2. 1
+				play				"sound/interface/button1.mp3" ;
+				
 			}
+
+			
 			mouseexit 
-			{ 
-				setitemcolor	setsk_disruptor forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
+
+		
+
 		
 			// disruptorA title
 		itemDef 
@@ -204,21 +223,23 @@
 			name					setsk_disruptorA
 			group					gunpowers
 			style					0	
-			text					"DXR-6 / DLT-20A / DC-15X:"
+			text					"@OBP_UI_DXR_6_DLT_20A_DC_15X_373202048F"
 			rect					180 105 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
+		
+
 	
 	
 		// disruptorA assign
@@ -233,27 +254,41 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+				forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
-			descText				"Tenloss DXR-6 Disruptor Rifle / Blastech DLT-20A Laser Rifle / Blastech DC-15X Laser Rifle"
+			bordercolor				.33 .33 .33 1
+			descText				"@OBP_DESC_TENLOSS_DXR_6_DISRUPTOR_RIFLE_BLASTECH_DLT_20A_LASER_77C359DF6A"
 			visible					1 
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_11 ;
 			}
 
-			mouseenter 
+			action 
 			{ 
-				setitemcolor	setsk_disruptorA forecolor .7 1 2. 1
+				play				"sound/interface/button1.mp3" ;
+				
 			}
+
+			
 			mouseexit 
-			{ 
-				setitemcolor	setsk_disruptorA forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
+
+		
+
 
 
 			// disruptorB title
@@ -262,21 +297,23 @@
 			name					setsk_disruptorB
 			group					gunpowers 
 			style					0	
-			text					"E-5s / Cycler / PSG:"
+			text					"@OBP_UI_E_5S_CYCLER_PSG_2BB3246806"
 			rect					180 120 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
+		
+
 	
 		// disruptorB assign
 		itemDef 
@@ -290,27 +327,41 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+				forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
-			descText				"Baktoid E-5S Disruptor Rifle / Tusken Cycler Projectile Rifle / Imperial PSG Disruptor Rifle"
+			bordercolor				.33 .33 .33 1
+			descText				"@OBP_DESC_BAKTOID_E_5S_DISRUPTOR_RIFLE_TUSKEN_CYCLER_PROJECTIL_9799235B4F"
 			visible					1 
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_15 ;
 			}
 
-			mouseenter 
+			action 
 			{ 
-				setitemcolor	setsk_disruptorB forecolor .7 1 2. 1
+				play				"sound/interface/button1.mp3" ;
+				
 			}
+
+			
 			mouseexit 
-			{ 
-				setitemcolor	setsk_disruptorB forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
+
+		
+
 
 
 		
@@ -321,18 +372,18 @@
 			name				forceranktitleA
 			group				"playersettingforcegroup"
 			style				0	
-			text				"Repeater Rifles"
+			text				"@OBP_UI_REPEATER_RIFLES_CEF003CDDE"
 			rect				430 75 0 0
 			textalign			ITEM_ALIGN_RIGHT		
 			textalignx			0
 			textaligny			0
-			forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		   	1 
+			textscale		   	1.0 
 			visible				1 
 			decoration
 		}
@@ -342,18 +393,18 @@
 			name				forceranktitle2A
 			group				"playersettingforcegroup"
 			style				0	
-			text				@MENUS_1_2_3
+			text				" 1     2     3"
 			rect				380 75 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			115
 			textaligny			0
-			forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		    1
+			textscale		    1.0
 			visible				1 
 			decoration
 		}		
@@ -363,21 +414,23 @@
 			name					setsk_repeater
 			group					gunpowers
 			style					0	
-			text					"Repeater Rifle:"
+			text					"@OBP_UI_REPEATER_RIFLE_FC8CBA660E"
 			rect					430 90 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
+		
+
 		
 		// repeater assign
 		itemDef 
@@ -391,48 +444,64 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-					forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+					forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
-			descText				"Repeater Rifle"
+			bordercolor				.33 .33 .33 1
+			descText				"@OBP_DESC_REPEATER_RIFLE_5711FCD2FC"
 			visible					1 
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_21 ;
 			}
 
-			mouseenter 
+			action 
 			{ 
-				setitemcolor	setsk_repeater forecolor .7 1 2. 1
+				play				"sound/interface/button1.mp3" ;
+				
 			}
+
+			
 			mouseexit 
-			{ 
-				setitemcolor	setsk_repeater forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
+
+		
+
 			// repeaterA title
 		itemDef 
 		{
 			name					setsk_repeaterA
 			group					gunpowers
 			style					0	
-			text					"TL-50 / DLT-18 / DC-15A:"
+			text					"@OBP_UI_TL_50_DLT_18_DC_15A_66250A602F"
 			rect					430 105 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
+		
+
 	
 
 	
@@ -448,27 +517,41 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+				forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
-			descText				"Imperial TL-50 Repeater Rifle / Blastech DLT-18 Repeater Rifle / Blastech DC-15A Repeater Rifle"
+			bordercolor				.33 .33 .33 1
+			descText				"@OBP_DESC_IMPERIAL_TL_50_REPEATER_RIFLE_BLASTECH_DLT_18_REPEAT_ECD6CFB841"
 			visible					1 
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_25 ;
 			}
 
-			mouseenter 
+			action 
 			{ 
-				setitemcolor	setsk_repeaterA forecolor .7 1 2. 1
+				play				"sound/interface/button1.mp3" ;
+				
 			}
+
+			
 			mouseexit 
-			{ 
-				setitemcolor	setsk_repeaterA forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
+
+		
+
 
 
 			// repeaterB title
@@ -477,21 +560,23 @@
 			name					setsk_repeaterB
 			group					gunpowers
 			style					0	
-			text					"T-21 / DC-17M / FWMB-10:"
+			text					"@OBP_UI_T_21_DC_17M_FWMB_10_99CF6BCF0B"
 			rect					430 120 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
+		
+
 	
 		// repeaterB assign
 		itemDef 
@@ -505,27 +590,41 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+				forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
-			descText				"Blastech T-21 Repeater Rifle / Blastech DC-17M Repeater Rifle / Merr Sonn FWMB-10 Repeater Rifle"
+			bordercolor				.33 .33 .33 1
+			descText				"@OBP_DESC_BLASTECH_T_21_REPEATER_RIFLE_BLASTECH_DC_17M_REPEATE_C0D1E59CFE"
 			visible					1 
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_29 ;
 			}
 
-			mouseenter 
+			action 
 			{ 
-				setitemcolor	setsk_repeaterB forecolor .7 1 2. 1
+				play				"sound/interface/button1.mp3" ;
+				
 			}
+
+			
 			mouseexit 
-			{ 
-				setitemcolor	setsk_repeaterB forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
+
+		
+
 
 
 		
@@ -537,18 +636,18 @@
 			name				forceranktitleB
 			group				"playersettingforcegroup"
 			style				0	
-			text				"Shot/Array Guns"
+			text				"@OBP_UI_SHOT_ARRAY_GUNS_AFB9D580E2"
 			rect				180 165 0 0
 			textalign			ITEM_ALIGN_RIGHT		
 			textalignx			0
 			textaligny			0
-			forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		   	1 
+			textscale		   	1.0 
 			visible				1 
 			decoration
 		}
@@ -558,18 +657,18 @@
 			name				forceranktitle2B
 			group				"playersettingforcegroup"
 			style				0	
-			text				@MENUS_1_2_3
+			text				" 1     2     3"
 			rect				130 165 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			115
 			textaligny			0
-			forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		    1
+			textscale		    1.0
 			visible				1 
 			decoration
 		}				
@@ -579,21 +678,23 @@
 			name					setsk_flechette
 			group					gunpowers
 			style					0	
-			text					"Shot/Array Gun:"
+			text					"@OBP_UI_SHOT_ARRAY_GUN_B6863695F5"
 			rect					180 180 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
+		
+
 		
 		// t-21 assign
 		itemDef 
@@ -607,27 +708,41 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-					forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+					forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
-			descText				"Shot/Array Gun"
+			bordercolor				.33 .33 .33 1
+			descText				"@OBP_DESC_SHOT_ARRAY_GUN_C67EABCFF6"
 			visible					1 
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_35 ;
 			}
 
-			mouseenter 
+			action 
 			{ 
-				setitemcolor	setsk_flechette forecolor .7 1 2. 1
+				play				"sound/interface/button1.mp3" ;
+				
 			}
+
+			
 			mouseexit 
-			{ 
-				setitemcolor	setsk_flechette forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
+
+		
+
 		
 			// flechetteA title
 		itemDef 
@@ -635,21 +750,23 @@
 			name					setsk_flechetteA
 			group					gunpowers
 			style					0	
-			text					"FC-1 / K-16S / DBA:"
+			text					"@OBP_UI_FC_1_K_16S_DBA_A55D55292E"
 			rect					180 195 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
+		
+
 	
 
 	
@@ -665,27 +782,41 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+				forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
-			descText				"Golan Arms FC-1 Shotgun / Bryar K-16 Shotgun / Blastech DBA Array Gun"
+			bordercolor				.33 .33 .33 1
+			descText				"@OBP_DESC_GOLAN_ARMS_FC_1_SHOTGUN_BRYAR_K_16_SHOTGUN_BLASTECH_E2DE301850"
 			visible					1 
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_39 ;
 			}
 
-			mouseenter 
+			action 
 			{ 
-				setitemcolor	setsk_flechetteA forecolor .7 1 2. 1
+				play				"sound/interface/button1.mp3" ;
+				
 			}
+
+			
 			mouseexit 
-			{ 
-				setitemcolor	setsk_flechetteA forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
+
+		
+
 
 
 			// flechetteB title
@@ -694,21 +825,23 @@
 			name					setsk_flechetteB
 			group					gunpowers
 			style					0	
-			text					"ACP / CR-1 / S-22:"
+			text					"@OBP_UI_ACP_CR_1_S_22_03B6894340"
 			rect					180 210 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
+		
+
 	
 		// flechetteB assign
 		itemDef 
@@ -722,27 +855,41 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+				forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
-			descText				"Arakyd ACP Array Gun / Golan Arms CR-1 Shotgun / Imperial S-22 Shotgun"
+			bordercolor				.33 .33 .33 1
+			descText				"@OBP_DESC_ARAKYD_ACP_ARRAY_GUN_GOLAN_ARMS_CR_1_SHOTGUN_IMPERIA_69470161A5"
 			visible					1 
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_43 ;
 			}
 
-			mouseenter 
+			action 
 			{ 
-				setitemcolor	setsk_flechetteB forecolor .7 1 2. 1
+				play				"sound/interface/button1.mp3" ;
+				
 			}
+
+			
 			mouseexit 
-			{ 
-				setitemcolor	setsk_flechetteB forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
+
+		
+
 
 
 
@@ -754,18 +901,18 @@
 			name				forceranktitleC
 			group				"playersettingforcegroup"
 			style				0	
-			text				"Conc/Rotary Cannons"
+			text				"@OBP_UI_CONC_ROTARY_CANNONS_4460A02BE1"
 			rect				430 165 0 0
 			textalign			ITEM_ALIGN_RIGHT		
 			textalignx			0
 			textaligny			0
-			forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		   	1 
+			textscale		   	1.0 
 			visible				1 
 			decoration
 		}
@@ -775,18 +922,18 @@
 			name				forceranktitle2C
 			group				"playersettingforcegroup"
 			style				0	
-			text				@MENUS_1_2_3
+			text				" 1     2     3"
 			rect				380 165 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			115
 			textaligny			0
-			forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		    1
+			textscale		    1.0
 			visible				1 
 			decoration
 		}				
@@ -797,21 +944,23 @@
 			name					setsk_concussion
 			group					gunpowers
 			style					0	
-			text					"Conc/Rotary Cannon:"
+			text					"@OBP_UI_CONC_ROTARY_CANNON_8035702822"
 			rect					430 180 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
+		
+
 	
 		// concussion assign
 		itemDef 
@@ -825,48 +974,64 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-					forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+					forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
-			descText				"Concussion/Rotary Cannon"
+			bordercolor				.33 .33 .33 1
+			descText				"@OBP_DESC_CONCUSSION_ROTARY_CANNON_751300D125"
 			visible					1 
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_49 ;
 			}
 
-			mouseenter 
+			action 
 			{ 
-				setitemcolor	setsk_concussion forecolor .7 1 2. 1
+				play				"sound/interface/button1.mp3" ;
+				
 			}
+
+			
 			mouseexit 
-			{ 
-				setitemcolor	setsk_concussion forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
+
+		
+
 			// concussionA title
 		itemDef 
 		{
 			name					setsk_concussionA
 			group					gunpowers
 			style					0	
-			text					"Stouker / LJ-70 / Pulse:"
+			text					"@OBP_UI_STOUKER_LJ_70_PULSE_9E6E684079"
 			rect					430 195 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
+		
+
 	
 	
 		// concussionA assign
@@ -881,27 +1046,41 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+				forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
-			descText				"Stouker Concussion Cannon / Arakyd LJ-70 Concussion Cannon / Merr Sonn Pulse Cannon"
+			bordercolor				.33 .33 .33 1
+			descText				"@OBP_DESC_STOUKER_CONCUSSION_CANNON_ARAKYD_LJ_70_CONCUSSION_CA_21823DE379"
 			visible					1 
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_53 ;
 			}
 
-			mouseenter 
+			action 
 			{ 
-				setitemcolor	setsk_concussionA forecolor .7 1 2. 1
+				play				"sound/interface/button1.mp3" ;
+				
 			}
+
+			
 			mouseexit 
-			{ 
-				setitemcolor	setsk_concussionA forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
+
+		
+
 
 
 			// concussionB title
@@ -910,21 +1089,23 @@
 			name					setsk_concussionB
 			group					gunpowers
 			style					0	
-			text					"Sonic / Z-6 / Z-12:"
+			text					"@OBP_UI_SONIC_Z_6_Z_12_3193F6C95A"
 			rect					430 210 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
+		
+
 	
 		// concussionB assign
 		itemDef 
@@ -938,27 +1119,41 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+				forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
-			descText				"Geonosian Sonic Cannon / Merr Sonn Z-6 Rotary Cannon / Merr Sonn Z-12 Rotary Cannon"
+			bordercolor				.33 .33 .33 1
+			descText				"@OBP_DESC_GEONOSIAN_SONIC_CANNON_MERR_SONN_Z_6_ROTARY_CANNON_M_152E8B948A"
 			visible					1 
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_57 ;
 			}
 
-			mouseenter 
+			action 
 			{ 
-				setitemcolor	setsk_concussionBforecolor .7 1 2. 1
+				play				"sound/interface/button1.mp3" ;
+				
 			}
+
+			
 			mouseexit 
-			{ 
-				setitemcolor	setsk_concussionB forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
-		}		
+		}
+
+		
+		
 		
 		
 		itemDef 
@@ -966,18 +1161,18 @@
 			name				forceranktitleD
 			group				"playersettingforcegroup"
 			style				0	
-			text				"Rocket/Grenade Launchers"
+			text				"@OBP_UI_ROCKET_GRENADE_LAUNCHERS_FBF5DC7CAF"
 			rect				180 255 0 0
 			textalign			ITEM_ALIGN_RIGHT		
 			textalignx			0
 			textaligny			0
-			forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		   	1 
+			textscale		   	1.0 
 			visible				1 
 			decoration
 		}
@@ -987,18 +1182,18 @@
 			name				forceranktitle2D
 			group				"playersettingforcegroup"
 			style				0	
-			text				@MENUS_1_2_3
+			text				" 1     2     3"
 			rect				130 255 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			115
 			textaligny			0
-			forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		    1
+			textscale		    1.0
 			visible				1 
 			decoration
 		}			
@@ -1008,21 +1203,23 @@
 			name					setsk_rocket
 			group					gunpowers
 			style					0	
-			text					"Rocket/Grenade Launcher:"
+			text					"@OBP_UI_ROCKET_GRENADE_D09E77D019"
 			rect					180 270 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
+		
+
 	
 		// rocket assign
 		itemDef 
@@ -1036,48 +1233,64 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+				forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
-			descText				"Rocket/Grenade Launcher"
+			bordercolor				.33 .33 .33 1
+			descText				"@OBP_DESC_ROCKET_GRENADE_LAUNCHER_E1D46587B4"
 			visible					1 
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_63 ;
 			}
 
-			mouseenter 
+			action 
 			{ 
-				setitemcolor	setsk_rocket forecolor .7 1 2. 1
+				play				"sound/interface/button1.mp3" ;
+				
 			}
+
+			
 			mouseexit 
-			{ 
-				setitemcolor	setsk_rocket forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
+
+		
+
 			// rocketA title
 		itemDef 
 		{
 			name					setsk_rocketA
 			group					gunpowers
 			style					0	
-			text					"PLX-2M / MML / PLX-1:"
+			text					"@OBP_UI_PLX_2M_MML_PLX_1_918D00F413"
 			rect					180 285 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
+		
+
 
 
 	
@@ -1093,27 +1306,41 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+				forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
-			descText				"Merr Sonn PLX-2M Rocket Launcher / Krupx MML Rocket Launcher / Merr Sonn PLX-1 Rocket Launcher"
+			bordercolor				.33 .33 .33 1
+			descText				"@OBP_DESC_MERR_SONN_PLX_2M_ROCKET_LAUNCHER_KRUPX_MML_ROCKET_LA_0FC8E1CB92"
 			visible					1 
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_67 ;
 			}
 
-			mouseenter 
+			action 
 			{ 
-				setitemcolor	setsk_rocketA forecolor .7 1 2. 1
+				play				"sound/interface/button1.mp3" ;
+				
 			}
+
+			
 			mouseexit 
-			{ 
-				setitemcolor	setsk_rocketA forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
+
+		
+
 
 
 
@@ -1124,21 +1351,23 @@
 			name					setsk_rocketB
 			group					gunpowers
 			style					0	
-			text					"E-60R / MG-T / MG-F:"
+			text					"@OBP_UI_E_60R_MG_T_MG_F_8F91A8D027"
 			rect					180 300 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
+			bordercolor				.33 .33 .33 1
 			visible					1 
 			decoration
 		}
+		
+
 	
 		// rocketB assign
 		itemDef 
@@ -1152,32 +1381,320 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor				.2 1 .2 1
-			outlinecolor			1 .5 .5 .5
+				forecolor			1 1 1 1
+			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
-			bordercolor				0 0 0 0
-			descText				"Baktoid E-60R Rocket Launcher / Packered MG-T Grenade Launcher / Packered MG-F Grenade Launcher"
+			bordercolor				.33 .33 .33 1
+			descText				"@OBP_DESC_BAKTOID_E_60R_ROCKET_LAUNCHER_PACKERED_MG_T_GRENADE_67008EC986"
 			visible					1 
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ;
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_71 ;
 			}
 
-			mouseenter 
+			action 
 			{ 
-				setitemcolor	setsk_rocketB forecolor .7 1 2. 1
+				play				"sound/interface/button1.mp3" ;
+				
 			}
+
+			
 			mouseexit 
-			{ 
-				setitemcolor	setsk_rocketB forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
-		}		
+		}
+
+		
+		
 
 					
 	
 
 		
+	
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+			name obp_word_7
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 90 110 15
+			text "@OBP_UI_SNIPER_RIFLE_70582A8600"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_11
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 105 110 15
+			text "@OBP_UI_DXR_6_DLT_20A_DC_15X_373202048F"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_15
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 120 110 15
+			text "@OBP_UI_E_5S_CYCLER_PSG_2BB3246806"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_21
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 90 110 15
+			text "@OBP_UI_REPEATER_RIFLE_FC8CBA660E"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_25
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 105 110 15
+			text "@OBP_UI_TL_50_DLT_18_DC_15A_66250A602F"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_29
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 120 110 15
+			text "@OBP_UI_T_21_DC_17M_FWMB_10_99CF6BCF0B"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_35
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 180 110 15
+			text "@OBP_UI_SHOT_ARRAY_GUN_B6863695F5"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_39
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 195 110 15
+			text "@OBP_UI_FC_1_K_16S_DBA_A55D55292E"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_43
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 210 110 15
+			text "@OBP_UI_ACP_CR_1_S_22_03B6894340"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_49
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 180 110 15
+			text "@OBP_UI_CONC_ROTARY_CANNON_8035702822"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_53
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 195 110 15
+			text "@OBP_UI_STOUKER_LJ_70_PULSE_9E6E684079"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_57
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 210 110 15
+			text "@OBP_UI_SONIC_Z_6_Z_12_3193F6C95A"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_63
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 270 110 15
+			text "@OBP_UI_ROCKET_GRENADE_D09E77D019"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_67
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 285 110 15
+			text "@OBP_UI_PLX_2M_MML_PLX_1_918D00F413"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_71
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 300 110 15
+			text "@OBP_UI_E_60R_MG_T_MG_F_8F91A8D027"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
 	}
 }
 //[/NewMenus]

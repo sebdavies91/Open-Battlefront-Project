@@ -82,7 +82,8 @@ void CG_SetInitialSnapshot( snapshot_t *snap ) {
 	centity_t		*cent;
 	entityState_t	*state;
 
-	cg.snap = snap; 
+	cg.snap = snap;
+	CG_ExecuteNewServerCommands(snap->serverCommandSequence);
 
 	if ((cg_entities[snap->ps.clientNum].ghoul2 == NULL) && trap_G2_HaveWeGhoul2Models(cgs.clientinfo[snap->ps.clientNum].ghoul2Model))
 	{
@@ -96,10 +97,17 @@ void CG_SetInitialSnapshot( snapshot_t *snap ) {
 	}
 	BG_PlayerStateToEntityState( &snap->ps, &cg_entities[ snap->ps.clientNum ].currentState, qfalse );
 
-	// sort out solid entities
+	cg_entities[snap->ps.clientNum].nextState = cg_entities[snap->ps.clientNum].currentState;
+	cg_entities[snap->ps.clientNum].snapShotTime = snap->serverTime;
+	for (i = 0; i < snap->numEntities; ++i) {
+		state = &snap->entities[i];
+		cent = &cg_entities[state->number];
+		cent->currentState = cent->nextState = *state;
+		cent->interpolate = qfalse;
+		cent->currentValid = qtrue;
+		cent->snapShotTime = snap->serverTime;
+	}
 	CG_BuildSolidList();
-
-	CG_ExecuteNewServerCommands( snap->serverCommandSequence );
 
 	// set our local weapon selection pointer to
 	// what the server has indicated the current weapon is
@@ -108,11 +116,6 @@ void CG_SetInitialSnapshot( snapshot_t *snap ) {
 	for ( i = 0 ; i < cg.snap->numEntities ; i++ ) {
 		state = &cg.snap->entities[ i ];
 		cent = &cg_entities[ state->number ];
-
-		memcpy(&cent->currentState, state, sizeof(entityState_t));
-		//cent->currentState = *state;
-		cent->interpolate = qfalse;
-		cent->currentValid = qtrue;
 
 		CG_ResetEntity( cent );
 
@@ -305,12 +308,15 @@ static snapshot_t *CG_ReadNextSnapshot( void ) {
 		r = trap_GetSnapshot( cgs.processedSnapshotNum, dest );
 
 		// FIXME: why would trap_GetSnapshot return a snapshot with the same server time
-		if ( cg.snap && r && dest->serverTime == cg.snap->serverTime ) {
+		if ( cg.snap && r && dest->serverTime == cg.snap->serverTime &&
+             !((dest->snapFlags ^ cg.snap->snapFlags) & SNAPFLAG_SERVERCOUNT) ) {
 			//[BugFix30]
 			//According to dumbledore, this situation occurs when you're playing back a demo that was record when
 			//the game was running in local mode.  As such, we need to skip those snaps or the demo looks laggy.
-			if ( cg.demoPlayback ) 
-			{
+			if (cg.demoPlayback &&
+			    !((cgs.gametype == GT_SINGLEPLAYER || cgs.gametype == GT_COOPERATIVE) &&
+			      (dest->ps.pm_type == PM_SPECTATOR || cg.snap->ps.pm_type == PM_SPECTATOR) &&
+			      memcmp(&dest->ps, &cg.snap->ps, sizeof(dest->ps)))) {
 				continue;
 			}
 			//[/BugFix30]
@@ -359,6 +365,52 @@ of an interpolating one)
 
 ============
 */
+static void CG_ResetSnapshotEpoch(snapshot_t *snap)
+{
+    int clientNum = cg.clientNum;
+    int clientFrame = cg.clientFrame;
+    int latestSnapshotNum = cg.latestSnapshotNum;
+    int latestSnapshotTime = cg.latestSnapshotTime;
+    qboolean demoPlayback = cg.demoPlayback;
+    qboolean levelShot = cg.levelShot;
+    qboolean inRMG = cg.mInRMG;
+    qboolean rmgWeather = cg.mRMGWeather;
+
+    /* Restore script-overridden client template colors/skins while the old
+     * entity identity and its model still exist. The remaining campaign reset
+     * belongs to the ordered map_restart command below. */
+    CG_CampaignResetActors();
+    CG_ResetEntitiesForSnapshotEpoch();
+    /* Do not erase the two snapshot slots, shared-memory registration, loaded
+     * map assets in cgs, or the distance-cull value for the current BSP. */
+    memset(&cg, 0, (byte *)&cg.activeSnapshots - (byte *)&cg);
+    cg.clientNum = clientNum;
+    cg.clientFrame = clientFrame;
+    cg.latestSnapshotNum = latestSnapshotNum;
+    cg.latestSnapshotTime = latestSnapshotTime;
+    cg.demoPlayback = demoPlayback;
+    cg.levelShot = levelShot;
+    cg.mInRMG = inRMG;
+    cg.mRMGWeather = rmgWeather;
+    cg.time = cg.oldTime = cg.physicsTime = snap->serverTime;
+    cg.itemSelect = cg.forceSelect = -1;
+    cg.forceHUDActive = qtrue;
+    cg.radarEntityCount = cg.bracketedEntityCount = 0;
+    memset(cg.chatItems, 0, sizeof(cg.chatItems));
+    cg.chatItemActive = 0;
+    cg.predictedPlayerState = snap->ps;
+    cg.predictedVehicleState = snap->vps;
+    cg.eventSequence = snap->ps.eventSequence;
+    cg.thisFrameTeleport = qtrue;
+    CG_ResetPrediction();
+    CG_TransitionPermanent();
+    /* Ordered commands begin with map_restart (old campaign/camera cleanup),
+     * then restored configstrings and the new checkpoint selection gate. Do
+     * not reset campaign state after CG_SetInitialSnapshot executes them. */
+    CG_SetInitialSnapshot(snap);
+    CG_SetConfigValues();
+}
+
 void CG_ProcessSnapshots(void) {
 	snapshot_t* snap;
 	int n;
@@ -390,6 +442,15 @@ void CG_ProcessSnapshots(void) {
 		}
 	}
 
+	/* The engine invalidates old snapshot history at a checkpoint epoch. A
+	 * snapshot already cached by cgame must also be discarded before it can
+	 * play old-world events or briefly restore the failed player's state. */
+	if (cgs.gametype == GT_SINGLEPLAYER && cg.nextSnap &&
+	    cgs.processedSnapshotNum < cg.latestSnapshotNum &&
+	    !trap_GetSnapshot(cgs.processedSnapshotNum, cg.nextSnap)) {
+		cg.nextSnap = NULL;
+	}
+
 	// loop until we either have a valid nextSnap with a serverTime greater than cg.time to interpolate towards
 	// or we run out of available snapshots
 	do {
@@ -400,6 +461,15 @@ void CG_ProcessSnapshots(void) {
 			// if we still don't have a nextSnap, we will just have to extrapolate
 			if (!snap) {
 				break;
+			}
+
+			/* A same-map SP restore can rewind, retain or advance level time.
+			 * The server-count epoch, not a time comparison, invalidates the
+			 * old prediction/entity/event history. Ordinary MP is unchanged. */
+			if (cgs.gametype == GT_SINGLEPLAYER &&
+			    ((snap->snapFlags ^ cg.snap->snapFlags) & SNAPFLAG_SERVERCOUNT)) {
+				CG_ResetSnapshotEpoch(snap);
+				continue;
 			}
 
 			// Safeguard to set the next snapshot

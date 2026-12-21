@@ -245,7 +245,7 @@ gentity_t *AIMod_NPC_SpawnType_Location( vec3_t origin, vec3_t angles, char *npc
 
 	VectorCopy(origin, point);
 
-	if (exact || g_gametype.integer == GT_SINGLE_PLAYER)
+	if (exact || BG_IsCooperativeGametype(g_gametype.integer))
 	{// We need to be exactly in this spot...
 		VectorCopy(origin, NPCspawner->s.origin);
 		VectorCopy(angles, NPCspawner->s.angles);

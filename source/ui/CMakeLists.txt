@@ -52,17 +52,17 @@ set(SDKUIFILES
 
 add_library(${SDKUI} SHARED ${SDKUIFILES})
 
-# Defines
-set(SDKUIDefines ${SDKUIDefines} "_JK2" "UI_EXPORTS")
-#set(SDKUIIncludeDirs ${MVGLOBALIncludeDirs})
-
-set_target_properties(${SDKUI} PROPERTIES PREFIX "") # remove "lib" prefix for .so/.dylib files
-
-set_property(TARGET ${SDKUI} APPEND PROPERTY COMPILE_DEFINITIONS
-  $<$<CONFIG:Debug>:${GlobalDefines} ${SDKUIDefines} ${DebugDefines}>
-  $<$<CONFIG:Release>:${GlobalDefines} ${SDKUIDefines} ${ReleaseDefines}>
-  $<$<CONFIG:RelWithDebInfo>:${GlobalDefines} ${SDKUIDefines} ${ReleaseDefines}>
-)
-
-#set_target_properties(${SDKUI} PROPERTIES INCLUDE_DIRECTORIES "${SDKUIIncludeDirs}")
-set_target_properties(${SDKUI} PROPERTIES PROJECT_LABEL "UI Module")
+# The engine and all three VM DLLs must use identical compile definitions and
+# output layout.  Q_EXPORT on vmMain/dllEntry supplies the legacy OpenJK VM API.
+target_compile_definitions(${SDKUI} PRIVATE
+	${GlobalDefines}
+	"_JK2" "UI_EXPORTS"
+	$<$<CONFIG:Debug>:${DebugDefines}>
+	$<$<NOT:$<CONFIG:Debug>>:${ReleaseDefines}>)
+target_include_directories(${SDKUI} PRIVATE
+	"${CMAKE_SOURCE_DIR}"
+	"${CMAKE_SOURCE_DIR}/shared")
+set_target_properties(${SDKUI} PROPERTIES
+	PREFIX ""
+	PROJECT_LABEL "UI Module")
+obp_set_mod_runtime_output(${SDKUI})

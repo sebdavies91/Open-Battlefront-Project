@@ -63,6 +63,7 @@ static char gSiegeLastObjectiveHintCfg[sizeof(gObjectiveCfgStr)];
 //weapons and items for precaching.
 void G_SiegeRegisterWeaponsAndHoldables(int team)
 {
+
 	siegeTeam_t *stm = BG_SiegeFindThemeForTeam(team);
 
 	if (stm)
@@ -1040,7 +1041,7 @@ void SiegeBroadcast_OBJECTIVECOMPLETE(int team, int client, int objective)
 	te->r.svFlags |= SVF_BROADCAST;
 	te->s.eventParm = team;
 	te->s.weapon = client;
-	te->s.trickedentindex = objective;
+	te->s.trickedentindex[0] = objective;
 }
 
 void SiegeBroadcast_ROUNDOVER(int winningteam, int winningclient)
@@ -1291,7 +1292,15 @@ void G_ValidateSiegeClassForTeam(gentity_t *ent, int team)
 //bypass most of the normal checks in SetTeam
 void SetTeamQuick(gentity_t *ent, int team, qboolean doBegin)
 {
+	/* SetTeamQuick is a client operation.  NPCs and vehicles also have client
+	 * structs, but their entity numbers are not valid userinfo/client slots. */
+	if ( !ent || !ent->client || ent->s.number < 0 || ent->s.number >= level.maxclients )
+	{
+		return;
+	}
+
 	char userinfo[MAX_INFO_STRING];
+	const int oldTeam = ent->client->sess.sessionTeam;
 
 	trap_GetUserinfo( ent->s.number, userinfo, sizeof( userinfo ) );
 
@@ -1311,6 +1320,11 @@ void SetTeamQuick(gentity_t *ent, int team, qboolean doBegin)
 	}
 
 	ent->client->sess.sessionTeam = team;
+
+	if (team == TEAM_SPECTATOR && oldTeam != TEAM_SPECTATOR)
+	{
+		G_CleanupOwnedSupportEntities(ent);
+	}
 
 	if (team == TEAM_SPECTATOR)
 	{
@@ -2531,48 +2545,60 @@ void SP_misc_siege_item (gentity_t *ent)
 //used for support guy etc.
 //with this formatting:
 //sxd 16,999,999,999|17,999,999,999
-//assumed max 2 chars for cl num, 3 chars per ammo/health/maxhealth, even a single string full of
-//info for all 32 clients should not get much past 450 bytes, which is well within a
-//reasonable range. We don't need to send anything about the max ammo or current weapon, because
+// Entries are split across bounded reliable commands so the full 64-client range cannot
+// overflow MAX_STRING_CHARS. We don't need to send anything about max ammo or the
+// current weapon, because
 //currentState.weapon can be checked for the ent in question on the client. -rww
 void G_SiegeClientExData(gentity_t *msgTarg)
 {
 	gentity_t *ent;
 	int count = 0;
+	int chunkCount = 0;
 	int i = 0;
 	char str[MAX_STRING_CHARS];
-	char scratch[MAX_STRING_CHARS];
+	char scratch[128];
 
-	while (i < level.num_entities && count < MAX_EXDATA_ENTS_TO_SEND)
+	Q_strncpyz( str, "sxd", sizeof(str) );
+
+	while ( i < level.num_entities && count < MAX_EXDATA_ENTS_TO_SEND )
 	{
 		ent = &g_entities[i];
 
-		if (ent->inuse && ent->client && msgTarg->s.number != ent->s.number &&
-			ent->s.eType == ET_PLAYER && msgTarg->client->sess.sessionTeam == ent->client->sess.sessionTeam &&
-			trap_InPVS(msgTarg->client->ps.origin, ent->client->ps.origin))
-		{ //another client in the same pvs, send his jive
-            if (count)
-			{ //append a seperating space if we are not the first in the list
-				Q_strcat(str, sizeof(str), " ");
-			}
-			else
-			{ //otherwise create the prepended chunk
-				Q_strncpyz( str, "sxd ", sizeof(str) );			}
+		if ( ent->inuse && ent->client && msgTarg->s.number != ent->s.number &&
+			ent->s.eType == ET_PLAYER &&
+			msgTarg->client->sess.sessionTeam == ent->client->sess.sessionTeam &&
+			trap_InPVS(msgTarg->client->ps.origin, ent->client->ps.origin) )
+		{
+			Com_sprintf( scratch, sizeof(scratch), " %i|%i|%i|%i",
+				ent->s.number,
+				ent->client->ps.stats[STAT_HEALTH],
+				ent->client->ps.stats[STAT_MAX_HEALTH],
+				ent->client->ps.ammo[weaponData[ent->client->ps.weapon].ammoIndex] );
 
-			//append the stats
-			Com_sprintf(scratch, sizeof(scratch), "%i|%i|%i|%i", ent->s.number, ent->client->ps.stats[STAT_HEALTH],
-				ent->client->ps.stats[STAT_MAX_HEALTH], ent->client->ps.ammo[weaponData[ent->client->ps.weapon].ammoIndex]);
-			Q_strcat(str, sizeof(str), scratch);
+			if ( chunkCount && strlen(str) + strlen(scratch) > sizeof(str) - 64 )
+			{
+				trap_SendServerCommand( msgTarg - g_entities, str );
+				Q_strncpyz( str, "sxd", sizeof(str) );
+				chunkCount = 0;
+			}
+
+			Q_strcat( str, sizeof(str), scratch );
+			chunkCount++;
 			count++;
 		}
 		i++;
 	}
 
-	if (!count)
-	{ //nothing to send
-		return;
+	if ( chunkCount )
+	{
+		trap_SendServerCommand( msgTarg - g_entities, str );
 	}
-
-	//send the string to him
-	trap_SendServerCommand(msgTarg-g_entities, str);
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_saga
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_saga
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

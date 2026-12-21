@@ -409,6 +409,8 @@ typedef struct {
 // Must match define in stmparse.h
 #define STYLE_DROPSHADOW	0x80000000
 #define STYLE_BLINK			0x40000000
+/* Opt-in HUD capital-top anchor; legacy font drawing remains unchanged. */
+#define STYLE_TOP_ALIGN		0x20000000
 #define	SET_MASK			0x00ffffff
 
 typedef struct 

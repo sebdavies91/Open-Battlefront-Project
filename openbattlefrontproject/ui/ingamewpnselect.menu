@@ -45,11 +45,11 @@
 		fullScreen				1		
 		rect					0 0 640 480	
 		visible					1
-		focusColor				0.82 0.84 0.88 1
+		focusColor				1 1 1 1
 		descX					320
 		descY					424
-		descScale				1
-		descColor				0.82 0.84 0.88 .8
+		descScale				0.75
+		descColor				1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER	
 		fadeClamp				1.0						// sets the fadeup alpha
 		fadeCycle				25						// how often fade happens in milliseconds
@@ -57,18 +57,20 @@
 
 		onOpen 
 		{
-			uiScript  			"initweaponselect"		// Perform screen init
+				hide obp_word_hover ;
+				uiScript  			"initweaponselect"		// Perform screen init
 			uiScript  			"clearweapons"			// Get rid of any weapons
 			uiScript  			"clearinventory"		// Get rid of any inventory
 			uiScript  			"giveweapon"	"1"		// Give saber
 			uiScript  			"giveweapon"	"2"		// Give blaster
 			uiScript  			"giveweapon"	"14"		// Give melee combat
 			uiScript			"equipweapon"	"1"		// start with saber
-
- 		}							
+			}							
  		
 		onESC 
-		{ 
+		{
+				hide obp_word_hover ;
+				
 			}
 
 //----------------------------------------------------------------------------------------------
@@ -81,7 +83,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				0 0 640 480
 			background			"gfx/menus/weaponmenu_back"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -94,10 +96,10 @@
 			name				choose_weapons_text
 			type				ITEM_TYPE_TEXT
 			rect				0 15 640 18
-			text				@MENUS_CHOOSEWEAPONS
-			font				2
-			forecolor			0.82 0.84 0.88 1
-			textscale			.80
+			text				"@OBP_UI_CHOOSE_WEAPONS_1F99B4EFFC"
+			font				4
+			forecolor			1 1 1 1
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			320
 			visible				1
@@ -109,10 +111,10 @@
 			name				weapons_chosen_text
 			type				ITEM_TYPE_TEXT
 			rect				0 20 640 18
-			text				@MENUS_WEAPONSCHOSEN
-			font				2
-			forecolor			0.82 0.84 0.88 1
-			textscale			.80
+			text				"@OBP_UI_WEAPONS_CHOSEN_203C1045E0"
+			font				4
+			forecolor			1 1 1 1
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			320
 			visible				0
@@ -124,12 +126,14 @@
 //----------------------------------------------------------------------------------------------
 		itemDef 
 		{
+			bordersize 1
+
 			name				setup_background
 			group				inst_stuff
 			style				WINDOW_STYLE_FILLED
 			rect				40 195 455 145
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				1
 			bordercolor			.33 .33 .33 1
 			visible				0
@@ -142,10 +146,10 @@
 			group				inst_stuff
 			type				ITEM_TYPE_TEXT
 			rect				50 195 470 18
-			text				@MENUS_INSTRUCTIONS
-			font				2
-			forecolor			0.82 0.84 0.88 1
-			textscale			.8
+			text				"@OBP_UI_INSTRUCTIONS_934652DCE4"
+			font				4
+			forecolor			1 1 1 1
+			textscale			1.25
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			230
 			visible				0
@@ -160,8 +164,8 @@
 			rect				45 220 475 130			
 			text				@MENUS_WEAPON_SELECTION_HELP
 			font				4
-			forecolor			0.82 0.84 0.88 1
-			textscale			1.0
+			forecolor			1 1 1 1
+			textscale			0.75
 			textalign			ITEM_ALIGN_LEFT
 			visible				0
 			decoration			autowrapped
@@ -177,48 +181,44 @@
 			style				WINDOW_STYLE_EMPTY
 			type				ITEM_TYPE_BUTTON
 			rect				495 255 130 64
-			text				@MENUS_DONE_CAPS
+			text				"@OBP_UI_DONE_11A6767D56"
 			descText			@MENUS_HELP_DESC
-			font				3
-			textscale			1
+			font				4
+			textscale			1.0
 			textaligny			0
 			textalign			ITEM_ALIGN_CENTER
-			textstyle			1
+			textstyle			0
 			textalignx			65
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				0
 
 			mouseEnter 
-			{ 
-				show			button_glow 
-				setitemrect		button_glow	495 255 130 64
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_6 ;
 			}
 			mouseExit 
-			{ 
-				hide			button_glow 
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				 
-				hide			button_glow
+				
 				hide			inst_stuff
 				
 				show			weapon_button
 			}
 		}
 
-		itemDef 
-		{
-			name				button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				0 0 0 0
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 
 //----------------------------------------------------------------------------------------------
@@ -231,7 +231,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				28 40 88 120
 			background			"gfx/menus/hex_pattern_gray"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -243,7 +243,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				24 30 80 80
 			background			"gfx/hud/w_icon_lightsaber_na"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -255,7 +255,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				24 30 80 80
 			background			"gfx/hud/w_icon_lightsaber"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 		}
@@ -266,10 +266,10 @@
 			group				weapon_button
 			type				ITEM_TYPE_BUTTON
 			rect				28 40 79 64
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			mouseEnter 
-			{ 
+			{
 				hide			saber_icon
 				show			saber_icon_lit
 
@@ -280,11 +280,15 @@
 				// Show weapon description
 				show			weapon_desc
 				setitemtext		weapon_desc	@SP_INGAME_SABER_DESC
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
+			{
 				show			saber_icon
 				hide			saber_icon_lit
+				hide obp_word_hover ;
 			}
 			action
 			{
@@ -302,7 +306,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				28 109 88 120
 			background			"gfx/menus/hex_pattern_gray"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -314,7 +318,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				24 96 80 80
 			background			"gfx/hud/w_icon_blaster_pistol_na"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -326,7 +330,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				24 96 80 80
 			background			"gfx/hud/w_icon_blaster_pistol"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			0
 			decoration
 		}
@@ -337,11 +341,11 @@
 			group				weapon_button
 			type				ITEM_TYPE_BUTTON
 			rect				28 109 79 64
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 //			desctext			@MENU_CLICKDESCRIPTION
 			visible			1
 			mouseEnter 
-			{ 
+			{
 				hide			bpistol_icon
 				show			bpistol_icon_lit
 
@@ -352,11 +356,15 @@
 				// Show weapon description
 				show			weapon_desc
 				setitemtext		weapon_desc	@SP_INGAME_NEW_BLASTER_PISTOL_DESC
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
+			{
 				show			bpistol_icon
 				hide			bpistol_icon_lit
+				hide obp_word_hover ;
 			}
 			action
 			{
@@ -374,7 +382,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				136 40 88 120
 			background			"gfx/menus/hex_pattern_gray"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -386,7 +394,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				134 31 80 80
 			background			"gfx/hud/w_icon_blaster_na"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -398,7 +406,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				134 31 80 80
 			background			"gfx/hud/w_icon_blaster"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			0
 			decoration
 		}
@@ -409,11 +417,11 @@
 			group				weapon_button
 			type				ITEM_TYPE_BUTTON
 			rect				137 40 79 64
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			desctext			@MENUS_CLICKSELECT
 			visible			1
 			mouseEnter 
-			{ 
+			{
 				hide			brifle_icon
 				show			brifle_icon_lit
 
@@ -424,11 +432,15 @@
 				// Show weapon description
 				show			weapon_desc
 				setitemtext		weapon_desc	@SP_INGAME_BLASTER_RIFLE_DESC
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
+			{
 				show			brifle_icon
 				hide			brifle_icon_lit
+				hide obp_word_hover ;
 			}
 
 			action
@@ -448,7 +460,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				136 109 88 120
 			background			"gfx/menus/hex_pattern_gray"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -460,7 +472,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				134 99 80 80
 			background			"gfx/hud/w_icon_disruptor_na"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -472,7 +484,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				134 99 80 80
 			background			"gfx/hud/w_icon_disruptor"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			0
 			decoration
 		}
@@ -483,11 +495,11 @@
 			group				weapon_button
 			type				ITEM_TYPE_BUTTON
 			rect				137 109 79 64
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			desctext			@MENUS_CLICKSELECT
 			visible			1
 			mouseEnter 
-			{ 
+			{
 				hide			disruptor_icon
 				show			disruptor_icon_lit
 
@@ -498,11 +510,15 @@
 				// Show weapon description
 				show			weapon_desc
 				setitemtext		weapon_desc	@SP_INGAME_DISRUPTOR_RIFLE_DESC
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
+			{
 				show			disruptor_icon
 				hide			disruptor_icon_lit
+				hide obp_word_hover ;
 			}
 			action
 			{
@@ -521,7 +537,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				222 40 88 120
 			background			"gfx/menus/hex_pattern_gray"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -533,7 +549,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				222 31 80 80
 			background			"gfx/hud/w_icon_bowcaster_na"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -545,7 +561,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				222 31 80 80
 			background			"gfx/hud/w_icon_bowcaster"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			0
 			decoration
 		}
@@ -556,11 +572,11 @@
 			group				weapon_button
 			type				ITEM_TYPE_BUTTON
 			rect				224 40 79 64
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			desctext			@MENUS_CLICKSELECT
 			visible			1
 			mouseEnter 
-			{ 
+			{
 				hide			bowcaster_icon
 				show			bowcaster_icon_lit
 
@@ -571,11 +587,15 @@
 				// Show weapon description
 				show			weapon_desc
 				setitemtext		weapon_desc	@SP_INGAME_BOWCASTER_DESC
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
+			{
 				show			bowcaster_icon
 				hide			bowcaster_icon_lit
+				hide obp_word_hover ;
 			}
 			action
 			{
@@ -594,7 +614,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				222 109 88 120
 			background			"gfx/menus/hex_pattern_gray"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -606,7 +626,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				222 99 80 80
 			background			"gfx/hud/w_icon_demp2_na"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -618,7 +638,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				222 99 80 80
 			background			"gfx/hud/w_icon_demp2"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			0
 			decoration
 		}
@@ -629,11 +649,11 @@
 			group				weapon_button
 			type				ITEM_TYPE_BUTTON
 			rect				225 109 79 64
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			desctext			@MENUS_CLICKSELECT
 			visible			1
 			mouseEnter 
-			{ 
+			{
 				hide			demp_icon
 				show			demp_icon_lit
 
@@ -644,11 +664,15 @@
 				// Show weapon description
 				show			weapon_desc
 				setitemtext		weapon_desc	@SP_INGAME_DEMP2_DESC
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
+			{
 				show			demp_icon
 				hide			demp_icon_lit
+				hide obp_word_hover ;
 			}
 			action
 			{
@@ -667,7 +691,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				311 40 88 120
 			background			"gfx/menus/hex_pattern_gray"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 			cvartest			"tier_storyinfo"
@@ -684,7 +708,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				309 35 80 80
 			background			"gfx/hud/w_icon_repeater_na"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 			cvartest			"tier_storyinfo"
@@ -701,7 +725,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				309 35 80 80
 			background			"gfx/hud/w_icon_repeater"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 		}
@@ -712,7 +736,7 @@
 			group				weapon_button
 			type				ITEM_TYPE_BUTTON
 			rect				312 40 79 64
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			desctext			@MENUS_CLICKSELECT
 			visible				1
 			cvartest			"tier_storyinfo"
@@ -721,7 +745,7 @@
 				"7"; "8"; "9"; "10"; "11"; "12"; "13"; "14"; "15"; "16"; "17"; "18"; "19";
 			}
 			mouseEnter 
-			{ 
+			{
 				hide			repeater_icon
 				show			repeater_icon_lit
 
@@ -732,11 +756,15 @@
 				// Show weapon description
 				show			weapon_desc
 				setitemtext		weapon_desc	@SP_INGAME_HEAVYREPEATER_DESC
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
+			{
 				show			repeater_icon
 				hide			repeater_icon_lit
+				hide obp_word_hover ;
 			}
 			action
 			{
@@ -755,7 +783,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				311 109 88 120
 			background			"gfx/menus/hex_pattern_gray"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 			cvartest			"tier_storyinfo"
@@ -772,7 +800,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				309 100 80 80
 			background			"gfx/hud/w_icon_flechette_na"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 			cvartest			"tier_storyinfo"
@@ -789,7 +817,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				309 100 80 80
 			background			"gfx/hud/w_icon_flechette"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			0
 			decoration
 		}
@@ -800,7 +828,7 @@
 			group				weapon_button
 			type				ITEM_TYPE_BUTTON
 			rect				312 109 79 64
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			desctext			@MENUS_CLICKSELECT
 			visible			1
 			cvartest			"tier_storyinfo"
@@ -809,7 +837,7 @@
 				"7"; "8"; "9"; "10"; "11"; "12"; "13"; "14"; "15"; "16"; "17"; "18"; "19";
 			}
 			mouseEnter 
-			{ 
+			{
 				hide			flechette_icon
 				show			flechette_icon_lit
 
@@ -820,11 +848,15 @@
 				// Show weapon description
 				show			weapon_desc
 				setitemtext		weapon_desc	@SP_INGAME_FLECHETTE_DESC
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
+			{
 				show			flechette_icon
 				hide			flechette_icon_lit
+				hide obp_word_hover ;
 			}
 			action
 			{
@@ -843,7 +875,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				399 40 88 120
 			background			"gfx/menus/hex_pattern_gray"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 			cvartest			"tier_storyinfo"
@@ -860,7 +892,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				395 30 80 80
 			background			"gfx/hud/w_icon_c_rifle_na"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 			cvartest			"tier_storyinfo"
@@ -877,7 +909,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				395 30 80 80
 			background			"gfx/hud/w_icon_c_rifle"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			0
 			decoration
 		}
@@ -888,7 +920,7 @@
 			group				weapon_button
 			type				ITEM_TYPE_BUTTON
 			rect				400 40 79 64
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			desctext			@MENUS_CLICKSELECT
 			visible			1
 			cvartest			"tier_storyinfo"
@@ -897,7 +929,7 @@
 				"13"; "14"; "15"; "16"; "17"; "18"; "19"
 			}
 			mouseEnter 
-			{ 
+			{
 				hide			concussion_icon
 				show			concussion_icon_lit
 
@@ -908,11 +940,15 @@
 				// Show weapon description
 				show			weapon_desc
 				setitemtext		weapon_desc	@SP_INGAME_CONCUSSION_DESC
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
+			{
 				show			concussion_icon
 				hide			concussion_icon_lit
+				hide obp_word_hover ;
 			}
 			action
 			{
@@ -931,7 +967,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				399 109 88 120
 			background			"gfx/menus/hex_pattern_gray"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 			cvartest			"tier_storyinfo"
@@ -948,7 +984,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				395 99 80 80
 			background			"gfx/hud/w_icon_merrsonn_na"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 			cvartest			"tier_storyinfo"
@@ -965,7 +1001,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				395 99 80 80
 			background			"gfx/hud/w_icon_merrsonn"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			0
 			decoration
 		}
@@ -976,7 +1012,7 @@
 			group				weapon_button
 			type				ITEM_TYPE_BUTTON
 			rect				400 109 79 64
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			desctext			@MENUS_CLICKSELECT
 			visible			1
 			cvartest			"tier_storyinfo"
@@ -985,7 +1021,7 @@
 				"13"; "14"; "15"; "16"; "17"; "18"; "19"
 			}
 			mouseEnter 
-			{ 
+			{
 				hide			rocket_icon
 				show			rocket_icon_lit
 
@@ -996,11 +1032,15 @@
 				// Show weapon description
 				show			weapon_desc
 				setitemtext		weapon_desc	@SP_INGAME_MERR_SONN_DESC
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
+			{
 				show			rocket_icon
 				hide			rocket_icon_lit
+				hide obp_word_hover ;
 			}
 			action
 			{
@@ -1019,7 +1059,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				506 40 60 120
 			background			"gfx/menus/hex_pattern_gray"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -1031,7 +1071,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				494 32 80 80
 			background			"gfx/hud/w_icon_thermal_na"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -1043,7 +1083,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				494 32 80 80
 			background			"gfx/hud/w_icon_thermal"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			0
 			decoration
 		}
@@ -1054,11 +1094,11 @@
 			group				weapon_button
 			type				ITEM_TYPE_BUTTON
 			rect				507 40 52 64
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			desctext			@MENUS_CLICKSELECT
 			visible			1
 			mouseEnter 
-			{ 
+			{
 				hide			thermal_icon
 				show			thermal_icon_lit
 
@@ -1069,11 +1109,15 @@
 				// Show weapon description
 				show			weapon_desc
 				setitemtext		weapon_desc	@SP_INGAME_THERMAL_DETONATOR_DESC
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
+			{
 				show			thermal_icon
 				hide			thermal_icon_lit
+				hide obp_word_hover ;
 			}
 			action
 			{
@@ -1092,7 +1136,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				564 40 60 120
 			background			"gfx/menus/hex_pattern_gray"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -1104,7 +1148,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				553 36 80 80
 			background			"gfx/hud/w_icon_detpack_na"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -1116,7 +1160,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				553 36 80 80
 			background			"gfx/hud/w_icon_detpack"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 		}
@@ -1127,11 +1171,11 @@
 			group				weapon_button
 			type				ITEM_TYPE_BUTTON
 			rect				565 40 52 64
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			desctext			@MENUS_CLICKSELECT
 			visible				1
 			mouseEnter 
-			{ 
+			{
 				hide			detpack_icon
 				show			detpack_icon_lit
 
@@ -1142,11 +1186,15 @@
 				// Show weapon description
 				show			weapon_desc
 				setitemtext		weapon_desc	@SP_INGAME_DET_PACK_DESC
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
+			{
 				show			detpack_icon
 				hide			detpack_icon_lit
+				hide obp_word_hover ;
 			}
 			action
 			{
@@ -1165,7 +1213,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				538 109 60 120
 			background			"gfx/menus/hex_pattern_gray"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -1177,7 +1225,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				526 100 80 80
 			background			"gfx/hud/w_icon_tripmine_na"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -1189,7 +1237,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				526 100 80 80
 			background			"gfx/hud/w_icon_tripmine"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			0
 			decoration
 		}
@@ -1200,11 +1248,11 @@
 			group				weapon_button
 			type				ITEM_TYPE_BUTTON
 			rect				539 109 52 64
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			desctext			@MENUS_CLICKSELECT
 			visible			1
 			mouseEnter 
-			{ 
+			{
 				hide			tripmine_icon
 				show			tripmine_icon_lit
 
@@ -1215,11 +1263,15 @@
 				// Show weapon description
 				show			weapon_desc
 				setitemtext		weapon_desc	@SP_INGAME_TRIP_MINE_DESC
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
+			{
 				show			tripmine_icon
 				hide			tripmine_icon_lit
+				hide obp_word_hover ;
 			}
 			action
 			{
@@ -1237,7 +1289,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				65 358 70 107
 			background			"gfx/menus/hex_pattern_gray"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -1249,7 +1301,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				67 358 60 60
 			background			"gfx/hud/w_icon_lightsaber_na"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -1260,7 +1312,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				152 358 70 107
 			background			"gfx/menus/hex_pattern_gray"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -1272,7 +1324,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				154 358 60 60
 			background			"gfx/hud/w_icon_blaster_pistol_na"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -1284,7 +1336,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				280 358 70 107
 			background			"gfx/menus/hex_pattern_gray"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -1296,7 +1348,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				282 358 60 60
 			background			"gfx/hud/w_icon_blaster_pistol_na"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			0
 			decoration
 		}
@@ -1306,16 +1358,20 @@
 			name				chosenweapon1_button
 			type				ITEM_TYPE_BUTTON
 			rect				282 358 52 64
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			0
 			desctext			@MENUS_CLICKREMOVE
 			mouseEnter 
-			{ 
+			{
 				uiScript		highlightweaponselection "1"
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
+			{
 				uiScript		normalweaponselection "1"
+				hide obp_word_hover ;
 			}
 			action
 			{
@@ -1330,7 +1386,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				367 358 70 107
 			background			"gfx/menus/hex_pattern_gray"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -1342,7 +1398,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				369 358 60 60
 			background			"gfx/hud/w_icon_blaster_pistol_na"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			0
 			decoration
 		}
@@ -1352,16 +1408,20 @@
 			name				chosenweapon2_button
 			type				ITEM_TYPE_BUTTON
 			rect				369 358 52 64
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			0
 			desctext			@MENUS_CLICKREMOVE
 			mouseEnter 
-			{ 
+			{
 				uiScript		highlightweaponselection	 "2"
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
+			{
 				uiScript		normalweaponselection "2"
+				hide obp_word_hover ;
 			}
 			action
 			{
@@ -1376,7 +1436,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				500 358 70 107
 			background			"gfx/menus/hex_pattern_gray"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
@@ -1388,7 +1448,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				500 358 60 60
 			background			"gfx/hud/w_icon_blaster_pistol_na"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			0
 			decoration
 		}
@@ -1398,16 +1458,20 @@
 			name				chosenthrowweapon_button
 			type				ITEM_TYPE_BUTTON
 			rect				500 358 52 64
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			0
 			desctext			@MENUS_CLICKREMOVE
 			mouseEnter 
-			{ 
-				uiScript		highlightthrowselection	
+			{
+				uiScript		highlightthrowselection
+				
+				
+				play "sound/interface/button2.wav" ;
 			}
 			mouseExit 
-			{ 
-				uiScript		normalthrowselection 
+			{
+				uiScript		normalthrowselection
+				hide obp_word_hover ;
 			}
 			action
 			{
@@ -1427,7 +1491,7 @@
 			group				bigicons
 			style				WINDOW_STYLE_SHADER
 			rect				20 200 128 128
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				0
 			decoration
 		}
@@ -1442,8 +1506,8 @@
 			type				ITEM_TYPE_TEXTSCROLL
 			rect				130 187 490 175
 			font				4
-			forecolor			0.82 0.84 0.88 1
-			textscale			1
+			forecolor			1 1 1 1
+			textscale			0.75
 			textalign			ITEM_ALIGN_LEFT
 			textalignx			8
 			textaligny			-1
@@ -1461,10 +1525,10 @@
 			name					backbut
 			type					ITEM_TYPE_BUTTON
 			rect					30 447 140 24
-			text					@MENUS_HELP
-			font					2
-			forecolor				0.82 0.84 0.88 1
-			textscale				1
+			text					"@OBP_UI_HELP_B79CAC926E"
+			font					4
+			forecolor				0.8 0.8 0.8 1
+			textscale				1.0
 			textalign				ITEM_ALIGN_LEFT
 			textalignx				0
 			textaligny				-1
@@ -1472,16 +1536,22 @@
 			visible					1
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	30 447 140 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_75 ;
 			}
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 			// If we're backing up then we have to reset levels to what they were
 			action
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ;
 				open				ingameWpnSelectHelp
 			}
@@ -1494,10 +1564,10 @@
 			name				beginmission
 			type				ITEM_TYPE_BUTTON
 			rect				400 447 220 24
-			text				@MENUS_BEGIN_MISSION
-			font				2
-			forecolor			0.82 0.84 0.88 1
-			textscale			1
+			text				"@OBP_UI_BEGIN_MISSION_AA6DFD937A"
+			font				4
+			forecolor			0.8 0.8 0.8 1
+			textscale			1.0
 			textalign			ITEM_ALIGN_LEFT
 			textalignx			0
 			textaligny			-1
@@ -1510,12 +1580,17 @@
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	400 447 220 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_76 ;
 			}
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 			action
 			{
@@ -1532,10 +1607,10 @@
 			name				beginmission
 			type				ITEM_TYPE_BUTTON
 			rect				400 447 220 24
-			text				@MENUS_BEGIN_MISSION
-			font				2
-			forecolor			0.82 0.84 0.88 1
-			textscale			1
+			text				"@OBP_UI_BEGIN_MISSION_AA6DFD937A"
+			font				4
+			forecolor			0.8 0.8 0.8 1
+			textscale			1.0
 			textalign			ITEM_ALIGN_LEFT
 			textalignx			0
 			textaligny			-1
@@ -1548,12 +1623,17 @@
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	400 447 220 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_77 ;
 			}
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 			action
 			{
@@ -1570,10 +1650,10 @@
 			name				beginmission
 			type				ITEM_TYPE_BUTTON
 			rect				400 447 220 24
-			text				@MENUS_BEGIN_MISSION
-			font				2
-			forecolor			0.82 0.84 0.88 1
-			textscale			1
+			text				"@OBP_UI_BEGIN_MISSION_AA6DFD937A"
+			font				4
+			forecolor			0.8 0.8 0.8 1
+			textscale			1.0
 			textalign			ITEM_ALIGN_LEFT
 			textalignx			0
 			textaligny			-1
@@ -1586,12 +1666,17 @@
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	400 447 220 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_78 ;
 			}
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 			action
 			{
@@ -1608,10 +1693,10 @@
 			name				beginmission
 			type				ITEM_TYPE_BUTTON
 			rect				400 447 220 24
-			text				@MENUS_BEGIN_MISSION
-			font				2
-			forecolor			0.82 0.84 0.88 1
-			textscale			1
+			text				"@OBP_UI_BEGIN_MISSION_AA6DFD937A"
+			font				4
+			forecolor			0.8 0.8 0.8 1
+			textscale			1.0
 			textalign			ITEM_ALIGN_LEFT
 			textalignx			0
 			textaligny			-1
@@ -1624,12 +1709,17 @@
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	400 447 220 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_79 ;
 			}
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 			action
 			{
@@ -1651,11 +1741,123 @@
 			style				WINDOW_STYLE_SHADER
 			rect				0 0 640 640
 			background			"gfx/menus/scanlines"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible			1
 			decoration
 		}
 
+	
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+			name obp_word_6
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 495 255 130 64
+			text "@OBP_UI_DONE_11A6767D56"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 65
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_75
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 30 447 140 24
+			text "@OBP_UI_HELP_B79CAC926E"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_76
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 400 447 220 24
+			text "@OBP_UI_BEGIN_MISSION_AA6DFD937A"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_77
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 400 447 220 24
+			text "@OBP_UI_BEGIN_MISSION_AA6DFD937A"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_78
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 400 447 220 24
+			text "@OBP_UI_BEGIN_MISSION_AA6DFD937A"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_79
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 400 447 220 24
+			text "@OBP_UI_BEGIN_MISSION_AA6DFD937A"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny -1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
 	}
 }
 

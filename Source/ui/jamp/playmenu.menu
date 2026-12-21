@@ -1,0 +1,331 @@
+// OBPS Play menu hierarchy: Play
+{
+    menuDef {
+        name "playMenu"
+        fullScreen 1
+        rect 0 0 640 480
+        visible 1
+        focusColor 1 1 1 1
+        descX 320
+        descY 421
+        descScale 0.75
+        descColor 1 1 1 1
+        descAlignment ITEM_ALIGN_CENTER
+        onOpen { hide obp_word_hover ; }
+        onESC { close playMenu ; open main }
+		// Same framing as the existing Play/Multiplayer menu.
+        itemDef { name really_background style WINDOW_STYLE_FILLED rect 156 154 320 240 backcolor 0 0 0 1 visible 1 decoration }
+        itemDef { name background style WINDOW_STYLE_FILLED rect 0 0 640 480 backcolor 0 0 0 1 visible 1 decoration }
+        itemDef { name background_text style WINDOW_STYLE_FILLED rect 0 0 160 480 backcolor 0 0 0 1 visible 1 decoration }
+        itemDef { name background_text_b style WINDOW_STYLE_FILLED rect 480 0 160 480 backcolor 0 0 0 1 visible 1 decoration }
+        itemDef { name bgpic style WINDOW_STYLE_SHADER rect 0 127 640 314 background "obp/menu/deathstar" forecolor 1 1 1 1 visible 1 decoration }
+        itemDef { name mainbackground style WINDOW_STYLE_FILLED rect 0 127 640 314 backcolor 0 0 0 0.8 visible 1 decoration }
+        itemDef { name lowbar style WINDOW_STYLE_SHADER rect 0 428 640 18 background "obp/menu/lowbar" forecolor 1 1 1 1 visible 1 decoration }
+        itemDef { name topbar style WINDOW_STYLE_SHADER rect 0 85 640 18 background "obp/menu/topbar" forecolor 1 1 1 1 visible 1 decoration }
+        itemDef { name topbar2 style WINDOW_STYLE_SHADER rect 0 114 640 18 background "obp/menu/topbar" forecolor 1 1 1 1 visible 1 decoration }
+        itemDef { name obplogo style WINDOW_STYLE_SHADER rect 220 0 200 90 background "obp/menu/obplogo" forecolor 1 1 1 1 visible 1 decoration }
+
+
+
+        // Top navigation: exactly the options of the preceding menu.
+
+        itemDef {
+            name nav_play
+            group toprow
+            type ITEM_TYPE_BUTTON
+            style WINDOW_STYLE_EMPTY
+            rect 4 100 124 24
+            text "@OBP_UI_PLAY_436E61016E"
+            descText "@OBP_DESC_START_PLAYING_3B10394BAA"
+            font 4
+            textscale 1.0
+            textalign ITEM_ALIGN_CENTER
+            textalignx 62
+            textaligny 0
+            textstyle ITEM_TEXTSTYLE_NORMAL
+            backcolor 0 0 0 0
+            forecolor 0.8 0.8 0.8 1
+            visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show nav_hover_play ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; defer VideoSetup videowarningMenu ; close all ; open playMenu ; }
+        }
+        itemDef {
+            name nav_hover_play
+            group obp_word_hover
+            type ITEM_TYPE_TEXT
+            style WINDOW_STYLE_EMPTY
+            rect 4 100 124 24
+            text "@OBP_UI_PLAY_436E61016E"
+            font 4
+            textscale 1.0
+            textalign ITEM_ALIGN_CENTER
+            textalignx 62
+            textaligny 0
+            textstyle ITEM_TEXTSTYLE_BLINK
+            forecolor 1 1 1 1
+            visible 0
+            decoration
+        }
+
+        itemDef {
+            name nav_profile
+            group toprow
+            type ITEM_TYPE_BUTTON
+            style WINDOW_STYLE_EMPTY
+            rect 131 100 124 24
+            text "@OBP_UI_PROFILE_D696A35BDD"
+            descText "@OBP_DESC_PLAYER_PROFILE_821916E7C8"
+            font 4
+            textscale 1.0
+            textalign ITEM_ALIGN_CENTER
+            textalignx 62
+            textaligny 0
+            textstyle ITEM_TEXTSTYLE_NORMAL
+            backcolor 0 0 0 0
+            forecolor 0.8 0.8 0.8 1
+            visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show nav_hover_profile ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; defer VideoSetup videowarningMenu ; close all ; open profilemenu ; }
+        }
+        itemDef {
+            name nav_hover_profile
+            group obp_word_hover
+            type ITEM_TYPE_TEXT
+            style WINDOW_STYLE_EMPTY
+            rect 131 100 124 24
+            text "@OBP_UI_PROFILE_D696A35BDD"
+            font 4
+            textscale 1.0
+            textalign ITEM_ALIGN_CENTER
+            textalignx 62
+            textaligny 0
+            textstyle ITEM_TEXTSTYLE_BLINK
+            forecolor 1 1 1 1
+            visible 0
+            decoration
+        }
+
+        itemDef {
+            name nav_controls
+            group toprow
+            type ITEM_TYPE_BUTTON
+            style WINDOW_STYLE_EMPTY
+            rect 258 100 124 24
+            text "@OBP_UI_CONTROLS_799C269135"
+            descText "@OBP_DESC_CONFIGURE_CONTROLS_6D51471138"
+            font 4
+            textscale 1.0
+            textalign ITEM_ALIGN_CENTER
+            textalignx 62
+            textaligny 0
+            textstyle ITEM_TEXTSTYLE_NORMAL
+            backcolor 0 0 0 0
+            forecolor 0.8 0.8 0.8 1
+            visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show nav_hover_controls ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; defer VideoSetup videowarningMenu ; close all ; open controlsMenu ; }
+        }
+        itemDef {
+            name nav_hover_controls
+            group obp_word_hover
+            type ITEM_TYPE_TEXT
+            style WINDOW_STYLE_EMPTY
+            rect 258 100 124 24
+            text "@OBP_UI_CONTROLS_799C269135"
+            font 4
+            textscale 1.0
+            textalign ITEM_ALIGN_CENTER
+            textalignx 62
+            textaligny 0
+            textstyle ITEM_TEXTSTYLE_BLINK
+            forecolor 1 1 1 1
+            visible 0
+            decoration
+        }
+
+        itemDef {
+            name nav_setup
+            group toprow
+            type ITEM_TYPE_BUTTON
+            style WINDOW_STYLE_EMPTY
+            rect 385 100 124 24
+            text "@OBP_UI_SETUP_7013AF4C42"
+            descText "@OBP_DESC_CONFIGURE_GAME_SETTINGS_AC1B10A018"
+            font 4
+            textscale 1.0
+            textalign ITEM_ALIGN_CENTER
+            textalignx 62
+            textaligny 0
+            textstyle ITEM_TEXTSTYLE_NORMAL
+            backcolor 0 0 0 0
+            forecolor 0.8 0.8 0.8 1
+            visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show nav_hover_setup ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; defer VideoSetup videowarningMenu ; close all ; open setup_menu ; }
+        }
+        itemDef {
+            name nav_hover_setup
+            group obp_word_hover
+            type ITEM_TYPE_TEXT
+            style WINDOW_STYLE_EMPTY
+            rect 385 100 124 24
+            text "@OBP_UI_SETUP_7013AF4C42"
+            font 4
+            textscale 1.0
+            textalign ITEM_ALIGN_CENTER
+            textalignx 62
+            textaligny 0
+            textstyle ITEM_TEXTSTYLE_BLINK
+            forecolor 1 1 1 1
+            visible 0
+            decoration
+        }
+
+        itemDef {
+            name nav_music
+            group toprow
+            type ITEM_TYPE_BUTTON
+            style WINDOW_STYLE_EMPTY
+            rect 512 100 124 24
+            text "@OBP_UI_MUSIC_6EB00B4B26"
+            descText "@OBP_DESC_OPEN_MUSIC_MENU_9577C4C625"
+            font 4
+            textscale 1.0
+            textalign ITEM_ALIGN_CENTER
+            textalignx 62
+            textaligny 0
+            textstyle ITEM_TEXTSTYLE_NORMAL
+            backcolor 0 0 0 0
+            forecolor 0.8 0.8 0.8 1
+            visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show nav_hover_music ; }
+            mouseExit { hide obp_word_hover ; }
+            action { hide obp_word_hover ; play "sound/interface/button1.mp3" ; defer VideoSetup videowarningMenu ; close all ; open musicMenu ; }
+        }
+        itemDef {
+            name nav_hover_music
+            group obp_word_hover
+            type ITEM_TYPE_TEXT
+            style WINDOW_STYLE_EMPTY
+            rect 512 100 124 24
+            text "@OBP_UI_MUSIC_6EB00B4B26"
+            font 4
+            textscale 1.0
+            textalign ITEM_ALIGN_CENTER
+            textalignx 62
+            textaligny 0
+            textstyle ITEM_TEXTSTYLE_BLINK
+            forecolor 1 1 1 1
+            visible 0
+            decoration
+        }
+        itemDef {
+            name play_singleplayer
+            group playbuttons
+            text "@OBP_UI_SINGLEPLAYER_C2DD7913F0"
+            descText "@OBP_DESC_NEW_GAME_OR_LOAD_GAME_F67738CCFE"
+            type ITEM_TYPE_BUTTON
+            style WINDOW_STYLE_EMPTY
+            rect 255 158 130 24
+            font 4
+            textscale 1.0
+            textalign ITEM_ALIGN_CENTER
+            textalignx 65
+            textaligny 0
+            textstyle 0
+            backcolor 0 0 0 0
+            forecolor 0.8 0.8 0.8 1
+            visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show center_hover_singleplayer ; }
+            mouseExit { hide obp_word_hover ; }
+            action {
+                play "sound/interface/button1.mp3" ;
+                close playMenu ; open singleplayerMenu ;
+            }
+        }
+
+        itemDef {
+            name center_hover_singleplayer
+            group obp_word_hover
+            type ITEM_TYPE_TEXT
+            style WINDOW_STYLE_EMPTY
+            rect 255 158 130 24
+            text "@OBP_UI_SINGLEPLAYER_C2DD7913F0"
+            font 4
+            textscale 1.0
+            textalign ITEM_ALIGN_CENTER
+            textalignx 65
+            textaligny 0
+            textstyle ITEM_TEXTSTYLE_BLINK
+            forecolor 1 1 1 1
+            visible 0
+            decoration
+        }
+
+        itemDef {
+            name play_multiplayer
+            group playbuttons
+            text "@OBP_UI_MULTIPLAYER_563370A7B0"
+            descText "@OBP_DESC_SOLO_GAME_CREATE_GAME_JOIN_GAME_OR_DEMOS_6B40129BB1"
+            type ITEM_TYPE_BUTTON
+            style WINDOW_STYLE_EMPTY
+            rect 255 213 130 24
+            font 4
+            textscale 1.0
+            textalign ITEM_ALIGN_CENTER
+            textalignx 65
+            textaligny 0
+            textstyle 0
+            backcolor 0 0 0 0
+            forecolor 0.8 0.8 0.8 1
+            visible 1
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show center_hover_multiplayer ; }
+            mouseExit { hide obp_word_hover ; }
+            action {
+                play "sound/interface/button1.mp3" ;
+                close playMenu ; open multiplayerMenu ;
+            }
+        }
+
+        itemDef {
+            name center_hover_multiplayer
+            group obp_word_hover
+            type ITEM_TYPE_TEXT
+            style WINDOW_STYLE_EMPTY
+            rect 255 213 130 24
+            text "@OBP_UI_MULTIPLAYER_563370A7B0"
+            font 4
+            textscale 1.0
+            textalign ITEM_ALIGN_CENTER
+            textalignx 65
+            textaligny 0
+            textstyle ITEM_TEXTSTYLE_BLINK
+            forecolor 1 1 1 1
+            visible 0
+            decoration
+        }
+
+        itemDef {
+            name exitgamebutton
+            group exit
+            text "@OBP_UI_BACK_76900F1BFD"
+            type ITEM_TYPE_BUTTON
+            style WINDOW_STYLE_EMPTY
+            rect 4 449 124 28
+            font 4
+            textscale 1.0
+            textalign ITEM_ALIGN_CENTER
+            textalignx 62
+            textaligny 0
+            textstyle 3
+            forecolor 0.8 0.8 0.8 1
+            visible 1
+            mouseEnter { play "sound/interface/button2.wav" }
+            action { play "sound/interface/button1.mp3" ; close playMenu ; open main ; }
+        }
+    }
+}

@@ -10,11 +10,11 @@
 		visible				0
 		fullScreen				0								// MENU_TRUE				
 		rect					0 0 320 240					// Size and position of the menu
-		focusColor			0.82 0.84 0.88 1
+		focusColor			1 1 1 1
 		descX				320
 		descY					421
-		descScale			1
-		descColor				0.82 0.84 0.88 1
+		descScale			0.75
+		descColor				1 1 1 1
 		descAlignment			ITEM_ALIGN_CENTER
 
 		appearanceIncrement		100								// In miliseconds
@@ -24,14 +24,16 @@
 		popup
 
 		onESC 
-		{ 
-			close				quitMenu ;
-		}
+		{
+				hide obp_word_hover ;
+				close				quitMenu ;
+			}
 
 		onOpen 
 		{
-			setfocus			quitgame_cancel
-		}
+				hide obp_word_hover ;
+				setfocus			quitgame_cancel
+			}
 
 		
 		//----------------------------------------------------------------------------------------------
@@ -89,7 +91,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				0 127 640 314
 			background			"obp/menu/taris"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -114,7 +116,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				0 428 640 18
 			background			"obp/menu/lowbar"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -126,7 +128,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				0 85 640 18
 			background			"obp/menu/topbar"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -141,7 +143,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				220 0 200 90
 			background			"obp/menu/obplogo"
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -152,16 +154,16 @@
 		{
 			name			confirm
 			group			none
-			text 			"ARE YOU SURE YOU WANT TO QUIT?"
-			font			3
-			textscale 		0.7
+			text 			"@OBP_UI_ARE_YOU_SURE_YOU_WANT_TO_QUIT_5DA66CEB5A"
+			font			4
+			textscale 		1.0
 			textstyle 		0
 			rect 			88 168 450 20
 			textalign 		ITEM_ALIGN_CENTER
 			textalignx 		225
 			textaligny	 	0
 			decoration
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 		1
 		}
 
@@ -173,34 +175,40 @@
 		{
 			name			quitgame_cancel
 			group			none
-			text			"No"
+			text			"@OBP_UI_NO_1EA442A134"
 
 			type			ITEM_TYPE_BUTTON
 			style			WINDOW_STYLE_EMPTY
 			rect			238 310 320 24
-			font			3
-			textscale		0.7
+			font			4
+			textscale		1.0
 			textalignx		160
 			textaligny		7
 			textalign		ITEM_ALIGN_CENTER
 			textstyle		0
 			descText		@MENUS_DO_NOT_LEAVE_JEDI_KNIGHT
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible		1
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
-				close		quitMenu ; 
+				close		quitMenu ;
 			}
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	238 310 320 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_10 ;
 			}
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}	  	  
 		}
 
@@ -210,19 +218,19 @@
 		{
 			name				quitgame_yes
 			group				none
-			text				"Yes"
+			text				"@OBP_UI_YES_85A39AB345"
 
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
 			rect				88 310 220 24
-			font				3
-			textscale			0.7
+			font				4
+			textscale			1.0
 			textalignx			160
 			textaligny			7
 			textalign			ITEM_ALIGN_CENTER
 			textstyle			0
 			descText			@MENUS_JEDI_KNIGHT_II
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 		      	action 
 			{
@@ -233,12 +241,17 @@
 
 			mouseEnter 
 			{
-				show			button_glow ;
-				setitemrect		button_glow	88 310 220 24 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_11 ;
 			}
 			mouseExit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}	 
 	  	  
 		}
@@ -246,18 +259,48 @@
 	
 
 		// Shared hover glow for text buttons that use dynamic setitemrect.
+		
+
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
 		itemDef
 		{
-			name				button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				0 0 0 0
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
+			name obp_word_10
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 238 310 320 24
+			text "@OBP_UI_NO_1EA442A134"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 160
+			textaligny 7
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
 			decoration
 		}
-}
+		itemDef
+		{
+			name obp_word_11
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 88 310 220 24
+			text "@OBP_UI_YES_85A39AB345"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 160
+			textaligny 7
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+	}
 }
 
 

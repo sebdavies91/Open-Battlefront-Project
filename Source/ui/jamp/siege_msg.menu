@@ -1,0 +1,162 @@
+//-----------------------------------------------------------------
+// seige_msg.menu
+//
+// Popup menu that displays messages at the end of a siege game
+//
+//-----------------------------------------------------------------
+{
+\\ END OF GAME \\
+	menuDef 
+	{
+		name					"siege_popmenu"
+	   	visible					0
+	   	fullscreen				0
+	   	rect					0 45 640 440
+		focusColor			1 1 1 1
+		descX				320
+		descY					421
+		descScale			0.75
+		descColor				1 1 1 1
+		descAlignment			ITEM_ALIGN_CENTER
+
+	   	style					1
+	   	border					1
+		popup
+		onClose 
+		{
+				hide obp_word_hover ;
+				
+			}
+		onOpen 
+		{
+				hide obp_word_hover ;
+				
+			}
+		onESC 
+		{
+				hide obp_word_hover ;
+				close				siege_popmenu  
+			open				main
+			}
+	
+		itemDef 
+		{
+			name				window
+			rect				134 45 478 330
+			style 				WINDOW_STYLE_FILLED
+			backcolor			0.1 0.1 0.1 0.5
+			forecolor			1 1 1 1
+			border				1
+			bordercolor .33 .33 .33 1
+			bordersize			1
+			visible				1
+			decoration
+		}
+
+
+		itemDef 
+		{
+			font 4
+
+			name				siegeinfo
+			rect				213 95 320 20	
+			text				"@OBP_UI_DATAPAD_EB36153213"
+			textalign			1
+			textstyle			6
+			textscale			1.0
+			textalignx			160
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+		
+		itemDef 
+		{
+			font 4
+
+			name				siegeinfo
+			rect				173 125 400 210
+			type				ITEM_TYPE_TEXT
+			style				1
+			textstyle			3
+			autowrapped
+			cvar				"cg_siegeMessage"
+			textalign			ITEM_ALIGN_CENTER
+			textalignx			200
+			textscale			0.75
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+//	BUTTON	//
+		
+
+		
+
+		itemDef 
+		{
+			font 4
+
+			name				exit
+			group				grpControlbutton
+			text				"@OBP_UI_OKAY_16584052FD"
+			descText			@MENUS_OKAY_DESC
+			type				1
+			textscale			1.0
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				351 340 45 26
+			textalign			1
+			textalignx 			22
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+				close			siege_popmenu
+			}
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_5 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+		}
+	
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+			font 4
+
+			name obp_word_5
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 351 340 45 26
+			text "@OBP_UI_OKAY_16584052FD"
+			textscale 1.0
+			textalign 1
+			textalignx 22
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+	}
+}
+
+
+

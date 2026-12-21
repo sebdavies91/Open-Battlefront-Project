@@ -13,26 +13,27 @@
 		fullscreen				0
 		outOfBoundsClick									// this closes the window if it gets a click out of the rectangle
 		rect					140 60 360 360
-		focusColor			0.82 0.84 0.88 1
+		focusColor			1 1 1 1
 		style					1
 		border					1
 		descX					320
 		descY					421
-		descScale				1
-		descColor				0.82 0.84 0.88 1
+		descScale				0.75
+		descColor				1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER		
 		popup
 
 		onOpen 
-		{ 
-			uiScript			ServerStatus 
-		}
+		{
+				hide obp_word_hover ;
+				uiScript			ServerStatus
+			}
 
 		onESC 
-		{ 
-			
-			close				serverinfo_popmenu
-		}
+		{
+				hide obp_word_hover ;
+				close				serverinfo_popmenu
+			}
 
 //----------------------------------------------------------------------------------------------
 //	MENU BACKGROUND
@@ -44,7 +45,7 @@
 			style				WINDOW_STYLE_FILLED
 			rect				0 0 360 360
 			backcolor			0 0 .35 .9
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				1
 			bordercolor 0.38 0.41 0.46 1
 			visible				1
@@ -58,16 +59,16 @@
 		itemDef 
 		{
 			name				screenTitle
-			text				@MENUS_SERVER_INFORMATION 
+			text				"@OBP_UI_SERVER_INFORMATION_FB4BF5BDA7" 
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/menus/menu_blendbox"
 			rect				10 5 340 20
-			font				3
-			textscale			0.7
+			font				4
+			textscale			1.25
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			170
 			textaligny			1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
       			visible				1 
       			decoration 
 		}
@@ -77,6 +78,7 @@
 		//---------------------------------------------
 		itemDef 
 		{
+			textaligny			2
 			name				serverinfoList
 			rect				10 27 340 280
 			type				ITEM_TYPE_LISTBOX
@@ -84,9 +86,9 @@
 			feeder				FEEDER_SERVERSTATUS
 			elementtype			LISTBOX_TEXT
 			elementwidth			120
-			elementheight			16
+			elementheight			20
 			font				4
-			textscale			1
+			textscale			1.0
 			backcolor			0 0 0 0.5
 			border				1
 			bordersize			1
@@ -97,49 +99,40 @@
 								50   40  50
 								100   40  45
 								150  40  165
+		
+			mouseenter
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
+			}
+		
+			mouseexit
+			{
+				hide obp_word_hover ;
+			}
 		}
 
 //----------------------------------------------------------------------------------------------
 //	BUTTONS
 //----------------------------------------------------------------------------------------------
-		itemDef 
-		{
-			name				button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				180 310 170 30
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
 		
-		itemDef
-		{
-			name				refresh_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				10 310 170 30
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
+		
 
 		itemDef 
 		{
 			name				refresh
-			text				@MENUS_REFRESH_LIST
+			text				"@OBP_UI_REFRESH_LIST_429ADCE82E"
 			descText			@MENUS_REFRESH_SERVER_LIST
 			type				1
-			font				3
-			textscale			.8
+			font				4
+			textscale			1.0
 			style				WINDOW_STYLE_FILLED
 			rect				10 310 170 30
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			85
 			textaligny			5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			action 
 			{
@@ -149,59 +142,98 @@
 			}
 			mouseEnter 
 			{
-				show			button_glow 
-				show			refresh_glow
-				setitemrect		button_glow	10 310 170 30
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_5 ;
 			}
 			mouseExit 
-			{ 
-				hide			refresh_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 		}
 
-		itemDef
-		{
-			name				doneText_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				180 310 170 30
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				doneText
-			text				@MENUS_DONE_CAPS
+			text				"@OBP_UI_DONE_11A6767D56"
 			descText			@MENUS_DONE_DESC
 			type				1
-			font				3
-			textscale			.8
+			font				4
+			textscale			1.0
 			style				WINDOW_STYLE_FILLED
 			rect				180 310 170 30
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			85
 			textaligny			5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				close			serverinfo_popmenu
 			}
 			mouseEnter 
 			{
-				show			button_glow 
-				show			doneText_glow
-				setitemrect		button_glow	180 310 170 30
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_7 ;
 			}
 			mouseExit 
-			{ 
-				hide			doneText_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
+		}
+	
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+			name obp_word_5
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 10 310 170 30
+			text "@OBP_UI_REFRESH_LIST_429ADCE82E"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 85
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_7
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 310 170 30
+			text "@OBP_UI_DONE_11A6767D56"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 85
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
 		}
 	}
 }

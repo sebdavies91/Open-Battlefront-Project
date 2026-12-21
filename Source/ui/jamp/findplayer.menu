@@ -1,0 +1,462 @@
+//----------------------------------------------------------------------------------------------
+//
+//	FIND PLAYER POPUP MENU
+//
+//	Screen for finding which server has a particular player
+//
+//----------------------------------------------------------------------------------------------
+{
+	menuDef 
+	{
+		name "findplayer_popmenu"
+		visible					0
+		fullscreen				0
+		outOfBoundsClick									// this closes the window if it gets a click out of the rectangle
+		rect					125 60 390 360
+		focusColor			1 1 1 1
+		style					1
+		border					1
+		descX					320
+		descY					421
+		descScale				0.75
+		descColor				1 1 1 1
+		descAlignment				ITEM_ALIGN_CENTER		
+		popup
+
+		onOpen 
+		{
+				hide obp_word_hover ;
+				uiScript			FindPlayer
+			setfocus			nameField
+			}
+		onESC 
+		{
+				hide obp_word_hover ;
+				close				findplayer_popmenu
+			}
+
+
+//----------------------------------------------------------------------------------------------
+//	MENU BACKGROUND
+//----------------------------------------------------------------------------------------------
+		itemDef 
+		{
+			name				setup_background
+			group				none
+			style				WINDOW_STYLE_FILLED
+			rect				0 0 390 380
+			backcolor			0 0 .35 .9
+			forecolor			1 1 1 1
+			border				1
+			bordercolor 0.38 0.41 0.46 1
+			visible				1
+			decoration
+		}
+
+		//---------------------------------------------
+		//	TITLE
+		//---------------------------------------------
+		// title
+		itemDef 
+		{
+			name				screenTitle
+			text				"@OBP_UI_FIND_PLAYER_E4A2D67C98"
+			style				WINDOW_STYLE_SHADER
+			background			"gfx/menus/menu_blendbox"
+			rect				25 5 340 20
+			font				4
+			textscale			1.25
+			textalign			ITEM_ALIGN_CENTER		
+			textalignx			170
+			textaligny			1
+			forecolor			1 1 1 1
+			visible				1 
+			decoration 
+		}
+
+		//---------------------------------------------
+		//	PLAYER NAME
+		//---------------------------------------------
+		itemDef 
+		{
+			name				nameTitle
+			text				"@OBP_UI_NAME_2683CAD48A"
+			style				0
+			decoration
+			font				4
+			textscale			1.0
+			rect				25 30 90 25
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			85
+			textaligny			0
+			forecolor			1 1 1 1
+			visible				1
+		}
+
+		itemDef 
+		{
+			name				nameEntry
+			style				1
+			descText			@MENUS_INPUT_PLAYER_NAME
+			text				" "
+			maxchars			15
+			font				4
+			textscale			1.0
+			type				ITEM_TYPE_EDITFIELD
+			cvar				"ui_findplayer"
+			rect				115 30 250 25
+			textalign			ITEM_ALIGN_LEFT
+			textalignx			5
+			textaligny			0
+			forecolor			0.8 0.8 0.8 1
+			backcolor			.25 .25 .25 .5
+			border				1
+			bordercolor 0.38 0.41 0.46 1
+			visible				1
+			action 
+			{ 
+				ui_script		FindPlayer 
+			}
+			mouseenter 
+			{
+				hide obp_word_hover ;
+
+				setitemcolor	nameEntry backcolor .25 .25 .25 .75 ;
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_3 ;
+			}
+			mouseexit 
+			{
+				setitemcolor	nameEntry backcolor .25 .25 .25 .5 ;
+				hide obp_word_hover ;
+			}
+		}
+
+
+		//---------------------------------------------
+		//	LIST OF SERVER NAMES
+		//---------------------------------------------
+		itemDef 
+		{
+			name				serverNameList		
+			rect				25 60 340 90
+			type				ITEM_TYPE_LISTBOX
+			style				WINDOW_STYLE_FILLED
+			elementwidth			120
+			elementheight			20
+			font				4
+			textscale			1.0
+			backcolor			0 0 0 0.5
+			outlinecolor 0.38 0.41 0.46 .5
+			border				1
+			bordersize			1
+			bordercolor			.5 .5 .5 1
+			elementtype			LISTBOX_TEXT
+			feeder				FEEDER_FINDPLAYER
+			visible				1
+			textaligny			2
+			mouseenter 
+			{
+				setitemcolor	serverNameWindow bordercolor 0.38 0.41 0.46 1 ;
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
+			}
+			mouseexit 
+			{
+				setitemcolor	serverNameWindow bordercolor .5 .5 .5 1 ;
+				hide obp_word_hover ;
+			}
+		}
+
+		itemDef 
+		{
+			name				serverNameWindow 
+			rect				25 60 340 90
+			style				1
+			backcolor			0 0 0 0
+			forecolor			1 1 1 1
+			border				1
+			bordersize			1
+			bordercolor			.5 .5 .5 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			name				serversFoundMsg
+			cvar				"ui_playerServersFound"
+			type				0
+			style				0
+			background			"gfx/menus/menu_blendbox"
+			rect				5 360 390 30
+			font				4
+			textscale			1.0
+			textalign			ITEM_ALIGN_LEFT
+			textalignx			0
+			textaligny			1
+			forecolor			1 1 1 1
+			visible				1 
+			decoration 
+		}
+
+		//---------------------------------------------
+		//	LIST OF SERVER STATUS INFORMATION
+		//---------------------------------------------
+		itemDef 
+		{
+			textaligny			2
+			name				serverInfoList		
+			rect				25 160 340 150
+			type				ITEM_TYPE_LISTBOX
+			style				WINDOW_STYLE_FILLED
+			elementwidth		120
+			elementheight		20
+			font				4
+			textscale			1.0
+			backcolor			0 0 0 1
+			border				1
+			bordersize			1
+			bordercolor			.5 .5 .5 1
+			elementtype			LISTBOX_TEXT
+			feeder				FEEDER_SERVERSTATUS
+			notselectable
+			visible				1
+			columns				4	2 40 120
+								40 40 180
+								90 40 180
+								135 40 180
+			mouseenter 
+			{
+				setitemcolor	serverInfowindow bordercolor 0.38 0.41 0.46 1 ;
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
+			}
+			mouseexit 
+			{
+				setitemcolor	serverInfowindow bordercolor .5 .5 .5 1 ;
+				hide obp_word_hover ;
+			}
+		}
+
+		itemDef 
+		{
+			name				serverInfowindow 
+			rect				25 160 340 150
+			style				1
+			backcolor			0.1 0.1 0.1 0.5
+			forecolor			1 1 1 1
+			border				1
+			bordersize			1
+			bordercolor			.5 .5 .5 1
+			visible				1
+			decoration
+		}
+
+//----------------------------------------------------------------------------------------------
+//	BUTTONS
+//----------------------------------------------------------------------------------------------
+		
+		
+		
+
+		itemDef 
+		{
+			name				search
+			text				"@OBP_UI_SEARCH_49C266BAAA"
+			descText			@MENUS_SEARCH_DESC
+			type				1
+			font				4
+			textscale			1.0
+			style				WINDOW_STYLE_FILLED
+			rect				15 310 120 30
+			textalign			ITEM_ALIGN_CENTER
+			textalignx			60
+			textaligny			5
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			action 
+			{
+				play				"sound/interface/button1.mp3" ; 
+				
+				ui_script		FindPlayer 
+			}
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_11 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+		}
+
+		
+
+		itemDef 
+		{
+			name				doneText
+			text				"@OBP_UI_DONE_11A6767D56"
+			descText			@MENUS_DONE_DESC
+			type				1
+			font				4
+			textscale			1.0
+			style				WINDOW_STYLE_FILLED
+			rect				135 310 120 30
+			textalign			ITEM_ALIGN_CENTER
+			textalignx			60
+			textaligny			5
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
+				close			findplayer_popmenu
+			}
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_13 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+		}
+
+		
+
+		itemDef 
+		{
+			name				join
+			text				"@OBP_UI_JOIN_FD30FE681B"
+			descText			@MENUS_JOIN_PLAYER_DESC
+			type				1
+			font				4
+			textscale			1.0
+			style				WINDOW_STYLE_FILLED
+			rect				255 310 120 30
+			textalign			ITEM_ALIGN_CENTER
+			textalignx			60
+			textaligny			5
+			forecolor			0.8 0.8 0.8 1
+			visible				1
+			action 
+			{
+				play				"sound/interface/button1.mp3" ;  
+				
+				ui_script		FoundPlayerJoinServer 
+			}
+			mouseEnter 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_15 ;
+			}
+			mouseExit 
+			{
+				hide obp_word_hover ;
+			}	  	  
+		}
+	
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+		name obp_word_3
+		group obp_word_hover
+		type ITEM_TYPE_EDITFIELD
+		style WINDOW_STYLE_EMPTY
+		rect 115 30 250 25
+		text " "
+		font 4
+		textscale 1.0
+		textalign ITEM_ALIGN_LEFT
+		textalignx 5
+		textaligny 0
+		maxchars 15
+		cvar "ui_findplayer"
+		textstyle ITEM_TEXTSTYLE_BLINK
+		forecolor 1 1 1 1
+		backcolor 0 0 0 0
+		border 0
+		visible 0
+		decoration
+		}
+		itemDef
+		{
+			name obp_word_11
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 15 310 120 30
+			text "@OBP_UI_SEARCH_49C266BAAA"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 60
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_13
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 135 310 120 30
+			text "@OBP_UI_DONE_11A6767D56"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 60
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_15
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 255 310 120 30
+			text "@OBP_UI_JOIN_FD30FE681B"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 60
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+	}
+}

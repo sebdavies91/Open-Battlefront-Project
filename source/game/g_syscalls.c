@@ -111,6 +111,7 @@ void trap_SendServerCommand( int clientNum, const char *text ) {
 
 void trap_SetConfigstring( int num, const char *string ) {
 	syscall( G_SET_CONFIGSTRING, num, string );
+	G_InvalidateConfigstringIndexCache(num);
 }
 
 void trap_GetConfigstring( int num, char *buffer, int bufferSize ) {
@@ -118,10 +119,23 @@ void trap_GetConfigstring( int num, char *buffer, int bufferSize ) {
 }
 
 void trap_GetUserinfo( int num, char *buffer, int bufferSize ) {
+	/* Userinfo exists only for real network client slots.  NPCs/vehicles also
+	 * carry gclient_t/playerState_t data, but their entity numbers can be well
+	 * above sv_maxclients (for example entity 334).  Never forward such an
+	 * entity number to the engine's client-userinfo API. */
+	if ( num < 0 || num >= level.maxclients ) {
+		if ( buffer && bufferSize > 0 ) {
+			buffer[0] = '\0';
+		}
+		return;
+	}
 	syscall( G_GET_USERINFO, num, buffer, bufferSize );
 }
 
 void trap_SetUserinfo( int num, const char *buffer ) {
+	if ( num < 0 || num >= level.maxclients ) {
+		return;
+	}
 	syscall( G_SET_USERINFO, num, buffer );
 }
 
@@ -194,6 +208,16 @@ void trap_BotFreeClient( int clientNum ) {
 }
 
 void trap_GetUsercmd( int clientNum, usercmd_t *cmd ) {
+	if (!cmd)
+	{
+		return;
+	}
+	if (clientNum < 0 || clientNum >= level.maxclients)
+	{
+		memset(cmd, 0, sizeof(*cmd));
+		cmd->serverTime = level.time;
+		return;
+	}
 	syscall( G_GET_USERCMD, clientNum, cmd );
 }
 
@@ -1336,7 +1360,7 @@ void trap_G2API_DuplicateGhoul2Instance(void *g2From, void **g2To)
 	syscall(G_G2_DUPLICATEGHOUL2INSTANCE, g2From, g2To);
 }
 
-qboolean trap_G2API_HasGhoul2ModelOnIndex(void *ghlInfo, int modelIndex)
+qboolean trap_G2API_HasGhoul2ModelOnIndex(void **ghlInfo, int modelIndex)
 {
 	return syscall(G_G2_HASGHOUL2MODELONINDEX, ghlInfo, modelIndex);
 }
@@ -1373,8 +1397,7 @@ void trap_G2API_CollisionDetect (
 {
 	static const vec3_t defaultScale = { 1.0f, 1.0f, 1.0f };
 	const vec_t* scalePtr = scale ? (const vec_t*)scale : (const vec_t*)defaultScale;
-	CollisionRecord_t dummy;
-	if (!collRecMap) { memset(&dummy, 0, sizeof(dummy)); collRecMap = &dummy; }
+	if (!collRecMap) { return; }
 	if (!ghoul2 || !angles || !position || !rayStart || !rayEnd) { return; }
 	if (entNum < 0 || entNum >= MAX_GENTITIES) { return; }
 	{
@@ -1404,8 +1427,7 @@ void trap_G2API_CollisionDetectCache (
 {
 	static const vec3_t defaultScale = { 1.0f, 1.0f, 1.0f };
 	const vec_t* scalePtr = scale ? (const vec_t*)scale : (const vec_t*)defaultScale;
-	CollisionRecord_t dummy;
-	if (!collRecMap) { memset(&dummy, 0, sizeof(dummy)); collRecMap = &dummy; }
+	if (!collRecMap) { return; }
 	if (!ghoul2 || !angles || !position || !rayStart || !rayEnd) { return; }
 	if (entNum < 0 || entNum >= MAX_GENTITIES) { return; }
 	{
@@ -1566,3 +1588,16 @@ void trap_Bot_CalculatePaths(int rmg)
 {
 	syscall(G_BOT_CALCULATEPATHS, rmg);
 }
+
+// OBP native save stream; only accessible while the engine owns a save/load operation.
+int trap_SaveGameIO(int operation, unsigned int tag, void *data, int bytes) {
+	return syscall(9500, operation, tag, data, bytes);
+}
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_syscalls
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_syscalls
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

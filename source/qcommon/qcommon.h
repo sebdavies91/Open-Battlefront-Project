@@ -95,7 +95,7 @@ NET
 ==============================================================
 */
 
-#define	PACKET_BACKUP	32	// number of old messages that must be kept on client and
+#define	PACKET_BACKUP	64	// number of old messages that must be kept on client and
 							// server for delta comrpession and ping estimation
 #define	PACKET_MASK		(PACKET_BACKUP-1)
 
@@ -147,7 +147,7 @@ qboolean	NET_GetLoopPacket (netsrc_t sock, netadr_t *net_from, msg_t *net_messag
 void		NET_Sleep(int msec);
 
 
-#define	MAX_MSGLEN				49152		// max length of a message, which may
+#define	MAX_MSGLEN				65536		// max length of a message, which may
 											// be fragmented into multiple packets
 
 //rww - 6/28/02 - Changed from 16384 to match sof2's. This does seem rather huge, but I guess it doesn't really hurt anything.
@@ -202,7 +202,7 @@ PROTOCOL
 ==============================================================
 */
 
-#define	PROTOCOL_VERSION	26
+#define	PROTOCOL_VERSION	28
 
 #ifndef _XBOX	// No gethostbyname(), and can't really use this stuff
 #define	UPDATE_SERVER_NAME		"updatejk3.ravensoft.com"

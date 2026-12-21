@@ -2154,6 +2154,9 @@ int bgNumAllAnims = 2; //start off at 2, because 0 will always be assigned to hu
 void BG_InitAnimsets(void)
 {
 	memset(&bgAllAnims, 0, sizeof(bgAllAnims));
+	/* This DLL/VM survives map changes.  Reset the registry index as well as
+	 * its storage or successive maps eventually index beyond bgAllAnims. */
+	bgNumAllAnims = 2;
 	BGPAFtextLoaded = qfalse;	// VVFIXME - The PC doesn't seem to need this, but why?
 }
 
@@ -2176,7 +2179,11 @@ void BG_ClearAnimsets(void)
 
 animation_t *BG_AnimsetAlloc(void)
 {
-	assert (bgNumAllAnims < MAX_ANIM_FILES);
+	if (bgNumAllAnims < 0 || bgNumAllAnims >= MAX_ANIM_FILES)
+	{
+		Com_Error(ERR_DROP, "BG_AnimsetAlloc: MAX_ANIM_FILES (%d) exceeded", MAX_ANIM_FILES);
+		return NULL;
+	}
 	bgAllAnims[bgNumAllAnims].anims = (animation_t *) BG_Alloc(sizeof(animation_t)*MAX_TOTALANIMATIONS);
 
 	return bgAllAnims[bgNumAllAnims].anims;
@@ -2787,6 +2794,202 @@ models/players/visor/animation.cfg, etc
 
 ======================
 */
+/* Keep the optional cinematic library separate from the normal animation.cfg.
+ * Its explicit IDs leave vehicle/gameplay animations intact, and both modules
+ * validate the same installed GLA before accepting any of the extra frames. */
+#define OBP_CINEMATIC_CFG "models/players/_humanoid/obp_cinematics.cfg"
+#define OBP_CINEMATIC_GLA "models/players/_humanoid/_humanoid.gla"
+#define OBP_CINEMATIC_CFG_MAX 32768
+
+static qboolean BG_CinematicReadInt(const char **text, int minimum, int maximum, int *out)
+{
+	const char *token = COM_ParseExt(text, qfalse);
+	int sign = 1, value = 0;
+	int limit = maximum > -minimum ? maximum : -minimum;
+	if (*token == '-') { sign = -1; ++token; }
+	if (!*token) return qfalse;
+	while (*token)
+	{
+		int digit = *token++ - '0';
+		if (digit < 0 || digit > 9 || value > (limit - digit) / 10) return qfalse;
+		value = value * 10 + digit;
+	}
+	value *= sign;
+	if (value < minimum || value > maximum) return qfalse;
+	*out = value;
+	return qtrue;
+}
+
+static qboolean BG_CinematicReadHex(const char **text, byte *out, int bytes)
+{
+	const char *token = COM_ParseExt(text, qfalse);
+	int i;
+	if ((int)strlen(token) != bytes * 2) return qfalse;
+	for (i = 0; i < bytes * 2; ++i)
+	{
+		int digit = token[i];
+		if (digit >= '0' && digit <= '9') digit -= '0';
+		else if (digit >= 'a' && digit <= 'f') digit -= 'a' - 10;
+		else if (digit >= 'A' && digit <= 'F') digit -= 'A' - 10;
+		else return qfalse;
+		if (!(i & 1)) out[i / 2] = (byte)(digit << 4);
+		else out[i / 2] |= (byte)digit;
+	}
+	return qtrue;
+}
+
+static qboolean BG_CinematicReadRate(const char **text, short *frameLerp)
+{
+	const char *token = COM_ParseExt(text, qfalse), *p = token;
+	int digits = 0, dots = 0;
+	float fps;
+	if (*p == '-') ++p;
+	if (strlen(p) > 12) return qfalse;
+	while (*p)
+	{
+		if (*p >= '0' && *p <= '9') ++digits;
+		else if (*p != '.' || ++dots > 1) return qfalse;
+		++p;
+	}
+	if (!digits) return qfalse;
+	fps = atof(token);
+	if (!((fps >= 1.0f && fps <= 1000.0f) || (fps <= -1.0f && fps >= -1000.0f)))
+		return qfalse;
+	*frameLerp = (short)(fps < 0.0f ? floor(1000.0f / fps) : ceil(1000.0f / fps));
+	return qtrue;
+}
+
+static unsigned int BG_CinematicLittleLong(const byte *value)
+{
+	return (unsigned int)value[0] | ((unsigned int)value[1] << 8) |
+		((unsigned int)value[2] << 16) | ((unsigned int)value[3] << 24);
+}
+
+static qboolean BG_CinematicGlaMatches(int totalFrames, int bones,
+	const byte *skeletonHash, const byte *libraryMarker)
+{
+	/* The MDXA v6 disk header is 100 bytes, independent of host structure packing.
+	 * Read only the bounded skeleton prefix, not the many-megabyte frame stream. */
+	byte header[100], chunk[512];
+	fileHandle_t file = 0;
+	int length = trap_FS_FOpenFile(OBP_CINEMATIC_GLA, &file, FS_READ);
+	unsigned int frames, frameOffset, boneCount, poolOffset, skelOffset, remaining;
+	unsigned int hash = 2166136261u, expectedHash;
+	int nameEnd, i;
+	if (length < (int)sizeof(header) || !file)
+	{
+		if (file) trap_FS_FCloseFile(file);
+		return qfalse;
+	}
+	trap_FS_Read(header, sizeof(header), file);
+	frames = BG_CinematicLittleLong(header + 76);
+	frameOffset = BG_CinematicLittleLong(header + 80);
+	boneCount = BG_CinematicLittleLong(header + 84);
+	poolOffset = BG_CinematicLittleLong(header + 88);
+	skelOffset = BG_CinematicLittleLong(header + 92);
+	if (memcmp(header, "2LGA", 4) || BG_CinematicLittleLong(header + 4) != 6 ||
+		frames < (unsigned int)totalFrames || frames > 65535 || boneCount != (unsigned int)bones ||
+		frameOffset < sizeof(header) || frameOffset > 65536 || frameOffset > (unsigned int)length ||
+		skelOffset < sizeof(header) + boneCount * 4 || skelOffset >= frameOffset ||
+		poolOffset < frameOffset + frames * boneCount * 3 || poolOffset > (unsigned int)length ||
+		BG_CinematicLittleLong(header + 96) != (unsigned int)length)
+	{
+		trap_FS_FCloseFile(file);
+		return qfalse;
+	}
+	/* The converter writes an asset-pair marker into unused name padding while
+	 * preserving the visible GLA name. A different same-skeleton pack must not
+	 * accidentally accept these frame offsets just because it is long enough. */
+	for (nameEnd = 8; nameEnd < 72 && header[nameEnd]; ++nameEnd) {}
+	if (nameEnd + 17 > 72 || memcmp(header + nameEnd + 1, "OBPJK2V1", 8) ||
+		memcmp(header + nameEnd + 9, libraryMarker, 8))
+	{
+		trap_FS_FCloseFile(file);
+		return qfalse;
+	}
+	remaining = frameOffset - sizeof(header);
+	while (remaining)
+	{
+		int count = remaining > sizeof(chunk) ? (int)sizeof(chunk) : (int)remaining;
+		trap_FS_Read(chunk, count, file);
+		for (i = 0; i < count; ++i) hash = (hash ^ chunk[i]) * 16777619u;
+		remaining -= count;
+	}
+	trap_FS_FCloseFile(file);
+	expectedHash = ((unsigned int)skeletonHash[0] << 24) | ((unsigned int)skeletonHash[1] << 16) |
+		((unsigned int)skeletonHash[2] << 8) | skeletonHash[3];
+	return hash == expectedHash;
+}
+
+static void BG_ParseCinematicAnimations(animation_t *animset)
+{
+	animation_t pending[OBP_JK2_ANIM_COUNT];
+	byte seen[OBP_JK2_ANIM_COUNT], skeletonHash[4], libraryMarker[8];
+	fileHandle_t file = 0;
+	char *buffer;
+	const char *text, *token;
+	int length, version, baseFrames, totalFrames, bones, count = 0;
+	qboolean valid = qfalse;
+
+	length = trap_FS_FOpenFile(OBP_CINEMATIC_CFG, &file, FS_READ);
+	if (!file || length <= 0 || length >= OBP_CINEMATIC_CFG_MAX)
+	{
+		if (file) trap_FS_FCloseFile(file);
+		if (length >= OBP_CINEMATIC_CFG_MAX) Com_Printf(S_COLOR_YELLOW "Outcast cinematic animation sidecar is too large; skipping it.\n");
+		else Com_Printf("Outcast cinematic animation library unavailable: %s (optional; required for original JKO cinematic poses).\n", OBP_CINEMATIC_CFG);
+		return; // The pack is optional for maps which do not use these scripts.
+	}
+	buffer = (char *)BG_TempAlloc(OBP_CINEMATIC_CFG_MAX);
+	if (!buffer)
+	{
+		trap_FS_FCloseFile(file);
+		return;
+	}
+	trap_FS_Read(buffer, length, file);
+	buffer[length] = 0;
+	trap_FS_FCloseFile(file);
+	text = buffer;
+	memset(pending, 0, sizeof(pending));
+	memset(seen, 0, sizeof(seen));
+	if (strcmp(COM_Parse(&text), "OBP_CINEMATICS") ||
+		!BG_CinematicReadInt(&text, 1, 1, &version) ||
+		!BG_CinematicReadInt(&text, 0, 65534, &baseFrames) ||
+		!BG_CinematicReadInt(&text, baseFrames + 1, 65535, &totalFrames) ||
+		!BG_CinematicReadInt(&text, 1, 256, &bones) ||
+		!BG_CinematicReadHex(&text, skeletonHash, sizeof(skeletonHash)) ||
+		!BG_CinematicReadHex(&text, libraryMarker, sizeof(libraryMarker)) ||
+		COM_ParseExt(&text, qfalse)[0] ||
+		!BG_CinematicGlaMatches(totalFrames, bones, skeletonHash, libraryMarker))
+		goto done;
+
+	while ((token = COM_Parse(&text))[0])
+	{
+		int anim = GetIDForString(animTable, token), first, frames, loop, slot;
+		short frameLerp;
+		if (anim < OBP_JK2_FIRST_ANIM || anim >= MAX_ANIMATIONS) goto done;
+		slot = anim - OBP_JK2_FIRST_ANIM;
+		if (seen[slot] ||
+			!BG_CinematicReadInt(&text, baseFrames, totalFrames - 1, &first) ||
+			!BG_CinematicReadInt(&text, 1, totalFrames - first, &frames) ||
+			!BG_CinematicReadInt(&text, -1, frames < 128 ? frames : 127, &loop) ||
+			!BG_CinematicReadRate(&text, &frameLerp) || COM_ParseExt(&text, qfalse)[0])
+			goto done;
+		pending[slot].firstFrame = (unsigned short)first;
+		pending[slot].numFrames = (unsigned short)frames;
+		pending[slot].loopFrames = (signed char)loop;
+		pending[slot].frameLerp = frameLerp;
+		seen[slot] = 1;
+		++count;
+	}
+	if (count != OBP_JK2_ANIM_COUNT) goto done;
+	memcpy(animset + OBP_JK2_FIRST_ANIM, pending, sizeof(pending));
+	valid = qtrue;
+done:
+	BG_TempFree(OBP_CINEMATIC_CFG_MAX);
+	if (!valid)
+		Com_Printf(S_COLOR_YELLOW "Outcast cinematic animations: invalid or mismatched sidecar/GLA; skipping this optional library.\n");
+}
+
 int BG_ParseAnimationFile(const char* filename, animation_t* animset, qboolean isHumanoid)
 {
     char* text_p;
@@ -2988,6 +3191,20 @@ int BG_ParseAnimationFile(const char* filename, animation_t* animset, qboolean i
     // Free the allocated buffer before returning
     BG_TempFree(60000);  // Zero out the buffer instead of freeing it
 
+    // Extra frame ranges come only from the validated sidecar, never from an
+    // unrelated model's animation.cfg or an unverified normal config entry.
+    for (i = OBP_JK2_FIRST_ANIM; i < MAX_ANIMATIONS; ++i)
+    {
+        animset[i].firstFrame = animset[i].numFrames = 0;
+        animset[i].loopFrames = -1;
+        animset[i].frameLerp = 100;
+    }
+    if (animset == bgHumanoidAnimations &&
+        !Q_stricmp(filename, "models/players/_humanoid/animation.cfg"))
+    {
+        BG_ParseCinematicAnimations(animset);
+    }
+
     wasLoaded = BGPAFtextLoaded;
 
     if (isHumanoid)
@@ -3003,6 +3220,15 @@ int BG_ParseAnimationFile(const char* filename, animation_t* animset, qboolean i
     }
     else
     {
+        if (nextIndex < 0 || nextIndex >= MAX_ANIM_FILES)
+        {
+            if (dynAlloc)
+            {
+                BG_AnimsetFree(animset);
+            }
+            Com_Error(ERR_DROP, "BG_ParseAnimationFile: MAX_ANIM_FILES (%d) exceeded while loading %s", MAX_ANIM_FILES, filename);
+            return -1;
+        }
         bgAllAnims[nextIndex].anims = animset;
         Q_strncpyz(bgAllAnims[nextIndex].filename, filename, sizeof(bgAllAnims[nextIndex].filename));
 
@@ -3428,6 +3654,71 @@ PM_SetAnimFinal
 qboolean PM_RunningAnim( int anim );
 qboolean PM_WalkingAnim( int anim );
 
+float BG_OverloadDelayScale(int eFlags2)
+{
+	if (eFlags2 & EF2_OVERLOAD_LEVEL1)
+		return 0.90f;
+	if (eFlags2 & EF2_OVERLOAD_LEVEL3)
+		return 0.50f;
+	return 0.70f;
+}
+
+float BG_OverloadAttackAnimRate(int active, int eFlags2, int weapon, int anim)
+{
+	if (!active)
+		return 1.0f;
+
+	switch (weapon)
+	{
+	case WP_SABER:
+		if (PM_InSaberAnim(anim) || BG_SaberInSpecialAttack(anim) || BG_KickingAnim(anim))
+			break;
+		return 1.0f;
+	case WP_MELEE:
+		if (BG_PunchAnim(anim) || BG_KickingAnim(anim) || anim == BOTH_KYLE_GRAB)
+			break;
+		return 1.0f;
+	case WP_STUN_BATON:
+		if (anim == WeaponAttackAnim[WP_STUN_BATON] || anim == WeaponAttackAnim2[WP_STUN_BATON])
+			break;
+		return 1.0f;
+	default:
+		return 1.0f;
+	}
+
+	return 1.0f / BG_OverloadDelayScale(eFlags2);
+}
+
+/* userInt1 bits 0..27 are reserved for movement and equipment. Keep
+ * both speed tiers with the swing so prediction, hit traces and remote
+ * models finish it at the same rate even if a power expires mid-punch. */
+static void BG_LatchPunchRate(playerState_t *ps)
+{
+	unsigned int rage = 0, overload = 0;
+	if (ps->fd.forcePowersActive & (1 << FP_RAGE))
+		rage = ps->fd.forcePowerLevel[FP_RAGE] & 3;
+	if (ps->powerups[PW_OVERLOADED] && ps->weapon == WP_MELEE)
+		overload = (ps->eFlags2 & EF2_OVERLOAD_LEVEL1) ? 1 :
+			(ps->eFlags2 & EF2_OVERLOAD_LEVEL3) ? 3 : 2;
+	ps->userInt1 = (ps->userInt1 & 0x0fffffffu) | (rage << 28) | (overload << 30);
+}
+
+float BG_PunchPlaybackRate(unsigned int userInt1, const animation_t *anim)
+{
+	static const float rageRate[] = {1.0f, 1.5f, 3.0f, 5.0f};
+	unsigned int overload = userInt1 >> 30;
+	int frames = anim->numFrames > 1 ? anim->numFrames - 1 : 1;
+	float rate = rageRate[(userInt1 >> 28) & 3];
+	float maxRate = frames * fabs((float)anim->frameLerp) / 100.0f;
+	if (overload)
+		rate /= BG_OverloadDelayScale(overload == 1 ? EF2_OVERLOAD_LEVEL1 :
+			overload == 3 ? EF2_OVERLOAD_LEVEL3 : 0);
+	/* Preserve the 100 ms minimum for boosted punches on short clips. */
+	if (maxRate < 1.0f)
+		maxRate = 1.0f;
+	return rate < maxRate ? rate : maxRate;
+}
+
 void BG_SetAnimFinal(playerState_t *ps, animation_t *animations,
 					 int setAnimParts,int anim,int setAnimFlags,
 					 int blendTime)		// default blendTime=350
@@ -3487,6 +3778,8 @@ void BG_SetAnimFinal(playerState_t *ps, animation_t *animations,
 //[/SaberLockSys]
 
 		BG_StartTorsoAnim(ps, anim);
+		if (BG_PunchAnim(anim))
+			BG_LatchPunchRate(ps);
 
 		if (setAnimFlags & SETANIM_FLAG_HOLD)
 		{
@@ -3534,6 +3827,13 @@ void BG_SetAnimFinal(playerState_t *ps, animation_t *animations,
 			{
 				ps->torsoTimer = ((animations[anim].numFrames ) * fabs((float)(animations[anim].frameLerp)));
 			}
+			if (BG_PunchAnim(anim))
+			{
+				ps->torsoTimer = ceil(ps->torsoTimer / BG_PunchPlaybackRate(ps->userInt1, &animations[anim]));
+				goto setAnimLegs;
+			}
+			if (ps->powerups[PW_OVERLOADED] && ps->torsoTimer > 0)
+				ps->torsoTimer /= BG_OverloadAttackAnimRate(qtrue, ps->eFlags2, ps->weapon, anim);
 
 	
 			if (ps->fd.forcePowersActive & (1 << FP_RAGE))
@@ -3626,6 +3926,8 @@ setAnimLegs:
 			{
 				ps->legsTimer = ((animations[anim].numFrames ) * fabs((float)(animations[anim].frameLerp)));
 			}
+			if (ps->powerups[PW_OVERLOADED] && ps->legsTimer > 0)
+				ps->legsTimer /= BG_OverloadAttackAnimRate(qtrue, ps->eFlags2, ps->weapon, anim);
 
 			if (PM_RunningAnim(anim) ||
 				PM_WalkingAnim(anim)) //these guys are ok, they don't actually reference pm
@@ -3681,13 +3983,13 @@ qboolean BG_HasAnimation(int animIndex, int animation)
 	}
 
 	//Must have a file index entry
-	if( animIndex < 0 || animIndex > bgNumAllAnims )
+	if( animIndex < 0 || animIndex >= MAX_ANIM_FILES || animIndex > bgNumAllAnims )
 		return qfalse;
 
 	animations = bgAllAnims[animIndex].anims;
 
 	//No frames, no anim
-	if ( animations[animation].numFrames == 0 )
+	if ( !animations || animations[animation].numFrames == 0 )
 		return qfalse;
 
 	//Has the sequence
@@ -3816,6 +4118,10 @@ float BG_GetTorsoAnimPoint(playerState_t * ps, int AnimIndex)
 
 	//Be sure to scale by the proper anim speed just as if we were going to play the animation
 	BG_SaberStartTransAnim(ps->clientNum, ps->fd.saberAnimLevel, ps->weapon, ps->torsoAnim, &animSpeedFactor, ps->brokenLimbs, ps->userInt3);
+	if (BG_PunchAnim(ps->torsoAnim))
+		animSpeedFactor *= BG_PunchPlaybackRate(ps->userInt1, &bgAllAnims[AnimIndex].anims[ps->torsoAnim]);
+	else
+		animSpeedFactor *= BG_OverloadAttackAnimRate(ps->powerups[PW_OVERLOADED], ps->eFlags2, ps->weapon, ps->torsoAnim);
 
 	if( animSpeedFactor > 0 )
 	{
@@ -3855,6 +4161,7 @@ float BG_GetLegsAnimPoint(playerState_t * ps, int AnimIndex)
 
 	//Be sure to scale by the proper anim speed just as if we were going to play the animation
 	BG_SaberStartTransAnim(ps->clientNum, ps->fd.saberAnimLevel, ps->weapon, ps->legsAnim, &animSpeedFactor, ps->brokenLimbs, ps->userInt3);
+	animSpeedFactor *= BG_OverloadAttackAnimRate(ps->powerups[PW_OVERLOADED], ps->eFlags2, ps->weapon, ps->legsAnim);
 
 	if( animSpeedFactor > 0 )
 	{

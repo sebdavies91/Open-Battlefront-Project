@@ -420,9 +420,7 @@ void ST_TransferMoveGoal( gentity_t *self, gentity_t *other );
 static qboolean ST_ShouldHoldForSpacing( void )
 {
 	AIGroupInfo_t *group;
-	vec3_t toEnemy;
-	float distToEnemy;
-	float nearestAhead = 99999.0f;
+	vec3_t travel;
 	int i;
 
 	if ( !NPC || !NPCInfo || !NPC->client )
@@ -430,11 +428,11 @@ static qboolean ST_ShouldHoldForSpacing( void )
 		return qfalse;
 	}
 	// Never interfere with saber behavior.
-	if ( NPC->client->ps.weapon == WP_SABER )
+	if (NPC->client->ps.weapon == WP_SABER || NPC->client->passUsedUntil > level.time)
 	{
 		return qfalse;
 	}
-	if ( !NPC->enemy )
+	if ( !NPC->enemy || !NPCInfo->goalEntity )
 	{
 		return qfalse;
 	}
@@ -443,71 +441,49 @@ static qboolean ST_ShouldHoldForSpacing( void )
 	{
 		return qfalse;
 	}
-	// If we recently decided to hold for spacing, keep holding until the timer expires.
-	if ( !TIMER_Done( NPC, "spacingHold" ) )
-	{
-		return qtrue;
-	}
-
-	VectorSubtract( NPC->enemy->r.currentOrigin, NPC->r.currentOrigin, toEnemy );
-	toEnemy[2] = 0;
-	distToEnemy = VectorLength( toEnemy );
 	// When very close, don't hold back; let close-range combat resolve naturally.
-	if ( distToEnemy < 96.0f )
+	VectorSubtract(NPC->enemy->r.currentOrigin, NPC->r.currentOrigin, travel);
+	travel[2] = 0;
+	if (VectorLengthSquared(travel) < 96.0f * 96.0f)
 	{
 		return qfalse;
 	}
-	if ( distToEnemy <= 0.0f )
+	// Space a moving file along the assigned route. Facing an enemy is not
+	// the travel direction when retreating or moving to a flank/combat point.
+	VectorSubtract(NPCInfo->goalEntity->r.currentOrigin, NPC->r.currentOrigin, travel);
+	travel[2] = 0;
+	if (VectorNormalize(travel) <= 0.0f)
 	{
 		return qfalse;
 	}
-	VectorScale( toEnemy, 1.0f / distToEnemy, toEnemy );
 
 	for ( i = 0; i < group->numGroup; i++ )
 	{
 		int entNum = group->member[i].number;
-		gentity_t *ally;
-		vec3_t toAlly, dir;
-		float dist, ahead;
-
-		if ( entNum == NPC->s.number )
-		{
+		if (entNum < 0 || entNum >= level.num_entities || entNum == NPC->s.number)
 			continue;
-		}
-		ally = &g_entities[ entNum ];
-		if ( !ally || !ally->inuse || !ally->client )
-		{
+		gentity_t *ally = &g_entities[entNum];
+		if (!ally->inuse || !ally->client || ally->health <= 0)
 			continue;
-		}
-		if ( G_ValidEnemy( ally, NPC ) )
-		{
+		// A parked shooter or a blocked/crossing teammate must reach native
+		// navigation so it can request safe clearance. Revalidate physical
+		// progress each frame, including during an existing spacing timer.
+		if (DotProduct(ally->client->ps.velocity, travel) <= 5.0f)
 			continue;
-		}
-
-		VectorSubtract( ally->r.currentOrigin, NPC->r.currentOrigin, toAlly );
-		toAlly[2] = 0;
-		dist = VectorLength( toAlly );
-		if ( dist <= 1.0f )
-		{
+		vec3_t delta;
+		VectorSubtract(ally->r.currentOrigin, NPC->r.currentOrigin, delta);
+		if (fabsf(delta[2]) > NPC->r.maxs[2] - NPC->r.mins[2])
 			continue;
+		delta[2] = 0;
+		float squared = VectorLengthSquared(delta);
+		if (squared <= 1 || squared >= 72 * 72)
+			continue;
+		float ahead = DotProduct(delta, travel);
+		if (ahead > 0 && ahead * ahead > 0.55f * 0.55f * squared && !G_ValidEnemy(NPC, ally)) {
+			if (TIMER_Done(NPC, "spacingHold"))
+				TIMER_Set(NPC, "spacingHold", Q_irand(250, 450));
+			return qtrue;
 		}
-		VectorScale( toAlly, 1.0f / dist, dir );
-		ahead = DotProduct( dir, toEnemy );
-		// Only consider allies that are generally between us and the enemy.
-		if ( ahead > 0.55f )
-		{
-			if ( dist < nearestAhead )
-			{
-				nearestAhead = dist;
-			}
-		}
-	}
-
-	// SP troop formation keeps spacing; emulate by letting the front-most mover lead.
-	if ( nearestAhead < 72.0f )
-	{
-		TIMER_Set( NPC, "spacingHold", Q_irand( 250, 450 ) );
-		return qtrue;
 	}
 
 	return qfalse;
@@ -523,9 +499,11 @@ static qboolean ST_Move( void )
 	// SP-inspired: maintain spacing in tight areas so squads don't "blob" in corridors.
 	// This is conservative: only applies to non-saber NPCs in groups, and only when
 	// another ally is directly ahead along the enemy vector.
-	if ( ST_ShouldHoldForSpacing() )
+	if (!trap_ICARUS_TaskIDPending(NPC, TID_MOVE_NAV) && ST_ShouldHoldForSpacing())
 	{
-		ST_HoldPosition();
+		// Transient spacing must preserve the assigned goal and its combat point.
+		VectorClear(NPC->client->ps.moveDir);
+		ucmd.forwardmove = ucmd.rightmove = 0;
 		NPC_ST_SayMovementSpeech();
 		return qfalse;
 	}
@@ -560,9 +538,10 @@ static qboolean ST_Move( void )
 					ST_HoldPosition();
 				}
 				//If we bumped a friendly, try a short sidestep instead of giving up immediately.
-				else if ( NPC->client && info.blocker->client && !G_ValidEnemy( info.blocker, NPC )
-					&& TIMER_Done( NPC, "collideStrafe" ) )
+				else if (NPC->client && info.blocker->client && !G_ValidEnemy(NPC, info.blocker))
 				{
+					if (!TIMER_Done(NPC, "collideStrafe"))
+						return qfalse;
 					vec3_t toBlocker, fwd, right;
 					float side;
 					vec3_t flatAngles;
@@ -998,7 +977,7 @@ qboolean NPC_CheckPlayerTeamStealth( void )
 	gentity_t *enemy;
 	int i;
 
-	for ( i = 0; i < ENTITYNUM_WORLD; i++ )
+	for ( i = 0; i < level.num_entities && i < ENTITYNUM_WORLD; i++ )
 	{
 		enemy = &g_entities[i];
 
@@ -1867,9 +1846,54 @@ static void ST_CheckMoveState( void )
 	}
 }
 
+// A stationary blaster trooper whose muzzle is screened by a squadmate can
+// take one short step to an open firing position. Shooting still uses the
+// normal live muzzle trace after the move.
+static qboolean ST_TryFiringLane(int hit)
+{
+	if (!NPC->enemy || NPC->s.weapon != WP_BLASTER || hit < 0 || hit >= ENTITYNUM_WORLD ||
+		!g_entities[hit].client || G_ValidEnemy(NPC, &g_entities[hit]) ||
+		!(NPCInfo->scriptFlags & SCF_CHASE_ENEMIES) || (NPCInfo->scriptFlags & SCF_FORCED_MARCH) ||
+		(NPCInfo->goalEntity && NPCInfo->goalEntity != NPC->enemy) ||
+		NPC->client->ps.groundEntityNum != ENTITYNUM_WORLD ||
+		!TIMER_Done(NPC, "laneCheck") || trap_ICARUS_TaskIDPending(NPC, TID_MOVE_NAV))
+		return qfalse;
+	TIMER_Set(NPC, "laneCheck", 650 + ((NPC->s.number * 37) % 350));
+	vec3_t angles = {0, 0, 0}, side, muzzle, target;
+	angles[YAW] = NPC->client->ps.viewangles[YAW];
+	AngleVectors(angles, NULL, side, NULL);
+	CalcEntitySpot(NPC, SPOT_WEAPON, muzzle);
+	CalcEntitySpot(NPC->enemy, SPOT_CHEST, target);
+	const vec3_t shotMins = {-2, -2, -2}, shotMaxs = {2, 2, 2};
+	// Short steps fit between the files of a closely spaced formation.
+	static const int distances[] = {28, 48};
+	for (int d = 0; d < 2; ++d) {
+		int distance = distances[d];
+		int sign = (NPC->s.number & 1) ? 1 : -1;
+		for (int i = 0; i < 2; ++i, sign = -sign) {
+			vec3_t direction, start;
+			trace_t shot;
+			VectorScale(side, sign, direction);
+			if (!G_FindCrowdStep(NPC, direction, distance, STEPSIZE * 2))
+				continue;
+			VectorMA(muzzle, distance, direction, start);
+			trap_Trace(&shot, start, shotMins, shotMaxs, target, NPC->s.number, MASK_SHOT);
+			if (shot.startsolid || shot.allsolid || shot.entityNum < 0 || shot.entityNum >= ENTITYNUM_WORLD)
+				continue;
+			if (shot.entityNum != NPC->enemy->s.number && !G_ValidEnemy(NPC, &g_entities[shot.entityNum]))
+				continue;
+			TIMER_Set(NPC, sign > 0 ? "strafeRight" : "strafeLeft", distance == 28 ? 160 : 220);
+			return qtrue;
+		}
+	}
+	return qfalse;
+}
+
 void ST_ResolveBlockedShot( int hit )
 {//racc - try to do some stuff to be able to shot around our allies without hitting them.
 	int	stuckTime;
+	if (ST_TryFiringLane(hit))
+		return;
 	//figure out how long we intend to stand here, max
 	if ( TIMER_Get( NPC, "roamTime" ) > TIMER_Get( NPC, "stick" ) )
 	{
@@ -1879,6 +1903,9 @@ void ST_ResolveBlockedShot( int hit )
 	{
 		stuckTime = TIMER_Get( NPC, "stick" )-level.time;
 	}
+
+	if (stuckTime < 500)
+		stuckTime = 500;
 
 	if ( TIMER_Done( NPC, "duck" ) )
 	{//we're not ducking
@@ -2130,7 +2157,7 @@ void ST_TransferTimers( gentity_t *self, gentity_t *other )
 
 void ST_TransferMoveGoal( gentity_t *self, gentity_t *other )
 {
-	if ( trap_ICARUS_TaskIDPending( self, TID_MOVE_NAV ) )
+	if (trap_ICARUS_TaskIDPending(self, TID_MOVE_NAV) || trap_ICARUS_TaskIDPending(other, TID_MOVE_NAV))
 	{//can't transfer movegoal when a script we're running is waiting to complete
 		return;
 	}
@@ -2151,7 +2178,7 @@ void ST_TransferMoveGoal( gentity_t *self, gentity_t *other )
 		}
 	}
 	//give him my squadstate
-	AI_GroupUpdateSquadstates( self->NPC->group, other, NPCInfo->squadState );
+	AI_GroupUpdateSquadstates( self->NPC->group, other, self->NPC->squadState );
 
 	//give him my timers and clear mine
 	ST_TransferTimers( self, other );
@@ -3602,7 +3629,7 @@ void NPC_BSST_Attack( void )
 		//[CoOp]
 		if (NPC->client->NPC_class != CLASS_ASSASSIN_DROID)
 		{//droids don't duck.
-			if ( !TIMER_Done( NPC, "duck" ) )
+			if ( TIMER_Done(NPC, "stand") && !TIMER_Done( NPC, "duck" ) )
 			{
 				ucmd.upmove = -127;
 			}
@@ -3846,3 +3873,11 @@ void NPC_BSST_Default( void )
 
 }
 //[/SPPortComplete]
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_AI_Stormtrooper
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_AI_Stormtrooper
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

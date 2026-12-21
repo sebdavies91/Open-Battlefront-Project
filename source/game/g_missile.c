@@ -1,10 +1,109 @@
 ﻿// Copyright (C) 1999-2000 Id Software, Inc.
 //
 #include "g_local.h"
+#include "../shared/obp_projectile_visibility.h"
 #include "w_saber.h"
 #include "q_shared.h"
 
 #define	MISSILE_PRESTEP_TIME	50
+
+/* A high-numbered NPC can spawn into a reusable slot that G_RunFrame has
+ * already visited. Publish those completed births before the snapshot without
+ * running their physics early. Callers finish weapon/bounds/contents setup
+ * after CreateMissile returns, so linking directly there would be premature. */
+#define PENDING_MISSILE_LINK_WORDS ((MAX_GENTITIES + 31) / 32)
+static uint32_t pendingMissileLinks[PENDING_MISSILE_LINK_WORDS];
+static qboolean pendingMissileLinksDirty;
+
+void G_ResetPendingMissileLinks(void)
+{
+	memset(pendingMissileLinks, 0, sizeof(pendingMissileLinks));
+	pendingMissileLinksDirty = qfalse;
+}
+
+void G_ClearPendingMissileLink(int entNum)
+{
+	if (entNum >= 0 && entNum < MAX_GENTITIES)
+	{
+		pendingMissileLinks[entNum >> 5] &= ~(1u << (entNum & 31));
+	}
+}
+
+void G_LinkPendingMissiles(void)
+{
+	int word;
+
+	if (!pendingMissileLinksDirty)
+	{
+		return;
+	}
+	pendingMissileLinksDirty = qfalse;
+	for (word = 0; word < PENDING_MISSILE_LINK_WORDS; ++word)
+	{
+		uint32_t bits = pendingMissileLinks[word];
+		int bit;
+
+		pendingMissileLinks[word] = 0;
+		for (bit = 0; bits; ++bit, bits >>= 1)
+		{
+			int entNum;
+			gentity_t *ent;
+
+			if (!(bits & 1u))
+			{
+				continue;
+			}
+			entNum = word * 32 + bit;
+			if (entNum >= level.num_entities || entNum >= ENTITYNUM_MAX_NORMAL)
+			{
+				continue;
+			}
+			ent = &g_entities[entNum];
+			if (ent->inuse && ent->s.eType == ET_MISSILE &&
+				!ent->r.linked && !ent->neverFree)
+			{
+				trap_LinkEntity(ent);
+			}
+		}
+	}
+}
+
+/* Preserve only the final travelled segment on the existing impact event.
+ * A client that never received the flying missile can display this brief
+ * receipt without extending the missile's life or deferring its damage. */
+static void G_RecordEnergyBoltImpact(gentity_t *ent, const vec3_t traceStart)
+{
+	vec3_t delta;
+	float length;
+	int event = ent->s.event & ~EV_EVENT_BITS;
+
+	if (!ent->inuse || !ent->freeAfterEvent || ent->s.eType != ET_GENERAL ||
+		ent->s.pos.trType != TR_STATIONARY || ent->s.userInt2 <= 0 ||
+		level.time < 0 || !OBP_HasProtectedProjectileCore(&ent->s) ||
+		(event != EV_MISSILE_HIT && event != EV_MISSILE_MISS &&
+		 event != EV_MISSILE_MISS_METAL))
+	{
+		return;
+	}
+
+	VectorSubtract(ent->s.pos.trBase, traceStart, delta);
+	length = VectorLength(delta);
+	if (!isfinite(length) || length <= 0.0f)
+	{
+		return;
+	}
+	if (length > OBP_BOLT_IMPACT_MAX_LENGTH)
+	{
+		VectorMA(ent->s.pos.trBase, -OBP_BOLT_IMPACT_MAX_LENGTH / length,
+			delta, ent->s.angles2);
+	}
+	else
+	{
+		VectorCopy(traceStart, ent->s.angles2);
+	}
+	ent->s.time = level.time;
+	ent->s.time2 = OBP_BOLT_IMPACT_TRACE_TAG;
+}
 
 extern void laserTrapStick( gentity_t *ent, vec3_t endpos, vec3_t normal );
 extern void Jedi_Decloak( gentity_t *self );
@@ -314,6 +413,37 @@ gentity_t *CreateMissile( vec3_t org, vec3_t dir, float vel, int life,
 	missile->r.svFlags = SVF_USE_CURRENT_ORIGIN;
 	missile->parent = owner;
 	missile->r.ownerNum = owner->s.number;
+	/* Tag only actor-held launches. A client will validate weapon, variant,
+	 * hand, sample age and position before any cosmetic correction. */
+	if (owner->client && owner->s.number >= 0 && owner->s.number < ENTITYNUM_WORLD &&
+		owner->client->NPC_class != CLASS_VEHICLE && !owner->client->ps.m_iVehicleNum)
+	{
+		int weap = owner->client->ps.weapon;
+		if (weap == WP_BRYAR_PISTOL || weap == WP_BRYAR_OLD ||
+			weap == WP_BLASTER || weap == WP_BOWCASTER || weap == WP_REPEATER ||
+			weap == WP_DISRUPTOR || weap == WP_FLECHETTE || weap == WP_CONCUSSION ||
+			weap == WP_ROCKET_LAUNCHER || weap == WP_DEMP2)
+		{
+			int hand = 0;
+			if ((owner->client->ps.eFlags & EF_DUAL_WEAPONS) &&
+				(weap == WP_BRYAR_PISTOL || weap == WP_BRYAR_OLD))
+			{
+				/* Both-hand charged shots use distinct actual launch points.
+				 * For alternating shots the authoritative event chose leftPistol. */
+				int opts = owner->client->ps.eFlags2 & EF2_WP_OPTION_MASK;
+				if (altFire && ((weap == WP_BRYAR_PISTOL && (!opts || (opts & EF2_WP_OPTION_6))) ||
+					(weap == WP_BRYAR_OLD && !opts)))
+				{
+					vec3_t right, offset;
+					AngleVectors(owner->client->ps.viewangles, NULL, right, NULL);
+					VectorSubtract(org, owner->client->ps.origin, offset);
+					hand = DotProduct(offset, right) < 0.0f;
+				}
+				else hand = owner->client->leftPistol;
+			}
+			missile->s.time2 = OBP_MUZZLE_TAG | owner->s.number | (hand ? OBP_MUZZLE_LEFT : 0);
+		}
+	}
 
 	if (altFire)
 	{
@@ -329,6 +459,9 @@ gentity_t *CreateMissile( vec3_t org, vec3_t dir, float vel, int life,
 	VectorScale( dir, vel, missile->s.pos.trDelta );
 	VectorCopy( org, missile->r.currentOrigin);
 	SnapVector(missile->s.pos.trDelta);
+
+	pendingMissileLinks[missile->s.number >> 5] |= 1u << (missile->s.number & 31);
+	pendingMissileLinksDirty = qtrue;
 
 	return missile;
 }
@@ -384,6 +517,25 @@ qboolean G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 	//[/DodgeSys]
 
 	other = &g_entities[trace->entityNum];
+
+	/* S-22 is a timed sticky explosive, not a laser tripmine.
+	 * Preserve its original think, nextthink, damage, splash and ownership. */
+	if (!other->takedamage && ent->s.weapon == WP_FLECHETTE &&
+		(ent->s.eFlags2 & EF2_WP_OPTION_6) &&
+		(ent->s.eFlags & EF_ALT_FIRING) && (ent->s.eFlags & EF_MISSILE_STICK))
+	{
+		vec3_t stuck;
+		VectorMA(trace->endpos, 1.0f, trace->plane.normal, stuck);
+		G_SetOrigin(ent, stuck);
+		ent->s.pos.trType = TR_STATIONARY;
+		VectorClear(ent->s.pos.trDelta);
+		vectoangles(trace->plane.normal, ent->s.apos.trBase);
+		ent->s.apos.trType = TR_STATIONARY;
+		ent->s.groundEntityNum = trace->entityNum;
+		trap_LinkEntity(ent);
+		G_AddEvent(ent, EV_MISSILE_STICK, 0);
+		return qtrue;
+	}
 
 	// check for bounce
 	//[WeaponSys]
@@ -1104,6 +1256,33 @@ killProj:
 	//[/DodgeSys]
 }
 
+/* Selected bowcaster modes divide a former single-shot damage budget among
+ * several bolts or a faster cadence.  Their server-only genericValue11/12/13
+ * hold decay numerator/denominator/remainder, initialized by the selected spawn
+ * functions.  Fractional accumulation prevents extra bolts from multiplying
+ * travel loss.  Reflection keeps these fields with the original projectile.
+ * Every other missile retains R193's exact four points per 300 ms. */
+static void G_UpdateMissileDamageFalloff(gentity_t *ent)
+{
+	if (ent->damageDecreaseTime && ent->damageDecreaseTime <= level.time)
+	{
+		const int option = ent->s.eFlags2 & EF2_WP_OPTION_MASK;
+		int decay = 4;
+		if (ent->s.weapon == WP_BOWCASTER &&
+			(option == EF2_WP_OPTION_2 || option == EF2_WP_OPTION_4 ||
+			 option == EF2_WP_OPTION_5 || option == EF2_WP_OPTION_6) && ent->genericValue11 > 0 &&
+			ent->genericValue12 > 0 && ent->genericValue13 >= 0 &&
+			ent->genericValue13 < ent->genericValue12)
+		{
+			ent->genericValue13 += ent->genericValue11;
+			decay = ent->genericValue13 / ent->genericValue12;
+			ent->genericValue13 %= ent->genericValue12;
+		}
+		ent->damage -= decay;
+		ent->damageDecreaseTime = level.time + 300;
+	}
+}
+
 /*
 ================
 G_RunMissile
@@ -1116,8 +1295,11 @@ extern int G_RealTrace(gentity_t *SaberAttacker, trace_t *tr, vec3_t start, vec3
 //[/RealTrace]
 void G_RunMissile( gentity_t *ent ) {
 	vec3_t		origin, groundSpot = { 0.0f, 0.0f, 0.0f };
+	vec3_t		traceStart;
 	trace_t		tr;
 	int			passent;
+	const int	missileGeneration = ent->s.userInt2;
+	const qboolean wasLinear = (ent->s.pos.trType == TR_LINEAR);
 	qboolean	isKnockedSaber = qfalse;
 
 	if (ent->neverFree && ent->s.weapon == WP_SABER && (ent->flags & FL_BOUNCE_HALF))
@@ -1130,6 +1312,14 @@ void G_RunMissile( gentity_t *ent ) {
 		}
 		//ent->s.pos.trType = TR_GRAVITY;
 		//[/SaberThrowSys]
+	}
+
+	/* A planted S-22 runs its existing fuse in place. */
+	if (ent->s.pos.trType == TR_STATIONARY && ent->s.weapon == WP_FLECHETTE &&
+		(ent->s.eFlags2 & EF2_WP_OPTION_6) && (ent->s.eFlags & EF_MISSILE_STICK))
+	{
+		G_RunStuckMissile(ent);
+		return;
 	}
 
 	// get current position
@@ -1154,6 +1344,7 @@ void G_RunMissile( gentity_t *ent ) {
 	}
 	// trace a line from the previous position to the current position
 	//[RealTrace]
+	VectorCopy(ent->r.currentOrigin, traceStart);
 	G_RealTrace( ent, &tr, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, origin, passent, ent->clipmask, -1, -1 );
 
 	/*
@@ -1320,11 +1511,15 @@ void G_RunMissile( gentity_t *ent ) {
 
 		if (tr.entityNum == ent->s.otherEntityNum)
 		{ //if the impact event other and the trace ent match then it's ok to do the g2 mark
-			ent->s.trickedentindex = 1;
+			ent->s.trickedentindex[0] = 1;
 		}
 
 		if ( ent->s.eType != ET_MISSILE && ent->s.weapon != G2_MODEL_PART )
 		{
+			if (wasLinear && ent->s.userInt2 == missileGeneration)
+			{
+				G_RecordEnergyBoltImpact(ent, traceStart);
+			}
 			return;		// exploded
 		}
 	}
@@ -1358,11 +1553,7 @@ passthrough:
 		}
 	}
 
-	if(ent->damageDecreaseTime && ent->damageDecreaseTime <= level.time)
-	{
-		ent->damage-=4;
-		ent->damageDecreaseTime = level.time + 300;
-	}
+	G_UpdateMissileDamageFalloff(ent);
 
 	// check think function after bouncing
 	G_RunThink( ent );
@@ -1588,4 +1779,12 @@ gentity_t *fire_grapple (gentity_t *self, vec3_t start, vec3_t dir)
 
 	return hook;
 }
-//===========================grapplemod===============================	   
+//===========================grapplemod===============================
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_missile
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_missile
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

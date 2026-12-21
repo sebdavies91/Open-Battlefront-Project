@@ -117,21 +117,21 @@ void PrintCTFMessage(int plIndex, int teamIndex, int ctfMessage)
 	te = G_TempEntity(vec3_origin, EV_CTFMESSAGE);
 	te->r.svFlags |= SVF_BROADCAST;
 	te->s.eventParm = ctfMessage;
-	te->s.trickedentindex = plIndex;
+	te->s.trickedentindex[0] = plIndex;
 	if (ctfMessage == CTFMESSAGE_PLAYER_CAPTURED_FLAG)
 	{
 		if (teamIndex == TEAM_RED)
 		{
-			te->s.trickedentindex2 = TEAM_BLUE;
+			te->s.trickedentindex[1] = TEAM_BLUE;
 		}
 		else
 		{
-			te->s.trickedentindex2 = TEAM_RED;
+			te->s.trickedentindex[1] = TEAM_RED;
 		}
 	}
 	else
 	{
-		te->s.trickedentindex2 = teamIndex;
+		te->s.trickedentindex[1] = teamIndex;
 	}
 }
 
@@ -227,21 +227,23 @@ qboolean OnSameTeam( gentity_t *ent1, gentity_t *ent2 ) {
 		return qtrue;
 	}
 
-	if ( ent1->client->sess.sessionTeam == TEAM_SPECTATOR || ent1->client->playerTeam == NPCTEAM_NEUTRAL )
+	if ( (ent1->client->sess.sessionTeam == TEAM_SPECTATOR &&
+		!( ent1->NPC && BG_IsCooperativeGametype(g_gametype.integer))) || ent1->client->playerTeam == NPCTEAM_NEUTRAL )
 	{
 		return qfalse;
 	}
-	if ( ent2->client->sess.sessionTeam == TEAM_SPECTATOR || ent2->client->playerTeam == NPCTEAM_NEUTRAL )
+	if ( (ent2->client->sess.sessionTeam == TEAM_SPECTATOR &&
+		!( ent2->NPC && BG_IsCooperativeGametype(g_gametype.integer))) || ent2->client->playerTeam == NPCTEAM_NEUTRAL )
 	{
 		return qfalse;
 	}
 
-	if ( ( ent1->client->NPC_class == CLASS_SEEKER || ent1->client->NPC_class == CLASS_SQUADTEAM )
+	if ( ( ent1->client->NPC_class == CLASS_SEEKER || G_IsSquadTeamClass(ent1->client->NPC_class) )
 		&& ent1->originalactivator && ent1->originalactivator->client )
 	{
 		ent1 = ent1->originalactivator;
 	}
-	if ( ( ent2->client->NPC_class == CLASS_SEEKER || ent2->client->NPC_class == CLASS_SQUADTEAM )
+	if ( ( ent2->client->NPC_class == CLASS_SEEKER || G_IsSquadTeamClass(ent2->client->NPC_class) )
 		&& ent2->originalactivator && ent2->originalactivator->client )
 	{
 		ent2 = ent2->originalactivator;
@@ -250,6 +252,11 @@ qboolean OnSameTeam( gentity_t *ent1, gentity_t *ent2 ) {
 	if ( ent1 == ent2 )
 	{
 		return qtrue;
+	}
+
+	if (BG_IsCooperativeGametype(g_gametype.integer)) {
+		return ent1->client->playerTeam != NPCTEAM_FREE &&
+			ent1->client->playerTeam == ent2->client->playerTeam;
 	}
 
 	if ( g_gametype.integer == GT_POWERDUEL )
@@ -994,6 +1001,23 @@ Team_GetLocation
 Report a location for the player. Uses placed nearby target_location entities
 ============
 */
+// Deployed equipment follows gameplay allegiance, not character faction or the
+// Singleplayer protagonist's internal red session slot. FREE means owner-only.
+int G_EquipmentTeam(const gentity_t *owner)
+{
+    if (!owner || !owner->client || !BG_IsTeamGametype(g_gametype.integer)) return TEAM_FREE;
+    if (!owner->NPC && owner->client->sess.sessionTeam == TEAM_SPECTATOR) return TEAM_FREE;
+    if (g_gametype.integer == GT_SINGLEPLAYER && !owner->NPC) return TEAM_BLUE;
+    if (owner->NPC || BG_IsCooperativeGametype(g_gametype.integer)) {
+        if (owner->client->playerTeam == NPCTEAM_ENEMY) return TEAM_RED;
+        if (owner->client->playerTeam == NPCTEAM_PLAYER) return TEAM_BLUE;
+        return TEAM_FREE;
+    }
+    if (owner->client->sess.sessionTeam == TEAM_RED) return TEAM_RED;
+    if (owner->client->sess.sessionTeam == TEAM_BLUE) return TEAM_BLUE;
+    return TEAM_FREE;
+}
+
 static int G_CombatFactionTag( gentity_t *ent )
 {
 	if ( !ent )
@@ -1058,7 +1082,8 @@ static int G_CombatFactionTag( gentity_t *ent )
 	// Both directions must ignore each other:
 	// TEAM_SPECTATOR <-> NPCTEAM_NEUTRAL.
 	if ( ent->client->ps.pm_type == PM_SPECTATOR
-		|| ent->client->sess.sessionTeam == TEAM_SPECTATOR
+		|| (ent->client->sess.sessionTeam == TEAM_SPECTATOR &&
+		    !(ent->NPC && BG_IsCooperativeGametype(g_gametype.integer)))
 		|| ent->client->playerTeam == NPCTEAM_NEUTRAL )
 	{
 		return -2;
@@ -1066,10 +1091,15 @@ static int G_CombatFactionTag( gentity_t *ent )
 
 	// Seeker/squadteam entities inherit their activator's faction first.
 	// This keeps player/enemy-owned followers from becoming unrelated FREE actors.
-	if ( ( ent->client->NPC_class == CLASS_SEEKER || ent->client->NPC_class == CLASS_SQUADTEAM )
+	if ( ( ent->client->NPC_class == CLASS_SEEKER || G_IsSquadTeamClass(ent->client->NPC_class) )
 		&& ent->originalactivator && ent->originalactivator->client )
 	{
 		return G_CombatFactionTag( ent->originalactivator );
+	}
+
+	if (BG_IsCooperativeGametype(g_gametype.integer)) {
+		return ent->client->playerTeam == NPCTEAM_FREE ? ent->s.number :
+			10000 + (int)ent->client->playerTeam;
 	}
 
 	{
@@ -1305,92 +1335,113 @@ SelectRandomDeathmatchSpawnPoint
 go to a random point that doesn't telefrag
 ================
 */
-#define	MAX_TEAM_SPAWN_POINTS	32
+#define	MAX_TEAM_SPAWN_POINTS	MAX_CLIENTS
 gentity_t *SelectRandomTeamSpawnPoint( int teamstate, team_t team, int siegeClass ) {
 	gentity_t	*spot;
 	int			count;
+	int			fallbackCount;
 	int			selection;
 	gentity_t	*spots[MAX_TEAM_SPAWN_POINTS];
-	char		*classname;
+	gentity_t	*fallbackSpots[MAX_TEAM_SPAWN_POINTS];
+	const char	*classnames[2];
+	int			classCount = 1;
+	int			classPass;
 	qboolean	mustBeEnabled = qfalse;
 
 	if (g_gametype.integer == GT_SIEGE)
 	{
 		if (team == SIEGETEAM_TEAM1)
-		{
-			classname = "info_player_siegeteam1";
-		}
+			classnames[0] = "info_player_siegeteam1";
 		else
-		{
-			classname = "info_player_siegeteam2";
-		}
+			classnames[0] = "info_player_siegeteam2";
 
-		mustBeEnabled = qtrue; //siege spawn points need to be "enabled" to be used (because multiple spawnpoint sets can be placed at once)
+		mustBeEnabled = qtrue;
 	}
 	else
 	{
-		if (teamstate == TEAM_BEGIN) {
-			if (team == TEAM_RED)
-				classname = "team_CTF_redplayer";
-			else if (team == TEAM_BLUE)
-				classname = "team_CTF_blueplayer";
-			else
-				return NULL;
-		} else {
-			if (team == TEAM_RED)
-				classname = "team_CTF_redspawn";
-			else if (team == TEAM_BLUE)
-				classname = "team_CTF_bluespawn";
-			else
-				return NULL;
+		if (team == TEAM_RED)
+		{
+			classnames[0] = (teamstate == TEAM_BEGIN) ? "team_CTF_redplayer" : "team_CTF_redspawn";
+			classnames[1] = "team_CTF_redspawn";
 		}
+		else if (team == TEAM_BLUE)
+		{
+			classnames[0] = (teamstate == TEAM_BEGIN) ? "team_CTF_blueplayer" : "team_CTF_bluespawn";
+			classnames[1] = "team_CTF_bluespawn";
+		}
+		else
+		{
+			return NULL;
+		}
+
+		if (teamstate == TEAM_BEGIN && Q_stricmp(classnames[0], classnames[1]))
+			classCount = 2;
 	}
-	count = 0;
 
-	spot = NULL;
+	fallbackCount = 0;
 
-	while ((spot = G_Find (spot, FOFS(classname), classname)) != NULL) {
-		if ( SpotWouldTelefrag( spot ) ) {
-			continue;
+	for (classPass = 0; classPass < classCount; classPass++)
+	{
+		int passFallbackCount = 0;
+		gentity_t *passFallback[MAX_TEAM_SPAWN_POINTS];
+
+		count = 0;
+		spot = NULL;
+
+		while ((spot = G_Find(spot, FOFS(classname), classnames[classPass])) != NULL)
+		{
+			if (mustBeEnabled && !spot->genericValue1)
+				continue;
+
+			if (passFallbackCount < MAX_TEAM_SPAWN_POINTS)
+				passFallback[passFallbackCount++] = spot;
+
+			if (SpotWouldTelefrag(spot))
+				continue;
+
+			spots[count++] = spot;
+			if (count == MAX_TEAM_SPAWN_POINTS)
+				break;
 		}
 
-		if (mustBeEnabled && !spot->genericValue1)
-		{ //siege point that's not enabled, can't use it
-			continue;
-		}
-
-		spots[ count ] = spot;
-		if (++count == MAX_TEAM_SPAWN_POINTS)
+		if (count > 0)
 			break;
+
+		if (passFallbackCount > 0)
+		{
+			int i;
+			fallbackCount = passFallbackCount;
+			for (i = 0; i < passFallbackCount; i++)
+				fallbackSpots[i] = passFallback[i];
+		}
 	}
 
-	if ( !count ) {	// no spots that won't telefrag
-		return G_Find( NULL, FOFS(classname), classname);
+	if (!count)
+	{
+		if (fallbackCount > 0)
+			return fallbackSpots[rand() % fallbackCount];
+		return NULL;
 	}
 
 	if (g_gametype.integer == GT_SIEGE && siegeClass >= 0 &&
 		bgSiegeClasses[siegeClass].name[0])
-	{ //out of the spots found, see if any have an idealclass to match our class name
+	{
 		gentity_t *classSpots[MAX_TEAM_SPAWN_POINTS];
-		int classCount = 0;
+		int classSpotCount = 0;
 		int i = 0;
 
-        while (i < count)
+		while (i < count)
 		{
 			if (spots[i] && spots[i]->idealclass && spots[i]->idealclass[0] &&
 				!Q_stricmp(spots[i]->idealclass, bgSiegeClasses[siegeClass].name))
-			{ //this spot's idealclass matches the class name
-                classSpots[classCount] = spots[i];
-				classCount++;
+			{
+				classSpots[classSpotCount++] = spots[i];
 			}
 			i++;
 		}
 
-		if (classCount > 0)
-		{ //found at least one
-			selection = rand() % classCount;
-			return spots[ selection ];
-		}
+		if (classSpotCount > 0)
+			return classSpots[rand() % classSpotCount];
 	}
 
 	if ((g_gametype.integer == GT_CTF && g_ctfSpawnObjectiveAware.integer) ||
@@ -1412,15 +1463,12 @@ gentity_t *SelectRandomTeamSpawnPoint( int teamstate, team_t team, int siegeClas
 		}
 
 		if (bestIndex >= 0)
-		{
 			return spots[bestIndex];
-		}
 	}
 
 	selection = rand() % count;
-	return spots[ selection ];
+	return spots[selection];
 }
-
 
 /*
 ===========
@@ -1557,6 +1605,21 @@ gentity_t* SelectSPSpawnPoint(vec3_t origin, vec3_t angles)
 	gentity_t* bestspot = NULL;
 	vec3_t spawnloc, bestspawnloc;
 	int bestSeq = 99;
+	const char *arrival = G_CampaignArrival();
+
+	if (*arrival) {
+		spot = G_Find(NULL, FOFS(targetname), arrival);
+		if (spot && spot->classname && !strcmp(spot->classname, "info_player_deathmatch") &&
+			spot->genericValue1 == 0) {
+			VectorCopy(spot->s.origin, origin);
+			if (SPSpawnpointCheck(origin)) {
+				origin[2] += 9;
+				VectorCopy(spot->s.angles, angles);
+				return spot;
+			}
+		}
+		spot = NULL;
+	}
 
 	// Iterate over all "info_player_deathmatch" spawn points
 	while ((spot = G_Find(spot, FOFS(classname), "info_player_deathmatch")) != NULL)
@@ -1606,6 +1669,35 @@ gentity_t* SelectSPSpawnPoint(vec3_t origin, vec3_t angles)
 	return bestspot;  // Return the selected spawn point
 }
 
+// Cooperative supports both client factions. Honor authored team starts on
+// battle maps, while retaining the scripted checkpoint selector on campaign
+// maps and as the fallback for maps without faction-specific spawn entities.
+gentity_t *SelectSPTeamSpawnPoint(team_t team, int teamstate,
+	vec3_t origin, vec3_t angles)
+{
+	gentity_t *spot;
+	const char *teamStart;
+
+	if (G_UsingSPMapProgression() || *G_CampaignArrival() ||
+		(team != TEAM_RED && team != TEAM_BLUE)) {
+		return SelectSPSpawnPoint(origin, angles);
+	}
+
+	spot = SelectRandomTeamSpawnPoint(teamstate, team, -1);
+	if (spot) {
+		VectorCopy(spot->s.origin, origin);
+		origin[2] += 9;
+		VectorCopy(spot->s.angles, angles);
+		return spot;
+	}
+
+	teamStart = team == TEAM_RED ? "info_player_start_red" : "info_player_start_blue";
+	if (G_Find(NULL, FOFS(classname), teamStart)) {
+		return SelectSpawnPoint(vec3_origin, origin, angles, team);
+	}
+	return SelectSPSpawnPoint(origin, angles);
+}
+
 //[/CoOp]
 
 
@@ -1648,102 +1740,74 @@ Format:
 ==================
 */
 
-//[BugFix34]
-typedef struct 
-{
-	int location;
-	int health;
-	int armor;
-	int weapon;
-	int powerups;
-} teamOverLay_t;
-
-//this array stores all the old transmitted overlay data, this is to prevent duplicate updates for players with unchanged stats.
-teamOverLay_t oldOverLayData[MAX_CLIENTS];  
-//[/BugFix34]
 void TeamplayInfoMessage( gentity_t *ent ) {
 	char		entry[1024];
-	char		string[8192];
-	int			stringlength;
+	char		chunk[MAX_STRING_CHARS];
+	int			chunkLength;
 	int			i, j;
 	gentity_t	*player;
-	int			cnt;
+	int			totalCount;
+	int			chunkCount;
 	int			h, a;
 	int			clients[TEAM_MAXOVERLAY];
 
-	if ( ! ent->client->pers.teamInfo )
+	if ( !ent->client->pers.teamInfo ) {
 		return;
+	}
 
-	// figure out what client should be on the display
-	// we are limited to 8, but we want to use the top eight players
-	// but in client order (so they don't keep changing position on the overlay)
-	for (i = 0, cnt = 0; i < g_maxclients.integer && cnt < TEAM_MAXOVERLAY; i++) {
-		player = g_entities + level.sortedClients[i];
-		if (player->inuse && player->client->sess.sessionTeam == 
-			ent->client->sess.sessionTeam ) {
-			clients[cnt++] = level.sortedClients[i];
+	for ( i = 0, totalCount = 0;
+		i < level.numConnectedClients && totalCount < TEAM_MAXOVERLAY;
+		i++ ) {
+		int clientNum = level.sortedClients[i];
+
+		if ( clientNum < 0 || clientNum >= g_maxclients.integer ) {
+			continue;
+		}
+		player = &g_entities[clientNum];
+		if ( player->inuse && player->client &&
+			player->client->sess.sessionTeam == ent->client->sess.sessionTeam ) {
+			clients[totalCount++] = clientNum;
 		}
 	}
 
-	// We have the top eight players, sort them by clientNum
-	qsort( clients, cnt, sizeof( clients[0] ), SortClients );
+	qsort( clients, totalCount, sizeof(clients[0]), SortClients );
+	trap_SendServerCommand( ent - g_entities, va( "tinfo_begin %i", totalCount ) );
 
-	// send the latest information on all clients
-	string[0] = 0;
-	stringlength = 0;
+	chunk[0] = '\0';
+	chunkLength = 0;
+	chunkCount = 0;
 
-	for (i = 0, cnt = 0; i < g_maxclients.integer && cnt < TEAM_MAXOVERLAY; i++) {
-		player = g_entities + i;
-		if (player->inuse && player->client->sess.sessionTeam == 
-			ent->client->sess.sessionTeam ) {
+	for ( i = 0; i < totalCount; i++ ) {
+		player = &g_entities[clients[i]];
+		h = player->client->ps.stats[STAT_HEALTH];
+		a = player->client->ps.stats[STAT_ARMOR];
+		if ( h < 0 ) h = 0;
+		if ( a < 0 ) a = 0;
 
-			h = player->client->ps.stats[STAT_HEALTH];
-			a = player->client->ps.stats[STAT_ARMOR];
-			if (h < 0) h = 0;
-			if (a < 0) a = 0;
+		Com_sprintf( entry, sizeof(entry), " %i %i %i %i %i %i",
+			clients[i], player->client->pers.teamState.location, h, a,
+			player->client->ps.weapon, player->s.powerups );
+		j = strlen( entry );
 
-			//[BugFix34]
-			//check to make sure that duplicate data isn't being transmitted to the clients.
-			if(ent->client->pers.obpClientPlugIn //don't use this method if the player doesn't have the client plugin
-				&& oldOverLayData[i].location == player->client->pers.teamState.location
-				&& oldOverLayData[i].health == h
-				&& oldOverLayData[i].armor == a 
-				&& oldOverLayData[i].weapon == player->client->ps.weapon
-				&& oldOverLayData[i].powerups == player->s.powerups)
-			{//same data as the last update, don't transmit anything.
-				continue;
-			}
-			else
-			{//data has changed, allow transmission and save the data as the old data for next time
-				oldOverLayData[i].location = player->client->pers.teamState.location;
-				oldOverLayData[i].health = h;
-				oldOverLayData[i].armor = a;
-				oldOverLayData[i].weapon = player->client->ps.weapon;
-				oldOverLayData[i].powerups = player->s.powerups;
-			}
-			//[/BugFix34]
-			
-			Com_sprintf (entry, sizeof(entry),
-				" %i %i %i %i %i %i", 
-//				level.sortedClients[i], player->client->pers.teamState.location, h, a, 
-				i, player->client->pers.teamState.location, h, a, 
-				player->client->ps.weapon, player->s.powerups);
-			j = strlen(entry);
-			if (stringlength + j > sizeof(string))
-				break;
-			strcpy (string + stringlength, entry);
-			stringlength += j;
-			cnt++;
+		if ( chunkCount && chunkLength + j > (int)sizeof(chunk) - 64 ) {
+			trap_SendServerCommand( ent - g_entities,
+				va( "tinfo %i%s", chunkCount, chunk ) );
+			chunk[0] = '\0';
+			chunkLength = 0;
+			chunkCount = 0;
 		}
+		if ( j >= (int)sizeof(chunk) ) {
+			continue;
+		}
+		memcpy( chunk + chunkLength, entry, j + 1 );
+		chunkLength += j;
+		chunkCount++;
 	}
 
-	//[BugFix34]
-	if(cnt > 0)
-	{//only transmit data if there are players with updated information
-		trap_SendServerCommand( ent-g_entities, va("tinfo %i %s", cnt, string) );
+	if ( chunkCount ) {
+		trap_SendServerCommand( ent - g_entities,
+			va( "tinfo %i%s", chunkCount, chunk ) );
 	}
-	//trap_SendServerCommand( ent-g_entities, va("tinfo %i %s", cnt, string) );
-	//[/BugFix34]
 }
 
 void CheckTeamStatus(void) {
@@ -1778,16 +1842,15 @@ void CheckTeamStatus(void) {
 		for (i = 0; i < g_maxclients.integer; i++) {
 			ent = g_entities + i;
 
-			if (ent->client != NULL)
-			{
-				return;
-			}
-
-			if (ent->client && ent->client->pers.connected != CON_CONNECTED ) {
+			if ( !ent->client ) {
 				continue;
 			}
 
-			if (ent->inuse && ent->client && (ent->client->sess.sessionTeam == TEAM_RED ||	ent->client->sess.sessionTeam == TEAM_BLUE)) {
+			if ( ent->client->pers.connected != CON_CONNECTED ) {
+				continue;
+			}
+
+			if (ent->inuse && (ent->client->sess.sessionTeam == TEAM_RED ||	ent->client->sess.sessionTeam == TEAM_BLUE)) {
 				TeamplayInfoMessage( ent );
 			}
 		}
@@ -1830,6 +1893,8 @@ int OBP_PointSpread(void)
 {//returns the approprate point spread required to force team balancing based on score
 	switch(g_gametype.integer)
 	{
+	case GT_COOPERATIVE:
+	case GT_SINGLEPLAYER:
 	case GT_TEAM: //team ffa
 		return 5;	//5 team kills.
 		break;
@@ -1926,7 +1991,7 @@ void G_CTFStalemateHintsThink(void)
 		}
 
 		trap_SendServerCommand(ent->s.number,
-			"cp \"Both flags are held. Escort carrier or return your flag.\n\"");
+			"cp \"@@@OBP_EVENTS_BOTH_FLAGS_ARE_HELD_ESCORT_CARRIER_OR_RETURN_YOUR_FL_49879B29A5\"");
 	}
 
 	nextHintTime = level.time + interval * 1000;
@@ -1992,3 +2057,11 @@ void G_CTYYsalamiriFeedbackThink(void)
 		nextFeedbackTime[i] = level.time + 3000;
 	}
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_team
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_team
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

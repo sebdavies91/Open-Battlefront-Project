@@ -96,7 +96,7 @@ extern void trap_TrueFree(void **ptr);
 
 #ifndef DYNAMICMEMORY_VEHICLES
 //[MOREVEHICLES]
-#define MAX_VEH_WEAPON_DATA_SIZE 0x20000
+#define MAX_VEH_WEAPON_DATA_SIZE 0x100000
 #define MAX_VEHICLE_DATA_SIZE 0x200000
 
 //#define MAX_VEH_WEAPON_DATA_SIZE 0x4000
@@ -111,7 +111,7 @@ extern void trap_TrueFree(void **ptr);
 	extern void trap_TrueFree(void **ptr);
 
 	//char *VehWeaponParms; //will do this later
-#define MAX_VEH_WEAPON_DATA_SIZE 0x20000
+#define MAX_VEH_WEAPON_DATA_SIZE 0x100000
 	char	VehWeaponParms[MAX_VEH_WEAPON_DATA_SIZE];
 
 	char *VehicleParms;
@@ -130,7 +130,13 @@ void BG_ClearVehicleParseParms(void)
 #ifdef DYNAMICMEMORY_VEHICLES
 	//trap_TrueFree(&VehWeaponParms);
 	VehWeaponParms[0] = 0;
-	trap_TrueFree((void **)&VehicleParms);
+	// This is called from both game and cgame shutdown paths, including
+	// after partial startup. VehicleParms may never have been allocated,
+	// or may already have been released by an earlier shutdown.
+	if ( VehicleParms ) {
+		trap_TrueFree((void **)&VehicleParms);
+		VehicleParms = NULL;
+	}
 #else
 	//You can't strcat to these forever without clearing them!
 	VehWeaponParms[0] = 0;
@@ -619,7 +625,7 @@ int VEH_VehWeaponIndexForName( const char *vehWeaponName )
 	//haven't loaded it yet
 	if ( vw >= MAX_VEH_WEAPONS )
 	{//no more room!
-		Com_Printf( S_COLOR_RED"ERROR: Too many Vehicle Weapons (max 16), aborting load on %s!\n", vehWeaponName );
+		Com_Printf( S_COLOR_RED"ERROR: Too many Vehicle Weapons (max %d), aborting load on %s!\n", MAX_VEH_WEAPONS - 1, vehWeaponName );
 		return VEH_WEAPON_NONE;
 	}
 	//we have room for another one, load it up and return the index
@@ -893,6 +899,7 @@ stringID_table_t VehicleTable[VH_NUM_VEHICLES+1] =
 	ENUM2STRING(VH_SPEEDER),	//something you ride on that hovers, like a speeder or swoop
 	ENUM2STRING(VH_ANIMAL),		//animal you ride on top of that walks, like a tauntaun
 	ENUM2STRING(VH_FLIER),		//animal you ride on top of that flies, like a giant mynoc?
+	ENUM2STRING(VH_FLOATER),
 	{0,	-1}
 };
 
@@ -915,6 +922,9 @@ void BG_SetSharedVehicleFunctions( vehicleInfo_t *pVehInfo )
 			break;
 		case VH_FIGHTER:
 			G_SetFighterVehicleFunctions( pVehInfo );
+			break;
+		case VH_FLOATER:
+			G_SetFloaterVehicleFunctions( pVehInfo );
 			break;
 		case VH_WALKER:
 			G_SetWalkerVehicleFunctions( pVehInfo );
@@ -1653,8 +1663,12 @@ int VEH_VehicleIndexForName( const char *vehicleName )
 // Without sorting, client/server can concatenate vehicle data in different orders (pak/OS dependent),
 // which causes vehicle weapon/projectile visual mismatches.
 #ifndef BG_MAX_SORTED_FILES
-#define BG_MAX_SORTED_FILES 128
+#define BG_MAX_SORTED_FILES 1024
 #endif
+
+// Keep expanded file-list storage off the stack (game/cgame/UI load these on map start).
+static char s_bgVehicleFileList[65536];
+static char s_bgSortedVehicleFiles[BG_MAX_SORTED_FILES][MAX_QPATH];
 
 static int BG_FileListToSortedArray( const char *listbuf, int fileCnt, char (*sortedFiles)[MAX_QPATH], int sortedCap )
 {
@@ -1675,7 +1689,7 @@ static int BG_FileListToSortedArray( const char *listbuf, int fileCnt, char (*so
 
 	if ( fileCnt > sortedCap )
 	{
-		Com_Printf( S_COLOR_YELLOW "WARNING: BG_FileListToSortedArray truncated file list (%d -> %d)\n", fileCnt, sortedCap );
+		Com_Error( ERR_DROP, "BG_FileListToSortedArray: %d files exceed the %d-file limit", fileCnt, sortedCap );
 	}
 
 	// Simple deterministic insertion sort using Q_stricmp
@@ -1738,7 +1752,7 @@ static void BG_PreloadAllVehWeapons( void )
 
 		if ( numVehicleWeapons >= MAX_VEH_WEAPONS )
 		{
-			Com_Printf( S_COLOR_RED "ERROR: Too many Vehicle Weapons (max %d), skipping remainder\n", MAX_VEH_WEAPONS );
+			Com_Printf( S_COLOR_RED "ERROR: Too many Vehicle Weapons (max %d usable), skipping remainder\n", MAX_VEH_WEAPONS - 1 );
 			break;
 		}
 
@@ -1826,11 +1840,11 @@ void BG_VehWeaponLoadParms( void )
 {
 	int			len, totallen, mainBlockLen, fileCnt, i;
 	char		*marker;
-	char		vehWeaponExtensionListBuf[2048];			//	The list of file names read in
+	char		*vehWeaponExtensionListBuf = s_bgVehicleFileList;	// File listing shared by sequential loaders
 	fileHandle_t	f;
 	char		*tempReadBuffer;
 	int			maxReadLen = 0;
-	char		sortedFiles[BG_MAX_SORTED_FILES][MAX_QPATH];
+	char		(*sortedFiles)[MAX_QPATH] = s_bgSortedVehicleFiles;
 	int			sortedFileCnt = 0;
 
 	len = 0;
@@ -1843,9 +1857,9 @@ void BG_VehWeaponLoadParms( void )
 
 	//now load in the extra .veh extensions
 #ifdef _JK2MP
-	fileCnt = trap_FS_GetFileList("ext_data/vehicles/weapons", ".vwp", vehWeaponExtensionListBuf, sizeof(vehWeaponExtensionListBuf) );
+	fileCnt = trap_FS_GetFileList("ext_data/vehicles/weapons", ".vwp", vehWeaponExtensionListBuf, sizeof(s_bgVehicleFileList) );
 #else
-	fileCnt = gi.FS_GetFileList("ext_data/vehicles/weapons", ".vwp", vehWeaponExtensionListBuf, sizeof(vehWeaponExtensionListBuf) );
+	fileCnt = gi.FS_GetFileList("ext_data/vehicles/weapons", ".vwp", vehWeaponExtensionListBuf, sizeof(s_bgVehicleFileList) );
 #endif
 
 	// Sort file list so client/server concatenate identical data.
@@ -1973,11 +1987,11 @@ void BG_VehicleLoadParms( void )
 	int			len, totallen, vehExtFNLen = 0, mainBlockLen, fileCnt, i, baseLen;
 //	const char	*filename = "ext_data/vehicles.dat";
 	char		*marker;
-	char		vehExtensionListBuf[2048];			//	The list of file names read in
+	char		*vehExtensionListBuf = s_bgVehicleFileList;	// File listing shared by sequential loaders
 	fileHandle_t	f;
 	char		*tempReadBuffer;
 	int			maxReadLen = 0;
-	char		sortedFiles[BG_MAX_SORTED_FILES][MAX_QPATH];
+	char		(*sortedFiles)[MAX_QPATH] = s_bgSortedVehicleFiles;
 	int			sortedFileCnt = 0;
 //[DynamicMemory_Vehicles]
 #ifdef DYNAMICMEMORY_VEHICLES
@@ -2019,9 +2033,9 @@ void BG_VehicleLoadParms( void )
 
 	//now load in the extra .veh extensions
 #ifdef _JK2MP
-	fileCnt = trap_FS_GetFileList("ext_data/vehicles", ".veh", vehExtensionListBuf, sizeof(vehExtensionListBuf) );
+	fileCnt = trap_FS_GetFileList("ext_data/vehicles", ".veh", vehExtensionListBuf, sizeof(s_bgVehicleFileList) );
 #else
-	fileCnt = gi.FS_GetFileList("ext_data/vehicles", ".veh", vehExtensionListBuf, sizeof(vehExtensionListBuf) );
+	fileCnt = gi.FS_GetFileList("ext_data/vehicles", ".veh", vehExtensionListBuf, sizeof(s_bgVehicleFileList) );
 #endif
 
 	// Sort file list so client/server concatenate identical data.
@@ -2392,6 +2406,30 @@ extern int BG_GetTime(void);
 extern int trap_G2API_AddBolt(void *ghoul2, int modelIndex, const char *boneName);
 extern qboolean trap_G2API_GetBoltMatrix(void *ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t *matrix,
 								const vec3_t angles, const vec3_t position, const int frameNum, qhandle_t *modelList, vec3_t scale);
+int BG_VehicleMuzzleBolt( void *ghoul2, vehicleType_t type, int muzzle )
+{
+	char tag[16];
+	int bolt;
+
+	Com_sprintf( tag, sizeof(tag), "*muzzle%i", muzzle + 1 );
+	bolt = trap_G2API_AddBolt( ghoul2, 0, tag );
+	if ( bolt < 0 )
+	{
+		Com_sprintf( tag, sizeof(tag), "*flash%i", muzzle + 1 );
+		bolt = trap_G2API_AddBolt( ghoul2, 0, tag );
+	}
+	if ( bolt < 0 && type == VH_FLOATER && muzzle == 0 )
+	{
+		bolt = trap_G2API_AddBolt( ghoul2, 0, "*flash" );
+	}
+	// The sentry model zero-pads its third flash tag.
+	if ( bolt < 0 && type == VH_FLOATER && muzzle == 2 )
+	{
+		bolt = trap_G2API_AddBolt( ghoul2, 0, "*flash03" );
+	}
+	return bolt;
+}
+
 void AttachRidersGeneric( Vehicle_t *pVeh )
 {
 	// If we have a pilot, attach him to the driver tag.
@@ -2401,17 +2439,24 @@ void AttachRidersGeneric( Vehicle_t *pVeh )
 		vec3_t	yawOnlyAngles;
 		bgEntity_t *parent = pVeh->m_pParentEntity;
 		bgEntity_t *pilot = pVeh->m_pPilot;
-		int crotchBolt = trap_G2API_AddBolt(parent->ghoul2, 0, "*driver");
+		int crotchBolt;
 
 		assert(parent->playerState);
 
 		VectorSet(yawOnlyAngles, 0, parent->playerState->viewangles[YAW], 0);
 
-		// Get the driver tag.
-		trap_G2API_GetBoltMatrix( parent->ghoul2, 0, crotchBolt, &boltMatrix,
-								yawOnlyAngles, parent->playerState->origin,
-								BG_GetTime(), NULL, parent->modelScale );
-		BG_GiveMeVectorFromMatrix( &boltMatrix, ORIGIN, pilot->playerState->origin );
+		// NPC-derived hulls can lack a driver socket. Keep the pilot on the hull
+		// even when Ghoul2 has no valid matrix for the seat.
+		crotchBolt = trap_G2API_AddBolt( parent->ghoul2, 0, "*driver" );
+		if ( crotchBolt >= 0 && trap_G2API_GetBoltMatrix( parent->ghoul2, 0, crotchBolt,
+			&boltMatrix, yawOnlyAngles, parent->playerState->origin, BG_GetTime(), NULL, parent->modelScale ) )
+		{
+			BG_GiveMeVectorFromMatrix( &boltMatrix, ORIGIN, pilot->playerState->origin );
+		}
+		else
+		{
+			VectorCopy( parent->playerState->origin, pilot->playerState->origin );
+		}
 	}
 }
 #endif

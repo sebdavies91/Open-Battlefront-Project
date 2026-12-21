@@ -95,7 +95,7 @@ void G_RunExPhys(gentity_t *ent, float gravity, float mass, float bounce, qboole
 		vec3_t projectedBoneOrg;
 		vec3_t collisionRootPos;
 		mdxaBone_t matrix;
-		trace_t bestCollision;
+		trace_t bestCollision = { 0 };
 		qboolean hasFirstCollision = qfalse;
 		int i = 0;
 
@@ -233,3 +233,11 @@ void G_RunExPhys(gentity_t *ent, float gravity, float mass, float bounce, qboole
 		}
 	}
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_exphysics
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_exphysics
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

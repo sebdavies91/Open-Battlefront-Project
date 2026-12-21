@@ -19,34 +19,6 @@ static int		ui_numArenas;
 static char		*ui_arenaInfos[MAX_ARENAS];
 
 
-static qboolean UI_ArenaTypeHasToken( const char *type, const char *token ) {
-	const char *p;
-	int tokenLen;
-
-	if ( !type || !*type || !token || !*token ) {
-		return qfalse;
-	}
-
-	tokenLen = strlen( token );
-	p = type;
-	while ( *p ) {
-		while ( *p && *p <= ' ' ) {
-			p++;
-		}
-		if ( !*p ) {
-			break;
-		}
-		if ( !Q_stricmpn( p, token, tokenLen ) && ( p[tokenLen] <= ' ' || !p[tokenLen] ) ) {
-			return qtrue;
-		}
-		while ( *p && *p > ' ' ) {
-			p++;
-		}
-	}
-
-	return qfalse;
-}
-
 void UI_AllocMem(void **ptr, int sze);
 void UI_FreeMem(void *ptr);
 /*
@@ -201,41 +173,7 @@ void UI_LoadArenas( void ) {
 		uiInfo.mapList[uiInfo.mapCount].typeBits = 0;
 
 		type = Info_ValueForKey( ui_arenaInfos[n], "type" );
-		// if no type specified, it will be treated as "ffa"
-		if( *type ) {
-			if( UI_ArenaTypeHasToken( type, "ffa" ) ) {
-				uiInfo.mapList[uiInfo.mapCount].typeBits |= (1 << GT_FFA);
-			}
-			if( UI_ArenaTypeHasToken( type, "team" ) ) {
-				uiInfo.mapList[uiInfo.mapCount].typeBits |= (1 << GT_TEAM);
-			}
-			if( UI_ArenaTypeHasToken( type, "coop" ) ) {
-				uiInfo.mapList[uiInfo.mapCount].typeBits |= (1 << GT_SINGLE_PLAYER);
-			}
-			if( UI_ArenaTypeHasToken( type, "holocron" ) ) {
-				uiInfo.mapList[uiInfo.mapCount].typeBits |= (1 << GT_HOLOCRON);
-			}
-			if( UI_ArenaTypeHasToken( type, "jedimaster" ) ) {
-				uiInfo.mapList[uiInfo.mapCount].typeBits |= (1 << GT_JEDIMASTER);
-			}
-			if( UI_ArenaTypeHasToken( type, "duel" ) ) {
-				uiInfo.mapList[uiInfo.mapCount].typeBits |= (1 << GT_DUEL);
-			}
-			if( UI_ArenaTypeHasToken( type, "power" ) || UI_ArenaTypeHasToken( type, "powerduel" ) || UI_ArenaTypeHasToken( type, "powerfuel" ) ) {
-				uiInfo.mapList[uiInfo.mapCount].typeBits |= (1 << GT_POWERDUEL);
-			}
-			if( UI_ArenaTypeHasToken( type, "siege" ) ) {
-				uiInfo.mapList[uiInfo.mapCount].typeBits |= (1 << GT_SIEGE);
-			}
-			if( UI_ArenaTypeHasToken( type, "ctf" ) ) {
-				uiInfo.mapList[uiInfo.mapCount].typeBits |= (1 << GT_CTF);
-			}
-			if( UI_ArenaTypeHasToken( type, "cty" ) ) {
-				uiInfo.mapList[uiInfo.mapCount].typeBits |= (1 << GT_CTY);
-			}
-		} else {
-			uiInfo.mapList[uiInfo.mapCount].typeBits |= (1 << GT_FFA);
-		}
+		uiInfo.mapList[uiInfo.mapCount].typeBits = BG_GetArenaTypeBits(type);
 
 		uiInfo.mapCount++;
 		if (uiInfo.mapCount >= MAX_MAPS) {

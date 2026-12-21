@@ -5,6 +5,10 @@
 #ifndef __WEAPONS_H__
 #define __WEAPONS_H__
 
+/* Shared with NPC range selection so explosive avoidance uses the same
+ * radius as the actual rocket projectile. */
+#define ROCKET_SPLASH_RADIUS 512
+
 typedef enum {
 	WP_NONE,
 

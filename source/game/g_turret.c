@@ -690,7 +690,7 @@ void SP_misc_turret( gentity_t *base )
 	//are checked for the value of 5 to spawn the turbo turrets, but in mp it checks for
 	//a spawn flag of 8 in sp_misc_turretg2, so setting to 8 before spawning.  No hoth style
 	//turrets can be found in sp so far.
-	if( g_gametype.integer == GT_SINGLE_PLAYER )
+	if( BG_IsCooperativeGametype(g_gametype.integer) )
 	{//SP uses this same map entity name for the ceiling turrets.  Override to use them
 		//in CoOp.
 		if( base->spawnflags & 5 )
@@ -777,7 +777,7 @@ qboolean turret_base_spawn_top( gentity_t *base )
 
 	// CoOp/SP maps frequently omit team keys on turrets that are meant to be Imperial/enemy.
 	// If no team was specified at all, default to NPCTEAM_ENEMY so we don't target allied stormtroopers.
-	if ( g_gametype.integer == GT_SINGLE_PLAYER && !base->alliedTeam && !base->teamnodmg )
+	if ( BG_IsCooperativeGametype(g_gametype.integer) && !base->alliedTeam && !base->teamnodmg )
 	{
 		base->alliedTeam = NPCTEAM_ENEMY;
 		base->teamnodmg  = NPCTEAM_ENEMY;
@@ -828,7 +828,7 @@ qboolean turret_base_spawn_top( gentity_t *base )
 	{
 		top->s.teamowner = top->alliedTeam;
 	}
-	if ( g_gametype.integer == GT_SINGLE_PLAYER && !top->s.teamowner )
+	if ( BG_IsCooperativeGametype(g_gametype.integer) && !top->s.teamowner )
 	{
 		top->s.teamowner = NPCTEAM_ENEMY;
 	}
@@ -915,3 +915,11 @@ qboolean turret_base_spawn_top( gentity_t *base )
 	trap_LinkEntity( top );
 	return qtrue;
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_turret
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_turret
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

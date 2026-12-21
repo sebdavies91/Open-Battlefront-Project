@@ -4,6 +4,7 @@
 #include "cg_local.h"
 
 #include "../ui/ui_shared.h"
+#include "../qcommon/obp_ui_typography.h"
 
 // Vehicle .veh/.dat must be loaded after FX init in MP so VF_EFFECT_CLIENT registers valid handles.
 void BG_VehicleLoadParms( void );
@@ -11,6 +12,98 @@ void BG_VehicleLoadParms( void );
 // Vehicle .veh/.dat must be loaded after FX init in MP so VF_EFFECT_CLIENT registers valid handles.
 // display context for new ui stuff
 displayContextDef_t cgDC;
+
+static qboolean CG_ValidateGameModelIndex( int modelIndex, const char *caller )
+{
+	if (modelIndex <= 0 || modelIndex >= MAX_MODELS)
+	{
+		if (modelIndex != 0)
+		{
+			CG_Printf("%s: rejected invalid model index %d\n", caller, modelIndex);
+		}
+		return qfalse;
+	}
+
+	return qtrue;
+}
+
+qhandle_t CG_GameModelForIndex( int modelIndex )
+{
+	if (!CG_ValidateGameModelIndex(modelIndex, "CG_GameModelForIndex"))
+	{
+		return 0;
+	}
+
+	return cgs.gameModels[modelIndex];
+}
+
+static qboolean CG_ValidateGameSoundIndex( int soundIndex, const char *caller )
+{
+	if (soundIndex <= 0 || soundIndex >= MAX_SOUNDS)
+	{
+		if (soundIndex != 0)
+		{
+			CG_Printf("%s: rejected invalid sound index %d\n", caller, soundIndex);
+		}
+		return qfalse;
+	}
+
+	return qtrue;
+}
+
+sfxHandle_t CG_GameSoundForIndex( int soundIndex )
+{
+	if (!CG_ValidateGameSoundIndex(soundIndex, "CG_GameSoundForIndex"))
+	{
+		return 0;
+	}
+
+	return cgs.gameSounds[soundIndex];
+}
+
+const char *CG_GameSoundConfigStringForIndex( int soundIndex )
+{
+	if (!CG_ValidateGameSoundIndex(soundIndex, "CG_GameSoundConfigStringForIndex"))
+	{
+		return "";
+	}
+
+	return CG_ConfigString(CS_SOUNDS + soundIndex);
+}
+
+static qboolean CG_ValidateGameEffectIndex( int effectIndex, const char *caller )
+{
+	if (effectIndex <= 0 || effectIndex >= MAX_FX)
+	{
+		if (effectIndex != 0)
+		{
+			CG_Printf("%s: rejected invalid effect index %d\n", caller, effectIndex);
+		}
+		return qfalse;
+	}
+
+	return qtrue;
+}
+
+fxHandle_t CG_GameEffectForIndex( int effectIndex )
+{
+	if (!CG_ValidateGameEffectIndex(effectIndex, "CG_GameEffectForIndex"))
+	{
+		return 0;
+	}
+
+	return cgs.gameEffects[effectIndex];
+}
+
+const char *CG_GameEffectConfigStringForIndex( int effectIndex )
+{
+	if (!CG_ValidateGameEffectIndex(effectIndex, "CG_GameEffectConfigStringForIndex"))
+	{
+		return "";
+	}
+
+	return CG_ConfigString(CS_EFFECTS + effectIndex);
+}
 
 #if !defined(CL_LIGHT_H_INC)
 	#include "cg_lights.h"
@@ -28,30 +121,36 @@ Ghoul2 Insert End
 
 void CG_InitJetpackGhoul2(void);
 void CG_CleanJetpackGhoul2(void);
-
 void CG_InitJetpack2Ghoul2(void);
 void CG_CleanJetpack2Ghoul2(void);
-
 void CG_InitJetpack3Ghoul2(void);
 void CG_CleanJetpack3Ghoul2(void);
-
 void CG_InitJetpack4Ghoul2(void);
 void CG_CleanJetpack4Ghoul2(void);
-
 void CG_InitJetpack5Ghoul2(void);
 void CG_CleanJetpack5Ghoul2(void);
-
 void CG_InitJetpack6Ghoul2(void);
 void CG_CleanJetpack6Ghoul2(void);
-
 void CG_InitJetpack7Ghoul2(void);
 void CG_CleanJetpack7Ghoul2(void);
-
 void CG_InitJetpack8Ghoul2(void);
 void CG_CleanJetpack8Ghoul2(void);
-
 void CG_InitJetpack9Ghoul2(void);
 void CG_CleanJetpack9Ghoul2(void);
+void CG_InitJetpack10Ghoul2(void);
+void CG_CleanJetpack10Ghoul2(void);
+void CG_InitJetpack11Ghoul2(void);
+void CG_CleanJetpack11Ghoul2(void);
+void CG_InitJetpack12Ghoul2(void);
+void CG_CleanJetpack12Ghoul2(void);
+void CG_InitJetpack13Ghoul2(void);
+void CG_CleanJetpack13Ghoul2(void);
+void CG_InitJetpack14Ghoul2(void);
+void CG_CleanJetpack14Ghoul2(void);
+void CG_InitJetpack15Ghoul2(void);
+void CG_CleanJetpack15Ghoul2(void);
+void CG_InitJetpack16Ghoul2(void);
+void CG_CleanJetpack16Ghoul2(void);
 
 vec4_t colorTable[CT_MAX] = 
 {
@@ -144,6 +243,7 @@ int cgWeatherOverride = 0;
 int forceModelModificationCount = -1;
 
 void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum );
+extern qboolean cgQueueLoad;
 void CG_Shutdown( void );
 
 void CG_CalcEntityLerpPositions( centity_t *cent );
@@ -208,6 +308,17 @@ This is the only way control passes into the module.
 This must be the very first function compiled into the .q3vm file
 ================
 */
+
+/*
+ * Native module ABI/capacity signature checked by the OBP engine before the
+ * module is allowed to initialise. This prevents stale DLLs from an older
+ * executable or OBPS_Engine.pk3 from corrupting shared state.
+ */
+Q_EXPORT const char *QDECL OBP_GetModuleCompatibility( void )
+{
+	return OBP_MODULE_COMPATIBILITY_SIGNATURE;
+}
+
 Q_EXPORT intptr_t vmMain( int command, intptr_t arg0, intptr_t arg1, intptr_t arg2, intptr_t arg3, intptr_t arg4, intptr_t arg5, intptr_t arg6, intptr_t arg7, intptr_t arg8, intptr_t arg9, intptr_t arg10, intptr_t arg11  ) {
 
 	switch ( command ) {
@@ -766,6 +877,7 @@ vmCvar_t	cg_drawAmmoWarning;
 vmCvar_t	cg_drawCrosshair;
 vmCvar_t	cg_drawCrosshairNames;
 vmCvar_t	cg_drawRadar;
+vmCvar_t cg_drawFaction;
 vmCvar_t	cg_drawVehLeadIndicator;
 vmCvar_t	cg_dynamicCrosshair;
 vmCvar_t	cg_dynamicCrosshairPrecision;
@@ -775,6 +887,8 @@ vmCvar_t	cg_crosshairSize;
 vmCvar_t	cg_crosshairX;
 vmCvar_t	cg_crosshairY;
 vmCvar_t	cg_crosshairHealth;
+vmCvar_t	cg_drawTargetHealth;
+vmCvar_t	cg_drawTargetArmor;
 vmCvar_t	cg_draw2D;
 vmCvar_t	cg_drawStatus;
 vmCvar_t	cg_animSpeed;
@@ -906,6 +1020,7 @@ vmCvar_t	g_showDuelHealths;
 
 vmCvar_t	cg_pmove_msec;
 vmCvar_t	cg_cameraMode;
+static vmCvar_t cg_campaignCinematic;
 vmCvar_t	cg_cameraOrbit;
 vmCvar_t	cg_cameraOrbitDelay;
 vmCvar_t	cg_timescaleFadeEnd;
@@ -995,6 +1110,7 @@ static cvarTable_t cvarTable[] = { // bk001129
 	{ &cg_drawCrosshair, "cg_drawCrosshair", "1", CVAR_ARCHIVE },
 	{ &cg_drawCrosshairNames, "cg_drawCrosshairNames", "1", CVAR_ARCHIVE },
 	{ &cg_drawRadar, "cg_drawRadar", "1", CVAR_ARCHIVE },
+	{ &cg_drawFaction, "cg_drawFaction", "1", CVAR_ARCHIVE },
 	{ &cg_drawVehLeadIndicator, "cg_drawVehLeadIndicator", "1", CVAR_ARCHIVE },
 	{ &cg_drawScores,		  "cg_drawScores", "1", CVAR_ARCHIVE },
 	{ &cg_dynamicCrosshair, "cg_dynamicCrosshair", "1", CVAR_ARCHIVE },
@@ -1004,6 +1120,8 @@ static cvarTable_t cvarTable[] = { // bk001129
 	{ &cg_drawRewards, "cg_drawRewards", "1", CVAR_ARCHIVE },
 	{ &cg_crosshairSize, "cg_crosshairSize", "24", CVAR_ARCHIVE },
 	{ &cg_crosshairHealth, "cg_crosshairHealth", "0", CVAR_ARCHIVE },
+	{ &cg_drawTargetHealth, "cg_drawTargetHealth", "0", CVAR_ARCHIVE },
+	{ &cg_drawTargetArmor, "cg_drawTargetArmor", "0", CVAR_ARCHIVE },
 	{ &cg_crosshairX, "cg_crosshairX", "0", CVAR_ARCHIVE },
 	{ &cg_crosshairY, "cg_crosshairY", "0", CVAR_ARCHIVE },
 	{ &cg_simpleItems, "cg_simpleItems", "0", CVAR_ARCHIVE },
@@ -1085,7 +1203,7 @@ static cvarTable_t cvarTable[] = { // bk001129
 
 	{ &cg_animBlend, "cg_animBlend", "1", 0 },
 
-	{ &cg_dismember, "cg_dismember", "1", CVAR_ARCHIVE },
+	{ &cg_dismember, "cg_dismember", "2", CVAR_ARCHIVE },
 
 	{ &cg_thirdPersonSpecialCam, "cg_thirdPersonSpecialCam", "0", 0 },
 
@@ -1150,6 +1268,7 @@ static cvarTable_t cvarTable[] = { // bk001129
 	//[/MELEE]
 
 	{ &cg_cameraMode, "com_cameraMode", "0", CVAR_CHEAT},
+	{ &cg_campaignCinematic, "cg_campaignCinematic", "0", CVAR_ROM },
 
 	{ &pmove_fixed, "pmove_fixed", "0", 0},
 	{ &pmove_msec, "pmove_msec", "8", 0},
@@ -1262,6 +1381,8 @@ void CG_RegisterCvars( void ) {
 			cv->defaultString, cv->cvarFlags );
 	}
 
+	trap_Cvar_Register(NULL, "g_subtitles", "1", CVAR_ARCHIVE);
+
 	// see if we are also running the server on this machine
 	trap_Cvar_VariableStringBuffer( "sv_running", var, sizeof( var ) );
 	cgs.localServer = atoi( var );
@@ -1272,7 +1393,7 @@ void CG_RegisterCvars( void ) {
 	trap_Cvar_Register(NULL, "forcepowers", DEFAULT_FORCEPOWERS, CVAR_USERINFO | CVAR_ARCHIVE );
 
 	// Cvars uses for transferring data between client and server
-	trap_Cvar_Register(NULL, "ui_about_gametype",		"0", CVAR_ROM|CVAR_INTERNAL );
+	trap_Cvar_Register(NULL, "ui_about_gametype",		"1", CVAR_ROM|CVAR_INTERNAL );
 	trap_Cvar_Register(NULL, "ui_about_fraglimit",		"0", CVAR_ROM|CVAR_INTERNAL );
 	trap_Cvar_Register(NULL, "ui_about_capturelimit",	"0", CVAR_ROM|CVAR_INTERNAL );
 	trap_Cvar_Register(NULL, "ui_about_duellimit",		"0", CVAR_ROM|CVAR_INTERNAL );
@@ -1370,7 +1491,7 @@ void CG_UpdateCvars( void ) {
 		drawTeamOverlayModificationCount = cg_drawTeamOverlay.modificationCount;
 
 		//[BugFix34]
-		if ( cg_drawTeamOverlay.integer > 0 && cgs.gametype >= GT_SINGLE_PLAYER) {
+		if ( cg_drawTeamOverlay.integer > 0 && BG_IsTeamGametype(cgs.gametype)) {
 		//if ( cg_drawTeamOverlay.integer > 0 ) {
 		//[/BugFix34]
 			trap_Cvar_Set( "teamoverlay", "1" );
@@ -1758,11 +1879,18 @@ void CG_PrecacheNPCSounds(const char *str);
 void CG_ParseSiegeObjectiveStatus(const char *str);
 extern int cg_beatingSiegeTime;
 extern int cg_siegeWinTeam;
+static void CG_PrecacheEffectTree( void );
+static void CG_PrecacheRuntimeSaberSounds( void );
+static void CG_PrecacheAllWeaponAssets( void );
+
 static void CG_RegisterSounds( void ) {
 	int		i;
 	char	items[MAX_ITEMS+1];
 	char	name[MAX_QPATH];
 	const char	*soundName;
+
+	/* R154: preload random event-selected saber sounds before CA_ACTIVE. */
+	CG_PrecacheRuntimeSaberSounds();
 
 	CG_AS_Register();
 
@@ -1973,6 +2101,12 @@ static void CG_RegisterSounds( void ) {
 	trap_S_RegisterSound( "sound/weapons/rocket/lock.wav" );
 
 	trap_S_RegisterSound("sound/weapons/force/speedloop.wav");
+    for (i = 0; i < 4; ++i)
+    {
+        cgs.media.forceChargeLoop[0][i] = trap_S_RegisterSound(va("sound/weapons/force/obp_destruction_charge_%d.wav", i + 1));
+        cgs.media.forceChargeLoop[1][i] = trap_S_RegisterSound(va("sound/weapons/force/obp_blinding_charge_%d.wav", i + 1));
+    }
+
 
 	trap_S_RegisterSound("sound/weapons/force/protecthit.mp3"); //PDSOUND_PROTECTHIT
 	trap_S_RegisterSound("sound/weapons/force/protect.mp3"); //PDSOUND_PROTECT
@@ -1983,7 +2117,7 @@ static void CG_RegisterSounds( void ) {
 	trap_S_RegisterSound("sound/weapons/force/jump.mp3"); //PDSOUND_FORCEJUMP
 	trap_S_RegisterSound("sound/weapons/force/grip.mp3"); //PDSOUND_FORCEGRIP
 	trap_S_RegisterSound("sound/weapons/force/telekinesis.mp3"); //PDSOUND_FORCEGRASP
-	if ( cgs.gametype >= GT_TEAM || cg_buildScript.integer ) {
+	if ( BG_IsTeamGametype(cgs.gametype) || cg_buildScript.integer ) {
 
 #ifdef JK2AWARDS
 		cgs.media.captureAwardSound = trap_S_RegisterSound( "sound/teamplay/flagcapture_yourteam.wav" );
@@ -2235,13 +2369,208 @@ static void CG_RegisterSounds( void ) {
 
 	// FIXME: only needed with item
 	cgs.media.deploySeeker = trap_S_RegisterSound ("sound/chars/seeker/misc/hiss");
+	// Distinguish item consumption from pickup and from the other consumable.
 	cgs.media.medkitSound = trap_S_RegisterSound ("sound/items/use_bacta.wav");
+	cgs.media.shieldBoosterSound = trap_S_RegisterSound ("sound/interface/shieldcon_done.mp3");
+	if (!cgs.media.shieldBoosterSound) {
+		cgs.media.shieldBoosterSound = trap_S_RegisterSound ("sound/player/pickupshield.wav");
+	}
 	
 	cgs.media.winnerSound = trap_S_RegisterSound( "sound/chars/protocol/misc/40MOM006" );
 	cgs.media.loserSound = trap_S_RegisterSound( "sound/chars/protocol/misc/40MOM010" );
 
 }
 
+
+
+/*
+===========================
+CG_PrecacheEffectTree
+
+R154: proactively register every .efx reachable below effects/ while the
+loading screen is active.  This turns the old one-off late-precache fixes into
+a generic solution for custom weapon/NPC/vehicle effect families.  Registering
+an effect also resolves the shaders, models and sounds referenced by that
+effect, so those dependencies do not first hit the filesystem during combat.
+===========================
+*/
+#define OBP_PRECACHE_MAX_EFFECT_DIRS 512
+#define OBP_PRECACHE_EFFECT_LIST_SIZE 131072
+#define OBP_PRECACHE_DIR_LIST_SIZE 32768
+
+static void CG_PrecacheEffectTree( void )
+{
+	static char effectList[OBP_PRECACHE_EFFECT_LIST_SIZE];
+	static char dirList[OBP_PRECACHE_DIR_LIST_SIZE];
+	static char dirs[OBP_PRECACHE_MAX_EFFECT_DIRS][MAX_QPATH];
+	int head = 0;
+	int tail = 1;
+	int registered = 0;
+
+	Q_strncpyz( dirs[0], "effects", sizeof( dirs[0] ) );
+
+	while ( head < tail )
+	{
+		char *entry;
+		int i;
+		int numFiles;
+		int numDirs;
+
+		numFiles = trap_FS_GetFileList( dirs[head], ".efx", effectList, sizeof( effectList ) );
+		entry = effectList;
+		for ( i = 0; i < numFiles && entry && *entry; i++ )
+		{
+			char fullPath[MAX_QPATH * 2];
+
+			Com_sprintf( fullPath, sizeof( fullPath ), "%s/%s", dirs[head], entry );
+			trap_FX_RegisterEffect( fullPath );
+			registered++;
+			entry += strlen( entry ) + 1;
+		}
+
+		/* Walk subdirectories as well.  FS_GetFileList may already return some
+		 * nested files; duplicate registration is cheap because the FX scheduler
+		 * deduplicates by normalized effect path. */
+		numDirs = trap_FS_GetFileList( dirs[head], "/", dirList, sizeof( dirList ) );
+		entry = dirList;
+		for ( i = 0; i < numDirs && entry && *entry; i++ )
+		{
+			char child[MAX_QPATH];
+			char dirName[MAX_QPATH];
+			int j;
+			qboolean duplicate = qfalse;
+
+			Q_strncpyz( dirName, entry, sizeof( dirName ) );
+			if ( dirName[0] && dirName[strlen( dirName ) - 1] == '/' )
+			{
+				dirName[strlen( dirName ) - 1] = '\0';
+			}
+
+			if ( Q_stricmp( dirName, "." ) && Q_stricmp( dirName, ".." ) && dirName[0] )
+			{
+				Com_sprintf( child, sizeof( child ), "%s/%s", dirs[head], dirName );
+				for ( j = 0; j < tail; j++ )
+				{
+					if ( !Q_stricmp( dirs[j], child ) )
+					{
+						duplicate = qtrue;
+						break;
+					}
+				}
+				if ( !duplicate && tail < OBP_PRECACHE_MAX_EFFECT_DIRS )
+				{
+					Q_strncpyz( dirs[tail], child, sizeof( dirs[tail] ) );
+					tail++;
+				}
+			}
+
+			entry += strlen( entry ) + 1;
+		}
+
+		head++;
+	}
+
+	CG_Printf( "R154 precache: registered %d effect-file references across %d effect directories\n", registered, tail );
+}
+
+/*
+===========================
+CG_PrecacheRuntimeSaberSounds
+
+Several saber event paths choose a random sound and register it only when the
+event fires.  Register the complete runtime families during loading instead.
+===========================
+*/
+static void CG_PrecacheRuntimeSaberSounds( void )
+{
+	static const char *runtimeSounds[] =
+	{
+		"sound/boba/JETHOVER",
+		"sound/chars/boba/jethover",
+		"sound/effects/fire_lp",
+		"sound/effects/glassbreak1.wav",
+		"sound/movers/doors/forcefield_lp.wav",
+		"sound/movers/objects/objectHit.wav",
+		"sound/vehicles/common/impactalarm.wav",
+		"sound/vehicles/common/linkweaps.wav",
+		"sound/vehicles/common/lockalarm1.wav",
+		"sound/vehicles/common/lockalarm2.wav",
+		"sound/vehicles/common/lockalarm3.wav",
+		"sound/vehicles/weapons/common/lock.wav",
+		"sound/vehicles/weapons/common/tick.wav",
+		"sound/weapons/force/drain.wav",
+		"sound/weapons/force/judgement.wav",
+		"sound/weapons/force/lightning",
+		"sound/weapons/force/lightning.wav",
+		"sound/weapons/force/sever.wav",
+		"sound/weapons/noammo.wav",
+		"sound/weapons/overchargeloop.wav",
+		"sound/weapons/rocket/lock.wav",
+		"sound/weapons/rocket/tick.wav",
+		"sound/weapons/saber/saberhit.wav",
+		"sound/weapons/saber/saberhum1.wav",
+		"sound/weapons/saber/saberon.wav",
+		"sound/weapons/saber/saberspin.wav",
+		"sound/weapons/saber/saberspin1.wav",
+		"sound/weapons/saber/saberspin2.wav",
+		"sound/weapons/saber/saberspin3.wav",
+		"sound/weapons/saber/saberspinoff.wav"
+	};
+	int i;
+
+	for ( i = 0; i < (int)( sizeof( runtimeSounds ) / sizeof( runtimeSounds[0] ) ); i++ )
+	{
+		trap_S_RegisterSound( runtimeSounds[i] );
+	}
+
+	for ( i = 1; i <= 9; i++ )
+	{
+		trap_S_RegisterSound( va( "sound/weapons/saber/saberblock%d.wav", i ) );
+	}
+	for ( i = 1; i <= 8; i++ )
+	{
+		trap_S_RegisterSound( va( "sound/weapons/saber/saberhup%d.wav", i ) );
+	}
+	for ( i = 1; i <= 3; i++ )
+	{
+		trap_S_RegisterSound( va( "sound/weapons/saber/saberhit%d.wav", i ) );
+		trap_S_RegisterSound( va( "sound/weapons/saber/saberhitwall%d", i ) );
+		trap_S_RegisterSound( va( "sound/weapons/saber/saberspin%d.wav", i ) );
+	}
+	for ( i = 1; i <= 6; i++ )
+	{
+		trap_S_RegisterSound( va( "sound/ambience/spark%d.wav", i ) );
+	}
+}
+
+/*
+===========================
+CG_PrecacheAllWeaponAssets
+
+R154: NPCs/bots can introduce weapons after the initial CS_ITEMS set was built.
+Register every valid weapon item up front so its models, sounds and effects are
+not first resolved in the middle of a 128-actor firefight.
+===========================
+*/
+static void CG_PrecacheAllWeaponAssets( void )
+{
+	int i;
+
+	for ( i = 1; i < bg_numItems; i++ )
+	{
+		const gitem_t *item = &bg_itemlist[i];
+		if ( item->giType != IT_WEAPON )
+		{
+			continue;
+		}
+		if ( item->giTag <= WP_NONE || item->giTag >= MAX_WEAPONS )
+		{
+			continue;
+		}
+
+		CG_RegisterWeapon( item->giTag );
+	}
+}
 
 //-------------------------------------
 // CG_RegisterEffects
@@ -2399,6 +2728,15 @@ static void CG_RegisterGraphics( void ) {
 	trap_FX_InitSystem(&cg.refdef);
 	// Load external vehicle data after FX init (MP): allows trap_FX_RegisterEffect to return valid handles
 	BG_VehicleLoadParms();
+	/* R157: the R154 recursive effects/ crawl fixed late-precache warnings but
+	 * made every normal map load pay for every custom effect installed.  Normal
+	 * play already precaches server CS_EFFECTS, all weapon assets, vehicle data
+	 * and explicit runtime families.  Keep the exhaustive tree walk only for
+	 * build-script/asset-validation runs. */
+	if ( cg_buildScript.integer )
+	{
+		CG_PrecacheEffectTree();
+	}
 	CG_RegisterEffects();
 	
 
@@ -2418,7 +2756,7 @@ static void CG_RegisterGraphics( void ) {
 	cgs.effects.mAltDetonate = trap_FX_RegisterEffect("demp2/altDetonate.efx");
 	cgs.effects.mSparksExplodeNoSound = trap_FX_RegisterEffect("sparks/spark_exp_nosnd");
 	cgs.effects.mEmplacedMuzzleFlash = trap_FX_RegisterEffect( "effects/emplaced/muzzle_flash" );
-	cgs.effects.mConcussionAltRing = trap_FX_RegisterEffect("concussion/alt_ring");
+	cgs.effects.mConcussionAltRing = trap_FX_RegisterEffect("obp_r214/stouker_alt_ring");
 
 	cgs.effects.mHyperspaceStars = trap_FX_RegisterEffect("ships/hyperspace_stars");
 	cgs.effects.mBlackSmoke = trap_FX_RegisterEffect( "volumetric/black_smoke" );
@@ -2499,6 +2837,14 @@ static void CG_RegisterGraphics( void ) {
 	cgs.effects.forceDestructionShot	= trap_FX_RegisterEffect( "effects/destruction/shot.efx" );
 	cgs.effects.forceDestructionExplosion = trap_FX_RegisterEffect( "effects/destruction/explosion.efx" );
 	cgs.effects.forceBlinding		= trap_FX_RegisterEffect( "effects/force/blinding.efx" );
+    {
+        int i;
+        for (i=0;i<3;i++) {
+            cgs.effects.forceChargeShot[i] = trap_FX_RegisterEffect(va("effects/obp_r216/force_shot_%d.efx", i+1));
+            cgs.effects.forceChargeExplosion[i] = trap_FX_RegisterEffect(va("effects/obp_r216/force_explosion_%d.efx", i+1));
+            cgs.effects.forceChargeBlinding[i] = trap_FX_RegisterEffect(va("effects/obp_r216/force_blinding_%d.efx", i+1));
+        }
+    }
 
 	
 	cgs.effects.burned	= trap_FX_RegisterEffect( "fire/fire_old.efx");
@@ -2524,8 +2870,6 @@ static void CG_RegisterGraphics( void ) {
 	
 	cgs.effects.blasterWallImpactEffect	= trap_FX_RegisterEffect( "bryar/wall_impact" );
 	cgs.effects.blasterFleshImpactEffect	= trap_FX_RegisterEffect( "bryar/flesh_impact" );
-
-
 	
 	//DISRUPTOR	
 	cgs.effects.disruptorWallImpactEffect	= trap_FX_RegisterEffect( "disruptor/wall_impact" );
@@ -2534,6 +2878,35 @@ static void CG_RegisterGraphics( void ) {
 	cgs.effects.disruptorAltHitEffect		= trap_FX_RegisterEffect( "disruptor/alt_hit" );
 	// Disruptor gun zoom interface
 	cgs.media.disruptorMask			= trap_R_RegisterShader( "gfx/2d/cropCircle2");
+	{
+		/* Register the actual images as 2-D alpha shaders. Unique paths keep
+		 * older optional scope packs from replacing these selected optics. */
+		static const char *scopeFiles[6] = {
+			"gfx/obp_r212/scopes/dxr6.tga",
+			"gfx/obp_r212/scopes/dlt20a.tga",
+			"gfx/obp_r212/scopes/dc15x.tga",
+			"gfx/obp_r212/scopes/e5s.tga",
+			"gfx/obp_r212/scopes/cycler.tga",
+			"gfx/obp_r212/scopes/psg.tga"
+		};
+		static const char *scopeShaders[6] = { "gfx/obp_r214/scope_dxr6", "gfx/obp_r214/scope_dlt20a", "gfx/obp_r214/scope_dc15x", "gfx/obp_r214/scope_e5s", "gfx/obp_r214/scope_cycler", "gfx/obp_r214/scope_psg" };
+		int scopeIndex;
+		for (scopeIndex = 0; scopeIndex < 6; scopeIndex++)
+		{
+			fileHandle_t scopeFile = 0;
+			int scopeLength = trap_FS_FOpenFile(scopeFiles[scopeIndex], &scopeFile, FS_READ);
+			if (scopeFile)
+			{
+				trap_FS_FCloseFile(scopeFile);
+			}
+			cgs.media.obpSniperScope[scopeIndex] = scopeLength > 0 ?
+				trap_R_RegisterShaderNoMip(scopeShaders[scopeIndex]) : 0;
+			if (!cgs.media.obpSniperScope[scopeIndex])
+			{
+				CG_Printf("Scope image unavailable: %s; using its built-in reticle.\n", scopeFiles[scopeIndex]);
+			}
+		}
+	}
 	cgs.media.disruptorInsert		= trap_R_RegisterShader( "gfx/2d/cropCircle");
 	cgs.media.disruptorLight		= trap_R_RegisterShader( "gfx/2d/cropCircleGlow" );
 	cgs.media.disruptorInsertTick	= trap_R_RegisterShader( "gfx/2d/insertTick" );
@@ -2542,15 +2915,15 @@ static void CG_RegisterGraphics( void ) {
 
 
 	//REPEATER	
-	cgs.effects.repeaterProjectileEffect	= trap_FX_RegisterEffect( "repeater/projectile" );
+	cgs.effects.repeaterProjectileEffect	= trap_FX_RegisterEffect( "obp_r212/tl50/projectile" );
 	cgs.effects.repeaterProjectileEffect2	= trap_FX_RegisterEffect( "dlt-18_repeater/projectile" );
 	cgs.effects.repeaterProjectileEffect3	= trap_FX_RegisterEffect( "dc-15a/projectile" );
 	cgs.effects.repeaterProjectileEffect4	= trap_FX_RegisterEffect( "t-21/projectile" );	
-	cgs.effects.repeaterProjectileEffect5	= trap_FX_RegisterEffect( "dc-17m/projectile" );			
-	cgs.effects.repeaterProjectileEffect6	= trap_FX_RegisterEffect( "FWMB-10/projectile" );		
-	cgs.effects.repeaterAltProjectileEffect	= trap_FX_RegisterEffect( "repeater/alt_projectile" );
+	cgs.effects.repeaterProjectileEffect5	= trap_FX_RegisterEffect( "obp_r212/dc17m/projectile" );			
+	cgs.effects.repeaterProjectileEffect6	= trap_FX_RegisterEffect( "obp_r212/fwmb10/projectile" );		
+	cgs.effects.repeaterAltProjectileEffect	= trap_FX_RegisterEffect( "obp_r212/tl50/alt_projectile" );
 	cgs.effects.repeaterAltProjectileEffect2	= trap_FX_RegisterEffect( "dc-15a/alt_projectile" );		
-	cgs.effects.repeaterAltProjectileEffect3	= trap_FX_RegisterEffect( "dc-17m/alt_projectile" );	
+	cgs.effects.repeaterAltProjectileEffect3	= trap_FX_RegisterEffect( "obp_r212/dc17m/alt_projectile" );	
 	cgs.effects.repeaterWallImpactEffect	= trap_FX_RegisterEffect( "repeater/wall_impact" );
 	cgs.effects.repeaterFleshImpactEffect	= trap_FX_RegisterEffect( "repeater/flesh_impact" );
 	cgs.effects.repeaterAltWallImpactEffect	= trap_FX_RegisterEffect( "repeater/concussion" );
@@ -2605,10 +2978,10 @@ static void CG_RegisterGraphics( void ) {
 	cgs.effects.tripmineGlowFX = trap_FX_RegisterEffect("tripMine/glowbit.efx");	
 
 	//CONCUSSION		
-	cgs.effects.concussionShotEffect		= trap_FX_RegisterEffect( "concussion/shot" );
-	cgs.effects.concussionShotEffect2		= trap_FX_RegisterEffect( "LJ-70_ConcRifle/shot" );
-	cgs.effects.concussionShotEffect3		= trap_FX_RegisterEffect( "PulseCannon/shot" );
-	cgs.effects.concussionShotEffect4		= trap_FX_RegisterEffect( "geonosian/shot" );		
+	cgs.effects.concussionShotEffect		= trap_FX_RegisterEffect( "obp_r212/concussion/shot" );
+	cgs.effects.concussionShotEffect2		= trap_FX_RegisterEffect( "obp_r212/lj70/shot" );
+	cgs.effects.concussionShotEffect3		= trap_FX_RegisterEffect( "obp_r212/pulse/shot" );
+	cgs.effects.concussionShotEffect4		= trap_FX_RegisterEffect( "obp_r212/sonic/shot" );		
 	cgs.effects.concussionImpactEffect		= trap_FX_RegisterEffect( "concussion/explosion" );
 	cgs.effects.concussionImpactEffect2		= trap_FX_RegisterEffect( "LJ-70_ConcRifle/explosion" );	
 	cgs.effects.concussionImpactEffect3		= trap_FX_RegisterEffect( "PulseCannon/explosion" );
@@ -2688,7 +3061,7 @@ static void CG_RegisterGraphics( void ) {
 		cgs.media.neutralFlagBaseModel = trap_R_RegisterModel( "models/mapobjects/flagbase/ntrl_base.md3" );
 	}
 
-	if ( cgs.gametype >= GT_TEAM || cg_buildScript.integer ) {
+	if ( BG_IsTeamGametype(cgs.gametype) || cg_buildScript.integer ) {
 		cgs.media.teamRedShader = trap_R_RegisterShader( "sprites/team_red" );
 		cgs.media.teamBlueShader = trap_R_RegisterShader( "sprites/team_blue" );
 		//cgs.media.redQuadShader = trap_R_RegisterShader("powerups/blueflag" );
@@ -2780,6 +3153,24 @@ Ghoul2 Insert End
 			CG_RegisterItemVisuals( i );
 		}
 	}
+
+	/* R154: bots/NPCs may spawn with weapons that were not present in CS_ITEMS
+	 * when the map began.  Warm those weapon assets now, while loading. */
+	CG_PrecacheAllWeaponAssets();
+    /* R188: dynamically deployed holdables are not necessarily in CS_ITEMS.
+     * Register their world/display models now rather than on first spawn. */
+    for ( i = 1; i < bg_numItems; ++i ) {
+        const gitem_t *item = &bg_itemlist[i];
+        if ( item->giType == IT_HOLDABLE && item->world_model[0] &&
+             item->world_model[0][0] )
+            CG_RegisterItemVisuals( i );
+    }
+    /* E-Web Ghoul2 and special bolt variants are not a generic weapon item;
+     * prime the model and essential FX after CG_RegisterEffects ran. */
+    trap_R_RegisterModel("models/map_objects/hoth/eweb_model.glm");
+    trap_FX_RegisterEffect("turret/muzzle_flash");
+    trap_FX_RegisterEffect("detpack/explosion");
+    trap_FX_RegisterEffect("bryar/muzzle_flash");
 
 	cg.loadLCARSStage = 6;
 
@@ -3470,7 +3861,7 @@ void CG_SetScoreSelection(void *p) {
 		return;
 	}
 
-	if ( cgs.gametype >= GT_TEAM ) {
+	if ( BG_IsTeamGametype(cgs.gametype) ) {
 		int feeder = FEEDER_REDTEAM_LIST;
 		i = red;
 		if (cg.scores[cg.selectedScore].team == TEAM_BLUE) {
@@ -3486,7 +3877,7 @@ void CG_SetScoreSelection(void *p) {
 // FIXME: might need to cache this info
 static clientInfo_t * CG_InfoFromScoreIndex(int index, int team, int *scoreIndex) {
 	int i, count;
-	if ( cgs.gametype >= GT_TEAM ) {
+	if ( BG_IsTeamGametype(cgs.gametype) ) {
 		count = 0;
 		for (i = 0; i < cg.numScores; i++) {
 			if (cg.scores[i].team == team) {
@@ -3551,7 +3942,7 @@ static const char *CG_FeederItemText(float feederID, int index, int column,
 				}
 		  break;
 			case 2:
-				if ( cg.snap->ps.stats[ STAT_CLIENTS_READY ] & ( 1 << sp->client ) ) {
+				if ( OBP_ClientMaskContains(cg.snap->ps.readyClients, sp->client) ) {
 					return "Ready";
 				}
 				if (team == -1) {
@@ -3594,7 +3985,7 @@ static qhandle_t CG_FeederItemImage(float feederID, int index) {
 }
 
 static qboolean CG_FeederSelection(float feederID, int index, itemDef_t *item) {
-	if ( cgs.gametype >= GT_TEAM ) {
+	if ( BG_IsTeamGametype(cgs.gametype) ) {
 		int i, count;
 		int team = (feederID == FEEDER_REDTEAM_LIST) ? TEAM_RED : TEAM_BLUE;
 		count = 0;
@@ -4353,8 +4744,12 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum )
 	char buf[64];
 	const char	*s;
 	int i = 0;
+	const unsigned int loadStartTime = (unsigned int)trap_Milliseconds();
+	unsigned int phaseStartTime, soundLoadTime, mediaLoadTime, clientLoadTime;
 
+	CG_ResetLoadingAssets();
 	BG_InitAnimsets(); //clear it out
+	CG_ResetAnimationEventCache(); // clear per-map custom animevent registry too
 
 	trap_CG_RegisterSharedMemory(cg.sharedBuffer);
 	BG_ResetAlloc();   // REQUIRED
@@ -4371,27 +4766,27 @@ Ghoul2 Insert Start
 // this is a No-No now we have stl vector classes in here.
 //	memset( &cg, 0, sizeof( cg ) );
 	CG_Init_CG();
+	CG_CampaignReset(qfalse);
 	CG_InitItems();
 
 	//create the global jetpack instance
 	CG_InitJetpackGhoul2();
-	
 	CG_InitJetpack2Ghoul2();
-
 	CG_InitJetpack3Ghoul2();
-
 	CG_InitJetpack4Ghoul2();
-
 	CG_InitJetpack5Ghoul2();
-
 	CG_InitJetpack6Ghoul2();
-
 	CG_InitJetpack7Ghoul2();
-
 	CG_InitJetpack8Ghoul2();
-	
 	CG_InitJetpack9Ghoul2();
-	
+	CG_InitJetpack10Ghoul2();
+	CG_InitJetpack11Ghoul2();
+	CG_InitJetpack12Ghoul2();
+	CG_InitJetpack13Ghoul2();
+	CG_InitJetpack14Ghoul2();
+	CG_InitJetpack15Ghoul2();
+	CG_InitJetpack16Ghoul2();
+
 	CG_PmoveClientPointerUpdate();
 
 /*
@@ -4407,11 +4802,13 @@ Ghoul2 Insert End
 	//	if desired during parse.  Dunno how legal it is to store in these cgDC things, but it causes no harm
 	//	and even if/when they get overwritten they'll be legalised by the menu asset parser :-)
 //	CG_LoadFonts();
-	cgDC.Assets.qhSmallFont  = trap_R_RegisterFont("ocr_a");
-	cgDC.Assets.qhMediumFont = trap_R_RegisterFont("ergoec");
+	cgDC.Assets.qhMediumFont = trap_R_RegisterFont(OBP_UI_FONT_NAME);
+	cgDC.Assets.qhSmallFont = cgDC.Assets.qhMediumFont;
+	cgDC.Assets.qhSmall2Font = cgDC.Assets.qhMediumFont;
 	cgDC.Assets.qhBigFont = cgDC.Assets.qhMediumFont;
 
 	memset( &cgs, 0, sizeof( cgs ) );
+	cgQueueLoad = qfalse; /* native cgame can survive subsystem/map restarts */
 	memset( cg_weapons, 0, sizeof(cg_weapons) );
 
 	cg.clientNum = clientNum;
@@ -4655,6 +5052,8 @@ Ghoul2 Insert End
 	cgs.media.forceIconBackground		= trap_R_RegisterShaderNoMip( "gfx/hud/background_f");
 	cgs.media.inventoryIconBackground	= trap_R_RegisterShaderNoMip( "gfx/hud/background_i");
 
+	CG_InitSkinFactionVisuals();
+
 	//rww - precache holdable item icons here
 	while (i < bg_numItems)
 	{
@@ -4671,7 +5070,10 @@ Ghoul2 Insert End
 					cgs.media.invenIcons6[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
 					cgs.media.invenIcons7[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
 					cgs.media.invenIcons8[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
-//					cgs.media.invenIcons9[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
+					cgs.media.invenIcons9[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
+					cgs.media.invenIcons10[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
+					cgs.media.invenIcons11[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
+					cgs.media.invenIcons12[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
 				}
 				else if (bg_itemlist[i].giTag == HI_ELECTROSHOCKER)
 				{
@@ -4682,18 +5084,24 @@ Ghoul2 Insert End
 					cgs.media.invenIcons6[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
 					cgs.media.invenIcons7[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
 					cgs.media.invenIcons8[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
-//					cgs.media.invenIcons9[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
+					cgs.media.invenIcons9[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
+					cgs.media.invenIcons10[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
+					cgs.media.invenIcons11[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
+					cgs.media.invenIcons12[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
 				}
 				else if (bg_itemlist[i].giTag == HI_SQUADTEAM)
 				{
-					cgs.media.invenIcons2[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip("gfx/hud/i_icon_rebellion.tga");
-					cgs.media.invenIcons3[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip("gfx/hud/i_icon_mercenaries.tga");
-					cgs.media.invenIcons4[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip("gfx/hud/i_icon_confederacy.tga");
-					cgs.media.invenIcons5[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip("gfx/hud/i_icon_republic.tga");
-					cgs.media.invenIcons6[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip("gfx/hud/i_icon_mandalorians.tga");
-					cgs.media.invenIcons7[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip("gfx/hud/i_icon_sithempire.tga");
 					cgs.media.invenIcons8[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip("gfx/hud/i_icon_oldrepublic.tga");
-//					cgs.media.invenIcons9[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip("gfx/hud/i_icon_civilians.tga");
+					cgs.media.invenIcons7[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip("gfx/hud/i_icon_sithempire.tga");
+					cgs.media.invenIcons6[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip("gfx/hud/i_icon_mandalorians.tga");
+					cgs.media.invenIcons5[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip("gfx/hud/i_icon_republic.tga");
+					cgs.media.invenIcons4[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip("gfx/hud/i_icon_separatists.tga");
+					cgs.media.invenIcons10[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip("gfx/hud/i_icon_bountyhunters.tga");
+					cgs.media.invenIcons2[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip("gfx/hud/i_icon_rebellion.tga");
+					cgs.media.invenIcons3[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip("gfx/hud/i_icon_pirates.tga");
+					cgs.media.invenIcons12[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip("gfx/hud/i_icon_resistance.tga");
+					cgs.media.invenIcons11[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip("gfx/hud/i_icon_firstorder.tga");
+					cgs.media.invenIcons9[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip("gfx/hud/i_icon_civilians.tga");
 				}
 				else
 				{
@@ -4704,7 +5112,10 @@ Ghoul2 Insert End
 					cgs.media.invenIcons6[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
 					cgs.media.invenIcons7[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
 					cgs.media.invenIcons8[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
-//					cgs.media.invenIcons9[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
+					cgs.media.invenIcons9[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
+					cgs.media.invenIcons10[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
+					cgs.media.invenIcons11[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
+					cgs.media.invenIcons12[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);
 				}
 			cgs.media.invenIcons[bg_itemlist[i].giTag] = trap_R_RegisterShaderNoMip(bg_itemlist[i].icon);	
 			}
@@ -4718,7 +5129,10 @@ Ghoul2 Insert End
 				cgs.media.invenIcons6[bg_itemlist[i].giTag] = 0;
 				cgs.media.invenIcons7[bg_itemlist[i].giTag] = 0;
 				cgs.media.invenIcons8[bg_itemlist[i].giTag] = 0;
-//				cgs.media.invenIcons9[bg_itemlist[i].giTag] = 0;
+				cgs.media.invenIcons9[bg_itemlist[i].giTag] = 0;
+				cgs.media.invenIcons10[bg_itemlist[i].giTag] = 0;
+				cgs.media.invenIcons11[bg_itemlist[i].giTag] = 0;
+				cgs.media.invenIcons12[bg_itemlist[i].giTag] = 0;
 			}
 			
 		}
@@ -4779,6 +5193,7 @@ Ghoul2 Insert End
 	cgs.levelStartTime = atoi( s );
 
 	CG_ParseServerinfo();
+	CG_BeginLoadingAssets();
 
 	// load the new map
 //	CG_LoadingString( "collision map" );
@@ -4813,7 +5228,7 @@ Ghoul2 Insert End
 	//[ExpSys]
 	/* Don't load weapons.dat in Enhanced, it breaks some things with the ExpSys
 	//[WEAPONSDAT]
-	if(cgs.gametype == GT_SINGLE_PLAYER)
+	if(BG_IsCooperativeGametype(cgs.gametype))
 	{//load in the weapons.dat overrides if we're playing CoOp.
 		BG_LoadWeaponsData();
 	}
@@ -4821,15 +5236,21 @@ Ghoul2 Insert End
 	*/
 	//[/ExpSys]
 
+	phaseStartTime = (unsigned int)trap_Milliseconds();
 	CG_RegisterSounds();
+	soundLoadTime = (unsigned int)trap_Milliseconds() - phaseStartTime;
 
 //	CG_LoadingString( "graphics" );
 
+	phaseStartTime = (unsigned int)trap_Milliseconds();
 	CG_RegisterGraphics();
+	mediaLoadTime = (unsigned int)trap_Milliseconds() - phaseStartTime;
 
 //	CG_LoadingString( "clients" );
 
+	phaseStartTime = (unsigned int)trap_Milliseconds();
 	CG_RegisterClients();		// if low on memory, some clients will be deferred
+	clientLoadTime = (unsigned int)trap_Milliseconds() - phaseStartTime;
 
 	CG_AssetCache();
 	CG_LoadHudMenu();      // load new hud stuff
@@ -4840,11 +5261,11 @@ Ghoul2 Insert End
 
 	CG_InitMarkPolys();
 
-	// remove the last loading update
-	cg.infoScreenText[0] = 0;
+	// Retain the loading-only draw path through all remaining asset setup.
 
 	// Make sure we have update values (scores)
 	CG_SetConfigValues();
+	CG_CampaignReset(qtrue);
 
 	CG_StartMusic(qfalse);
 
@@ -4853,9 +5274,8 @@ Ghoul2 Insert End
 
 //	CG_LoadingString( "Creating automap data" );
 	//init automap
-	trap_R_InitWireframeAutomap();
+	cg_autoMapInitialized = trap_R_InitWireframeAutomap();
 
-	CG_LoadingString( "" );
 
 	CG_ShaderStateChanged();
 
@@ -4866,14 +5286,17 @@ Ghoul2 Insert End
 
 	//now get all the cgame only cents
 	CG_SpawnCGameOnlyEnts();
+	CG_EndLoadingAssets();
 	
 
 	//Raz: warn for poor settings
 	trap_Cvar_VariableStringBuffer( "rate", buf, sizeof( buf ) );
 	if ( atoi( buf ) == 4000 )
 	{
-		CG_Printf( "^3WARNING: Default /rate value detected. Suggest typing /rate 25000 for a smoother connection!\n" );
+		CG_Printf( "^3WARNING: Default /rate value detected. Suggest typing /rate 100000 for a smoother connection!\n" );
 	}
+	CG_Printf("OBP client load: total %u ms; sounds %u ms; world/media %u ms; players %u ms\n",
+		(unsigned int)trap_Milliseconds() - loadStartTime, soundLoadTime, mediaLoadTime, clientLoadTime);
 }
 
 //makes sure returned string is in localized format
@@ -4933,6 +5356,13 @@ void CG_DestroyAllGhoul2(void)
 	CG_CleanJetpack7Ghoul2();
 	CG_CleanJetpack8Ghoul2();
 	CG_CleanJetpack9Ghoul2();
+	CG_CleanJetpack10Ghoul2();
+	CG_CleanJetpack11Ghoul2();
+	CG_CleanJetpack12Ghoul2();
+	CG_CleanJetpack13Ghoul2();
+	CG_CleanJetpack14Ghoul2();
+	CG_CleanJetpack15Ghoul2();
+	CG_CleanJetpack16Ghoul2();
 }
 
 /*
@@ -4949,6 +5379,7 @@ void BG_VehicleUnloadParms( void );
 //[/DynamicMemory_Vehicles]
 void CG_Shutdown( void ) 
 {
+	CG_CampaignShutdown();
 	BG_ClearAnimsets(); //free all dynamic allocations made through the engine
 
 	//[DynamicMemory_Vehicles]

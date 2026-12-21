@@ -1,0 +1,29 @@
+VERSION "1"
+CONFIG "W:\bin\stringed.cfg"
+FILENOTES "OBP XP and lives"
+
+REFERENCE           DESC_LIVES
+LANG_ENGLISH        "Amount of lives you have, before you're forced to spectate until the round is over."
+
+REFERENCE           DESC_MAXXP
+LANG_ENGLISH        "Maximum amount of XP you can accumulate."
+
+REFERENCE           DESC_MINXP
+LANG_ENGLISH        "Minimum amount of XP you can have."
+
+REFERENCE           DESC_RESPAWNTIMER
+LANG_ENGLISH        "Time taken before you respawn again."
+
+REFERENCE           LIVES
+LANG_ENGLISH        "Lives:"
+
+REFERENCE           MAXXP
+LANG_ENGLISH        "Maximum XP:"
+
+REFERENCE           MINXP
+LANG_ENGLISH        "Minimum XP:"
+
+REFERENCE           RESPAWNTIMER
+LANG_ENGLISH        "Respawn Time:"
+
+ENDMARKER

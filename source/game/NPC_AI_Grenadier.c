@@ -638,7 +638,7 @@ void NPC_BSGrenadier_Attack( void )
 	}
 
 	//can we see our target?
-	if ( NPC_ClearLOS4( NPC->enemy ) )
+	if ( NPC_OBPSpecializedClearLOS4( NPC->enemy ) )
 	{
 		NPCInfo->enemyLastSeenTime = level.time;
 		enemyLOS3 = qtrue;
@@ -794,3 +794,11 @@ void NPC_BSGrenadier_Default( void )
 		NPC_BSGrenadier_Attack();
 	}
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_AI_Grenadier
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_AI_Grenadier
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

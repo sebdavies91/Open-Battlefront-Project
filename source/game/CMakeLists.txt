@@ -1,4 +1,4 @@
-﻿# Make sure the user is not executing this script directly
+# Make sure the user is not executing this script directly
 if(NOT InSDK)
 	message(FATAL_ERROR "Use the top-level cmake script!")
 endif(NOT InSDK)
@@ -71,12 +71,19 @@ set(SDKGAMESOURCES
 	"${SRCDir}/game/bg_vehicleLoad.c"
 	"${SRCDir}/game/bg_weapons.c"
 	"${SRCDir}/game/FighterNPC.c"
+	"${SRCDir}/game/FloaterNPC.c"
 	"${SRCDir}/game/g_active.c"
+	"${SRCDir}/game/g_ai_ordnance.c"
 	"${SRCDir}/game/g_arenas.c"
 	"${SRCDir}/game/g_autosave.c"
 	"${SRCDir}/game/g_bot.c"
 	"${SRCDir}/game/g_breakable.c"
 	"${SRCDir}/game/g_camera.c"
+	"${SRCDir}/game/g_campaign.c"
+	"${SRCDir}/game/g_campaign_rail.c"
+	"${SRCDir}/game/g_campaign_entities.c"
+	"${SRCDir}/game/g_savegame.c"
+	"${SRCDir}/game/g_savegame_functions.c"
 	"${SRCDir}/game/g_client.c"
 	"${SRCDir}/game/g_cmds.c"
 	"${SRCDir}/game/g_combat.c"
@@ -123,6 +130,7 @@ set(SDKGAMESOURCES
     "${SRCDir}/game/NPC_AI_GalakMech.c"
     "${SRCDir}/game/NPC_AI_Grenadier.c"
     "${SRCDir}/game/NPC_AI_Howler.c"
+    "${SRCDir}/game/NPC_AI_HazardTrooper.c"
     "${SRCDir}/game/NPC_AI_ImperialProbe.c"
     "${SRCDir}/game/NPC_AI_Interrogator.c"
     "${SRCDir}/game/NPC_AI_Jedi.c"
@@ -138,6 +146,7 @@ set(SDKGAMESOURCES
     "${SRCDir}/game/NPC_AI_Sentry.c"
     "${SRCDir}/game/NPC_AI_Sniper.c"
     "${SRCDir}/game/NPC_AI_Stormtrooper.c"
+    "${SRCDir}/game/NPC_AI_Tusken.c"
     "${SRCDir}/game/NPC_AI_Utils.c"
     "${SRCDir}/game/NPC_AI_Wampa.c"
     "${SRCDir}/game/NPC_behavior.c"
@@ -168,17 +177,17 @@ set(SDKGAMEFILES
 
 add_library(${SDKGAME} SHARED ${SDKGAMEFILES})
 
-# Defines
-set(SDKGAMEDefines ${SDKGAMEDefines} "_JK2" "QAGAME")
-#set(SDKGAMEIncludeDirs ${MVGLOBALIncludeDirs})
-
-set_target_properties(${SDKGAME} PROPERTIES PREFIX "") # remove "lib" prefix for .so/.dylib files
-
-set_property(TARGET ${SDKGAME} APPEND PROPERTY COMPILE_DEFINITIONS
-  $<$<CONFIG:Debug>:${GlobalDefines} ${SDKGAMEDefines} ${DebugDefines}>
-  $<$<CONFIG:Release>:${GlobalDefines} ${SDKGAMEDefines} ${ReleaseDefines}>
-  $<$<CONFIG:RelWithDebInfo>:${GlobalDefines} ${SDKGAMEDefines} ${ReleaseDefines}>
-)
-
-#set_target_properties(${SDKGAME} PROPERTIES INCLUDE_DIRECTORIES "${SDKGAMEIncludeDirs}")
-set_target_properties(${SDKGAME} PROPERTIES PROJECT_LABEL "Game Module")
+# The engine and all three VM DLLs must use identical compile definitions and
+# output layout.  Q_EXPORT on vmMain/dllEntry supplies the legacy OpenJK VM API.
+target_compile_definitions(${SDKGAME} PRIVATE
+	${GlobalDefines}
+	"_JK2" "QAGAME"
+	$<$<CONFIG:Debug>:${DebugDefines}>
+	$<$<NOT:$<CONFIG:Debug>>:${ReleaseDefines}>)
+target_include_directories(${SDKGAME} PRIVATE
+	"${CMAKE_SOURCE_DIR}"
+	"${CMAKE_SOURCE_DIR}/shared")
+set_target_properties(${SDKGAME} PROPERTIES
+	PREFIX ""
+	PROJECT_LABEL "Game Module")
+obp_set_mod_runtime_output(${SDKGAME})

@@ -23,6 +23,8 @@ typedef struct {
 	vec3_t	origin;
 	vec3_t	angles;
 	float	deltayaw;
+	int groundEntityNum, psGroundEntityNum;
+	vec3_t currentOrigin, trajectoryOrigin, stateOrigin, lastClearOrigin;
 } pushed_t;
 pushed_t	pushed[MAX_GENTITIES], *pushed_p;
 
@@ -158,8 +160,20 @@ G_TryPushingEntity
 Returns qfalse if the move is blocked
 ==================
 */
-qboolean	G_TryPushingEntity( gentity_t *check, gentity_t *pusher, vec3_t move, vec3_t amove ) 
+// Campaign NPC movement maintains the authoritative ground reference in ps.
+// A scripted lift must carry them even before entityState is refreshed.
+static qboolean G_IsMoverRider(const gentity_t *actor, const gentity_t *mover)
+{
+	if (actor->NPC && actor->client && BG_IsCooperativeGametype(g_gametype.integer))
+		return actor->client->ps.groundEntityNum == mover->s.number;
+	return actor->s.groundEntityNum == mover->s.number;
+}
+
+qboolean	G_TryPushingEntity( gentity_t *check, gentity_t *pusher, vec3_t move, vec3_t amove, gentity_t **blockingEnt ) 
 {//RACC - pusher attempts to push/rotate check.  used by mover entities.
+	if ( blockingEnt ) {
+		*blockingEnt = NULL;
+	}
 	vec3_t		matrix[3], transpose[3];
 	vec3_t		org, org2, move2;
 	gentity_t	*block;
@@ -183,15 +197,22 @@ qboolean	G_TryPushingEntity( gentity_t *check, gentity_t *pusher, vec3_t move, v
 	}
 
 	// save off the old position
-	if (pushed_p > &pushed[MAX_GENTITIES]) {
-		G_Error( "pushed_p > &pushed[MAX_GENTITIES]" );
+	if (pushed_p >= &pushed[MAX_GENTITIES]) {
+		G_Error( "pushed_p >= &pushed[MAX_GENTITIES]" );
 	}
 	pushed_p->ent = check;
+	pushed_p->groundEntityNum = check->s.groundEntityNum;
+	VectorCopy(check->r.currentOrigin, pushed_p->currentOrigin);
+	VectorCopy(check->s.pos.trBase, pushed_p->trajectoryOrigin);
+	VectorCopy(check->s.origin, pushed_p->stateOrigin);
 	VectorCopy (check->s.pos.trBase, pushed_p->origin);
 	VectorCopy (check->s.apos.trBase, pushed_p->angles);
 	if ( check->client ) {
 		pushed_p->deltayaw = check->client->ps.delta_angles[YAW];
+		pushed_p->psGroundEntityNum = check->client->ps.groundEntityNum;
 		VectorCopy (check->client->ps.origin, pushed_p->origin);
+		if (check->NPC && BG_IsCooperativeGametype(g_gametype.integer))
+			VectorCopy(check->NPC->lastClearOrigin, pushed_p->lastClearOrigin);
 	}
 	pushed_p++;
 
@@ -218,16 +239,28 @@ qboolean	G_TryPushingEntity( gentity_t *check, gentity_t *pusher, vec3_t move, v
 		check->client->ps.delta_angles[YAW] += ANGLE2SHORT(amove[YAW]);
 	}
 
-	// may have pushed them off an edge
-	if ( check->s.groundEntityNum != pusher->s.number ) {
-		check->s.groundEntityNum = ENTITYNUM_NONE;//-1;
+	// Keep the NPC ground references consistent while the lift is moving.
+	if (check->NPC && check->client && BG_IsCooperativeGametype(g_gametype.integer)) {
+		check->s.groundEntityNum = check->client->ps.groundEntityNum =
+			G_IsMoverRider(check, pusher) ? pusher->s.number : ENTITYNUM_NONE;
+	} else if (check->s.groundEntityNum != pusher->s.number) {
+		check->s.groundEntityNum = ENTITYNUM_NONE;
 	}
 
 	block = G_TestEntityPosition( check );
+	if ( block && blockingEnt ) {
+		*blockingEnt = block;
+	}
 	if (!block) {
 		// pushed ok
 		if ( check->client ) {
 			VectorCopy( check->client->ps.origin, check->r.currentOrigin );
+			if (check->NPC && BG_IsCooperativeGametype(g_gametype.integer)) {
+				VectorCopy(check->client->ps.origin, check->s.pos.trBase);
+				VectorCopy(check->client->ps.origin, check->s.origin);
+				// A successfully traced lift position is also the new safe origin.
+				VectorCopy(check->client->ps.origin, check->NPC->lastClearOrigin);
+			}
 		} else {
 			VectorCopy( check->s.pos.trBase, check->r.currentOrigin );
 		}
@@ -260,7 +293,17 @@ qboolean	G_TryPushingEntity( gentity_t *check, gentity_t *pusher, vec3_t move, v
 	VectorCopy( (pushed_p-1)->angles, check->s.apos.trBase );
 	block = G_TestEntityPosition (check);
 	if ( !block ) {
-		check->s.groundEntityNum = -1;
+		if (check->NPC && check->client && BG_IsCooperativeGametype(g_gametype.integer)) {
+			check->s.groundEntityNum = check->client->ps.groundEntityNum = ENTITYNUM_NONE;
+			check->client->ps.delta_angles[YAW] = (pushed_p-1)->deltayaw;
+			VectorCopy((pushed_p-1)->trajectoryOrigin, check->s.pos.trBase);
+			VectorCopy((pushed_p-1)->stateOrigin, check->s.origin);
+			VectorCopy((pushed_p-1)->currentOrigin, check->r.currentOrigin);
+			VectorCopy((pushed_p-1)->lastClearOrigin, check->NPC->lastClearOrigin);
+			trap_LinkEntity(check);
+		} else {
+			check->s.groundEntityNum = -1;
+		}
 		pushed_p--;
 		return qtrue;
 	}
@@ -271,6 +314,215 @@ qboolean	G_TryPushingEntity( gentity_t *check, gentity_t *pusher, vec3_t move, v
 
 
 void G_ExplodeMissile( gentity_t *ent );
+
+/*
+=========================
+OBP_IsPlatformElevator
+
+R164: keep elevator behaviour in mover physics, not bot AI.  func_plat is the
+canonical vertical lift.  Targeted / PLAYER_USE plats remain externally
+controlled and are never auto-called by the rider trigger.
+=========================
+*/
+static qboolean OBP_IsPlatformElevator( const gentity_t *ent )
+{
+	return ( ent && ent->classname && !Q_stricmp( ent->classname, "func_plat" ) );
+}
+
+static qboolean OBP_IsAutomaticPlatformElevator( const gentity_t *ent )
+{
+	if ( !OBP_IsPlatformElevator( ent ) ) {
+		return qfalse;
+	}
+	/* INACTIVE plats still need their trigger so target_activate can make them
+	 * automatic later; Use_BinaryMover already ignores touches while inactive. */
+	if ( ent->targetname || (ent->spawnflags & MOVER_PLAYER_USE) ) {
+		return qfalse;
+	}
+	return qtrue;
+}
+
+static qboolean OBP_IsLivingMoverActor( const gentity_t *ent )
+{
+	return ( ent && ent->client && ent->health > 0 );
+}
+
+/*
+ * R168: genuinely automatic, buttonless func_plat elevators must not remain
+ * indefinitely at the wrong floor.  They idle briefly at the lower stop, then
+ * make another cycle even with no rider present.  PLAYER_USE, targeted/button
+ * and scripted/inactive lifts keep their authored control semantics.
+ */
+#define OBP_AUTO_ELEVATOR_FLOOR_DWELL_MS 3000
+#define OBP_VERTICAL_TRAIN_XY_TOLERANCE 48.0f
+#define OBP_VERTICAL_TRAIN_MIN_Z_RANGE 64.0f
+#define OBP_TRAIN_DIR_FORWARD 1
+#define OBP_TRAIN_DIR_REVERSE -1
+
+void Use_BinaryMover( gentity_t *ent, gentity_t *other, gentity_t *activator );
+static void OBP_AutoCyclePlatformThink( gentity_t *ent );
+
+/*
+=========================
+OBP_IsVerticalTrainElevator
+
+R169: func_plat is always a two-stop mover.  Multi-floor elevators are normally
+a func_train whose path_corners share approximately the same X/Y footprint and
+span several Z levels.  genericValue2 caches the number of validated vertical
+stops after Think_SetupTrainTargets has linked the authored path.
+=========================
+*/
+static qboolean OBP_IsVerticalTrainElevator( const gentity_t *ent )
+{
+	return ( ent && ent->classname && !Q_stricmp( ent->classname, "func_train" ) && ent->genericValue2 >= 2 );
+}
+
+static qboolean OBP_IsAutomaticVerticalTrainElevator( const gentity_t *ent )
+{
+	if ( !OBP_IsVerticalTrainElevator( ent ) ) {
+		return qfalse;
+	}
+	/* A targetname, PLAYER_USE or TOGGLE means the map author expects external
+	 * control.  Preserve those semantics exactly. */
+	if ( ent->targetname || (ent->spawnflags & MOVER_PLAYER_USE) || (ent->spawnflags & 2) ) {
+		return qfalse;
+	}
+	return qtrue;
+}
+
+// R192: route discovery, boarding and mover integration share one rule.
+extern qboolean G_AIVerticalLift(const gentity_t *mover);
+static qboolean OBP_IsElevatorMover( const gentity_t *ent )
+{
+	return G_AIVerticalLift(ent);
+}
+
+/* R186: integrate the existing passenger state machine into actual mover
+ * departure decisions. Departures remain bounded and original trigger,
+ * target, toggle and path_corner behavior is otherwise unchanged. */
+extern qboolean G_AILiftHasBoardingPassengers(const gentity_t *m);
+extern qboolean G_AILiftHasUnloadingPassengers(const gentity_t *m);
+#define OBP_LIFT_EXTRA_DEPARTURE_HOLD_MS 3700
+static int obpLiftDepartureHoldSince[MAX_GENTITIES];
+static int obpLiftDepartureHoldMapStart=-1,obpLiftDepartureHoldLastTime=-1;
+
+static qboolean OBP_HoldLiftDeparture(gentity_t *ent)
+{
+	int n;
+	qboolean passengers;
+	if(!ent || !ent->inuse || !OBP_IsElevatorMover(ent))return qfalse;
+	n=ent->s.number;
+	if(n<0 || n>=MAX_GENTITIES)return qfalse;
+	if(obpLiftDepartureHoldMapStart!=level.startTime ||
+	   level.time<obpLiftDepartureHoldLastTime) {
+		memset(obpLiftDepartureHoldSince,0,sizeof(obpLiftDepartureHoldSince));
+		obpLiftDepartureHoldMapStart=level.startTime;
+	}
+	obpLiftDepartureHoldLastTime=level.time;
+	passengers=G_AILiftHasUnloadingPassengers(ent) ||
+		G_AILiftHasBoardingPassengers(ent);
+	if(!passengers) {
+		obpLiftDepartureHoldSince[n]=0;
+		return qfalse;
+	}
+	if(!obpLiftDepartureHoldSince[n])
+		obpLiftDepartureHoldSince[n]=level.time ? level.time : 1;
+	/* 3.7s extra MAX. Never create an indefinite lift at either stop. */
+	return level.time-obpLiftDepartureHoldSince[n]<
+		OBP_LIFT_EXTRA_DEPARTURE_HOLD_MS;
+}
+
+
+static int OBP_ClassifyVerticalTrainStops( gentity_t *ent )
+{
+	gentity_t *first, *path;
+	float baseX, baseY, minZ, maxZ;
+	int count = 0;
+
+	if ( !ent || !ent->classname || Q_stricmp( ent->classname, "func_train" ) || !ent->nextTrain ) {
+		return 0;
+	}
+
+	first = ent->nextTrain;
+	path = first;
+	baseX = first->s.origin[0];
+	baseY = first->s.origin[1];
+	minZ = maxZ = first->s.origin[2];
+
+	/* Hard cap protects malformed path_corner graphs while still allowing far
+	 * more elevator floors than any practical map needs. */
+	while ( path && count < 64 ) {
+		if ( !path->classname || Q_stricmp( path->classname, "path_corner" ) ) {
+			return 0;
+		}
+		if ( fabs( path->s.origin[0] - baseX ) > OBP_VERTICAL_TRAIN_XY_TOLERANCE ||
+			fabs( path->s.origin[1] - baseY ) > OBP_VERTICAL_TRAIN_XY_TOLERANCE ) {
+			return 0;
+		}
+
+		if ( path->s.origin[2] < minZ ) minZ = path->s.origin[2];
+		if ( path->s.origin[2] > maxZ ) maxZ = path->s.origin[2];
+		count++;
+
+		if ( !path->nextTrain || path->nextTrain == first ) {
+			break;
+		}
+		path = path->nextTrain;
+	}
+
+	if ( count >= 2 && (maxZ - minZ) >= OBP_VERTICAL_TRAIN_MIN_Z_RANGE ) {
+		return count;
+	}
+	return 0;
+}
+
+/*
+=========================
+OBP_ForceCarryElevatorPassenger
+
+Two passengers riding the same lift must not block each other simply because
+G_MoverPush processes them sequentially.  If the only blocker is another
+passenger on this same car, translate the first passenger by the car delta;
+when the other passenger is processed its relative spacing is restored.
+=========================
+*/
+static void OBP_ForceCarryElevatorPassenger( gentity_t *check, gentity_t *pusher, const vec3_t move )
+{
+	VectorAdd( check->s.pos.trBase, move, check->s.pos.trBase );
+	if ( check->client ) {
+		VectorAdd( check->client->ps.origin, move, check->client->ps.origin );
+		VectorCopy( check->client->ps.origin, check->r.currentOrigin );
+		check->client->ps.groundEntityNum = pusher->s.number;
+	} else {
+		VectorCopy( check->s.pos.trBase, check->r.currentOrigin );
+	}
+	check->s.groundEntityNum = pusher->s.number;
+	trap_LinkEntity( check );
+}
+
+/*
+=========================
+OBP_ActorIsUnderDescendingElevator
+=========================
+*/
+static qboolean OBP_ActorIsUnderDescendingElevator( const gentity_t *pusher, const gentity_t *check, const vec3_t move )
+{
+	float cx, cy, previousBottom;
+
+	if ( move[2] >= -0.01f ) {
+		return qfalse;
+	}
+	cx = 0.5f * (check->r.absmin[0] + check->r.absmax[0]);
+	cy = 0.5f * (check->r.absmin[1] + check->r.absmax[1]);
+	if ( cx < pusher->r.absmin[0] || cx > pusher->r.absmax[0] ||
+		 cy < pusher->r.absmin[1] || cy > pusher->r.absmax[1] ) {
+		return qfalse;
+	}
+
+	/* pusher bounds are already at the new position here. */
+	previousBottom = pusher->r.absmin[2] - move[2];
+	return ( check->r.absmax[2] <= previousBottom + 4.0f );
+}
 
 /*
 ============
@@ -288,6 +540,7 @@ qboolean G_MoverPush( gentity_t *pusher, vec3_t move, vec3_t amove, gentity_t **
 {//RACC - move mover entity and push/crush/etc all the stuff in its way.
 	int			i, e;
 	gentity_t	*check;
+	gentity_t	*pushBlock;
 	vec3_t		mins, maxs;
 	pushed_t	*p;
 	int			entityList[MAX_GENTITIES];
@@ -347,7 +600,7 @@ qboolean G_MoverPush( gentity_t *pusher, vec3_t move, vec3_t amove, gentity_t **
 		}
 
 		// if the entity is standing on the pusher, it will definitely be moved
-		if ( check->s.groundEntityNum != pusher->s.number ) {
+		if ( !G_IsMoverRider(check,pusher) ) {
 			// see if the ent needs to be tested
 			if ( check->r.absmin[0] >= maxs[0]
 			|| check->r.absmin[1] >= maxs[1]
@@ -365,7 +618,40 @@ qboolean G_MoverPush( gentity_t *pusher, vec3_t move, vec3_t amove, gentity_t **
 		}
 
 		// the entity needs to be pushed
-		if ( G_TryPushingEntity( check, pusher, move, amove ) ) {
+		pushBlock = NULL;
+		if ( G_TryPushingEntity( check, pusher, move, amove, &pushBlock ) ) {
+			continue;
+		}
+
+		/*
+		 * R164 elevator physics:
+		 * - passengers on the same car never stop the car because of sequential
+		 *   pusher ordering;
+		 * - a living actor genuinely pinched by a func_plat is hurt while the
+		 *   car keeps moving;
+		 * - an actor caught underneath a descending car is crushed immediately.
+		 * This deliberately changes mover physics only; no bot steering is used.
+		 */
+		if ( OBP_IsElevatorMover( pusher ) && OBP_IsLivingMoverActor( check ) ) {
+			qboolean rider = ( check->s.groundEntityNum == pusher->s.number ||
+				(check->client && check->client->ps.groundEntityNum == pusher->s.number) );
+			qboolean fellowPassenger = ( pushBlock && OBP_IsLivingMoverActor( pushBlock ) &&
+				(pushBlock->s.groundEntityNum == pusher->s.number ||
+				 (pushBlock->client && pushBlock->client->ps.groundEntityNum == pusher->s.number)) );
+
+			if ( rider && fellowPassenger ) {
+				OBP_ForceCarryElevatorPassenger( check, pusher, move );
+				continue;
+			}
+
+			if ( OBP_ActorIsUnderDescendingElevator( pusher, check, move ) ) {
+				G_Damage( check, pusher, pusher, NULL, NULL, 99999, DAMAGE_NO_KNOCKBACK, MOD_CRUSH );
+			} else {
+				int crushDamage = (pusher->damage > 5) ? pusher->damage : 5;
+				G_Damage( check, pusher, pusher, NULL, NULL, crushDamage, DAMAGE_NO_KNOCKBACK, MOD_CRUSH );
+			}
+
+			/* Do not reverse or freeze the lift on a living-body pinch. */
 			continue;
 		}
 
@@ -425,6 +711,14 @@ qboolean G_MoverPush( gentity_t *pusher, vec3_t move, vec3_t amove, gentity_t **
 			if ( p->ent->client ) {
 				p->ent->client->ps.delta_angles[YAW] = p->deltayaw;
 				VectorCopy (p->origin, p->ent->client->ps.origin);
+				if (p->ent->NPC && BG_IsCooperativeGametype(g_gametype.integer)) {
+					p->ent->s.groundEntityNum = p->groundEntityNum;
+					p->ent->client->ps.groundEntityNum = p->psGroundEntityNum;
+					VectorCopy(p->trajectoryOrigin, p->ent->s.pos.trBase);
+					VectorCopy(p->stateOrigin, p->ent->s.origin);
+					VectorCopy(p->currentOrigin, p->ent->r.currentOrigin);
+					VectorCopy(p->lastClearOrigin, p->ent->NPC->lastClearOrigin);
+				}
 			}
 			trap_LinkEntity (p->ent);
 		}
@@ -644,6 +938,11 @@ ReturnToPos1
 */
 void ReturnToPos1( gentity_t *ent ) 
 {//RACC - start binary movers on this team moving back to start state (pos1).
+	if(OBP_HoldLiftDeparture(ent)) {
+		ent->think=ReturnToPos1;
+		ent->nextthink=level.time+150;
+		return;
+	}
 	ent->think = 0;
 	ent->nextthink = 0;
 	ent->s.time = level.time;
@@ -696,7 +995,8 @@ void Reached_BinaryMover( gentity_t *ent )
 			}
 			else
 			{
-				ent->nextthink = level.time + ent->wait;
+				ent->nextthink = level.time + (OBP_IsAutomaticPlatformElevator( ent ) ?
+					OBP_AUTO_ELEVATOR_FLOOR_DWELL_MS : ent->wait);
 			}
 		}
 
@@ -725,6 +1025,14 @@ void Reached_BinaryMover( gentity_t *ent )
 			trap_AdjustAreaPortalState( ent, qfalse );
 		}
 		G_UseTargets2( ent, ent->activator, ent->closetarget );
+
+		/* R168: buttonless automatic platforms periodically leave the lower stop
+		 * even when nobody touches the trigger.  This prevents permanent crowds
+		 * forming at the opposite floor. */
+		if ( OBP_IsAutomaticPlatformElevator( ent ) ) {
+			ent->think = OBP_AutoCyclePlatformThink;
+			ent->nextthink = level.time + OBP_AUTO_ELEVATOR_FLOOR_DWELL_MS;
+		}
 	} 
 	else 
 	{
@@ -740,6 +1048,14 @@ Use_BinaryMover_Go
 */
 void Use_BinaryMover_Go( gentity_t *ent ) 
 {
+	/* A player's or bot's trigger must not trap a boarding passenger in the
+	 * closing door. A finite retry also works for map-activated cars. */
+	if((ent->moverState==MOVER_POS1 || ent->moverState==MOVER_POS2) &&
+	   OBP_HoldLiftDeparture(ent)) {
+		ent->think=Use_BinaryMover_Go;
+		ent->nextthink=level.time+150;
+		return;
+	}
 	int		total;
 	int		partial;
 //	gentity_t	*other = ent->enemy;
@@ -780,7 +1096,8 @@ void Use_BinaryMover_Go( gentity_t *ent )
 		}
 		else
 		{
-			ent->nextthink = level.time + ent->wait;
+			ent->nextthink = level.time + (OBP_IsAutomaticPlatformElevator( ent ) ?
+				OBP_AUTO_ELEVATOR_FLOOR_DWELL_MS : ent->wait);
 		}
 		G_UseTargets2( ent, ent->activator, ent->target2 );
 		return;
@@ -858,6 +1175,51 @@ void Use_BinaryMover_Go( gentity_t *ent )
 	}
 }
 
+/*
+=========================
+OBP_AutoCyclePlatformThink
+
+R168 periodic shuttle for buttonless automatic platforms.  A lower trigger can
+still call the car immediately; this timer only guarantees that a car stranded
+at the opposite floor will eventually come back through the waiting floor.
+=========================
+*/
+static void OBP_AutoCyclePlatformThink( gentity_t *ent )
+{
+	if ( !OBP_IsAutomaticPlatformElevator( ent ) ) {
+		ent->think = 0;
+		ent->nextthink = 0;
+		return;
+	}
+
+	/* INACTIVE lifts remain externally gated.  Keep a cheap wake-up so a
+	 * target_activate can enable periodic operation without touching bot AI. */
+	if ( ent->flags & FL_INACTIVE ) {
+		ent->think = OBP_AutoCyclePlatformThink;
+		ent->nextthink = level.time + 1000;
+		return;
+	}
+
+	/* Only launch a new automatic trip from the settled lower stop.  Movement
+	 * and the upper-stop return are owned by the normal binary-mover code. */
+	if ( ent->moverState == MOVER_POS1 ) {
+		if(OBP_HoldLiftDeparture(ent)) {
+			ent->think=OBP_AutoCyclePlatformThink;
+			ent->nextthink=level.time+150;
+			return;
+		}
+		ent->think = 0;
+		ent->nextthink = 0;
+		Use_BinaryMover( ent, ent, ent );
+		return;
+	}
+
+	/* A rider may have called the lift before this timer fired.  Do not fight
+	 * the active mover; its reached callback will schedule the next cycle. */
+	ent->think = 0;
+	ent->nextthink = 0;
+}
+
 void UnLockDoors(gentity_t *const ent)
 {
 	//noise?
@@ -914,6 +1276,17 @@ void Use_BinaryMover( gentity_t *ent, gentity_t *other, gentity_t *activator )
 	{//a locked door, unlock it
 		UnLockDoors(ent);
 		return;
+	}
+
+	if (BG_IsCooperativeGametype(g_gametype.integer) && (ent->spawnflags & MOVER_GOODIE)) {
+		if (ent->fly_sound_debounce_time > level.time) return;
+		if (!activator || !activator->client || !G_CampaignTakeGoodieKey()) {
+			ent->fly_sound_debounce_time = level.time + 5000;
+			G_Sound(ent, CHAN_AUTO, G_SoundIndex("sound/movers/goodie_fail.wav"));
+			return;
+		}
+		ent->spawnflags &= ~MOVER_GOODIE;
+		G_Sound(ent, CHAN_AUTO, G_SoundIndex("sound/movers/goodie_pass.wav"));
 	}
 
 	G_ActivateBehavior(ent,BSET_USE);
@@ -1533,8 +1906,9 @@ void Touch_Plat( gentity_t *ent, gentity_t *other, trace_t *trace ) {
 		return;
 	}
 
-	// delay return-to-pos1 by one second
-	if ( ent->moverState == MOVER_POS2 ) {
+	// R164: automatic elevators keep cycling even if a bot/player remains on the car.
+	// Externally controlled / PLAYER_USE lifts retain the stock hold-at-top behaviour.
+	if ( ent->moverState == MOVER_POS2 && !OBP_IsAutomaticPlatformElevator( ent ) ) {
 		ent->nextthink = level.time + 1000;
 	}
 }
@@ -1551,7 +1925,26 @@ void Touch_PlatCenterTrigger(gentity_t *ent, gentity_t *other, trace_t *trace ) 
 		return;
 	}
 
-	if ( ent->parent->moverState == MOVER_POS1 ) {
+	if ( OBP_IsAutomaticPlatformElevator( ent->parent ) && ent->parent->moverState == MOVER_POS1 ) {
+		/* R192: touching a delayed platform every frame must not restart its
+		 * departure delay forever. Preserve both the authored delay and a
+		 * pending bounded boarding/unloading retry. */
+		if ( ent->parent->think == Use_BinaryMover_Go &&
+			ent->parent->nextthink > 0 ) {
+			return;
+		}
+		// Arriving passengers must be able to leave before the next trip.
+		// Their feet overlap this trigger too: do not let that contact cancel
+		// the lower-stop dwell scheduled by Reached_BinaryMover.
+		if ( ent->parent->think == OBP_AutoCyclePlatformThink &&
+			ent->parent->nextthink > level.time &&
+			ent->parent->nextthink == ent->parent->s.pos.trTime + OBP_AUTO_ELEVATOR_FLOOR_DWELL_MS ) {
+			return;
+		}
+		/* A rider gets immediate service; cancel the pending idle-cycle think so
+		 * it cannot fire again while the car is already travelling. */
+		ent->parent->think = 0;
+		ent->parent->nextthink = 0;
 		Use_BinaryMover( ent->parent, ent, other );
 	}
 }
@@ -1652,9 +2045,14 @@ void SP_func_plat (gentity_t *ent) {
 
 	ent->parent = ent;	// so it can be treated as a door
 
-	// spawn the trigger if one hasn't been custom made
-	if ( !ent->targetname ) {
+	// R164: only genuinely automatic lifts get a rider trigger.
+	// PLAYER_USE, INACTIVE and targeted/button-controlled lifts remain manual.
+	if ( OBP_IsAutomaticPlatformElevator( ent ) ) {
 		SpawnPlatTrigger(ent);
+		/* Start the periodic shuttle.  If the map spawned the lift INACTIVE, the
+		 * think function simply waits until target_activate enables it. */
+		ent->think = OBP_AutoCyclePlatformThink;
+		ent->nextthink = level.time + OBP_AUTO_ELEVATOR_FLOOR_DWELL_MS;
 	}
 }
 
@@ -1767,6 +2165,11 @@ The wait time at a corner has completed, so start moving again
 ===============
 */
 void Think_BeginMoving( gentity_t *ent ) {
+	if(OBP_HoldLiftDeparture(ent)) {
+		ent->think=Think_BeginMoving;
+		ent->nextthink=level.time+150;
+		return;
+	}
 	G_PlayDoorSound( ent, BMS_START );
 	G_PlayDoorLoopSound( ent );
 	ent->s.pos.trTime = level.time;
@@ -1780,23 +2183,48 @@ Reached_Train
 */
 void Reached_Train( gentity_t *ent ) {
 	gentity_t		*next;
+	gentity_t		*destination;
 	float			speed;
 	vec3_t			move;
 	float			length;
+	int			dwellMS = 0;
 
-	// copy the apropriate values
+	// copy the appropriate values
 	next = ent->nextTrain;
-	if ( !next || !next->nextTrain ) {
-		return;		// just stop
+	if ( !next ) {
+		return;
 	}
 
-	// fire all other targets
+	/* R169: an automatic vertical func_train is an elevator, not a one-way
+	 * amusement-ride path.  Closed path_corner loops continue exactly as authored.
+	 * Open paths reverse at their end points so every floor is revisited forever. */
+	if ( OBP_IsAutomaticVerticalTrainElevator( ent ) ) {
+		if ( ent->genericValue1 != OBP_TRAIN_DIR_REVERSE ) {
+			ent->genericValue1 = OBP_TRAIN_DIR_FORWARD;
+		}
+
+		destination = (ent->genericValue1 == OBP_TRAIN_DIR_FORWARD) ? next->nextTrain : next->prevTrain;
+		if ( !destination ) {
+			ent->genericValue1 = -ent->genericValue1;
+			destination = (ent->genericValue1 == OBP_TRAIN_DIR_FORWARD) ? next->nextTrain : next->prevTrain;
+		}
+		if ( !destination || destination == next ) {
+			return;
+		}
+	} else {
+		destination = next->nextTrain;
+		if ( !destination ) {
+			return;		// authored non-automatic train stops at the end
+		}
+	}
+
+	// fire all other targets attached to the floor/corner we just reached
 	G_UseTargets( next, NULL );
 
 	// set the new trajectory
-	ent->nextTrain = next->nextTrain;
+	ent->nextTrain = destination;
 	VectorCopy( next->s.origin, ent->pos1 );
-	VectorCopy( next->nextTrain->s.origin, ent->pos2 );
+	VectorCopy( destination->s.origin, ent->pos2 );
 
 	// if the path_corner has a speed, use that
 	if ( next->speed ) {
@@ -1820,11 +2248,19 @@ void Reached_Train( gentity_t *ent ) {
 
 	G_PlayDoorSound( ent, BMS_END );
 
-	// if there is a "wait" value on the target, don't start moving yet
-	if ( next->wait ) {
+	/* R170: every genuinely automatic elevator uses one uniform floor dwell.
+	 * This prevents a crowd from seeing a fast intermediate stop but a long top
+	 * stop (or vice versa). Manual/scripted trains retain authored corner waits. */
+	if ( OBP_IsAutomaticVerticalTrainElevator( ent ) ) {
+		dwellMS = OBP_AUTO_ELEVATOR_FLOOR_DWELL_MS;
+	} else if ( next->wait > 0 ) {
+		dwellMS = (int)(next->wait * 1000.0f);
+	}
+
+	if ( dwellMS > 0 ) {
 		ent->s.loopSound = 0;
 		ent->s.loopIsSoundset = qfalse;
-		ent->nextthink = level.time + next->wait * 1000;
+		ent->nextthink = level.time + dwellMS;
 		ent->think = Think_BeginMoving;
 		ent->s.pos.trType = TR_STATIONARY;
 	}
@@ -1887,12 +2323,18 @@ void Think_SetupTrainTargets( gentity_t *ent ) {
 		if ( next )
 		{
 			path->nextTrain = next;
+			next->prevTrain = path;
 		}
 		else
 		{
 			break;
 		}
 	}
+
+	/* R169 caches whether this func_train is a genuinely vertical elevator.
+	 * The value is the number of validated floor stops; zero means ordinary train. */
+	ent->genericValue2 = OBP_ClassifyVerticalTrainStops( ent );
+	ent->genericValue1 = OBP_TRAIN_DIR_FORWARD;
 
 	if ( !ent->targetname || (ent->spawnflags&1) /*start on*/)
 	{
@@ -1966,6 +2408,27 @@ void SP_func_train (gentity_t *self) {
 	// a chance to spawn
 	self->nextthink = level.time + FRAMETIME;
 	self->think = Think_SetupTrainTargets;
+}
+
+/* Campaign clients can spawn before the first FRAMETIME, when ordinary trains
+ * have not run their deferred path_corner setup. If the player is authored on
+ * a train (ns_hideout garbage car), its solid is otherwise still at the BSP
+ * brush origin and the player falls through. Only stage START_ON trains; the
+ * deferred thinker retains original targets, motion and script timing. */
+void G_PrimeCampaignTrainOrigins(void)
+{
+	int i;
+	for (i = MAX_CLIENTS; i < level.num_entities; ++i) {
+		gentity_t *train = &g_entities[i];
+		gentity_t *corner;
+		if (!train->inuse || train->think != Think_SetupTrainTargets ||
+			!(train->spawnflags & 1) || !train->target || !train->classname ||
+			Q_stricmp(train->classname, "func_train")) continue;
+		corner = G_Find(NULL, FOFS(targetname), train->target);
+		if (!corner || !corner->classname || Q_stricmp(corner->classname, "path_corner")) continue;
+		G_SetOrigin(train, corner->s.origin);
+		trap_LinkEntity(train);
+	}
 }
 
 /*
@@ -2454,7 +2917,7 @@ void G_Chunks( int owner, vec3_t origin, const vec3_t normal, const vec3_t mins,
 	VectorCopy(mins, te->s.angles2);
 	te->s.speed = speed;
 	te->s.eventParm = numChunks;
-	te->s.trickedentindex = chunkType;
+	te->s.trickedentindex[0] = chunkType;
 	te->s.modelindex = customChunk;
 	te->s.apos.trBase[0] = baseScale;
 }
@@ -2976,7 +3439,7 @@ void GlassDie(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int da
 	te->s.genericenemyindex = self->s.number;
 	VectorCopy(self->pos1, te->s.origin);
 	VectorCopy(self->pos2, te->s.angles);
-	te->s.trickedentindex = (int)self->splashRadius;
+	te->s.trickedentindex[0] = (int)self->splashRadius;
 	te->s.pos.trTime = (int)self->genericValue3;
 
 	G_FreeEntity(self);
@@ -3357,3 +3820,11 @@ void SP_func_wall( gentity_t *ent )
 
 	trap_LinkEntity (ent);
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_mover
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_mover
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

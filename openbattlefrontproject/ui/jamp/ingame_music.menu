@@ -9,16 +9,28 @@
 		fullscreen				0
 		outOfBoundsClick							// this closes the window if it gets a click out of the rectangle
 		rect					0 45 640 440
-		focusColor			0.82 0.84 0.88 1
+		focusColor			1 1 1 1
 
 		descX					320
 		descY					421
-		descScale				1
-		descColor			0.82 0.84 0.88 1
+		descScale				0.75
+		descColor			1 1 1 1
 		descAlignment			ITEM_ALIGN_CENTER
 		style					1
 		border					1
 
+
+		onOpen
+		{
+			hide obp_word_hover ;
+			hide music_outcast ;
+			hide music_outcast_ii ;
+			hide music_academy ;
+			hide music_academy_ii ;
+			show music_outcast ;
+			setitemcolor music_submenu forecolor 0.8 0.8 0.8 1 ;
+			setitemcolor menu_outcast_button forecolor 1 1 1 1 ;
+		}
 
 		// Overall window backdrop
 		itemDef 
@@ -30,7 +42,7 @@
 			border				1
 			bordercolor			.33 .33 .33 1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -39,4120 +51,5707 @@
 		{
 			name				playerconfigtitle
 			style				WINDOW_STYLE_FILLED
-			text				"Music"
+			text				"@OBP_UI_MUSIC_6EB00B4B26"
 			rect				3 6 633 21
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			316
 			textaligny			-2
 			outlinecolor		.5 .5 .5 .5
 			backcolor			0.1 0.1 0.1 0.5
-			font				3
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.25
+			forecolor			1 1 1 1
 			border				0
 			bordercolor			.33 .33 .33 1
 			visible				1 
 		}
 
+		
+
+				// Content panel - Controls/Setup-style framing for the two-column music list.
 		itemDef
 		{
-			name				music1button_glow
+			bordersize 1
+
+			name				music_background
 			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-90 45 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
+			style				WINDOW_STYLE_FILLED
+			rect				134 45 478 330
+			backcolor			0.1 0.1 0.1 0.5
+			forecolor			1 1 1 1
+			border				1
+			bordercolor			.33 .33 .33 1
+			visible				1
 			decoration
 		}
 
-		itemDef 
+		// JKO music page - matches the left-hand Video/More Video buttons.
+		itemDef
+		{
+			name                menu_outcast_button
+			group               music_submenu
+			text                "@OBP_UI_OUTCAST_4866C5504F"
+			descText            "@OBP_DESC_SHOW_OUTCAST_MUSIC_TRACKS_8752BD2180"
+			type                ITEM_TYPE_BUTTON
+			style               WINDOW_STYLE_EMPTY
+			rect                5 75 119 30
+			font                4
+			textscale           1.0
+			textalignx          107
+			textaligny          5
+			textalign           ITEM_ALIGN_RIGHT
+			textstyle           0
+			forecolor           0.8 0.8 0.8 1
+			visible             1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
+				show obp_word_179 ;
+			}
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+			action
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button1.mp3" ;
+				hide music_outcast_ii ;
+				hide music_academy ;
+				hide music_academy_ii ;
+				show music_outcast ;
+				setitemcolor music_submenu forecolor 0.8 0.8 0.8 1 ;
+				setitemcolor menu_outcast_button forecolor 1 1 1 1 ;
+			}
+		}
+
+		itemDef
+		{
+			name                menu_outcast_ii_button
+			group               music_submenu
+			text                "@OBP_UI_OUTCAST_II_DA388034D1"
+			descText            "@OBP_DESC_SHOW_OUTCAST_II_MUSIC_TRACKS_EF201490AD"
+			type                ITEM_TYPE_BUTTON
+			style               WINDOW_STYLE_EMPTY
+			rect                5 105 119 30
+			font                4
+			textscale           1.0
+			textalignx          107
+			textaligny          5
+			textalign           ITEM_ALIGN_RIGHT
+			textstyle           0
+			forecolor           0.8 0.8 0.8 1
+			visible             1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
+				show obp_word_183 ;
+			}
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+			action
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button1.mp3" ;
+				hide music_outcast ;
+				hide music_academy ;
+				hide music_academy_ii ;
+				show music_outcast_ii ;
+				setitemcolor music_submenu forecolor 0.8 0.8 0.8 1 ;
+				setitemcolor menu_outcast_ii_button forecolor 1 1 1 1 ;
+			}
+		}
+
+		itemDef
+		{
+			name                menu_academy_button
+			group               music_submenu
+			text                "@OBP_UI_ACADEMY_B2A5911A63"
+			descText            "@OBP_DESC_SHOW_ACADEMY_MUSIC_TRACKS_0874A51B0F"
+			type                ITEM_TYPE_BUTTON
+			style               WINDOW_STYLE_EMPTY
+			rect                5 135 119 30
+			font                4
+			textscale           1.0
+			textalignx          107
+			textaligny          5
+			textalign           ITEM_ALIGN_RIGHT
+			textstyle           0
+			forecolor           0.8 0.8 0.8 1
+			visible             1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
+				show obp_word_181 ;
+			}
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+			action
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button1.mp3" ;
+				hide music_outcast ;
+				hide music_outcast_ii ;
+				hide music_academy_ii ;
+				show music_academy ;
+				setitemcolor music_submenu forecolor 0.8 0.8 0.8 1 ;
+				setitemcolor menu_academy_button forecolor 1 1 1 1 ;
+			}
+		}
+
+		itemDef
+		{
+			name                menu_academy_ii_button
+			group               music_submenu
+			text                "@OBP_UI_ACADEMY_II_66DB171B21"
+			descText            "@OBP_DESC_SHOW_ACADEMY_II_MUSIC_TRACKS_07416C1D0A"
+			type                ITEM_TYPE_BUTTON
+			style               WINDOW_STYLE_EMPTY
+			rect                5 165 119 30
+			font                4
+			textscale           1.0
+			textalignx          107
+			textaligny          5
+			textalign           ITEM_ALIGN_RIGHT
+			textstyle           0
+			forecolor           0.8 0.8 0.8 1
+			visible             1
+			mouseEnter
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button2.wav" ;
+				show obp_word_185 ;
+			}
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+			action
+			{
+				hide obp_word_hover ;
+				play "sound/interface/button1.mp3" ;
+				hide music_outcast ;
+				hide music_outcast_ii ;
+				hide music_academy ;
+				show music_academy_ii ;
+				setitemcolor music_submenu forecolor 0.8 0.8 0.8 1 ;
+				setitemcolor menu_academy_ii_button forecolor 1 1 1 1 ;
+			}
+		}
+
+		// JKA music page - matches the left-hand Video/More Video buttons.
+
+
+itemDef 
 		{
 			name				music1
-			group				none
-			text				"Kejim Post (Action)" 
-			descText			"Play Kejim Post (Action)"
+			group				music_outcast
+			text				"@OBP_UI_KEJIM_POST_ACTION_8836AB2C87" 
+			descText			"@OBP_DESC_PLAY_KEJIM_POST_ACTION_A9AE21B20B"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				-90 45 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 75 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
 			{
-				show			music1button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_3 ;
 			}
 			mouseExit 
-			{ 
-				hide			music1button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/kejim_post/impbased_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music2button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				55 45 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music2
-			group				none
-			text				"Kejim Post (Explore)" 
-			descText			"Play Kejim Post (Explore)"
+			group				music_outcast
+			text				"@OBP_UI_KEJIM_POST_EXPLORE_940C79E6B4" 
+			descText			"@OBP_DESC_PLAY_KEJIM_POST_EXPLORE_CFD4251403"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				55 45 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 75 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
-			{  
-				show			music2button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_5 ;
 			}
 			mouseExit 
-			{ 
-				hide			music2button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/kejim_post/impbased_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
-		itemDef
-		{
-			name				music3button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-90 60 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music3
-			group				none
-			text				"Kejim Base (Action)" 
-			descText			"Play Kejim Base (Action)"
+			group				music_outcast
+			text				"@OBP_UI_KEJIM_BASE_ACTION_066A1D519B" 
+			descText			"@OBP_DESC_PLAY_KEJIM_BASE_ACTION_FFDFABD0F6"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				-90 60 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 95 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
 			{
-				show			music3button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_7 ;
 			}
 			mouseExit 
-			{ 
-				hide			music3button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/kejim_base/kejimbase_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music4button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				55 60 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music4
-			group				none
-			text				"Kejim Base (Explore)" 
-			descText			"Play Kejim Base (Explore)"
+			group				music_outcast
+			text				"@OBP_UI_KEJIM_BASE_EXPLORE_B1519B8A94" 
+			descText			"@OBP_DESC_PLAY_KEJIM_BASE_EXPLORE_F3E0C16FB1"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				55 60 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 95 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
-			{  
-				show			music4button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_9 ;
 			}
 			mouseExit 
-			{ 
-				hide			music4button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/kejim_base/kejimbase_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music5button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-90 75 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music5
-			group				none
-			text				"Artus Mine (Action)" 
-			descText			"Play Artus Mine (Action)"
+			group				music_outcast
+			text				"@OBP_UI_ARTUS_MINE_ACTION_AAF128F662" 
+			descText			"@OBP_DESC_PLAY_ARTUS_MINE_ACTION_87F95ADE05"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				-90 75 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 115 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
 			{
-				show			music5button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_11 ;
 			}
 			mouseExit 
-			{ 
-				hide			music5button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/artus_mine/tunnels_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music6button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				55 75 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music6
-			group				none
-			text				"Artus Mine (Explore)" 
-			descText			"Play Artus Mine (Explore)"
+			group				music_outcast
+			text				"@OBP_UI_ARTUS_MINE_EXPLORE_00B862CF1F" 
+			descText			"@OBP_DESC_PLAY_ARTUS_MINE_EXPLORE_CCFE96F6B1"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				55 75 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 115 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
-			{  
-				show			music6button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_13 ;
 			}
 			mouseExit 
-			{ 
-				hide			music6button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/artus_mine/tunnels_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
-		itemDef
-		{
-			name				music7button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-90 90 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music7
-			group				none
-			text				"Artus Detention (Action)" 
-			descText			"Play Artus Detention (Action)"
+			group				music_outcast
+			text				"@OBP_UI_ARTUS_DETENTION_ACTION_51C1C6D4F1" 
+			descText			"@OBP_DESC_PLAY_ARTUS_DETENTION_ACTION_BA6255C5B3"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				-90 90 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 135 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
 			{
-				show			music7button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_15 ;
 			}
 			mouseExit 
-			{ 
-				hide			music7button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/artus_detention/impbasec_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music8button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				55 90 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music8
-			group				none
-			text				"Artus Detention (Explore)" 
-			descText			"Play Artus Detention (Explore)"
+			group				music_outcast
+			text				"@OBP_UI_ARTUS_DETENTION_EXPLORE_6FC0E2956D" 
+			descText			"@OBP_DESC_PLAY_ARTUS_DETENTION_EXPLORE_53A5C6B739"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				55 90 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 135 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
-			{  
-				show			music8button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_17 ;
 			}
 			mouseExit 
-			{ 
-				hide			music8button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/artus_detention/impbasec_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music9button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-90 105 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music9
-			group				none
-			text				"Artus Topside (Action)" 
-			descText			"Play Artus Topside (Action)"
+			group				music_outcast
+			text				"@OBP_UI_ARTUS_TOPSIDE_ACTION_5A7FEDD5F3" 
+			descText			"@OBP_DESC_PLAY_ARTUS_TOPSIDE_ACTION_6D9EF33149"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				-90 105 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 155 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
 			{
-				show			music9button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_19 ;
 			}
 			mouseExit 
-			{ 
-				hide			music9button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/artus_topside/impbased_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music10button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				55 105 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music10
-			group				none
-			text				"Artus Topside (Explore)" 
-			descText			"Play Artus Topside (Explore)"
+			group				music_outcast
+			text				"@OBP_UI_ARTUS_TOPSIDE_EXPLORE_BDD549681A" 
+			descText			"@OBP_DESC_PLAY_ARTUS_TOPSIDE_EXPLORE_A9871CFA13"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				55 105 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 155 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
-			{  
-				show			music10button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_21 ;
 			}
 			mouseExit 
-			{ 
-				hide			music10button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/artus_topside/impbased_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 		
-		itemDef
-		{
-			name				music11button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-90 120 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music11
-			group				none
-			text				"Yavin Temple (Action)" 
-			descText			"Play Yavin Temple (Action)"
+			group				music_outcast
+			text				"@OBP_UI_YAVIN_TEMPLE_ACTION_176370E2FE" 
+			descText			"@OBP_DESC_PLAY_YAVIN_TEMPLE_ACTION_54485CE51F"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				-90 120 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 175 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
 			{
-				show			music11button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_23 ;
 			}
 			mouseExit 
-			{ 
-				hide			music11button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/yavin_temple/yavtemp_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music12button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				55 120 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music12
-			group				none
-			text				"Yavin Temple (Explore)" 
-			descText			"Play Yavin Temple (Explore)"
+			group				music_outcast
+			text				"@OBP_UI_YAVIN_TEMPLE_EXPLORE_3C409B796F" 
+			descText			"@OBP_DESC_PLAY_YAVIN_TEMPLE_EXPLORE_64BAA28432"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				55 120 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 175 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
-			{  
-				show			music12button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_25 ;
 			}
 			mouseExit 
-			{ 
-				hide			music12button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/yavin_temple/yavtemp_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
-		itemDef
-		{
-			name				music13button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-90 135 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music13
-			group				none
-			text				"Yavin Trial (Action)" 
-			descText			"Play Yavin Trial (Action)"
+			group				music_outcast
+			text				"@OBP_UI_YAVIN_TRIAL_ACTION_C3CEBDB71A" 
+			descText			"@OBP_DESC_PLAY_YAVIN_TRIAL_ACTION_787676FD18"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				-90 135 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 195 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
 			{
-				show			music13button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_27 ;
 			}
 			mouseExit 
-			{ 
-				hide			music13button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/yavin_trial/yavtrial_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music14button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				55 135 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music14
-			group				none
-			text				"Yavin Trial (Explore)" 
-			descText			"Play Yavin Trial (Explore)"
+			group				music_outcast
+			text				"@OBP_UI_YAVIN_TRIAL_EXPLORE_E71F0768D0" 
+			descText			"@OBP_DESC_PLAY_YAVIN_TRIAL_EXPLORE_C00EB3DBDE"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				55 135 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 195 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
-			{  
-				show			music14button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_29 ;
 			}
 			mouseExit 
-			{ 
-				hide			music14button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/yavin_trial/yavtrial_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
-		itemDef
-		{
-			name				music15button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-90 150 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music15
-			group				none
-			text				"Nar Shaddaa Streets (Action)" 
-			descText			"Play Nar Shaddaa Streets (Action)"
+			group				music_outcast
+			text				"@OBP_UI_NAR_SHADDAA_STREETS_ACTION_90A56526CF" 
+			descText			"@OBP_DESC_PLAY_NAR_SHADDAA_STREETS_ACTION_E025B06F1A"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				-90 150 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 215 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
 			{
-				show			music15button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_31 ;
 			}
 			mouseExit 
-			{ 
-				hide			music15button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/ns_streets/narshaada_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music16button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				55 150 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music16
-			group				none
-			text				"Nar Shaddaa Streets (Explore)" 
-			descText			"Play Nar Shaddaa Streets (Explore)"
+			group				music_outcast
+			text				"@OBP_UI_NAR_SHADDAA_STREETS_EXPLORE_CD116A29DB" 
+			descText			"@OBP_DESC_PLAY_NAR_SHADDAA_STREETS_EXPLORE_13F89013E4"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				55 150 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 215 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
-			{  
-				show			music16button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_33 ;
 			}
 			mouseExit 
-			{ 
-				hide			music16button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/ns_streets/narshaada_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
-		itemDef
-		{
-			name				music17button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-90 165 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music17
-			group				none
-			text				"Nar Shaddaa Hideout (Action)" 
-			descText			"Play Nar Shaddaa Hideout (Action)"
+			group				music_outcast
+			text				"@OBP_UI_NAR_SHADDAA_HIDEOUT_ACTION_DFB169EA94" 
+			descText			"@OBP_DESC_PLAY_NAR_SHADDAA_HIDEOUT_ACTION_13E3CC7AA9"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				-90 165 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 235 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
 			{
-				show			music17button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_35 ;
 			}
 			mouseExit 
-			{ 
-				hide			music17button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/ns_hideout/alienha_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music18button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				55 165 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music18
-			group				none
-			text				"Nar Shaddaa Hideout (Explore)" 
-			descText			"Play Nar Shaddaa Hideout (Explore)"
+			group				music_outcast
+			text				"@OBP_UI_NAR_SHADDAA_HIDEOUT_EXPLORE_FF7A583425" 
+			descText			"@OBP_DESC_PLAY_NAR_SHADDAA_HIDEOUT_EXPLORE_6EC6907B5C"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				55 165 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 235 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
-			{  
-				show			music18button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_37 ;
 			}
 			mouseExit 
-			{ 
-				hide			music18button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/ns_hideout/alienha_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
-		itemDef
-		{
-			name				music19button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-90 180 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music19
-			group				none
-			text				"Nar Shaddaa Hideout (Action)" 
-			descText			"Play Nar Shaddaa Hideout (Action)"
+			group				music_outcast
+			text				"@OBP_UI_NAR_SHADDAA_HIDEOUT_ACTION_DFB169EA94" 
+			descText			"@OBP_DESC_PLAY_NAR_SHADDAA_HIDEOUT_ACTION_13E3CC7AA9"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				-90 180 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 255 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
 			{
-				show			music19button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_39 ;
 			}
 			mouseExit 
-			{ 
-				hide			music19button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/ns_hideout/alienha_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music20button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				55 180 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music20
-			group				none
-			text				"Nar Shaddaa Hideout (Explore)" 
-			descText			"Play Nar Shaddaa Hideout (Explore)"
+			group				music_outcast
+			text				"@OBP_UI_NAR_SHADDAA_HIDEOUT_EXPLORE_FF7A583425" 
+			descText			"@OBP_DESC_PLAY_NAR_SHADDAA_HIDEOUT_EXPLORE_6EC6907B5C"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				55 180 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 255 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
-			{  
-				show			music20button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_41 ;
 			}
 			mouseExit 
-			{ 
-				hide			music20button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/ns_hideout/alienha_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  		
-		itemDef
-		{
-			name				music21button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-90 195 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music21
-			group				none
-			text				"Nar Shaddaa Starpad (Action)" 
-			descText			"Play Nar Shaddaa Starpad (Action)"
+			group				music_outcast
+			text				"@OBP_UI_NAR_SHADDAA_STARPAD_ACTION_28EF084E95" 
+			descText			"@OBP_DESC_PLAY_NAR_SHADDAA_STARPAD_ACTION_080980FE43"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				-90 195 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 275 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
 			{
-				show			music21button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_43 ;
 			}
 			mouseExit 
-			{ 
-				hide			music21button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/ns_starpad/alienhb_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music22button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				55 195 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music22
-			group				none
-			text				"Nar Shaddaa Starpad (Explore)" 
-			descText			"Play Nar Shaddaa Starpad (Explore)"
+			group				music_outcast
+			text				"@OBP_UI_NAR_SHADDAA_STARPAD_EXPLORE_9ACC545C94" 
+			descText			"@OBP_DESC_PLAY_NAR_SHADDAA_STARPAD_EXPLORE_D12CA815D1"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				55 195 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 275 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
-			{  
-				show			music22button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_45 ;
 			}
 			mouseExit 
-			{ 
-				hide			music22button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/ns_starpad/alienhb_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }   
-		itemDef
-		{
-			name				music23button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-90 210 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music23
-			group				none
-			text				"Bespin Streets (Action)" 
-			descText			"Play Bespin Streets (Action)"
+			group				music_outcast
+			text				"@OBP_UI_BESPIN_STREETS_ACTION_5D14AB38F3" 
+			descText			"@OBP_DESC_PLAY_BESPIN_STREETS_ACTION_F30072C32B"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				-90 210 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 295 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
 			{
-				show			music23button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_47 ;
 			}
 			mouseExit 
-			{ 
-				hide			music23button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/bespin_streets/bespina_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music24button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				55 210 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music24
-			group				none
-			text				"Bespin Streets (Explore)" 
-			descText			"Play Bespin Streets (Explore)"
+			group				music_outcast
+			text				"@OBP_UI_BESPIN_STREETS_EXPLORE_F8EA515F4A" 
+			descText			"@OBP_DESC_PLAY_BESPIN_STREETS_EXPLORE_124BDDFC37"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				55 210 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 295 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
-			{  
-				show			music24button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_49 ;
 			}
 			mouseExit 
-			{ 
-				hide			music24button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/bespin_streets/bespina_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
-		itemDef
-		{
-			name				music25button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-90 225 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music25
-			group				none
-			text				"Bespin Platform (Action)" 
-			descText			"Play Bespin Platform (Action)"
+			group				music_outcast
+			text				"@OBP_UI_BESPIN_PLATFORM_ACTION_C2637B267F" 
+			descText			"@OBP_DESC_PLAY_BESPIN_PLATFORM_ACTION_321138F514"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				-90 225 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 315 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
 			{
-				show			music25button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_51 ;
 			}
 			mouseExit 
-			{ 
-				hide			music25button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/bespin_platform/besplat_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music26button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				55 225 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music26
-			group				none
-			text				"Bespin Platform (Explore)" 
-			descText			"Play Bespin Platform (Explore)"
+			group				music_outcast
+			text				"@OBP_UI_BESPIN_PLATFORM_EXPLORE_C01DEEF9F1" 
+			descText			"@OBP_DESC_PLAY_BESPIN_PLATFORM_EXPLORE_08B27B62C7"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				55 225 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 315 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
-			{  
-				show			music26button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_53 ;
 			}
 			mouseExit 
-			{ 
-				hide			music26button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/bespin_platform/besplat_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
-		itemDef
-		{
-			name				music27button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-90 240 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music27
-			group				none
-			text				"Cairn Bay (Action)" 
-			descText			"Play Cairn Bay (Action)"
+			group				music_outcast
+			text				"@OBP_UI_CAIRN_BAY_ACTION_A8CAF20A77" 
+			descText			"@OBP_DESC_PLAY_CAIRN_BAY_ACTION_716626CC2F"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				-90 240 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 335 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
 			{
-				show			music27button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_55 ;
 			}
 			mouseExit 
-			{ 
-				hide			music27button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/cair_bay/impbasee_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music28button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				55 240 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music28
-			group				none
-			text				"Cairn Bay (Explore)" 
-			descText			"Play Cairn Bay (Explore)"
+			group				music_outcast
+			text				"@OBP_UI_CAIRN_BAY_EXPLORE_C38D3DACA9" 
+			descText			"@OBP_DESC_PLAY_CAIRN_BAY_EXPLORE_F01D5FF22A"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				55 240 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 335 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
 			mouseEnter 
-			{  
-				show			music28button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_57 ;
 			}
 			mouseExit 
-			{ 
-				hide			music28button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/cair_bay/impbasee_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  	
-		itemDef
-		{
-			name				music29button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-90 255 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music29
-			group				none
-			text				"Yavin 4 Swamp (Action)" 
-			descText			"Play Yavin 4 Swamp (Action)"
+			group				music_outcast_ii
+			text				"@OBP_UI_YAVIN_4_SWAMP_ACTION_79A7B94F4F" 
+			descText			"@OBP_DESC_PLAY_YAVIN_4_SWAMP_ACTION_8CF1CC772D"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				-90 255 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 75 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music29button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_59 ;
 			}
 			mouseExit 
-			{ 
-				hide			music29button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/yavin_swamp/swamp_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music30button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				55 255 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music30
-			group				none
-			text				"Yavin 4 Swamp (Explore)" 
-			descText			"Play Yavin 4 Swamp (Explore)"
+			group				music_outcast_ii
+			text				"@OBP_UI_YAVIN_4_SWAMP_EXPLORE_6B2701E697" 
+			descText			"@OBP_DESC_PLAY_YAVIN_4_SWAMP_EXPLORE_880942FBC7"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				55 255 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 75 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music30button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_61 ;
 			}
 			mouseExit 
-			{ 
-				hide			music30button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/yavin_swamp/swamp_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }      
-		itemDef
-		{
-			name				music31button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-90 270 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music31
-			group				none
-			text				"Yavin 4 Courtyard (Action)" 
-			descText			"Play Yavin 4 Courtyard (Action)"
+			group				music_outcast_ii
+			text				"@OBP_UI_YAVIN_4_COURTYARD_ACTION_BADFE714BE" 
+			descText			"@OBP_DESC_PLAY_YAVIN_4_COURTYARD_ACTION_789630E38E"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				-90 270 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 95 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music31button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_63 ;
 			}
 			mouseExit 
-			{ 
-				hide			music31button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/yavin_courtyard/yavtemp2_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music32button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				55 270 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music32
-			group				none
-			text				"Yavin 4 Courtyard (Explore)" 
-			descText			"Play Yavin 4 Courtyard (Explore)"
+			group				music_outcast_ii
+			text				"@OBP_UI_YAVIN_4_COURTYARD_EXPLORE_69B454988E" 
+			descText			"@OBP_DESC_PLAY_YAVIN_4_COURTYARD_EXPLORE_BBB2ABB29D"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				55 270 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 95 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music32button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_65 ;
 			}
 			mouseExit 
-			{ 
-				hide			music32button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/yavin_courtyard/yavtemp2_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }   
 
-		itemDef
-		{
-			name				music33button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-90 285 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music33
-			group				none
-			text				"Yavin 4 Final (Action)" 
-			descText			"Play Yavin 4 Final (Action)"
+			group				music_outcast_ii
+			text				"@OBP_UI_YAVIN_4_FINAL_ACTION_9991CB06FB" 
+			descText			"@OBP_DESC_PLAY_YAVIN_4_FINAL_ACTION_1270A3EB8F"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				-90 285 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 115 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music33button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_67 ;
 			}
 			mouseExit 
-			{ 
-				hide			music33button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/yavin_final/yavfinal_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music34button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				55 285 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music34
-			group				none
-			text				"Yavin 4 Final (Explore)" 
-			descText			"Play Yavin 4 Final (Explore)"
+			group				music_outcast_ii
+			text				"@OBP_UI_YAVIN_4_FINAL_EXPLORE_E86B7212BC" 
+			descText			"@OBP_DESC_PLAY_YAVIN_4_FINAL_EXPLORE_4464584100"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				55 285 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 115 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music34button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_69 ;
 			}
 			mouseExit 
-			{ 
-				hide			music34button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/yavin_final/yavfinal_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
-		itemDef
-		{
-			name				music85button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-90 300 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music85
-			group				none
-			text				"Vjun Sentinel MP (Action)" 
-			descText			"Play Vjun Sentinel MP (Action)"
+			group				music_outcast_ii
+			text				"@OBP_UI_VJUN_SENTINEL_MP_ACTION_A77BF587F8" 
+			descText			"@OBP_DESC_PLAY_VJUN_SENTINEL_MP_ACTION_020A71723C"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				-90 300 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 135 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music85button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_71 ;
 			}
 			mouseExit 
-			{ 
-				hide			music85button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/mp/mp_action1" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music86button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				55 300 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music86
-			group				none
-			text				"Korriban Tombs MP (Action)" 
-			descText			"Play Korriban Tombs MP (Action)"
+			group				music_outcast_ii
+			text				"@OBP_UI_KORRIBAN_TOMBS_MP_ACTION_1FB3ECA62E" 
+			descText			"@OBP_DESC_PLAY_KORRIBAN_TOMBS_MP_ACTION_804BE26E0D"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				55 300 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 135 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music86button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_73 ;
 			}
 			mouseExit 
-			{ 
-				hide			music86button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/mp/mp_action2" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         } 
-		itemDef
-		{
-			name				music87button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-90 315 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music87
-			group				none
-			text				"Tatooine City MP (Action)" 
-			descText			"Play Tatooine City MP (Action)"
+			group				music_outcast_ii
+			text				"@OBP_UI_TATOOINE_CITY_MP_ACTION_93DE665FEA" 
+			descText			"@OBP_DESC_PLAY_TATOOINE_CITY_MP_ACTION_36681BF125"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				-90 315 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 155 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music87button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_75 ;
 			}
 			mouseExit 
-			{ 
-				hide			music87button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/mp/mp_action3" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music88button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				55 315 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music88
-			group				none
-			text				"Chandrila Rift MP (Action)" 
-			descText			"Play Chandrila Rift MP (Action)"
+			group				music_outcast_ii
+			text				"@OBP_UI_CHANDRILA_RIFT_MP_ACTION_14515386DE" 
+			descText			"@OBP_DESC_PLAY_CHANDRILA_RIFT_MP_ACTION_F7F817C293"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				55 315 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 155 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music88button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_77 ;
 			}
 			mouseExit 
-			{ 
-				hide			music88button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/mp/mp_action4" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }   		
-		itemDef
-		{
-			name				music69button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-90 330 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music69
-			group				none
-			text				"Duel MP" 
-			descText			"Play Duel MP"
+			group				music_outcast_ii
+			text				"@OBP_UI_DUEL_MP_A3962F33FA" 
+			descText			"@OBP_DESC_PLAY_DUEL_MP_7383ED23BB"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				-90 330 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 175 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music69button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_79 ;
 			}
 			mouseExit 
-			{ 
-				hide			music69button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/mp/duel" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music70button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				55 330 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music70
-			group				none
-			text				"OBP Theme" 
-			descText			"Play OBP Theme"
+			group				music_outcast_ii
+			text				"@OBP_UI_OBP_THEME_6577DDD5C2" 
+			descText			"@OBP_DESC_PLAY_OBP_THEME_00375D1D99"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				55 330 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 175 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music70button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_81 ;
 			}
 			mouseExit 
-			{ 
-				hide			music70button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/mp/OBP_MainMenu" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         } 
-		itemDef
-		{
-			name				music71button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				-90 345 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music71
-			group				none
-			text				"Star Wars Theme" 
-			descText			"Play Star Wars Theme"
+			group				music_outcast_ii
+			text				"@OBP_UI_STAR_WARS_THEME_17E5C3404B" 
+			descText			"@OBP_DESC_PLAY_STAR_WARS_THEME_49057B3860"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				-90 345 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 195 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music71button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_83 ;
 			}
 			mouseExit 
-			{ 
-				hide			music71button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/cinematic_1" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music72button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				55 345 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music72
-			group				none
-			text				"Star Wars End" 
-			descText			"Play Star Wars End"
+			group				music_outcast_ii
+			text				"@OBP_UI_STAR_WARS_END_780255B889" 
+			descText			"@OBP_DESC_PLAY_STAR_WARS_END_20E3EABF4C"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				55 345 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 195 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music72button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_85 ;
 			}
 			mouseExit 
-			{ 
-				hide			music72button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/endcredits" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  		
-		itemDef
-		{
-			name				music35button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 45 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music35
-			group				none
-			text				"Yavin 4 Forest (Action)" 
-			descText			"Play Yavin 4 Forest (Action)"
+			group				music_academy
+			text				"@OBP_UI_YAVIN_4_FOREST_ACTION_DE947DB119" 
+			descText			"@OBP_DESC_PLAY_YAVIN_4_FOREST_ACTION_A4EEE555FA"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 45 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 75 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music35button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_87 ;
 			}
 			mouseExit 
-			{ 
-				hide			music35button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/yavin1/swamp_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music36button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 45 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music36
-			group				none
-			text				"Yavin 4 Forest (Explore)" 
-			descText			"Play Yavin 4 Forest (Explore)"
+			group				music_academy
+			text				"@OBP_UI_YAVIN_4_FOREST_EXPLORE_7391030011" 
+			descText			"@OBP_DESC_PLAY_YAVIN_4_FOREST_EXPLORE_18A464D16D"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 45 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 75 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music36button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_89 ;
 			}
 			mouseExit 
-			{ 
-				hide			music36button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/yavin1/swamp_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }     
-		itemDef
-		{
-			name				music37button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 60 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
  		itemDef 
 		{
 			name				music37
-			group				none
-			text				"Yavin 4 Training (Action)" 
-			descText			"Play Yavin 4 Training (Action)"
+			group				music_academy
+			text				"@OBP_UI_YAVIN_4_TRAINING_ACTION_DF6D1A8BC7" 
+			descText			"@OBP_DESC_PLAY_YAVIN_4_TRAINING_ACTION_4AD4D2BAE6"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 60 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 95 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music37button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_91 ;
 			}
 			mouseExit 
-			{ 
-				hide			music37button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/yavin2/yavtemp2_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music38button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 60 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music38
-			group				none
-			text				"Yavin 4 Training (Explore)" 
-			descText			"Play Yavin 4 Training (Explore)"
+			group				music_academy
+			text				"@OBP_UI_YAVIN_4_TRAINING_EXPLORE_EC7A3F4827" 
+			descText			"@OBP_DESC_PLAY_YAVIN_4_TRAINING_EXPLORE_A262AAE0AB"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 60 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 95 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music38button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_93 ;
 			}
 			mouseExit 
-			{ 
-				hide			music38button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/yavin1/yavin2/yavtemp2_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }   
 
-		itemDef
-		{
-			name				music39button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 75 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music39
-			group				none
-			text				"Tatooine Mercenary (Action)" 
-			descText			"Play Tatooine Mercenary (Action)"
+			group				music_academy
+			text				"@OBP_UI_TATOOINE_MERCENARY_ACTION_34E84008F4" 
+			descText			"@OBP_DESC_PLAY_TATOOINE_MERCENARY_ACTION_FFC946FE84"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 75 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 115 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music39button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_95 ;
 			}
 			mouseExit 
-			{ 
-				hide			music39button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t1_sour/dealsour_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music40button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 75 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music40
-			group				none
-			text				"Tatooine Mercenary (Explore)" 
-			descText			"Play Tatooine Mercenary (Explore)"
+			group				music_academy
+			text				"@OBP_UI_TATOOINE_MERCENARY_EXPLORE_42BF2343ED" 
+			descText			"@OBP_DESC_PLAY_TATOOINE_MERCENARY_EXPLORE_785978A4DC"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 75 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 115 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music40button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_97 ;
 			}
 			mouseExit 
-			{ 
-				hide			music40button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t1_sour/dealsour_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }   
-		itemDef
-		{
-			name				music41button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 90 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music41
-			group				none
-			text				"Tatooine Droid Recov.(Action)" 
-			descText			"Play Tatooine Droid Recov.(Action)"
+			group				music_academy
+			text				"@OBP_UI_TATOOINE_DROID_RECOV_ACTION_0EF346F699" 
+			descText			"@OBP_DESC_PLAY_TATOOINE_DROID_RECOV_ACTION_F35779B39F"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 90 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 135 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music41button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_99 ;
 			}
 			mouseExit 
-			{ 
-				hide			music41button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t1_surprise/tusken_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music42button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 90 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music42
-			group				none
-			text				"Tatooine Droid Recov. (Explore)" 
-			descText			"Play Tatooine Droid Recov. (Explore)"
+			group				music_academy
+			text				"@OBP_UI_TATOOINE_DROID_RECOV_EXPLORE_D3A18C4CA3" 
+			descText			"@OBP_DESC_PLAY_TATOOINE_DROID_RECOV_EXPLORE_A1FB718257"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 90 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 135 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music42button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_101 ;
 			}
 			mouseExit 
-			{ 
-				hide			music42button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t1_surprise/tusken_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }   
-		itemDef
-		{
-			name				music43button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 105 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music43
-			group				none
-			text				"Bakura Emergency (Action)" 
-			descText			"Play Bakura Emergency (Action)"
+			group				music_academy
+			text				"@OBP_UI_BAKURA_EMERGENCY_ACTION_413A2F582E" 
+			descText			"@OBP_DESC_PLAY_BAKURA_EMERGENCY_ACTION_4C6D1E8BE9"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 105 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 155 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music43button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_103 ;
 			}
 			mouseExit 
-			{ 
-				hide			music43button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t1_fatal/tunnels_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music44button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 105 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music44
-			group				none
-			text				"Bakura Emergency (Explore)" 
-			descText			"Play Bakura Emergency (Explore)"
+			group				music_academy
+			text				"@OBP_UI_BAKURA_EMERGENCY_EXPLORE_36A3F3B9D3" 
+			descText			"@OBP_DESC_PLAY_BAKURA_EMERGENCY_EXPLORE_133C3C2C70"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 105 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 155 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music44button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_105 ;
 			}
 			mouseExit 
-			{ 
-				hide			music44button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t1_fatal/tunnels_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }   		
-		itemDef
-		{
-			name				music45button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 120 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music45
-			group				none
-			text				"Corellia Cult Invest.(Action)" 
-			descText			"Play Corellia Cult Invest.(Action)"
+			group				music_academy
+			text				"@OBP_UI_CORELLIA_CULT_INVEST_ACTION_5A3F73D43B" 
+			descText			"@OBP_DESC_PLAY_CORELLIA_CULT_INVEST_ACTION_DC2F5B13C0"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 120 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 175 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music45button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_107 ;
 			}
 			mouseExit 
-			{ 
-				hide			music45button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t1_rail/rail_nowhere" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music46button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 120 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music46
-			group				none
-			text				"Corellia Cult Invest. (Explore)" 
-			descText			"Play Corellia Cult Invest. (Explore)"
+			group				music_academy
+			text				"@OBP_UI_CORELLIA_CULT_INVEST_EXPLORE_086C80B7F6" 
+			descText			"@OBP_DESC_PLAY_CORELLIA_CULT_INVEST_EXPLORE_72287973CB"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 120 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 175 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music46button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_109 ;
 			}
 			mouseExit 
-			{ 
-				hide			music46button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t1_rail/rail_nowhere" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }   
-		itemDef
-		{
-			name				music47button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 135 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music47
-			group				none
-			text				"Hoth Finding the Base (Action)" 
-			descText			"Play Hoth Finding the Base (Action)"
+			group				music_academy
+			text				"@OBP_UI_HOTH_FIND_THE_BASE_ACTION_629F5B90B9" 
+			descText			"@OBP_DESC_PLAY_HOTH_FINDING_THE_BASE_ACTION_1A1A387887"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 135 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 195 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music47button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_111 ;
 			}
 			mouseExit 
-			{ 
-				hide			music47button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/hoth2/hoth2_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music48button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 135 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music48
-			group				none
-			text				"Hoth Finding the Base (Explore)" 
-			descText			"Play Hoth Finding the Base (Explore)"
+			group				music_academy
+			text				"@OBP_UI_HOTH_FIND_THE_BASE_EXPLORE_6706C80FEE" 
+			descText			"@OBP_DESC_PLAY_HOTH_FINDING_THE_BASE_EXPLORE_8B2CDBEC1D"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 135 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 195 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music48button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_113 ;
 			}
 			mouseExit 
-			{ 
-				hide			music48button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/hoth2/hoth2_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }   
 
-		itemDef
-		{
-			name				music49button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 150 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music49
-			group				none
-			text				"Nar Kreeta Rescue (Action)" 
-			descText			"Play Nar Kreeta Rescue (Action)"
+			group				music_academy
+			text				"@OBP_UI_NAR_KREETA_RESCUE_ACTION_333D4574C5" 
+			descText			"@OBP_DESC_PLAY_NAR_KREETA_RESCUE_ACTION_5EBF485475"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 150 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 215 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music49button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_115 ;
 			}
 			mouseExit 
-			{ 
-				hide			music49button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t2_rancor/rancor_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music50button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 150 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music50
-			group				none
-			text				"Nar Kreeta Rescue (Explore)" 
-			descText			"Play Nar Kreeta Rescue (Explore)"
+			group				music_academy
+			text				"@OBP_UI_NAR_KREETA_RESCUE_EXPLORE_21E688FCE5" 
+			descText			"@OBP_DESC_PLAY_NAR_KREETA_RESCUE_EXPLORE_B8A9980574"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 150 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 215 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music50button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_117 ;
 			}
 			mouseExit 
-			{ 
-				hide			music50button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t2_rancor/rancor_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }   
-		itemDef
-		{
-			name				music73button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 165 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music73
-			group				none
-			text				"Zonju V Meet Contact (Action)" 
-			descText			"Play Zonju V Meet Contact (Action)"
+			group				music_academy
+			text				"@OBP_UI_ZONJU_V_MEET_CONTACT_ACTION_26A90A2290" 
+			descText			"@OBP_DESC_PLAY_ZONJU_V_MEET_CONTACT_ACTION_2AE8549F72"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 165 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 235 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music73button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_119 ;
 			}
 			mouseExit 
-			{ 
-				hide			music73button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t2_trip/trip_nowhere" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music74button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 165 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music74
-			group				none
-			text				"Zonju V Meet Contact (Explore)" 
-			descText			"Play Zonju V Meet Contact (Explore)"
+			group				music_academy
+			text				"@OBP_UI_ZONJU_V_MEET_CONTACT_EXPLORE_2C4A8C9B19" 
+			descText			"@OBP_DESC_PLAY_ZONJU_V_MEET_CONTACT_EXPLORE_A58A967060"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 165 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 235 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music74button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_121 ;
 			}
 			mouseExit 
-			{ 
-				hide			music74button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t2_trip/trip_nowhere" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
-		itemDef
-		{
-			name				music51button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 180 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music51
-			group				none
-			text				"Kril'dor Covert (Action)" 
-			descText			"Play Kril'dor Covert (Action)"
+			group				music_academy
+			text				"@OBP_UI_KRIL_DOR_COVERT_ACTION_01BD766C4B" 
+			descText			"@OBP_DESC_PLAY_KRIL_DOR_COVERT_ACTION_90CF46A724"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 180 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 255 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music51button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_123 ;
 			}
 			mouseExit 
-			{ 
-				hide			music51button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t2_wedge/besplat_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music52button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 180 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music52
-			group				none
-			text				"Kril'dor Covert (Explore)" 
-			descText			"Play Kril'dor Covert (Explore)"
+			group				music_academy
+			text				"@OBP_UI_KRIL_DOR_COVERT_EXPLORE_7A43DD384B" 
+			descText			"@OBP_DESC_PLAY_KRIL_DOR_COVERT_EXPLORE_7DBFD97AAA"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 180 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 255 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music52button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_125 ;
 			}
 			mouseExit 
-			{ 
-				hide			music52button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t2_wedge/besplat_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }   	
-		itemDef
-		{
-			name				music53button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 195 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music53
-			group				none
-			text				"Coruscant Capture (Action)" 
-			descText			"Play Coruscant Capture (Action)"
+			group				music_academy
+			text				"@OBP_UI_CORUSCANT_CAPTURE_ACTION_384AFEEB66" 
+			descText			"@OBP_DESC_PLAY_CORUSCANT_CAPTURE_ACTION_B33B007568"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 195 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 275 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music53button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_127 ;
 			}
 			mouseExit 
-			{ 
-				hide			music53button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t2_rogue/narshaada_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music54button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 195 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music54
-			group				none
-			text				"Coruscant Capture (Explore)" 
-			descText			"Play Coruscant Capture (Explore)"
+			group				music_academy
+			text				"@OBP_UI_CORUSCANT_CAPTURE_EXPLORE_CF6178E39F" 
+			descText			"@OBP_DESC_PLAY_CORUSCANT_CAPTURE_EXPLORE_DA6164A363"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 195 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 275 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music54button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_129 ;
 			}
 			mouseExit 
-			{ 
-				hide			music54button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t2_rogue/narshaada_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }   
-		itemDef
-		{
-			name				music55button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 210 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music55
-			group				none
-			text				"Dosuun Cult Invest. (Action)" 
-			descText			"Play Dosuun Cult Invest. (Action)"
+			group				music_academy
+			text				"@OBP_UI_DOSUUN_CULT_INVEST_ACTION_ADDF9E1BA7" 
+			descText			"@OBP_DESC_PLAY_DOSUUN_CULT_INVEST_ACTION_E7D21D4777"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 210 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 295 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music55button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_131 ;
 			}
 			mouseExit 
-			{ 
-				hide			music55button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t2_dpred/impbaseb_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music56button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 210 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music56
-			group				none
-			text				"Dosuun Cult Invest. (Explore)" 
-			descText			"Play Dosuun Cult Invest. (Explore)"
+			group				music_academy
+			text				"@OBP_UI_DOSUUN_CULT_INVEST_EXPLORE_48D5FCF578" 
+			descText			"@OBP_DESC_PLAY_DOSUUN_CULT_INVEST_EXPLORE_88388A3877"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 210 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 295 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music56button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_133 ;
 			}
 			mouseExit 
-			{ 
-				hide			music56button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t2_dpred/impbaseb_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
-		itemDef
-		{
-			name				music57button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 225 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music57
-			group				none
-			text				"Vjun Bast Castle Und. (Action)" 
-			descText			"Play Vjun Bast Castle Und. (Action)"
+			group				music_academy
+			text				"@OBP_UI_VJUN_BAST_CASTLE_UND_ACTION_84CE77D3D2" 
+			descText			"@OBP_DESC_PLAY_VJUN_BAST_CASTLE_UND_ACTION_0D87899EEA"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 225 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 315 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music57button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_135 ;
 			}
 			mouseExit 
-			{ 
-				hide			music57button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/vjun2/impbasee_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music58button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 225 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music58
-			group				none
-			text				"Vjun Bast Castle Und. (Explore)" 
-			descText			"Play Vjun Bast Castle Und. (Explore)"
+			group				music_academy
+			text				"@OBP_UI_VJUN_BAST_CASTLE_UND_EXPLORE_E189442BA8" 
+			descText			"@OBP_DESC_PLAY_VJUN_BAST_CASTLE_UND_EXPLORE_6401DD0550"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 225 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 315 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music58button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_137 ;
 			}
 			mouseExit 
-			{ 
-				hide			music58button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/vjun2/impbasee_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }   
-		itemDef
-		{
-			name				music59button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 240 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music59
-			group				none
-			text				"Vjun Bast Castle (Action)" 
-			descText			"Play Vjun Bast Castle (Action)"
+			group				music_academy
+			text				"@OBP_UI_VJUN_BAST_CASTLE_ACTION_78A5E3CF66" 
+			descText			"@OBP_DESC_PLAY_VJUN_BAST_CASTLE_ACTION_124B983D25"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 240 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 335 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music59button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_139 ;
 			}
 			mouseExit 
-			{ 
-				hide			music59button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/vjun3/vjun3_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music60button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 240 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music60
-			group				none
-			text				"Vjun Bast Castle (Explore)" 
-			descText			"Play Vjun Bast Castle (Explore)"
+			group				music_academy
+			text				"@OBP_UI_VJUN_BAST_CASTLE_EXPLORE_D2A553EA03" 
+			descText			"@OBP_DESC_PLAY_VJUN_BAST_CASTLE_EXPLORE_7A7B2E1129"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 240 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 335 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music60button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_141 ;
 			}
 			mouseExit 
-			{ 
-				hide			music60button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/vjun3/vjun3_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }   
-		itemDef
-		{
-			name				music75button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 255 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music75
-			group				none
-			text				"Chandrila Cult Sight. (Action)" 
-			descText			"Play Chandrila Cult Sight. (Action)"
+			group				music_academy_ii
+			text				"@OBP_UI_CHANDRILA_CULT_SIGHT_ACTION_1938A9F042" 
+			descText			"@OBP_DESC_PLAY_CHANDRILA_CULT_SIGHT_ACTION_9E85C0BA6F"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 255 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 75 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music75button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_143 ;
 			}
 			mouseExit 
-			{ 
-				hide			music75button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t3_rift/rift_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music76button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 255 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music76
-			group				none
-			text				"Chandrila Cult Sight. (Explore)" 
-			descText			"Play Chandrila Cult Sight. (Explore)"
+			group				music_academy_ii
+			text				"@OBP_UI_CHANDRILA_CULT_SIGHT_EXPLORE_C90A079B06" 
+			descText			"@OBP_DESC_PLAY_CHANDRILA_CULT_SIGHT_EXPLORE_93B6B29C0A"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 255 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 75 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music76button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_145 ;
 			}
 			mouseExit 
-			{ 
-				hide			music76button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t3_rift/rift_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         } 
-		itemDef
-		{
-			name				music77button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 270 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music77
-			group				none
-			text				"Yalara Dismantle Dev. (Action)" 
-			descText			"Play Yalara Dismantle Dev. (Action)"
+			group				music_academy_ii
+			text				"@OBP_UI_YALARA_DISMANTLE_DEV_ACTION_0B9C3C17A1" 
+			descText			"@OBP_DESC_PLAY_YALARA_DISMANTLE_DEV_ACTION_4A79FDED90"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 270 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 95 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music77button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_147 ;
 			}
 			mouseExit 
-			{ 
-				hide			music77button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t3_hevil/kamin_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music78button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 270 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music78
-			group				none
-			text				"Yalara Dismantle Dev. (Explore)" 
-			descText			"Play Yalara Dismantle Dev. (Explore)"
+			group				music_academy_ii
+			text				"@OBP_UI_YALARA_DISMANTLE_DEV_EXPLORE_385F2280AB" 
+			descText			"@OBP_DESC_PLAY_YALARA_DISMANTLE_DEV_EXPLORE_A55D947271"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 270 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 95 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music78button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_149 ;
 			}
 			mouseExit 
-			{ 
-				hide			music78button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t3_hevil/kamin_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }   		
-		itemDef
-		{
-			name				music61button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 285 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music61
-			group				none
-			text				"Byss Force Theft (Action)" 
-			descText			"Play Byss Force Theft (Action)"
+			group				music_academy_ii
+			text				"@OBP_UI_BYSS_FORCE_THEFT_ACTION_AAEB1DE3FC" 
+			descText			"@OBP_DESC_PLAY_BYSS_FORCE_THEFT_ACTION_B7D7A490B8"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 285 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 115 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music61button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_151 ;
 			}
 			mouseExit 
-			{ 
-				hide			music61button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t3_byss/alienhb_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music62button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 285 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music62
-			group				none
-			text				"Byss Force Theft (Explore)" 
-			descText			"Play Byss Force Theft (Explore)"
+			group				music_academy_ii
+			text				"@OBP_UI_BYSS_FORCE_THEFT_EXPLORE_2553EBE457" 
+			descText			"@OBP_DESC_PLAY_BYSS_FORCE_THEFT_EXPLORE_706B58B5AA"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 285 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 115 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music62button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_153 ;
 			}
 			mouseExit 
-			{ 
-				hide			music62button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t3_byss/alienhb_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }   
-		itemDef
-		{
-			name				music79button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 300 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music79
-			group				none
-			text				"Ord Mantell Weapon (Action)" 
-			descText			"Play Ord Mantell Weapon (Action)"
+			group				music_academy_ii
+			text				"@OBP_UI_ORD_MANTELL_WEAPON_ACTION_F14D57C8EC" 
+			descText			"@OBP_DESC_PLAY_ORD_MANTELL_WEAPON_ACTION_F4B9E9E50D"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 300 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 135 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music79button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_155 ;
 			}
 			mouseExit 
-			{ 
-				hide			music79button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t3_bounty/bounty_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music80button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 300 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music80
-			group				none
-			text				"Ord Mantell Weapon (Explore)" 
-			descText			"Play Ord Mantell Weapon (Explore)"
+			group				music_academy_ii
+			text				"@OBP_UI_ORD_MANTELL_WEAPON_EXPLORE_2C3E0F5A3D" 
+			descText			"@OBP_DESC_PLAY_ORD_MANTELL_WEAPON_EXPLORE_09D44A8957"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 300 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 135 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music80button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_157 ;
 			}
 			mouseExit 
-			{ 
-				hide			music80button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/t3_bounty/bounty_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
-		itemDef
-		{
-			name				music81button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 315 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music81
-			group				none
-			text				"Taspir Outside Cult (Action)" 
-			descText			"Play Taspir Outside Cult (Action)"
+			group				music_academy_ii
+			text				"@OBP_UI_TASPIR_OUTSIDE_CULT_ACTION_117B6280C1" 
+			descText			"@OBP_DESC_PLAY_TASPIR_OUTSIDE_CULT_ACTION_A77EFF181C"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 315 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 155 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music81button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_159 ;
 			}
 			mouseExit 
-			{ 
-				hide			music81button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/taspir1/volcanic_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music82button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 315 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music82
-			group				none
-			text				"Taspir Outside Cult (Explore)" 
-			descText			"Play Taspir Outside Cult (Explore)"
+			group				music_academy_ii
+			text				"@OBP_UI_TASPIR_OUTSIDE_CULT_EXPLORE_4FFDDC91C3" 
+			descText			"@OBP_DESC_PLAY_TASPIR_OUTSIDE_CULT_EXPLORE_8F0C6F0C0B"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 315 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 155 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music82button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_161 ;
 			}
 			mouseExit 
-			{ 
-				hide			music82button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/taspir1/volcanic_ambience" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         } 
-		itemDef
-		{
-			name				music83button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 330 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music83
-			group				none
-			text				"Taspir Inside Cult (Action)" 
-			descText			"Play Taspir Inside Cult (Action)"
+			group				music_academy_ii
+			text				"@OBP_UI_TASPIR_INSIDE_CULT_ACTION_2C1EB1A5A0" 
+			descText			"@OBP_DESC_PLAY_TASPIR_INSIDE_CULT_ACTION_258B1742DF"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 330 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 175 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music83button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_163 ;
 			}
 			mouseExit 
-			{ 
-				hide			music83button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/taspir2/magma_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music84button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 330 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music84
-			group				none
-			text				"Taspir Inside Cult (Explore)" 
-			descText			"Play Taspir Inside Cult (Explore)"
+			group				music_academy_ii
+			text				"@OBP_UI_TASPIR_INSIDE_CULT_EXPLORE_4BCF7AD149" 
+			descText			"@OBP_DESC_PLAY_TASPIR_INSIDE_CULT_EXPLORE_6149BE8A24"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 330 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 175 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music84button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_165 ;
 			}
 			mouseExit 
-			{ 
-				hide			music84button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/taspir2/magma_ambience" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }   		
-		itemDef
-		{
-			name				music63button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 345 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music63
-			group				none
-			text				"Korriban Sith Catac. (Action)" 
-			descText			"Play Korriban Sith Catac. (Action)"
+			group				music_academy_ii
+			text				"@OBP_UI_KORRIBAN_SITH_CATAC_ACTION_1BD562DBE5" 
+			descText			"@OBP_DESC_PLAY_KORRIBAN_SITH_CATAC_ACTION_5A098BCEB7"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 345 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 195 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music63button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_167 ;
 			}
 			mouseExit 
-			{ 
-				hide			music63button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/kor1/korrib_action" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music64button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 345 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music64
-			group				none
-			text				"Korriban Sith Catac. (Explore)" 
-			descText			"Play Korriban Sith Catac. (Explore)"
+			group				music_academy_ii
+			text				"@OBP_UI_KORRIBAN_SITH_CATAC_EXPLORE_286418F61D" 
+			descText			"@OBP_DESC_PLAY_KORRIBAN_SITH_CATAC_EXPLORE_AADB4679C4"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 345 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 195 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music64button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_169 ;
 			}
 			mouseExit 
-			{ 
-				hide			music64button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/kor_lite/final_battle" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }   
-		itemDef
-		{
-			name				music65button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 360 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music65
-			group				none
-			text				"Korriban Tomb Light (Action)" 
-			descText			"Play Korriban Tomb Light (Action)"
+			group				music_academy_ii
+			text				"@OBP_UI_KORRIBAN_TOMB_LIGHT_ACTION_CE34DD65B1" 
+			descText			"@OBP_DESC_PLAY_KORRIBAN_TOMB_LIGHT_ACTION_45E9677163"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 360 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 215 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music65button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_171 ;
 			}
 			mouseExit 
-			{ 
-				hide			music65button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/kor_lite/korrib_action_lite" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music66button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 360 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music66
-			group				none
-			text				"Korriban Tomb Light (Explore)" 
-			descText			"Play Korriban Tomb Light (Explore)"
+			group				music_academy_ii
+			text				"@OBP_UI_KORRIBAN_TOMB_LIGHT_EXPLORE_0840BE59D9" 
+			descText			"@OBP_DESC_PLAY_KORRIBAN_TOMB_LIGHT_EXPLORE_4C53F9AF17"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 360 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 215 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music66button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_173 ;
 			}
 			mouseExit 
-			{ 
-				hide			music66button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/kor_lite/korrib_lite_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }   
-		itemDef
-		{
-			name				music67button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				200 375 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music67
-			group				none
-			text				"Korriban Tomb Dark (Action)" 
-			descText			"Play Korriban Tomb Dark (Action)"
+			group				music_academy_ii
+			text				"@OBP_UI_KORRIBAN_TOMB_DARK_ACTION_605481A11B" 
+			descText			"@OBP_DESC_PLAY_KORRIBAN_TOMB_DARK_ACTION_8CD05CBB0A"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				200 375 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				174 235 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
 			{
-				show			music67button_glow
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_175 ;
 			}
 			mouseExit 
-			{ 
-				hide			music67button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/kor_dark/korrib_action_dark" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }  
 
-		itemDef
-		{
-			name				music68button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				350 375 180 20
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				music68
-			group				none
-			text				"Korriban Tomb Dark (Explore)" 
-			descText			"Play Korriban Tomb Dark (Explore)"
+			group				music_academy_ii
+			text				"@OBP_UI_KORRIBAN_TOMB_DARK_EXPLORE_71473DC8CC" 
+			descText			"@OBP_DESC_PLAY_KORRIBAN_TOMB_DARK_EXPLORE_95BDEAC538"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
-			rect				350 375 180 20
-			font				2
-			textscale			0.58
-			textalignx			120
-			textaligny			5
+			rect				399 235 208 20
+			font				4
+			textscale			1.0
+			textalignx			0
+			textaligny			0
 			textalign			ITEM_ALIGN_LEFT
-			textstyle			3
-			forecolor			0.82 0.84 0.88 1
-			visible				1
+			textstyle			0
+			forecolor			0.8 0.8 0.8 1
+			visible				0
 
 			mouseEnter 
-			{  
-				show			music68button_glow
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_177 ;
 			}
 			mouseExit 
-			{ 
-				hide			music68button_glow
+			{
+				hide obp_word_hover ;
 			}	  	  
 			action  
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"music music/kor_dark/korrib_dark_explore" ; 
-				uiScript		closeingame 
-	        }
+				uiScript		closeingame
+			}
         }    		
-      }
+      
+			onopen
+			{
+				hide obp_word_hover ;
+				
+			}
+		
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+			name obp_word_3
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 75 208 20
+			text "@OBP_UI_KEJIM_POST_ACTION_8836AB2C87"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_5
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 75 208 20
+			text "@OBP_UI_KEJIM_POST_EXPLORE_940C79E6B4"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_7
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 95 208 20
+			text "@OBP_UI_KEJIM_BASE_ACTION_066A1D519B"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_9
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 95 208 20
+			text "@OBP_UI_KEJIM_BASE_EXPLORE_B1519B8A94"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_11
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 115 208 20
+			text "@OBP_UI_ARTUS_MINE_ACTION_AAF128F662"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_13
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 115 208 20
+			text "@OBP_UI_ARTUS_MINE_EXPLORE_00B862CF1F"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_15
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 135 208 20
+			text "@OBP_UI_ARTUS_DETENTION_ACTION_51C1C6D4F1"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_17
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 135 208 20
+			text "@OBP_UI_ARTUS_DETENTION_EXPLORE_6FC0E2956D"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_19
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 155 208 20
+			text "@OBP_UI_ARTUS_TOPSIDE_ACTION_5A7FEDD5F3"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_21
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 155 208 20
+			text "@OBP_UI_ARTUS_TOPSIDE_EXPLORE_BDD549681A"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_23
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 175 208 20
+			text "@OBP_UI_YAVIN_TEMPLE_ACTION_176370E2FE"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_25
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 175 208 20
+			text "@OBP_UI_YAVIN_TEMPLE_EXPLORE_3C409B796F"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_27
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 195 208 20
+			text "@OBP_UI_YAVIN_TRIAL_ACTION_C3CEBDB71A"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_29
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 195 208 20
+			text "@OBP_UI_YAVIN_TRIAL_EXPLORE_E71F0768D0"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_31
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 215 208 20
+			text "@OBP_UI_NAR_SHADDAA_STREETS_ACTION_90A56526CF"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_33
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 215 208 20
+			text "@OBP_UI_NAR_SHADDAA_STREETS_EXPLORE_CD116A29DB"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_35
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 235 208 20
+			text "@OBP_UI_NAR_SHADDAA_HIDEOUT_ACTION_DFB169EA94"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_37
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 235 208 20
+			text "@OBP_UI_NAR_SHADDAA_HIDEOUT_EXPLORE_FF7A583425"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_39
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 255 208 20
+			text "@OBP_UI_NAR_SHADDAA_HIDEOUT_ACTION_DFB169EA94"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_41
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 255 208 20
+			text "@OBP_UI_NAR_SHADDAA_HIDEOUT_EXPLORE_FF7A583425"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_43
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 275 208 20
+			text "@OBP_UI_NAR_SHADDAA_STARPAD_ACTION_28EF084E95"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_45
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 275 208 20
+			text "@OBP_UI_NAR_SHADDAA_STARPAD_EXPLORE_9ACC545C94"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_47
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 295 208 20
+			text "@OBP_UI_BESPIN_STREETS_ACTION_5D14AB38F3"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_49
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 295 208 20
+			text "@OBP_UI_BESPIN_STREETS_EXPLORE_F8EA515F4A"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_51
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 315 208 20
+			text "@OBP_UI_BESPIN_PLATFORM_ACTION_C2637B267F"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_53
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 315 208 20
+			text "@OBP_UI_BESPIN_PLATFORM_EXPLORE_C01DEEF9F1"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_55
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 335 208 20
+			text "@OBP_UI_CAIRN_BAY_ACTION_A8CAF20A77"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_57
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 335 208 20
+			text "@OBP_UI_CAIRN_BAY_EXPLORE_C38D3DACA9"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_59
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 75 208 20
+			text "@OBP_UI_YAVIN_4_SWAMP_ACTION_79A7B94F4F"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_61
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 75 208 20
+			text "@OBP_UI_YAVIN_4_SWAMP_EXPLORE_6B2701E697"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_63
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 95 208 20
+			text "@OBP_UI_YAVIN_4_COURTYARD_ACTION_BADFE714BE"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_65
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 95 208 20
+			text "@OBP_UI_YAVIN_4_COURTYARD_EXPLORE_69B454988E"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_67
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 115 208 20
+			text "@OBP_UI_YAVIN_4_FINAL_ACTION_9991CB06FB"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_69
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 115 208 20
+			text "@OBP_UI_YAVIN_4_FINAL_EXPLORE_E86B7212BC"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_71
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 135 208 20
+			text "@OBP_UI_VJUN_SENTINEL_MP_ACTION_A77BF587F8"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_73
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 135 208 20
+			text "@OBP_UI_KORRIBAN_TOMBS_MP_ACTION_1FB3ECA62E"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_75
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 155 208 20
+			text "@OBP_UI_TATOOINE_CITY_MP_ACTION_93DE665FEA"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_77
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 155 208 20
+			text "@OBP_UI_CHANDRILA_RIFT_MP_ACTION_14515386DE"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_79
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 175 208 20
+			text "@OBP_UI_DUEL_MP_A3962F33FA"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_81
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 175 208 20
+			text "@OBP_UI_OBP_THEME_6577DDD5C2"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_83
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 195 208 20
+			text "@OBP_UI_STAR_WARS_THEME_17E5C3404B"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_85
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 195 208 20
+			text "@OBP_UI_STAR_WARS_END_780255B889"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_87
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 75 208 20
+			text "@OBP_UI_YAVIN_4_FOREST_ACTION_DE947DB119"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_89
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 75 208 20
+			text "@OBP_UI_YAVIN_4_FOREST_EXPLORE_7391030011"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_91
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 95 208 20
+			text "@OBP_UI_YAVIN_4_TRAINING_ACTION_DF6D1A8BC7"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_93
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 95 208 20
+			text "@OBP_UI_YAVIN_4_TRAINING_EXPLORE_EC7A3F4827"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_95
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 115 208 20
+			text "@OBP_UI_TATOOINE_MERCENARY_ACTION_34E84008F4"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_97
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 115 208 20
+			text "@OBP_UI_TATOOINE_MERCENARY_EXPLORE_42BF2343ED"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_99
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 135 208 20
+			text "@OBP_UI_TATOOINE_DROID_RECOV_ACTION_0EF346F699"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_101
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 135 208 20
+			text "@OBP_UI_TATOOINE_DROID_RECOV_EXPLORE_D3A18C4CA3"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_103
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 155 208 20
+			text "@OBP_UI_BAKURA_EMERGENCY_ACTION_413A2F582E"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_105
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 155 208 20
+			text "@OBP_UI_BAKURA_EMERGENCY_EXPLORE_36A3F3B9D3"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_107
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 175 208 20
+			text "@OBP_UI_CORELLIA_CULT_INVEST_ACTION_5A3F73D43B"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_109
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 175 208 20
+			text "@OBP_UI_CORELLIA_CULT_INVEST_EXPLORE_086C80B7F6"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_111
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 195 208 20
+			text "@OBP_UI_HOTH_FIND_THE_BASE_ACTION_629F5B90B9"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_113
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 195 208 20
+			text "@OBP_UI_HOTH_FIND_THE_BASE_EXPLORE_6706C80FEE"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_115
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 215 208 20
+			text "@OBP_UI_NAR_KREETA_RESCUE_ACTION_333D4574C5"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_117
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 215 208 20
+			text "@OBP_UI_NAR_KREETA_RESCUE_EXPLORE_21E688FCE5"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_119
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 235 208 20
+			text "@OBP_UI_ZONJU_V_MEET_CONTACT_ACTION_26A90A2290"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_121
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 235 208 20
+			text "@OBP_UI_ZONJU_V_MEET_CONTACT_EXPLORE_2C4A8C9B19"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_123
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 255 208 20
+			text "@OBP_UI_KRIL_DOR_COVERT_ACTION_01BD766C4B"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_125
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 255 208 20
+			text "@OBP_UI_KRIL_DOR_COVERT_EXPLORE_7A43DD384B"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_127
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 275 208 20
+			text "@OBP_UI_CORUSCANT_CAPTURE_ACTION_384AFEEB66"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_129
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 275 208 20
+			text "@OBP_UI_CORUSCANT_CAPTURE_EXPLORE_CF6178E39F"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_131
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 295 208 20
+			text "@OBP_UI_DOSUUN_CULT_INVEST_ACTION_ADDF9E1BA7"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_133
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 295 208 20
+			text "@OBP_UI_DOSUUN_CULT_INVEST_EXPLORE_48D5FCF578"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_135
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 315 208 20
+			text "@OBP_UI_VJUN_BAST_CASTLE_UND_ACTION_84CE77D3D2"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_137
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 315 208 20
+			text "@OBP_UI_VJUN_BAST_CASTLE_UND_EXPLORE_E189442BA8"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_139
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 335 208 20
+			text "@OBP_UI_VJUN_BAST_CASTLE_ACTION_78A5E3CF66"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_141
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 335 208 20
+			text "@OBP_UI_VJUN_BAST_CASTLE_EXPLORE_D2A553EA03"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_143
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 75 208 20
+			text "@OBP_UI_CHANDRILA_CULT_SIGHT_ACTION_1938A9F042"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_145
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 75 208 20
+			text "@OBP_UI_CHANDRILA_CULT_SIGHT_EXPLORE_C90A079B06"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_147
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 95 208 20
+			text "@OBP_UI_YALARA_DISMANTLE_DEV_ACTION_0B9C3C17A1"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_149
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 95 208 20
+			text "@OBP_UI_YALARA_DISMANTLE_DEV_EXPLORE_385F2280AB"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_151
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 115 208 20
+			text "@OBP_UI_BYSS_FORCE_THEFT_ACTION_AAEB1DE3FC"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_153
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 115 208 20
+			text "@OBP_UI_BYSS_FORCE_THEFT_EXPLORE_2553EBE457"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_155
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 135 208 20
+			text "@OBP_UI_ORD_MANTELL_WEAPON_ACTION_F14D57C8EC"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_157
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 135 208 20
+			text "@OBP_UI_ORD_MANTELL_WEAPON_EXPLORE_2C3E0F5A3D"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_159
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 155 208 20
+			text "@OBP_UI_TASPIR_OUTSIDE_CULT_ACTION_117B6280C1"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_161
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 155 208 20
+			text "@OBP_UI_TASPIR_OUTSIDE_CULT_EXPLORE_4FFDDC91C3"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_163
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 175 208 20
+			text "@OBP_UI_TASPIR_INSIDE_CULT_ACTION_2C1EB1A5A0"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_165
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 175 208 20
+			text "@OBP_UI_TASPIR_INSIDE_CULT_EXPLORE_4BCF7AD149"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_167
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 195 208 20
+			text "@OBP_UI_KORRIBAN_SITH_CATAC_ACTION_1BD562DBE5"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_169
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 195 208 20
+			text "@OBP_UI_KORRIBAN_SITH_CATAC_EXPLORE_286418F61D"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_171
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 215 208 20
+			text "@OBP_UI_KORRIBAN_TOMB_LIGHT_ACTION_CE34DD65B1"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_173
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 215 208 20
+			text "@OBP_UI_KORRIBAN_TOMB_LIGHT_EXPLORE_0840BE59D9"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_175
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 174 235 208 20
+			text "@OBP_UI_KORRIBAN_TOMB_DARK_ACTION_605481A11B"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_177
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 399 235 208 20
+			text "@OBP_UI_KORRIBAN_TOMB_DARK_EXPLORE_71473DC8CC"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_LEFT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_179
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 5 75 119 30
+			text "@OBP_UI_OUTCAST_4866C5504F"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 107
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_word_183
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 5 105 119 30
+			text "@OBP_UI_OUTCAST_II_DA388034D1"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 107
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_word_181
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 5 135 119 30
+			text "@OBP_UI_ACADEMY_B2A5911A63"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 107
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_word_185
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 5 165 119 30
+			text "@OBP_UI_ACADEMY_II_66DB171B21"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 107
+			textaligny 5
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+	}
 }
 
 

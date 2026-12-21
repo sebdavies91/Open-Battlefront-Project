@@ -559,18 +559,20 @@ void npc_push(gentity_t *self, gentity_t *other, trace_t *trace )
 			self->client->ps.velocity[1] = other->client->ps.velocity[1]*5.5f;
 			self->client->ps.velocity[0] = other->client->ps.velocity[0]*5.5f;
 
-			for(i=0;i<1024;i++)
+			for (i = 0; i < MAX_GENTITIES; i++)
 			{
 				gripper = &g_entities[i];
-				if(gripper && gripper->client)
+				if (gripper->inuse && gripper->client &&
+					gripper->client->ps.fd.forceGripEntityNum == other->client->ps.clientNum)
 				{
-					if(gripper->client->ps.fd.forceGripEntityNum == other->client->ps.clientNum)
-						break;
+					break;
 				}
 			}
 
-			if(gripper == NULL)
+			if (i == MAX_GENTITIES)
+			{
 				return;
+			}
 
 			//G_Printf("Damage: %i\n",damage);
 			//G_Damage(gripEnt, self, self, NULL, NULL, 2, DAMAGE_NO_ARMOR, MOD_FORCE_DARK);
@@ -1209,3 +1211,11 @@ void NPC_CheckAllClear( void )
 */
 //[/SPPortComplete]
 //[/CoOp] SP Code
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_reactions
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_reactions
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

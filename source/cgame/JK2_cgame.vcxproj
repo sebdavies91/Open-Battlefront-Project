@@ -76,7 +76,7 @@
     <OutDir Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">..\..\openbattlefrontproject\</OutDir>
     <IntDir Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">.\../Debug/JK2cgame\</IntDir>
     <LinkIncremental Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</LinkIncremental>
-    <OutDir Condition="'$(Configuration)|$(Platform)'=='Debug(Final)|Win32'">..\..\openbattlefrontproject</OutDir>
+    <OutDir Condition="'$(Configuration)|$(Platform)'=='Debug(Final)|Win32'">..\..\openbattlefrontproject\</OutDir>
     <IntDir Condition="'$(Configuration)|$(Platform)'=='Debug(Final)|Win32'">.\../Debug/JK2cgame\</IntDir>
     <LinkIncremental Condition="'$(Configuration)|$(Platform)'=='Debug(Final)|Win32'">true</LinkIncremental>
     <TargetName Condition="'$(Configuration)|$(Platform)'=='Debug(Final)|Win32'">cgamex86</TargetName>
@@ -306,7 +306,6 @@
     <ClCompile Include="cg_effects.c" />
     <ClCompile Include="cg_ents.c" />
     <ClCompile Include="cg_event.c" />
-    <ClCompile Include="cg_g2trace.c" />
     <ClCompile Include="cg_holster.c" />
     <ClCompile Include="cg_info.c" />
     <ClCompile Include="cg_light.c" />
@@ -328,6 +327,7 @@
     <ClCompile Include="cg_weaponinit.c" />
     <ClCompile Include="cg_weapons.c" />
     <ClCompile Include="..\game\FighterNPC.c" />
+    <ClCompile Include="..\game\FloaterNPC.c" />
     <ClCompile Include="fx_blaster.c" />
     <ClCompile Include="fx_bowcaster.c" />
     <ClCompile Include="fx_bryarpistol.c" />
@@ -358,7 +358,7 @@
     <ClInclude Include="cg_public.h" />
     <ClInclude Include="..\qcommon\disablewarnings.h" />
     <ClInclude Include="fx_local.h" />
-    <ClInclude Include="..\ghoul2\G2.h" />
+    <ClInclude Include="..\ghoul2\g2.h" />
     <ClInclude Include="holocronicons.h" />
     <ClInclude Include="..\ui\keycodes.h" />
     <ClInclude Include="..\ui\jamp\menudef.h" />
@@ -370,8 +370,10 @@
     <ClInclude Include="..\ui\ui_shared.h" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="C:\Program Files (x86)\Windows Kits\10\Source\10.0.19041.0\ucrt\string\i386\strcat.asm" />
     <None Include="JK2_cgame.def" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="cg_campaign.c" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

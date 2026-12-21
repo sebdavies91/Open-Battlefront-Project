@@ -2,13 +2,14 @@
 //
 #ifndef __TR_TYPES_H
 #define __TR_TYPES_H
+#include "../shared/qcommon/obp_limits.h"
 
 
-#define	MAX_DLIGHTS		32			// can't be increased, because bit flags are used on surfaces
-#define	MAX_ENTITIES	2048		// 11 bits, can't be increased without changing drawsurf bit packing (QSORT_ENTITYNUM_SHIFT)
-#define	MAX_MINI_ENTITIES	1024		
+#define	MAX_DLIGHTS OBP_RENDER_MAX_LIGHTS
+#define	MAX_ENTITIES OBP_RENDER_MAX_REFENTITIES
+#define	MAX_MINI_ENTITIES OBP_RENDER_MAX_MINI_ENTITIES
 
-#define	TR_WORLDENT		(MAX_ENTITIES-1)
+#define	TR_WORLDENT		MAX_ENTITIES
 
 // renderfx flags
 #define	RF_MINLIGHT			0x00001	// allways have some light (viewmodel, some items)
@@ -48,6 +49,11 @@
 #define RF_ALPHA_DEPTH		0x100000 //depth write on alpha model
 
 #define RF_FORCEPOST		0x200000 //force it to post-render -rww
+
+#define RF_MORELIGHT		0x400000 // neutral extra actor lighting for campaign scripts
+
+#define RF_SELF_POWER_OVERLAY 0x800000 // modest first-person non-vision effect fade
+#define RF_OBP_IMPORTANT_FX 0x1000000 // client-local Force/item scene admission priority
 
 // refdef flags
 #define RDF_NOWORLDMODEL	1		// used for player configuration screen

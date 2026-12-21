@@ -313,3 +313,11 @@ void NPC_BSMineMonster_Default( void )
 
 	NPC_UpdateAngles( qtrue, qtrue );
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_AI_MineMonster
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_AI_MineMonster
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

@@ -769,7 +769,7 @@ static qboolean turretG2_find_enemies( gentity_t *self )
 			// In MP team modes, use sess.sessionTeam.
 			if ( target->client )
 			{
-				int targTeam = ( (g_gametype.integer == GT_SINGLE_PLAYER) || target->client->sess.sessionTeam == TEAM_FREE )
+				int targTeam = ( (BG_IsCooperativeGametype(g_gametype.integer)) || target->client->sess.sessionTeam == TEAM_FREE )
 					? target->client->playerTeam
 					: target->client->sess.sessionTeam;
 				if ( targTeam == self->alliedTeam )
@@ -1157,12 +1157,12 @@ void finish_spawning_turretG2( gentity_t *base )
 
 	// CoOp/SP maps frequently omit team keys on turrets that are meant to be Imperial/enemy.
 	// If no team was specified at all, default to NPCTEAM_ENEMY so we don't target allied stormtroopers.
-	if ( g_gametype.integer == GT_SINGLE_PLAYER && !base->alliedTeam && !base->teamnodmg )
+	if ( BG_IsCooperativeGametype(g_gametype.integer) && !base->alliedTeam && !base->teamnodmg )
 	{
 		base->alliedTeam = NPCTEAM_ENEMY;
 		base->teamnodmg  = NPCTEAM_ENEMY;
 	}
-	if ( g_gametype.integer == GT_SINGLE_PLAYER && !base->s.teamowner )
+	if ( BG_IsCooperativeGametype(g_gametype.integer) && !base->s.teamowner )
 	{
 		base->s.teamowner = base->alliedTeam ? base->alliedTeam : NPCTEAM_ENEMY;
 	}
@@ -1360,3 +1360,11 @@ void finish_spawning_turretG2( gentity_t *base )
 
 	trap_LinkEntity( base );
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_turret_G2
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_turret_G2
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

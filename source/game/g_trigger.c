@@ -5,6 +5,18 @@
 
 int gTrigFallSound;
 
+static void CampaignTriggerTeam(gentity_t *ent)
+{
+	if (!BG_IsCooperativeGametype(g_gametype.integer) || !ent->team) return;
+	if (!Q_stricmp(ent->team, "player")) ent->campaignTriggerTeam = NPCTEAM_PLAYER;
+	else if (!Q_stricmp(ent->team, "enemy")) ent->campaignTriggerTeam = NPCTEAM_ENEMY;
+	else if (!Q_stricmp(ent->team, "neutral")) ent->campaignTriggerTeam = NPCTEAM_NEUTRAL;
+	else if (!Q_stricmp(ent->team, "free")) ent->campaignTriggerTeam = NPCTEAM_FREE;
+	else return;
+	ent->campaignTriggerTeamSet = qtrue;
+	ent->team = NULL;
+}
+
 void InitTrigger( gentity_t *self ) {
 	if (!VectorCompare (self->s.angles, vec3_origin))
 		G_SetMovedir (self->s.angles, self->movedir);
@@ -131,11 +143,52 @@ qboolean G_NameInTriggerClassList(char *list, char *str)
 	return qfalse;
 }
 
+extern qboolean in_camera;
+
+/* The escape door can be reached before the first prison control is used,
+ * especially by another Cooperative player. Its one-shot trigger starts a
+ * camera before hurry1/hurry1b select their speaking prisoner. An absent
+ * association discards that affect, leaving no task to release the camera.
+ * Keep the original trigger live until that exact authored actor is ready. */
+static qboolean CampaignNarEscapeDoorReady(gentity_t *trigger)
+{
+	float dead[4];
+	int i;
+	gentity_t *speaker;
+	if (!BG_IsCooperativeGametype(g_gametype.integer) ||
+		Q_stricmp(level.rawmapname, "t2_rancor") ||
+		!trigger->targetname || Q_stricmp(trigger->targetname, "multtrigger_door1") ||
+		!trigger->target || Q_stricmp(trigger->target, "escape_script1")) return qtrue;
+	// Never overlap the preceding prison-control camera. Ordinary contact
+	// checking retries after it ends; no timeout or mission state is invented.
+	if (in_camera) return qfalse;
+	for (i = 0; i < 4; ++i)
+		if (!trap_ICARUS_GetFloatVariable(va("prisoner%dDead", i + 1), &dead[i])) return qfalse;
+	// Match the authored first surviving prisoner, not any available actor.
+	for (i = 0; i < 4; ++i) {
+		if (dead[i] != 0.0f) continue;
+		speaker = G_Find(NULL, FOFS(script_targetname), va("jail1_cell%d_prisoner1", i + 1));
+		return speaker && speaker->NPC && speaker->client && speaker->health > 0 &&
+			trap_ICARUS_IsInitialized(speaker->s.number);
+	}
+	// The map's real deathcounterGroup1 owns failure when all four are dead.
+	return qfalse;
+}
+
 extern qboolean gSiegeRoundBegun;
 void SiegeItemRemoveOwner(gentity_t *ent, gentity_t *carrier);
 void multi_trigger( gentity_t *ent, gentity_t *activator ) 
 {
 	qboolean haltTrigger = qfalse;
+
+	// The first ClientSpawn touches entry brushes before cinematic doubles
+	// have finished NPC_Begin. Leave those triggers armed until the campaign
+	// starts; an early bot must not consume the human's opening either.
+	// NPC-driven world interactions continue during profile selection.
+	if (G_CampaignWaitingForPlayer() && activator && activator->client && !activator->NPC)
+		return;
+
+	if (!CampaignNarEscapeDoorReady(ent)) return;
 
 	if ( ent->think == multi_trigger_run )
 	{//already triggered, just waiting to run
@@ -355,15 +408,30 @@ qboolean G_PointInBounds( vec3_t point, vec3_t mins, vec3_t maxs );
 
 void Touch_Multi( gentity_t *self, gentity_t *other, trace_t *trace ) 
 {
+	vec3_t interactionOrigin;
+
 	if( !other->client ) 
 	{
 		return;
+	}
+	/* Special-character trigger contacts come from the actual droid hull,
+	 * with the owning client's team, class, buttons and objective inventory. */
+	if (G_IsSpecialCharacterPilot(other))
+	{
+		VectorCopy(other->client->SpecialCharacter->client->ps.origin, interactionOrigin);
+	}
+	else
+	{
+		VectorCopy(other->client->ps.origin, interactionOrigin);
 	}
 
 	if ( self->flags & FL_INACTIVE )
 	{//set by target_deactivate
 		return;
 	}
+
+	if (BG_IsCooperativeGametype(g_gametype.integer) && self->campaignTriggerTeamSet &&
+		other->client->playerTeam != self->campaignTriggerTeam) return;
 
 	if( self->alliedTeam )
 	{
@@ -458,7 +526,7 @@ void Touch_Multi( gentity_t *self, gentity_t *other, trace_t *trace )
 				}
 			}
 
-			if (!G_PointInBounds( other->client->ps.origin, self->r.absmin, self->r.absmax ))
+			if (!G_PointInBounds( interactionOrigin, self->r.absmin, self->r.absmax ))
 			{
 				return;
 			}
@@ -503,7 +571,7 @@ void Touch_Multi( gentity_t *self, gentity_t *other, trace_t *trace )
 		//Only works if your head is in it, but we allow leaning out
 		//NOTE: We don't use CalcEntitySpot SPOT_HEAD because we don't want this
 		//to be reliant on the physical model the player uses.
-		VectorCopy(other->client->ps.origin, eyeSpot);
+		VectorCopy(interactionOrigin, eyeSpot);
 		eyeSpot[2] += other->client->ps.viewheight;
 
 		if ( G_PointInBounds( eyeSpot, self->r.absmin, self->r.absmax ) )
@@ -651,6 +719,7 @@ void SP_trigger_multiple( gentity_t *ent )
 	ent->touch = Touch_Multi;
 	ent->use   = Use_Multi;
 
+	CampaignTriggerTeam(ent);
 	if ( ent->team && ent->team[0] )
 	{
 		ent->alliedTeam = atoi(ent->team);
@@ -724,6 +793,7 @@ void SP_trigger_once( gentity_t *ent )
 	ent->touch = Touch_Multi;
 	ent->use   = Use_Multi;
 
+	CampaignTriggerTeam(ent);
 	if ( ent->team && ent->team[0] )
 	{
 		ent->alliedTeam = atoi(ent->team);
@@ -901,10 +971,91 @@ trigger_push
 #define PUSH_LINEAR		4
 #define PUSH_RELATIVE	16
 #define PUSH_MULTIPLE	2048
+#define PUSH_CONVEYOR	32
 //target_push
 #define PUSH_CONSTANT	2
 
+/* SP suppresses duplicate touches by its one player during a server frame.
+ * These brush classes do not use genericValue1..4 in campaign mode; use their
+ * four saved words for the existing 128 client slots so one cooperative human
+ * never suppresses a different human (or an authored NPC) in that frame. */
+static qboolean CampaignTriggerClientTouched(gentity_t *self, gentity_t *other)
+{
+	int *word;
+	unsigned int bit;
+	if (!other->client || other->NPC || other->s.number < 0 || other->s.number >= MAX_CLIENTS) return qfalse;
+	if (self->aimDebounceTime != level.time) {
+		self->aimDebounceTime = level.time;
+		self->genericValue1 = self->genericValue2 = self->genericValue3 = self->genericValue4 = 0;
+	}
+	switch (other->s.number / 32) {
+	case 0: word = &self->genericValue1; break;
+	case 1: word = &self->genericValue2; break;
+	case 2: word = &self->genericValue3; break;
+	default: word = &self->genericValue4; break;
+	}
+	bit = 1u << (other->s.number & 31);
+	if ((unsigned int)*word & bit) return qtrue;
+	*word = (int)((unsigned int)*word | bit);
+	return qfalse;
+}
+
+/* SP brush pushes carry authored target positions, actor filters and wait
+ * times. A relative target is not a multiplayer jump-pad velocity. Keep this
+ * path authoritative, including its ground-only conveyor and NPC controls. */
+static void CampaignPushTouch(gentity_t *self, gentity_t *other)
+{
+	vec3_t velocity;
+	if (!other || !other->inuse || (self->flags & FL_INACTIVE)) return;
+	if (level.time < self->painDebounceTime + self->wait &&
+		(!(self->spawnflags & PUSH_MULTIPLE) ||
+		 (self->painDebounceTime && self->painDebounceTime != level.time))) return;
+	if ((self->spawnflags & PUSH_CONVEYOR) &&
+		(other->client ? other->client->ps.groundEntityNum : other->s.groundEntityNum) == ENTITYNUM_NONE) return;
+	if (self->spawnflags & 1) {
+		/* Physical player-only brushes also apply to cooperative client bots. */
+		if (!other->client || other->NPC || other->s.number >= MAX_CLIENTS) return;
+	} else if ((self->spawnflags & 8) && !other->NPC) return;
+	if (!other->client) {
+		if (other->s.pos.trType != TR_STATIONARY && other->s.pos.trType != TR_LINEAR_STOP &&
+			other->s.pos.trType != TR_NONLINEAR_STOP && VectorLengthSquared(other->s.pos.trDelta)) {
+			VectorCopy(other->r.currentOrigin, other->s.pos.trBase);
+			VectorCopy(self->s.origin2, other->s.pos.trDelta);
+			other->s.pos.trTime = level.time;
+		}
+		return;
+	}
+	if (other->client->ps.pm_type != PM_NORMAL && other->client->ps.pm_type != PM_JETPACK &&
+		other->client->ps.pm_type != PM_FLOAT) return;
+	if (CampaignTriggerClientTouched(self, other)) return;
+	if (self->spawnflags & PUSH_RELATIVE) {
+		VectorSubtract(self->s.origin2, other->r.currentOrigin, velocity);
+		if (self->speed) {
+			VectorNormalize(velocity);
+			VectorScale(velocity, self->speed, velocity);
+		}
+	} else if (self->spawnflags & PUSH_LINEAR) {
+		VectorScale(self->s.origin2, self->speed, velocity);
+	} else {
+		VectorCopy(self->s.origin2, velocity);
+	}
+	VectorCopy(velocity, other->client->ps.velocity);
+	/* OBP stores the launch height in the Force-jump field for landing damage. */
+	other->client->ps.fd.forceJumpZStart = other->client->ps.origin[2];
+	if (self->wait < 0) {
+		self->touch = NULL;
+		self->think = NULL;
+		self->nextthink = 0;
+		self->r.contents &= ~CONTENTS_TRIGGER;
+	}
+	else if (self->wait > 0) self->painDebounceTime = level.time;
+}
+
 void trigger_push_touch (gentity_t *self, gentity_t *other, trace_t *trace ) {
+	if (BG_IsCooperativeGametype(g_gametype.integer)) {
+		CampaignPushTouch(self, other);
+		return;
+	}
 	if ( self->flags & FL_INACTIVE )
 	{//set by target_deactivate
 		return;
@@ -1034,6 +1185,28 @@ void trigger_push_touch (gentity_t *self, gentity_t *other, trace_t *trace ) {
 	*/
 }
 
+static void CampaignPushCheckClear(gentity_t *self)
+{
+	trace_t trace;
+	vec3_t center;
+	gentity_t *target = G_Find(NULL, FOFS(targetname), self->target);
+	self->nextthink = level.time + 500;
+	if (target) {
+		VectorAdd(self->r.absmin, self->r.absmax, center);
+		VectorScale(center, 0.5f, center);
+		trap_Trace(&trace, center, NULL, NULL, target->r.currentOrigin, ENTITYNUM_NONE, CONTENTS_SOLID);
+	}
+	if (target && !trace.startsolid && !trace.allsolid && trace.fraction >= 1.0f) {
+		self->r.contents |= CONTENTS_TRIGGER;
+		self->touch = trigger_push_touch;
+		trap_LinkEntity(self);
+	} else {
+		self->r.contents &= ~CONTENTS_TRIGGER;
+		self->touch = NULL;
+		trap_UnlinkEntity(self);
+	}
+}
+
 
 /*
 =================
@@ -1059,6 +1232,10 @@ void AimAtTarget( gentity_t *self ) {
 
 	if ( self->classname && !Q_stricmp( "trigger_push", self->classname ) )
 	{
+		if (BG_IsCooperativeGametype(g_gametype.integer) && (self->spawnflags & 2)) {
+			self->think = CampaignPushCheckClear;
+			self->nextthink = level.time + FRAMETIME;
+		}
 		if ( (self->spawnflags&PUSH_RELATIVE) )
 		{//relative, not an arc or linear
 			VectorCopy( ent->r.currentOrigin, self->s.origin2 );
@@ -1085,6 +1262,11 @@ void AimAtTarget( gentity_t *self ) {
 
 	height = ent->s.origin[2] - origin[2];
 	gravity = g_gravity.value;
+	/* Invalid apogees must not publish NaNs into player motion. */
+	if (BG_IsCooperativeGametype(g_gametype.integer) && (height <= 0 || gravity <= 0)) {
+		G_FreeEntity(self);
+		return;
+	}
 	time = sqrt( height / ( .5 * gravity ) );
 	if ( !time ) {
 		G_FreeEntity( self );
@@ -1118,8 +1300,15 @@ speed - when used with the LINEAR spawnflag, pushes the client toward the positi
 void SP_trigger_push( gentity_t *self ) {
 	InitTrigger (self);
 
-	// unlike other triggers, we need to send this one to the client
-	self->r.svFlags &= ~SVF_NOCLIENT;
+	if (BG_IsCooperativeGametype(g_gametype.integer)) {
+		/* MP prediction knows neither SP actor filters nor relative target
+		 * positions, cooldowns or activation state. Do not send these hidden
+		 * campaign brushes as unconditional predicted jump pads. */
+		if (self->wait > 0) self->wait *= 1000;
+	} else {
+		// Ordinary multiplayer jump pads retain client-side prediction.
+		self->r.svFlags &= ~SVF_NOCLIENT;
+	}
 
 	// make sure the client precaches this sound
 	G_SoundIndex("sound/weapons/force/jump.wav");
@@ -1131,7 +1320,8 @@ void SP_trigger_push( gentity_t *self ) {
 		self->touch = trigger_push_touch;
 	}
 
-	if ( self->spawnflags & 4 )
+	if ( (self->spawnflags & 4) &&
+		 (!BG_IsCooperativeGametype(g_gametype.integer) || !self->speed) )
 	{//linear
 		self->speed = 1000;
 	}
@@ -1228,6 +1418,18 @@ void trigger_teleporter_touch (gentity_t *self, gentity_t *other, trace_t *trace
 	}
 
 	TeleportPlayer( other, dest->s.origin, dest->s.angles );
+	if (other->specialCharacterMaxShields > 0 && other->activator &&
+		G_IsSpecialCharacterPilot(other->activator) &&
+		other->activator->client->SpecialCharacter == other)
+	{
+		gentity_t *player = other->activator;
+		/* Move the one physical droid body through the teleporter, then
+		 * update its controlling client's camera without a second telefrag. */
+		G_SetOrigin(player, other->client->ps.origin);
+		SetClientViewAngle(player, dest->s.angles);
+		player->client->ps.eFlags ^= EF_TELEPORT_BIT;
+		trap_LinkEntity(player);
+	}
 }
 
 
@@ -1302,8 +1504,73 @@ void hurt_use( gentity_t *self, gentity_t *other, gentity_t *activator ) {
 	}
 }
 
+static void CampaignHurtReset(gentity_t *self)
+{
+	self->attackDebounceTime = 0;
+	self->think = NULL;
+}
+
+extern void Boba_FlyStart(gentity_t *self);
+
+/* SP uses bit 2 for PLAYERONLY, bit 16 for a falling-camera option and
+ * an authored wait/delay, unlike MP's CAN_TARGET/SLOW meanings. In particular
+ * a named START_OFF brush must remain usable by the mission script. */
+static void CampaignHurtTouch(gentity_t *self, gentity_t *other)
+{
+	int damage = self->damage, dflags = 0;
+	int selfGeneration, otherGeneration;
+	if (!other || !other->inuse || !other->takedamage || (self->flags & FL_INACTIVE)) return;
+	if (level.time < self->painDebounceTime + self->wait &&
+		(!(self->spawnflags & 2048) ||
+		 (self->painDebounceTime && self->painDebounceTime != level.time))) return;
+	if ((self->spawnflags & 2) &&
+		(!other->client || other->NPC || other->s.number >= MAX_CLIENTS)) return;
+	if (self->NPC_targetname && self->NPC_targetname[0] &&
+		(!other->script_targetname || Q_stricmp(self->NPC_targetname, other->script_targetname))) return;
+	if (other->client && !other->NPC && other->s.number < MAX_CLIENTS &&
+		(other->client->pers.connected != CON_CONNECTED ||
+		 other->client->sess.sessionTeam == TEAM_SPECTATOR || other->health <= 0)) return;
+	if (CampaignTriggerClientTouched(self, other)) return;
+	if (self->spawnflags & 8) dflags |= DAMAGE_NO_PROTECTION;
+	/* Keep OBP's existing -1 pit convention in custom campaign maps. */
+	if (damage == -1) damage = 99999;
+	if (self->delay > 0) {
+		if (self->attackDebounceTime < self->delay)
+			damage = (int)floor((double)damage * self->attackDebounceTime / self->delay);
+		if (self->attackDebounceTime < self->delay) self->attackDebounceTime += FRAMETIME;
+		self->think = CampaignHurtReset;
+		self->nextthink = level.time + FRAMETIME * 2;
+	}
+	if (self->wait < 0) self->touch = NULL;
+	if (!damage) return;
+	selfGeneration = self->s.userInt2;
+	otherGeneration = other->s.userInt2;
+	self->painDebounceTime = level.time;
+	if (!(self->spawnflags & 4) && self->noise_index) G_Sound(other, CHAN_AUTO, self->noise_index);
+	if ((self->spawnflags & 64) && other->client) other->client->ps.electrifyTime = level.time + 1000;
+	if ((self->spawnflags & 32) || self->damage == -1) {
+		if (other->NPC && other->client && other->health > 0 &&
+			(other->client->NPC_class == CLASS_BOBAFETT || other->client->NPC_class == CLASS_ROCKETTROOPER)) {
+			Boba_FlyStart(other);
+			return;
+		}
+		G_Damage(other, self, self, NULL, NULL, damage, dflags | DAMAGE_NO_ARMOR, MOD_FALLING);
+	} else {
+		G_Damage(other, self, self, NULL, NULL, damage, dflags, MOD_TRIGGER_HURT);
+	}
+	/* Damage can synchronously remove/reuse either entity through death targets. */
+	if (!self->inuse || self->s.userInt2 != selfGeneration ||
+		!other->inuse || other->s.userInt2 != otherGeneration) return;
+	if ((self->spawnflags & 64) && other->client && other->health <= 0)
+		other->client->ps.electrifyTime = level.time + 10000;
+}
+
 void hurt_touch( gentity_t *self, gentity_t *other, trace_t *trace ) {
 	int		dflags;
+	if (BG_IsCooperativeGametype(g_gametype.integer)) {
+		CampaignHurtTouch(self, other);
+		return;
+	}
 
 	if (g_gametype.integer == GT_SIEGE && self->team && self->team[0])
 	{
@@ -1336,8 +1603,13 @@ void hurt_touch( gentity_t *self, gentity_t *other, trace_t *trace ) {
 
 	if (self->damage == -1 && other && other->client && other->health < 1)
 	{
-		other->client->ps.fallingToDeath = 0;
-		respawn(other);
+		/* respawn() is a real-player operation.  NPCs/vehicles also have a
+		 * client struct, but they must never enter the server client API. */
+		if (other->s.number >= 0 && other->s.number < level.maxclients)
+		{
+			other->client->ps.fallingToDeath = 0;
+			respawn(other);
+		}
 		return;
 	}
 
@@ -1434,10 +1706,21 @@ void SP_trigger_hurt( gentity_t *self ) {
 	if ( !self->damage ) {
 		self->damage = 5;
 	}
+	if (BG_IsCooperativeGametype(g_gametype.integer)) {
+		float delay;
+		char *noise;
+		G_SpawnFloat("delay", "0", &delay);
+		self->delay = delay > 0 ? (int)(delay * 1000) : 0;
+		if (self->wait > 0) self->wait *= 1000;
+		if (!(self->spawnflags & 4)) {
+			G_SpawnString("noise", "sound/world/electro", &noise);
+			self->noise_index = G_SoundIndex(noise);
+		}
+	}
 
 	self->r.contents = CONTENTS_TRIGGER;
 
-	if ( self->spawnflags & 2 ) {
+	if (BG_IsCooperativeGametype(g_gametype.integer) ? self->targetname != NULL : (self->spawnflags & 2) != 0) {
 		self->use = hurt_use;
 	}
 
@@ -2103,11 +2386,40 @@ void SP_trigger_asteroid_field(gentity_t *self)
 
   "target" - What to use when it fires.
 */
-extern qboolean InFOV3( vec3_t spot, vec3_t from, vec3_t fromAngles, int hFOV, int vFOV );
+extern qboolean InFOV3( const vec3_t spot, const vec3_t from, const vec3_t fromAngles, int hFOV, int vFOV );
+static qboolean CampaignTriggerVisible(gentity_t *self, gentity_t *player)
+{
+	vec3_t direction, forward;
+	vec3_t mins = {-1, -1, -1}, maxs = {1, 1, 1};
+	trace_t trace;
+	float distance;
+	/* Stock SP observation triggers belong to the playing human. A bot,
+	 * spectator or dead body must not consume a later story observation. */
+	if (player->NPC || (player->r.svFlags & SVF_BOT) || player->health <= 0 ||
+		player->client->pers.connected != CON_CONNECTED) return qfalse;
+	VectorSubtract(self->r.currentOrigin, player->client->renderInfo.eyePoint, direction);
+	distance = VectorNormalize(direction);
+	if (distance >= self->radius) return qfalse;
+	AngleVectors(player->client->ps.viewangles, forward, NULL, NULL);
+	if (DotProduct(forward, direction) <= self->random) return qfalse;
+	if (!trap_InPVS(self->r.currentOrigin, player->client->renderInfo.eyePoint)) return qfalse;
+	if (self->spawnflags & 1) return qtrue;
+	trap_Trace(&trace, player->client->renderInfo.eyePoint, mins, maxs,
+		self->r.currentOrigin, player->s.number, MASK_OPAQUE);
+	return !trace.allsolid && !trace.startsolid && trace.fraction == 1.0f;
+}
+
 void trigger_visible_think(gentity_t *self)
 {
 	int i;
 	gentity_t *player;
+	const qboolean campaign = BG_IsCooperativeGametype(g_gametype.integer);
+	/* Keep retrying while disabled. Consuming an inactive observation here
+	 * loses the map's later target_activate/SET_ACTIVE story transition. */
+	if (campaign && (self->flags & FL_INACTIVE)) {
+		self->nextthink = level.time + 500;
+		return;
+	}
 
 	for ( i = 0; i < MAX_CLIENTS; i++ )
 	{
@@ -2125,27 +2437,34 @@ void trigger_visible_think(gentity_t *self)
 			(self->spawnflags & 2))
 			continue;
 
-		if (self->radius)
+		if (campaign)
 		{
-			if(Distance(self->s.origin, player->client->renderInfo.eyePoint) > self->radius)
-			{
-				continue;
-			}
+			if (!CampaignTriggerVisible(self, player)) continue;
 		}
-
-		if (self->genericValue1)
-		{//FOV check
-			if(!InFOV3(self->s.origin, player->client->renderInfo.eyePoint, player->client->ps.viewangles, self->genericValue1, self->genericValue1))
+		else
+		{
+			if (self->radius)
 			{
-				continue;
+				if(Distance(self->s.origin, player->client->renderInfo.eyePoint) > self->radius)
+				{
+					continue;
+				}
 			}
-		}
 
-		if (!self->genericValue2)
-		{//visibility check
-			if(!OrgVisible(player->client->renderInfo.eyePoint, self->s.origin, -1))
-			{
-				continue;
+			if (self->genericValue1)
+			{//FOV check
+				if(!InFOV3(self->s.origin, player->client->renderInfo.eyePoint, player->client->ps.viewangles, self->genericValue1, self->genericValue1))
+				{
+					continue;
+				}
+			}
+
+			if (!self->genericValue2)
+			{//visibility check
+				if(!OrgVisible(player->client->renderInfo.eyePoint, self->s.origin, -1))
+				{
+					continue;
+				}
 			}
 		}
 
@@ -2166,6 +2485,13 @@ void SP_trigger_visible(gentity_t *self)
 	InitTrigger(self);
 
 	G_SpawnInt("FOV","0",&self->genericValue1);
+	if (BG_IsCooperativeGametype(g_gametype.integer)) {
+		float fov;
+		if (self->radius <= 0) self->radius = 512;
+		G_SpawnFloat("FOV", "0", &fov);
+		/* Match SP's dot-product threshold, including its default cone. */
+		self->random = fov > 0 ? 1.0f - fov / 90.0f : 0.7f;
+	}
 
 	if(self->spawnflags & 1)
 	{//no obsticle tracing
@@ -2193,3 +2519,10 @@ void SP_trigger_location(gentity_t *self)
 
 //[/CoOp]
 
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_trigger
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_trigger
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

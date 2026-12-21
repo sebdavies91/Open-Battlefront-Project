@@ -148,13 +148,13 @@ qboolean CG_OwnerDrawVisible(int flags) {
 	}
 
 	if (flags & CG_SHOW_ANYTEAMGAME) {
-		if( cgs.gametype >= GT_TEAM) {
+		if( BG_IsTeamGametype(cgs.gametype)) {
 			return qtrue;
 		}
 	}
 
 	if (flags & CG_SHOW_ANYNONTEAMGAME) {
-		if( cgs.gametype < GT_TEAM) {
+		if( !BG_IsTeamGametype(cgs.gametype)) {
 			return qtrue;
 		}
 	}
@@ -178,7 +178,7 @@ qboolean CG_OwnerDrawVisible(int flags) {
 	}
 
 	if (flags & CG_SHOW_SINGLEPLAYER) {
-		if( cgs.gametype == GT_SINGLE_PLAYER ) {
+		if( BG_IsCooperativeGametype(cgs.gametype) ) {
 			return qtrue;
 		}
 	}
@@ -216,7 +216,7 @@ const char *CG_GetGameStatusText(void) {
 	{
 		s = "";
 	}	
-	else if ( cgs.gametype < GT_TEAM)
+	else if ( !BG_IsTeamGametype(cgs.gametype))
 	{
 		if (cg.snap->ps.persistant[PERS_TEAM] != TEAM_SPECTATOR ) 
 		{
@@ -246,10 +246,16 @@ const char *CG_GameTypeString(void) {
 		return "Holocron FFA";
 	} else if ( cgs.gametype == GT_JEDIMASTER ) {
 		return "Jedi Master";
+	} else if ( cgs.gametype == GT_DUEL ) {
+		return "Duel";
+	} else if ( cgs.gametype == GT_POWERDUEL ) {
+		return "Power Duel";
 	//[CoOp]
 	//I don't think this function is used by anything but I'm fixing it for CoOp anyway.
 	//thanks to redsaurus for pointing this out.
-	} else if ( cgs.gametype == GT_SINGLE_PLAYER ) {
+	} else if ( cgs.gametype == GT_SINGLEPLAYER ) {
+		return "Singleplayer";
+	} else if ( cgs.gametype == GT_COOPERATIVE ) {
 		return "Cooperative";
 	//[/CoOp]
 	} else if ( cgs.gametype == GT_TEAM ) {

@@ -3,6 +3,7 @@
 // NPC.cpp - generic functions
 //
 #include "b_local.h"
+#include "g_ICARUScb.h"
 #include "anims.h"
 #include "say.h"
 #include "../icarus/Q3_Interface.h"
@@ -40,24 +41,49 @@ gNPC_t			*NPCInfo;
 gclient_t		*client;
 usercmd_t		ucmd;
 
-// Random NPC thermal/backpack rocket use.  Keep this separate from bot AI;
-// NPCs drive the global ucmd directly instead of bot actionflags.
-#define NPC_THERMAL_DECIDE_INTERVAL          120
-#define NPC_THERMAL_USE_COOLDOWN            5000
-#define NPC_THERMAL_MIN_DIST                650.0f
-#define NPC_THERMAL_MAX_DIST               1200.0f
-#define NPC_THERMAL_RANDOM_CHANCE            120
+unsigned int obp_aiNpcThinkCalls = 0;
+unsigned int obp_aiNpcBStateCalls = 0;
+unsigned int obp_aiNpcBStatePeakPerFrame = 0;
+unsigned int obp_aiNpcIdleBStateCalls = 0;
+unsigned int obp_aiNpcCombatBStateCalls = 0;
+unsigned int obp_aiNpcScheduleStaggers = 0;
+unsigned int obp_aiNpcSolidChecks = 0;
+unsigned int obp_aiNpcSolidSkips = 0;
+unsigned int obp_aiNpcSolidRecoveries = 0;
+unsigned int obp_aiNpcGroupFastHits = 0;
+unsigned int obp_aiNpcGroupFullSearches = 0;
+unsigned int obp_aiNpcGroupRefreshes = 0;
+unsigned int obp_aiNpcGroupRefreshSkips = 0;
 
-#define NPC_BACKPACKROCKET_DECIDE_INTERVAL   150
-#define NPC_BACKPACKROCKET_USE_COOLDOWN     6500
-#define NPC_BACKPACKROCKET_MIN_DIST         700.0f
-#define NPC_BACKPACKROCKET_MAX_DIST        2200.0f
-#define NPC_BACKPACKROCKET_RANDOM_CHANCE      80
+static int obp_npcStatsFrameTime = -1;
+static unsigned int obp_npcBStateCallsThisFrame = 0;
+static qboolean obp_npcScheduleInitialized[MAX_GENTITIES];
+static gNPC_t *obp_npcTrackedInfo[MAX_GENTITIES];
+static int obp_npcNextSolidCheck[MAX_GENTITIES];
+static qboolean obp_npcSolidOriginInitialized[MAX_GENTITIES];
+static vec3_t obp_npcSolidOrigin[MAX_GENTITIES];
 
-static int npcThermalUseCooldownUntil[MAX_GENTITIES];
-static int npcNextThermalDecision[MAX_GENTITIES];
-static int npcBackpackRocketUseCooldownUntil[MAX_GENTITIES];
-static int npcNextBackpackRocketDecision[MAX_GENTITIES];
+void NPC_OBPResetOptimizationStats(void)
+{
+	obp_aiNpcBStatePeakPerFrame = 0;
+	obp_aiNpcIdleBStateCalls = 0;
+	obp_aiNpcCombatBStateCalls = 0;
+	obp_aiNpcScheduleStaggers = 0;
+	obp_aiNpcSolidChecks = 0;
+	obp_aiNpcSolidSkips = 0;
+	obp_aiNpcSolidRecoveries = 0;
+	obp_aiNpcGroupFastHits = 0;
+	obp_aiNpcGroupFullSearches = 0;
+	obp_aiNpcGroupRefreshes = 0;
+	obp_aiNpcGroupRefreshSkips = 0;
+	obp_npcStatsFrameTime = -1;
+	obp_npcBStateCallsThisFrame = 0;
+	memset(obp_npcScheduleInitialized, 0, sizeof(obp_npcScheduleInitialized));
+	memset(obp_npcTrackedInfo, 0, sizeof(obp_npcTrackedInfo));
+	memset(obp_npcNextSolidCheck, 0, sizeof(obp_npcNextSolidCheck));
+	memset(obp_npcSolidOriginInitialized, 0, sizeof(obp_npcSolidOriginInitialized));
+	memset(obp_npcSolidOrigin, 0, sizeof(obp_npcSolidOrigin));
+}
 
 // Allow NPCs to think/fight while piloting vehicles (but not as passive passengers).
 static qboolean NPC_IsVehiclePilot( const gentity_t *self )
@@ -89,8 +115,7 @@ static bState_t G_CurrentBState( gNPC_t *gNPC );
 
 // Forward declarations for functions defined later in this file (C89-friendly).
 static void NPC_CheckInSolidFix( void );
-static void NPC_HandleThermal( void );
-static void NPC_HandleBackpackRocket( void );
+static qboolean NPC_ApplyCombatOrdnance( bState_t bState, qboolean refreshScriptFacing, qboolean *ownsCommand );
 
 void pitch_roll_for_slope( gentity_t *forwhom, vec3_t pass_slope );
 extern void GM_Dying( gentity_t *self );
@@ -183,13 +208,7 @@ NPC_RemoveBody
 Determines when it's ok to ditch the corpse
 ----------------------------------------
 */
-#define REMOVE_DISTANCE		128
-#define REMOVE_DISTANCE_SQR (REMOVE_DISTANCE * REMOVE_DISTANCE)
-
 //[CoOp] SP Code
-extern float DistancetoClosestPlayer(vec3_t position, int enemyTeam);
-extern qboolean InPlayersFOV(vec3_t position, int enemyTeam, int hFOV, 
-					  int vFOV, qboolean CheckClearLOS);
 qboolean G_OkayToRemoveCorpse( gentity_t *self )
 {//racc - check to see if it's ok to remove this body.
 	//if we're still on a vehicle, we won't remove ourselves until we get ejected
@@ -272,10 +291,10 @@ qboolean G_OkayToRemoveCorpse( gentity_t *self )
 		return qfalse;
 	}
 	
-	if ( trap_ICARUS_IsRunning(self->s.number) )
-	{//still running a script
-		return qfalse;
-	}
+	/* OBP R94 corpse timing: once a non-key NPC has reached the same
+	 * g_corpseRemovalTime deadline used by player/bot bodies, a lingering
+	 * death/follower ICARUS task must not pin the corpse forever.  Key
+	 * carriers are protected above until the key is actually collected. */
 
 	if ( self->activator 
 		&& self->activator->client 
@@ -312,237 +331,47 @@ qboolean G_OkayToRemoveCorpse( gentity_t *self )
 }
 
 
-extern float DistancetoClosestPlayer(vec3_t position, int enemyTeam);
-extern qboolean InPlayersFOV(vec3_t position, int enemyTeam, int hFOV, 
-					  int vFOV, qboolean CheckClearLOS);
 //[/CoOp]
 void NPC_RemoveBody( gentity_t *self )
 {
-	//[CoOp] SP Code
+	// Keep corpse physics/task maintenance alive while a protected corpse waits.
 	self->nextthink = level.time + FRAMETIME/2;
-
-	//run physics at 20fps
 	CorpsePhysics( self );
-	
-	/* old code
-	CorpsePhysics( self );
-
-	self->nextthink = level.time + FRAMETIME;
-	*/
-	//[/CoOp]
 
 	if ( self->NPC->nextBStateThink <= level.time )
-	{//racc - run logic at 20fps
-		trap_ICARUS_MaintainTaskManager(self->s.number);
-	//[CoOp] SP Code
+	{
+		trap_ICARUS_MaintainTaskManager( self->s.number );
 		self->NPC->nextBStateThink = level.time + FRAMETIME;
 
+		/* All dead NPCs use the same removal deadline as player/bot bodies.
+		 * The only persistent gameplay/objective exception is a corpse still
+		 * carrying a key (self->message).  Vehicle/monster/drag safety gates
+		 * inside G_OkayToRemoveCorpse remain so we never free an entity while
+		 * another live system still owns it. */
 		if ( !G_OkayToRemoveCorpse( self ) )
 		{
 			return;
 		}
 
-		// I don't consider this a hack, it's creative coding . . . 
-		// I agree, very creative... need something like this for ATST and GALAKMECH too!
-		if (self->client->NPC_class == CLASS_MARK1)
+		/* Preserve Mark1's final dead-state processing before cleanup. */
+		if ( self->client->NPC_class == CLASS_MARK1 )
 		{
 			Mark1_dying( self );
 		}
 
-		// Since these blow up, remove the bounding box.
-		if ( self->client->NPC_class == CLASS_REMOTE 
-			|| self->client->NPC_class == CLASS_SENTRY
-			|| self->client->NPC_class == CLASS_PROBE
-			|| self->client->NPC_class == CLASS_INTERROGATOR
-			|| self->client->NPC_class == CLASS_PROBE
-			|| self->client->NPC_class == CLASS_MARK2 )
+		/* Remove an attached saber entity before freeing the NPC entity itself. */
+		if ( self->client->ps.saberEntityNum > 0 &&
+			 self->client->ps.saberEntityNum < ENTITYNUM_WORLD )
 		{
-			G_FreeEntity( self );
-			return;
-		}
-
-		//FIXME: don't ever inflate back up?
-		self->r.maxs[2] = self->client->renderInfo.eyePoint[2] - self->r.currentOrigin[2] + 4;
-		if ( self->r.maxs[2] < -8 )
-		{
-			self->r.maxs[2] = -8;
-		}
-
-		if ( (self->NPC->aiFlags&NPCAI_HEAL_ROSH) )
-		{//kothos twins' bodies are never removed
-			return;
-		}
-
-		if ( self->client->NPC_class == CLASS_GALAKMECH )
-		{//never disappears
-			return;
-		}
-
-		//racc - entity removal code.
-		//racc - do some visual checks to make sure we don't disappear in front of a player
-		//but only if we're a protocol droid and an enemy dude.
-		if ( self->NPC && self->NPC->timeOfDeath <= level.time )
-		{
-			self->NPC->timeOfDeath = level.time + 1000;
-			// Only do all of this nonsense for Scav boys ( and girls )
-		///	if ( self->client->playerTeam == TEAM_SCAVENGERS || self->client->playerTeam == TEAM_KLINGON 
-		//		|| self->client->playerTeam == TEAM_HIROGEN || self->client->playerTeam == TEAM_MALON )
-			// should I check NPC_class here instead of TEAM ? - dmv
-			//if( self->client->playerTeam == NPCTEAM_ENEMY || self->client->NPC_class == CLASS_PROTOCOL )
+			gentity_t *saberent = &g_entities[self->client->ps.saberEntityNum];
+			if ( saberent->inuse )
 			{
-				self->nextthink = level.time + FRAMETIME; // try back in a second
-
-				if( DistancetoClosestPlayer(self->r.currentOrigin, -1) <= REMOVE_DISTANCE )
-				//if ( DistanceSquared( g_entities[0].r.currentOrigin, self->r.currentOrigin ) <= REMOVE_DISTANCE_SQR )
-				{
-					return;
-				}
-
-				if(InPlayersFOV(self->r.currentOrigin, -1, 110, 90, qtrue))
-				{//a player sees the body, delay removal.
-					return;
-				}
-				
-				/* replaced by above.
-				if ( (InFOVFromPlayerView( self, 110, 90 )) ) // generous FOV check
-				{
-					if ( (NPC_ClearLOS( &g_entities[0], self->currentOrigin )) )
-					{
-						return;
-					}
-				}
-				*/
-			}
-
-			//noone can see us and we're ready to disappear.  Try to disappear.
-
-			//FIXME: there are some conditions - such as heavy combat - in which we want
-			//			to remove the bodies... but in other cases it's just weird, like
-			//			when they're right behind you in a closed room and when they've been
-			//			placed as dead NPCs by a designer...
-			//			For now we just assume that a corpse with no enemy was 
-			//			placed in the map as a corpse
-
-			//racc - I'm pretty sure that any "corpses" placed on the maps actually have health and are not technically dead.  
-			//As such, I'm removing this to prevent NPC corpses from not disappear when killed by something other than another
-			//creature.
-			//if ( self->enemy )
-			{
-				if ( self->client && self->client->ps.saberEntityNum > 0 && self->client->ps.saberEntityNum < ENTITYNUM_WORLD )
-				{
-					gentity_t *saberent = &g_entities[self->client->ps.saberEntityNum];
-					if ( saberent )
-					{
-						G_FreeEntity( saberent );
-					}
-				}
-				G_FreeEntity( self );
+				G_FreeEntity( saberent );
 			}
 		}
+
+		G_FreeEntity( self );
 	}
-
-	/* old code
-	}
-	self->NPC->nextBStateThink = level.time + FRAMETIME;
-
-	if ( self->message )
-	{//I still have a key
-		return;
-	}
-
-	// I don't consider this a hack, it's creative coding . . . 
-	// I agree, very creative... need something like this for ATST and GALAKMECH too!
-	if (self->client->NPC_class == CLASS_MARK1)
-	{
-		Mark1_dying( self );
-	}
-
-	// Since these blow up, remove the bounding box.
-	if ( self->client->NPC_class == CLASS_REMOTE 
-		|| self->client->NPC_class == CLASS_SENTRY
-		|| self->client->NPC_class == CLASS_PROBE
-		|| self->client->NPC_class == CLASS_INTERROGATOR
-		|| self->client->NPC_class == CLASS_PROBE
-		|| self->client->NPC_class == CLASS_MARK2 )
-	{
-		//if ( !self->taskManager || !self->taskManager->IsRunning() )
-		if (!trap_ICARUS_IsRunning(self->s.number))
-		{
-			if ( !self->activator || !self->activator->client || !(self->activator->client->ps.eFlags2&EF2_HELD_BY_MONSTER) )
-			{//not being held by a Rancor
-				G_FreeEntity( self );
-			}
-		}
-		return;
-	}
-
-	//FIXME: don't ever inflate back up?
-	self->r.maxs[2] = self->client->renderInfo.eyePoint[2] - self->r.currentOrigin[2] + 4;
-	if ( self->r.maxs[2] < -8 )
-	{
-		self->r.maxs[2] = -8;
-	}
-
-	if ( self->client->NPC_class == CLASS_GALAKMECH )
-	{//never disappears
-		return;
-	}
-	if ( self->NPC && self->NPC->timeOfDeath <= level.time )
-	{
-		self->NPC->timeOfDeath = level.time + 1000;
-		// Only do all of this nonsense for Scav boys ( and girls )
-	///	if ( self->client->playerTeam == NPCTEAM_SCAVENGERS || self->client->playerTeam == NPCTEAM_KLINGON 
-	//		|| self->client->playerTeam == NPCTEAM_HIROGEN || self->client->playerTeam == NPCTEAM_MALON )
-		// should I check NPC_class here instead of TEAM ? - dmv
-		if( self->client->playerTeam == NPCTEAM_ENEMY || self->client->NPC_class == CLASS_PROTOCOL )
-		{
-			self->nextthink = level.time + FRAMETIME; // try back in a second
-
-			*//*
-			if ( DistanceSquared( g_entities[0].r.currentOrigin, self->r.currentOrigin ) <= REMOVE_DISTANCE_SQR )
-			{
-				return;
-			}
-
-			if ( (InFOV( self, &g_entities[0], 110, 90 )) ) // generous FOV check
-			{
-				if ( (NPC_ClearLOS2( &g_entities[0], self->r.currentOrigin )) )
-				{
-					return;
-				}
-			}
-			*//*
-			//Don't care about this for MP I guess.
-		}
-
-		//FIXME: there are some conditions - such as heavy combat - in which we want
-		//			to remove the bodies... but in other cases it's just weird, like
-		//			when they're right behind you in a closed room and when they've been
-		//			placed as dead NPCs by a designer...
-		//			For now we just assume that a corpse with no enemy was 
-		//			placed in the map as a corpse
-		if ( self->enemy )
-		{
-			//if ( !self->taskManager || !self->taskManager->IsRunning() )
-			if (!trap_ICARUS_IsRunning(self->s.number))
-			{
-				if ( !self->activator || !self->activator->client || !(self->activator->client->ps.eFlags2&EF2_HELD_BY_MONSTER) )
-				{//not being held by a Rancor
-					if ( self->client && self->client->ps.saberEntityNum > 0 && self->client->ps.saberEntityNum < ENTITYNUM_WORLD )
-					{
-						gentity_t *saberent = &g_entities[self->client->ps.saberEntityNum];
-						if ( saberent )
-						{
-							G_FreeEntity( saberent );
-						}
-					}
-					G_FreeEntity( self );
-				}
-			}
-		}
-	}
-	*/
-	//[/CoOp]
 }
 
 /*
@@ -554,64 +383,23 @@ Determines when it's ok to ditch the corpse
 */
 
 int BodyRemovalPadTime( gentity_t *ent )
-{//racc - sets how long to wait before trying to remove the NPC's body.
-	int	time;
+{
+	int removalTime;
 
 	if ( !ent || !ent->client )
-		return 0;
-/*
-	switch ( ent->client->playerTeam )
 	{
-	case NPCTEAM_KLINGON:	// no effect, we just remove them when the player isn't looking
-	case NPCTEAM_SCAVENGERS:
-	case NPCTEAM_HIROGEN:
-	case NPCTEAM_MALON:
-	case NPCTEAM_IMPERIAL:
-	case NPCTEAM_STARFLEET:
-		time = 10000; // 15 secs.
-		break;
-
-	case NPCTEAM_BORG:
-		time = 2000;
-		break;
-
-	case NPCTEAM_STASIS:
-		return qtrue;
-		break;
-
-	case NPCTEAM_FORGE:
-		time = 1000;
-		break;
-
-	case NPCTEAM_BOTS:
-//		if (!Q_stricmp( ent->NPC_type, "mouse" ))
-//		{
-			time = 0;
-//		}
-//		else
-//		{
-//			time = 10000;
-//		}
-		break;
-
-	case NPCTEAM_8472:
-		time = 2000;
-		break;
-
-	default:
-		// never go away
-		time = Q3_INFINITE;
-		break;
+		return 0;
 	}
-*/
-	// team no longer indicates species/race, so in this case we'd use NPC_class, but
-	switch( ent->client->NPC_class )
+
+	/* Vanilla SP removes droids that destroy/explode immediately instead of
+	 * leaving their intact corpse model around for the general corpse timer.
+	 * Keep R94's configurable corpse lifetime for ordinary NPC bodies only. */
+	switch ( ent->client->NPC_class )
 	{
 	case CLASS_MOUSE:
 	case CLASS_GONK:
 	case CLASS_R2D2:
 	case CLASS_R5D2:
-	//case CLASS_PROTOCOL:
 	case CLASS_MARK1:
 	case CLASS_MARK2:
 	case CLASS_PROBE:
@@ -619,32 +407,19 @@ int BodyRemovalPadTime( gentity_t *ent )
 	case CLASS_REMOTE:
 	case CLASS_SENTRY:
 	case CLASS_INTERROGATOR:
-		time = 0;
-		break;
+		return 0;
 	default:
-		//[NOBODYQUE]
-		//NPCs use g_corpseRemovalTime now.
-		// never go away
-		if ( g_corpseRemovalTime.integer <= 0 )
-		{
-			time = Q3_INFINITE;
-		}
-		else
-		{
-			time = g_corpseRemovalTime.integer*1000;
-		}
-
-		// never go away
-	//	time = Q3_INFINITE;
-		// for now I'm making default 10000
-		//time = 10000;
-		//[NOBODYQUE]
 		break;
-
 	}
-	
 
-	return time;
+	removalTime = g_corpseRemovalTime.integer;
+	if ( removalTime <= 0 )
+	{
+		/* Preserve OBP's finite fallback for normal corpses/entity pressure. */
+		removalTime = 30;
+	}
+
+	return removalTime * 1000;
 }
 
 
@@ -921,47 +696,11 @@ static void DeadThink ( void )
 		//death anim done (or were given a specific amount of time to wait before removal), wait the requisite amount of time them remove
 		if ( level.time >= NPCInfo->timeOfDeath + BodyRemovalPadTime( NPC ) )
 		{
-			if ( NPC->client->ps.eFlags & EF_NODRAW )
-			{//racc - we're not drawing this body anyway, just remove if ready.
-				if (!trap_ICARUS_IsRunning(NPC->s.number))
-				//if ( !NPC->taskManager || !NPC->taskManager->IsRunning() )
-				{
-					NPC->think = G_FreeEntity;
-					NPC->nextthink = level.time + FRAMETIME;
-				}
-			}
-			else
-			{
-				class_t	npc_class;
-
-				//[CoOp] 
-				//removed call because the function doesn't do anything anyway.
-				// Start the body effect first, then delay 400ms before ditching the corpse
-				//NPC_RemoveBodyEffect();
-				//[/CoOp]
-
-				//FIXME: keep it running through physics somehow?
-				NPC->think = NPC_RemoveBody;
-
-				//[CoOp] SP Code
-				NPC->nextthink = level.time + FRAMETIME/2;
-				//NPC->nextthink = level.time + FRAMETIME;
-				//[/CoOp]
-			//	if ( NPC->client->playerTeam == NPCTEAM_FORGE )
-			//		NPCInfo->timeOfDeath = level.time + FRAMETIME * 8;
-			//	else if ( NPC->client->playerTeam == NPCTEAM_BOTS )
-				npc_class = NPC->client->NPC_class;
-				// check for droids
-				if ( npc_class == CLASS_SEEKER || npc_class == CLASS_REMOTE || npc_class == CLASS_PROBE || npc_class == CLASS_MOUSE ||
-					 npc_class == CLASS_GONK || npc_class == CLASS_R2D2 || npc_class == CLASS_R5D2 ||
-					 npc_class == CLASS_MARK2 || npc_class == CLASS_SENTRY )//npc_class == CLASS_PROTOCOL ||
-				{//racc - droids quit drawing and are removed after a while.
-					NPC->client->ps.eFlags |= EF_NODRAW;
-					NPCInfo->timeOfDeath = level.time + FRAMETIME * 8;
-				}
-				else
-					NPCInfo->timeOfDeath = level.time + FRAMETIME * 4;
-			}
+			/* R94: every dead NPC reaches the same timed cleanup path.
+			 * Key/message corpses are not deleted here; NPC_RemoveBody keeps
+			 * them alive and touchable until NPC_Touch clears self->message. */
+			NPC->think = NPC_RemoveBody;
+			NPC->nextthink = level.time + FRAMETIME/2;
 			return;
 		}
 	}
@@ -1025,6 +764,62 @@ void ClearNPCGlobals( void )
 	NPCInfo = NULL;
 	client = NULL;
 }
+
+/* A vehicle can lose its last hostile rider between behavior updates. Check
+ * the retained target on the intervening physics step as well: replaying the
+ * previous command must not keep firing at an abandoned or friendly hull. */
+static qboolean NPC_ClearInvalidVehicleEnemy( gentity_t *self, usercmd_t *command )
+{
+	int attackButtons = BUTTON_ATTACK | BUTTON_ALT_ATTACK | BUTTON_FORCEGRIP |
+		BUTTON_FORCE_LIGHTNING | BUTTON_FORCE_DRAIN | BUTTON_SABERTHROW | BUTTON_THERMALTHROW;
+	if ( !self || !self->NPC || !self->client || !G_IsVehicleEntity(self->enemy) ||
+		G_VehicleEnemyOccupant(self, self->enemy) )
+	{
+		return qfalse;
+	}
+	switch ( self->client->ps.fd.forcePowerSelected )
+	{
+	case FP_PUSH: case FP_PULL: case FP_TELEPATHY:
+	case FP_GRIP: case FP_LIGHTNING: case FP_DRAIN:
+		attackButtons |= BUTTON_FORCEPOWER;
+		break;
+	default:
+		break; // Retain selected healing, protection and movement powers.
+	}
+
+	G_ClearEnemy( self );
+	self->NPC->attackHoldTime = 0;
+	self->NPC->last_ucmd.buttons &= ~attackButtons;
+	self->client->pers.cmd.buttons &= ~attackButtons;
+	if ( command ) command->buttons &= ~attackButtons;
+	G_CancelAIWeaponCharge( self );
+	G_AIOrdnanceCancel( self );
+	return qtrue;
+}
+
+/* Movement contacts can destroy a prop whose targets remove or replace this
+ * NPC. Keep the physics result from resuming the retired actor's AI epilogue. */
+static qboolean NPC_ClientMoveAlive( gentity_t *self, usercmd_t *command )
+{
+	gclient_t *moveClient = self->client;
+	gNPC_t *moveInfo = self->NPC;
+	const int moveGeneration = self->s.userInt2;
+
+	NPC_ClearInvalidVehicleEnemy( self, command );
+	ClientThink( self->s.number, command );
+	if ( !self->inuse || self->client != moveClient || self->NPC != moveInfo ||
+		self->s.userInt2 != moveGeneration )
+	{
+		if ( NPC == self ) ClearNPCGlobals();
+		return qfalse;
+	}
+	/* A synchronous target may have run a different actor's logic. */
+	NPC = self;
+	NPCInfo = moveInfo;
+	client = moveClient;
+	return qtrue;
+}
+
 //===============
 
 extern	qboolean	showBBoxes;
@@ -1063,210 +858,112 @@ void NPC_ShowDebugInfo (void)
 extern qboolean InPlayersPVS(vec3_t point);
 //[/CoOp]
 
-static qboolean NPC_AIUseClearForwardTrace( float dist )
+/* Autonomous skill weapons must not take over a script's facing, movement,
+ * animation or explicit firing command. Recheck this on the 50 ms physics
+ * continuation as well as the full behavior update. */
+static qboolean NPC_OrdnanceBehaviorAllows( bState_t state )
 {
-	vec3_t startW, endW, fwdW;
-	trace_t trW;
-
-	if (!NPC || !NPC->client)
+	switch ( state )
 	{
+	case BS_CINEMATIC:
+	case BS_WAIT:
+	case BS_SLEEP:
+	case BS_REMOVE:
+	case BS_NOCLIP:
+	case BS_JUMP:
+	case BS_FLEE:
 		return qfalse;
+	default:
+		return qtrue;
 	}
-
-	VectorCopy(NPC->r.currentOrigin, startW);
-	startW[2] += NPC->client->ps.viewheight;
-
-	AngleVectors(NPC->client->ps.viewangles, fwdW, NULL, NULL);
-	VectorMA(startW, dist, fwdW, endW);
-	trap_Trace(&trW, startW, NULL, NULL, endW, NPC->s.number, MASK_SOLID);
-
-	return (trW.fraction >= 1.0f) ? qtrue : qfalse;
 }
 
-static qboolean NPC_AIUseHasValidEnemyInRange( float minDist, float maxDist, float *outDist )
+static qboolean NPC_AutonomousOrdnanceAllowed( bState_t bState )
 {
-	vec3_t toEnemy;
-	float dist;
-
-	if (!NPC || !NPC->client || !NPC->enemy || !NPC->enemy->client || NPC->enemy->health <= 0)
+	if ( !NPC || !NPCInfo || !NPC->client || !NPC->inuse ||
+		NPC->s.eType != ET_NPC || NPC->health <= 0 ||
+		(NPC->client->skillLevel[SK_BACKPACKROCKET] < FORCE_LEVEL_1 &&
+		 NPC->client->skillLevel[SK_THERMAL] < FORCE_LEVEL_1 &&
+		 NPC->client->skillLevel[SK_TRIPMINE] < FORCE_LEVEL_1 &&
+		 NPC->client->skillLevel[SK_DETPACK] < FORCE_LEVEL_1 &&
+		 NPC->client->ps.weapon != WP_THERMAL &&
+		 NPC->client->ps.weapon != WP_TRIP_MINE &&
+		 NPC->client->ps.weapon != WP_DET_PACK) ||
+		NPCInfo->controlledTime > level.time || NPCInfo->surrenderTime > level.time ||
+		NPC->s.m_iVehicleNum || NPC->m_pVehicle || NPC->client->NPC_class == CLASS_VEHICLE ||
+		(NPC->r.svFlags & SVF_ICARUS_FREEZE) ||
+		(NPC->next_roff_time && NPC->next_roff_time >= level.time) ||
+		(NPCInfo->scriptFlags & (SCF_DONT_FIRE | SCF_FIRE_WEAPON |
+		 SCF_FIRE_WEAPON_NO_ANIM | SCF_IGNORE_ENEMIES | SCF_FORCED_MARCH |
+		 SCF_LEAN_LEFT | SCF_LEAN_RIGHT | SCF_FACE_MOVE_DIR | SCF_SAFE_REMOVE)) ||
+		!NPC_OrdnanceBehaviorAllows( bState ) ||
+		!NPC_OrdnanceBehaviorAllows( G_CurrentBState( NPCInfo ) ) )
 	{
 		return qfalse;
 	}
 
-	if (NPC->enemy->flags & FL_DONT_SHOOT)
+	if ( trap_ICARUS_TaskIDPending( NPC, TID_MOVE_NAV ) ||
+		trap_ICARUS_TaskIDPending( NPC, TID_ANGLE_FACE ) ||
+		trap_ICARUS_TaskIDPending( NPC, TID_ANIM_UPPER ) ||
+		trap_ICARUS_TaskIDPending( NPC, TID_ANIM_LOWER ) ||
+		trap_ICARUS_TaskIDPending( NPC, TID_ANIM_BOTH ) ||
+		trap_ICARUS_TaskIDPending( NPC, TID_BSTATE ) ||
+		trap_ICARUS_TaskIDPending( NPC, TID_SHOOT ) )
 	{
 		return qfalse;
 	}
 
-	if (OnSameTeam(NPC, NPC->enemy))
-	{
-		return qfalse;
-	}
-
-	VectorSubtract(NPC->enemy->r.currentOrigin, NPC->r.currentOrigin, toEnemy);
-	dist = VectorLength(toEnemy);
-
-	if (outDist)
-	{
-		*outDist = dist;
-	}
-
-	if (dist < minDist || dist > maxDist)
-	{
-		return qfalse;
-	}
-
-	if (!NPC_ClearLOS4(NPC->enemy))
-	{
-		return qfalse;
-	}
-
+	/* Target validity belongs to the shared safety path: losing a target or
+	 * observing its surrender must also cancel an equipped explosive charge. */
 	return qtrue;
 }
 
-static void NPC_HandleThermal( void )
+static qboolean NPC_ApplyCombatOrdnance( bState_t bState, qboolean refreshScriptFacing, qboolean *ownsCommand )
 {
-	int entNum;
-	int now;
-	float dist;
-	int chance;
+	gentity_t *self = NPC;
+	gclient_t *savedClient;
+	gNPC_t *savedInfo;
+	int savedGeneration;
+	qboolean allowed, owned;
 
-	if (!NPC || !NPC->client)
+	if ( !self || !self->inuse || !self->client || !self->NPC )
 	{
-		return;
+		return qfalse;
 	}
-
-	entNum = NPC->s.number;
-	if (entNum < 0 || entNum >= MAX_GENTITIES)
+	savedClient = self->client;
+	savedInfo = self->NPC;
+	savedGeneration = self->s.userInt2;
+	allowed = NPC_AutonomousOrdnanceAllowed( bState );
+	if ( refreshScriptFacing && !allowed )
 	{
-		return;
-	}
-
-	now = level.time;
-
-	if (NPC->client->skillLevel[SK_THERMAL] < FORCE_LEVEL_1)
-	{
-		return;
-	}
-	if (!(NPC->client->ps.stats[STAT_WEAPONS] & (1 << WP_THERMAL)))
-	{
-		return;
-	}
-	if (NPC->client->ps.ammo[AMMO_THERMAL] <= 0)
-	{
-		return;
-	}
-	if (NPC->client->ps.weaponTime > 0)
-	{
-		return;
-	}
-	if (npcThermalUseCooldownUntil[entNum] > now)
-	{
-		return;
-	}
-	if (npcNextThermalDecision[entNum] > now)
-	{
-		return;
+		/* New authored facing takes priority over a cached combat heading. */
+		NPC_UpdateAngles( qtrue, qtrue );
 	}
 
-	npcNextThermalDecision[entNum] = now + NPC_THERMAL_DECIDE_INTERVAL;
-
-	if (!NPC_AIUseHasValidEnemyInRange(NPC_THERMAL_MIN_DIST, NPC_THERMAL_MAX_DIST, &dist))
+	/* Authored control cancels only the reservation. Ordinary AI still runs
+	 * the safety path after losing its enemy, so clearing fire cannot release
+	 * an old equipped-explosive charge. Both paths retain committed cooldowns. */
+	if ( allowed )
 	{
-		return;
+		owned = G_AIOrdnanceUpdate( self, self->enemy, &ucmd );
 	}
-	if (!NPC_AIUseClearForwardTrace(96.0f))
+	else
 	{
-		return;
+		G_AIOrdnanceCancel( self );
+		owned = qfalse;
 	}
-
-	chance = NPC_THERMAL_RANDOM_CHANCE;
-	if (dist < 800.0f)
+	if ( !self->inuse || self->client != savedClient || self->NPC != savedInfo ||
+		self->s.userInt2 != savedGeneration )
 	{
-		chance += 50;
+		if ( NPC == self ) ClearNPCGlobals();
+		return qfalse;
 	}
-
-	if (Q_irand(0, 1000) >= chance)
-	{
-		return;
-	}
-
-	npcThermalUseCooldownUntil[entNum] = now + NPC_THERMAL_USE_COOLDOWN;
-	ucmd.buttons |= BUTTON_THERMALTHROW;
-}
-
-static void NPC_HandleBackpackRocket( void )
-{
-	int entNum;
-	int now;
-	float dist;
-	int chance;
-
-	if (!NPC || !NPC->client)
-	{
-		return;
-	}
-
-	entNum = NPC->s.number;
-	if (entNum < 0 || entNum >= MAX_GENTITIES)
-	{
-		return;
-	}
-
-	now = level.time;
-
-	if (NPC->client->skillLevel[SK_BACKPACKROCKET] < FORCE_LEVEL_1)
-	{
-		return;
-	}
-	if (NPC->client->backpackrocketTime > now)
-	{
-		return;
-	}
-	if (NPC->client->ps.weaponTime > 0)
-	{
-		return;
-	}
-	if (npcBackpackRocketUseCooldownUntil[entNum] > now)
-	{
-		return;
-	}
-	if (npcNextBackpackRocketDecision[entNum] > now)
-	{
-		return;
-	}
-
-	npcNextBackpackRocketDecision[entNum] = now + NPC_BACKPACKROCKET_DECIDE_INTERVAL;
-
-	if (!NPC_AIUseHasValidEnemyInRange(NPC_BACKPACKROCKET_MIN_DIST, NPC_BACKPACKROCKET_MAX_DIST, &dist))
-	{
-		return;
-	}
-	if (!NPC_AIUseClearForwardTrace(96.0f))
-	{
-		return;
-	}
-
-	chance = NPC_BACKPACKROCKET_RANDOM_CHANCE;
-	if (dist > 1200.0f)
-	{
-		chance += 35;
-	}
-	if (NPC->client->skillLevel[SK_BACKPACKROCKET] >= FORCE_LEVEL_2)
-	{
-		chance += 25;
-	}
-
-	if (Q_irand(0, 1000) >= chance)
-	{
-		return;
-	}
-
-	npcBackpackRocketUseCooldownUntil[entNum] = now + NPC_BACKPACKROCKET_USE_COOLDOWN;
-
-	// Backpack rocket is triggered by crouch + normal use, matching player input.
-	ucmd.buttons |= BUTTON_USE;
-	ucmd.upmove = -127;
+	/* A synchronous launch-side callback may have selected another actor. */
+	NPC = self;
+	NPCInfo = savedInfo;
+	client = savedClient;
+	if ( ownsCommand ) *ownsCommand = owned;
+	return qtrue;
 }
 
 void NPC_ApplyScriptFlags (void)
@@ -2252,14 +1949,13 @@ extern void NPC_BSCivilian_Default( int bState );
 extern qboolean Jedi_CultistDestroyer( gentity_t *self );												 
 void NPC_RunBehavior( int team, int bState )
 {
-	(void)team; // intentionally unused
 
 	/* pet / owner validity */
 	if ( NPC->originalactivator
 		&& NPC->originalactivator->client )
 	{
 		if ( NPC->client->NPC_class == CLASS_SEEKER
-			|| NPC->client->NPC_class == CLASS_SQUADTEAM )
+			|| G_IsSquadTeamClass(NPC->client->NPC_class) )
 		{
 			if ( NPC->originalactivator->health <= 0 )
 			{
@@ -2333,6 +2029,29 @@ void NPC_RunBehavior( int team, int bState )
 		NPC_BSSD_Default();
 	}
 	//[/CoOp]
+	else if ( G_IsSquadTeamClass(NPC->client->NPC_class) && !(NPCInfo->scriptFlags & SCF_FORCED_MARCH) )
+	{
+		G_CheckCharmed(NPC);
+		if (NPCInfo->charmedTime > level.time)
+		{
+			NPC_BehaviorSet_Charmed(bState);
+			return;
+		}
+		if (NPC->originalactivator && NPC->client->leader && bState == BS_HUNT_AND_KILL &&
+			NPCInfo->behaviorState == BS_HUNT_AND_KILL &&
+			!G_ValidEnemy(NPC, NPC->enemy))
+		{
+			G_ClearEnemy(NPC);
+			NPCInfo->goalEntity = NPC->client->leader;
+			NPCInfo->scriptFlags &= ~SCF_CHASE_ENEMIES;
+			NPCInfo->tempBehavior = BS_DEFAULT;
+			bState = NPCInfo->behaviorState = BS_FOLLOW_LEADER;
+		}
+		if (NPC->client->NPC_class == CLASS_SQUADTEAM_MELEE || NPC->client->ps.weapon == WP_SABER)
+			NPC_BehaviorSet_Jedi(bState);
+		else
+			NPC_BehaviorSet_Stormtrooper(bState);
+	}
 	else if ( NPC->client->ps.weapon == WP_SABER )
 	{//jedi
 		NPC_BehaviorSet_Jedi( bState );
@@ -2377,6 +2096,10 @@ void NPC_RunBehavior( int team, int bState )
 	else if ( NPCInfo->scriptFlags & SCF_FORCED_MARCH )
 	{//being forced to march
 		NPC_BSDefault();
+	}
+	else if ( NPC->client->NPC_class == CLASS_ATST )
+	{
+		NPC_BehaviorSet_ATST(bState);
 	}
 	else if ( NPC->client->ps.weapon == WP_TUSKEN_RIFLE )
 	{
@@ -2445,9 +2168,6 @@ void NPC_RunBehavior( int team, int bState )
 			// special cases for enemy droids
 			switch( NPC->client->NPC_class)
 			{
-			case CLASS_ATST:
-				NPC_BehaviorSet_ATST( bState );
-				return;
 			case CLASS_PROBE:
 				NPC_BehaviorSet_ImperialProbe(bState);
 				return;
@@ -2646,6 +2366,8 @@ NPC Behavior state thinking
 void NPC_ExecuteBState ( gentity_t *self)//, int msec ) 
 {
 	bState_t	bState;
+	usercmd_t ordinaryCommand;
+	qboolean ordnanceAim;
 
 	// Defensive programming: this function relies heavily on the NPC globals
 	// (NPC/NPCInfo/client). In MP codebases it is possible for other paths to
@@ -2663,6 +2385,7 @@ void NPC_ExecuteBState ( gentity_t *self)//, int msec )
 	{
 		return;
 	}
+	NPC_ClearInvalidVehicleEnemy( self, &ucmd );
 
 	// NPCMod: avoid some duel oddities
 	if ( self->enemy && self->enemy->client && ( self->enemy->client->ps.duelInProgress ) )
@@ -2855,8 +2578,12 @@ void NPC_ExecuteBState ( gentity_t *self)//, int msec )
 
 	NPC_CheckAttackHold();
 	NPC_ApplyScriptFlags();
-	NPC_HandleThermal();
-	NPC_HandleBackpackRocket();
+	NPC_KeepCurrentFacing();
+	/* Cache the ordinary behavior's movement/facing, not a ballistic aim
+	 * reservation. The no-think physics phase reapplies the shared helper,
+	 * which can then observe a new script command or a lost/replaced target. */
+	ordinaryCommand = ucmd;
+	if ( !NPC_ApplyCombatOrdnance( bState, qfalse, &ordnanceAim ) ) return;
 	
 	//[CoOp] SP Code
 	//doesn't actually do anything.
@@ -2867,18 +2594,18 @@ void NPC_ExecuteBState ( gentity_t *self)//, int msec )
 	// run the bot through the server like it was a real client
 //=== Save the ucmd for the second no-think Pmove ============================
 	ucmd.serverTime = level.time - 50;
-	memcpy( &NPCInfo->last_ucmd, &ucmd, sizeof( usercmd_t ) );
-	if ( !NPCInfo->attackHoldTime )
+	ordinaryCommand.serverTime = ucmd.serverTime;
+	memcpy( &NPCInfo->last_ucmd, &ordinaryCommand, sizeof( usercmd_t ) );
+	if ( ordnanceAim || !NPCInfo->attackHoldTime )
 	{
 		NPCInfo->last_ucmd.buttons &= ~(BUTTON_ATTACK|BUTTON_ALT_ATTACK);//so we don't fire twice in one think
 	}
 //============================================================================
 	NPC_CheckAttackScript();
-	NPC_KeepCurrentFacing();
 
 	if ( !NPC->next_roff_time || NPC->next_roff_time < level.time )
 	{//If we were following a roff, we don't do normal pmoves.
-		ClientThink( NPC->s.number, &ucmd );
+		if ( !NPC_ClientMoveAlive(self, &ucmd) ) return;
 	}
 	else
 	{
@@ -3001,23 +2728,101 @@ In MP, NPCs can occasionally end up embedded in solid after teleports, movers, o
 This is a conservative fix: only runs when we have a valid lastClearOrigin AND the NPC is not currently on a ROFF.
 ===================
 */
+static qboolean NPC_OBPIsIdleSchedulingCandidate(void)
+{
+	bState_t state;
+
+	if (!NPC || !NPCInfo || !NPC->client || NPC->enemy || NPCInfo->goalEntity ||
+		NPCInfo->tempGoal || NPCInfo->eventualGoal || NPCInfo->captureGoal ||
+		(NPCInfo->scriptFlags & (SCF_FIRE_WEAPON | SCF_FORCED_MARCH | SCF_CHASE_ENEMIES)))
+	{
+		return qfalse;
+	}
+
+	state = G_CurrentBState(NPCInfo);
+	return (state == BS_DEFAULT || state == BS_SLEEP || state == BS_WAIT ||
+		state == BS_STAND_GUARD || state == BS_PATROL) ? qtrue : qfalse;
+}
+
+static int NPC_OBPNextBehaviorInterval(qboolean *idleSchedule)
+{
+	int interval = FRAMETIME;
+	*idleSchedule = qfalse;
+
+	if (NPC && NPC->s.weapon == WP_SABER && g_spskill.integer >= 2 &&
+		NPCInfo && NPCInfo->rank > RANK_LT_JG)
+	{
+		return FRAMETIME / 2;
+	}
+
+	if (NPC_OBPIsIdleSchedulingCandidate())
+	{
+		interval = g_aiNpcIdleThinkMsec.integer;
+		if (interval < FRAMETIME)
+		{
+			interval = FRAMETIME;
+		}
+		else if (interval > 1000)
+		{
+			interval = 1000;
+		}
+		*idleSchedule = qtrue;
+	}
+
+	return interval;
+}
+
 static void NPC_CheckInSolidFix( void )
 {
 	trace_t	trace;
 	vec3_t	point;
+	int entityNum;
+	int interval;
 
 	if ( !NPC || !NPCInfo || !NPC->client )
 	{
 		return;
 	}
 
-	/* Don't fight scripted ROFF movement */
-	if ( NPC->next_roff_time && NPC->next_roff_time >= level.time )
+	entityNum = NPC->s.number;
+	if (entityNum < 0 || entityNum >= MAX_GENTITIES)
 	{
 		return;
 	}
 
-	
+	/* Don't fight scripted ROFF movement. */
+	if (NPC->next_roff_time && NPC->next_roff_time >= level.time)
+	{
+		return;
+	}
+
+	interval = g_aiNpcSolidCheckMsec.integer;
+	if (interval < 0)
+	{
+		interval = 0;
+	}
+	else if (interval > 2000)
+	{
+		interval = 2000;
+	}
+
+	if (interval > 0 && obp_npcSolidOriginInitialized[entityNum] &&
+		level.time < obp_npcNextSolidCheck[entityNum])
+	{
+		vec3_t moved;
+		VectorSubtract(NPC->r.currentOrigin, obp_npcSolidOrigin[entityNum], moved);
+		if (VectorLengthSquared(moved) < 96.0f * 96.0f)
+		{
+			obp_aiNpcSolidSkips++;
+			return;
+		}
+	}
+
+	obp_aiNpcSolidChecks++;
+	obp_npcSolidOriginInitialized[entityNum] = qtrue;
+	VectorCopy(NPC->r.currentOrigin, obp_npcSolidOrigin[entityNum]);
+	obp_npcNextSolidCheck[entityNum] = level.time + interval;
+
 	VectorCopy( NPC->r.currentOrigin, point );
 	point[2] -= 0.25f;
 
@@ -3034,6 +2839,7 @@ static void NPC_CheckInSolidFix( void )
 	{
 		G_SetOrigin( NPC, NPCInfo->lastClearOrigin );
 		trap_LinkEntity( NPC );
+		obp_aiNpcSolidRecoveries++;
 	}
 }
 
@@ -3055,6 +2861,8 @@ void NPC_Think ( gentity_t *self)//, int msec )
 		return;
 	}
 
+	obp_aiNpcThinkCalls++;
+
 
 
 
@@ -3073,8 +2881,26 @@ void NPC_Think ( gentity_t *self)//, int msec )
 	//[/CoOp]
 	//RACC - set up the NPC global
 	SetNPCGlobals( self );
+	if ( Q3_RemoteNPCThink( self ) )
+	{
+		G_AIOrdnanceCancel( self );
+		return;
+	}
+
+	/* Entity slots are reusable. Clear V28 per-NPC scheduling state whenever
+	 * the NPCInfo allocation occupying a slot changes. */
+	if (self->s.number >= 0 && self->s.number < MAX_GENTITIES &&
+		obp_npcTrackedInfo[self->s.number] != self->NPC)
+	{
+		obp_npcTrackedInfo[self->s.number] = self->NPC;
+		obp_npcScheduleInitialized[self->s.number] = qfalse;
+		obp_npcNextSolidCheck[self->s.number] = 0;
+		obp_npcSolidOriginInitialized[self->s.number] = qfalse;
+		VectorClear(obp_npcSolidOrigin[self->s.number]);
+	}
 
 	memset( &ucmd, 0, sizeof( ucmd ) );
+	NPC_ClearInvalidVehicleEnemy( self, &ucmd );
 
 	VectorCopy( self->client->ps.moveDir, oldMoveDir );
 	//[CoOp] SP Code
@@ -3089,8 +2915,9 @@ void NPC_Think ( gentity_t *self)//, int msec )
 	//[CoOp] SP Code
 	if ( debugNPCFreeze.integer || (NPC->r.svFlags&SVF_ICARUS_FREEZE) ) 
 	{//our AI is frozen.
+		G_AIOrdnanceCancel( self );
 		NPC_UpdateAngles( qtrue, qtrue );
-		ClientThink(self->s.number, &ucmd);
+		if ( !NPC_ClientMoveAlive(self, &ucmd) ) return;
 		VectorCopy(self->s.origin, self->s.origin2 );
 		return;
 	}
@@ -3105,11 +2932,10 @@ void NPC_Think ( gentity_t *self)//, int msec )
 	//FIXME: this breaks deathscripts
 	if ( self->health <= 0 ) 
 	{
+		G_AIOrdnanceCancel( self );
 		DeadThink();
-		if ( NPCInfo->nextBStateThink <= level.time )
-		{
-			trap_ICARUS_MaintainTaskManager(self->s.number);
-		}
+		/* G_RunThink maintains ICARUS for every in-use entity after the think
+		 * callback returns, including dead NPCs. */
 		//[CoOp]
 		//not in SP code.  Why is MP doing that?
 		//VectorCopy(self->r.currentOrigin, self->client->ps.origin);
@@ -3201,6 +3027,9 @@ void NPC_Think ( gentity_t *self)//, int msec )
 
 	if ( NPCInfo->nextBStateThink <= level.time )
 	{
+		qboolean idleSchedule;
+		int behaviorInterval;
+		int entityNum;
 #if	AI_TIMERS
 		int	startTime = GetTime(0);
 #endif//	AI_TIMERS
@@ -3209,16 +3038,45 @@ void NPC_Think ( gentity_t *self)//, int msec )
 			return;
 		}
 
-		if ( NPC->s.weapon == WP_SABER && g_spskill.integer >= 2 && NPCInfo->rank > RANK_LT_JG )
-		{//Jedi think faster on hard difficulty, except low-rank (reborn)
-			NPCInfo->nextBStateThink = level.time + FRAMETIME/2;
-		}
-		else
-		{//Maybe even 200 ms?
-			NPCInfo->nextBStateThink = level.time + FRAMETIME;
+		entityNum = NPC->s.number;
+		behaviorInterval = NPC_OBPNextBehaviorInterval(&idleSchedule);
+		NPCInfo->nextBStateThink = level.time + behaviorInterval;
+
+		/* Phase-shift subsequent normal/idle behavior updates over the two 50 ms
+		 * NPC physics phases. The first update remains immediate, while sustained
+		 * synchronized spikes are reduced without changing combat cadence. */
+		if (entityNum >= 0 && entityNum < MAX_GENTITIES &&
+			!obp_npcScheduleInitialized[entityNum])
+		{
+			obp_npcScheduleInitialized[entityNum] = qtrue;
+			if ((entityNum & 1) && behaviorInterval >= FRAMETIME)
+			{
+				NPCInfo->nextBStateThink += FRAMETIME / 2;
+				obp_aiNpcScheduleStaggers++;
+			}
 		}
 
-		//nextthink is set before this so something in here can override it
+		if (obp_npcStatsFrameTime != level.time)
+		{
+			obp_npcStatsFrameTime = level.time;
+			obp_npcBStateCallsThisFrame = 0;
+		}
+		obp_npcBStateCallsThisFrame++;
+		if (obp_npcBStateCallsThisFrame > obp_aiNpcBStatePeakPerFrame)
+		{
+			obp_aiNpcBStatePeakPerFrame = obp_npcBStateCallsThisFrame;
+		}
+
+		// nextBStateThink is set before this so scripts can still override it.
+		obp_aiNpcBStateCalls++;
+		if (idleSchedule)
+		{
+			obp_aiNpcIdleBStateCalls++;
+		}
+		else
+		{
+			obp_aiNpcCombatBStateCalls++;
+		}
 		NPC_ExecuteBState( self );
 
 #if	AI_TIMERS
@@ -3248,16 +3106,18 @@ void NPC_Think ( gentity_t *self)//, int msec )
 			//FIXME: firing angles (no aim offset) or regular angles?
 			NPC_UpdateAngles(qtrue, qtrue);
 			memcpy( &ucmd, &NPCInfo->last_ucmd, sizeof( usercmd_t ) );
-			ClientThink(NPC->s.number, &ucmd);
+			if ( !NPC_ApplyCombatOrdnance( G_CurrentBState( NPCInfo ), qtrue, NULL ) ) return;
+			if ( !NPC_ClientMoveAlive(self, &ucmd) ) return;
 		}
 		else
 		{
+			if ( !NPC_ApplyCombatOrdnance( G_CurrentBState( NPCInfo ), qfalse, NULL ) ) return;
 			NPC_ApplyRoff();
 		}
 		VectorCopy(self->s.origin, self->s.origin2 );
 	}
-	//must update icarus *every* frame because of certain animation completions in the pmove stuff that can leave a 50ms gap between ICARUS animation commands
-	trap_ICARUS_MaintainTaskManager(self->s.number);
+	/* G_RunThink performs the required every-frame ICARUS update.  Calling it
+	 * here as well doubled script/task-manager work for every active NPC think. */
 	/* equivilent SP code.
 	if( self->m_iIcarusID != IIcarusInterface::ICARUS_INVALID && !stop_icarus )
 	{
@@ -3470,3 +3330,11 @@ void NPC_SetAnim(gentity_t *ent, int setAnimParts, int anim, int setAnimFlags)
 }
 
 //[/SPPortComplete]
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

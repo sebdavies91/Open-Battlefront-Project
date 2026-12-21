@@ -222,7 +222,7 @@ void Mark2_AttackDecision( void )
 	NPC_FaceEnemy( qtrue );
 
 	distance	= (int) DistanceHorizontalSquared( NPC->r.currentOrigin, NPC->enemy->r.currentOrigin );	
-	visible		= NPC_ClearLOS4( NPC->enemy );
+	visible		= NPC_OBPSpecializedClearLOS4( NPC->enemy );
 	advance		= (qboolean)(distance > MIN_DISTANCE_SQR);
 
 	// He's been ordered to get up
@@ -364,3 +364,11 @@ void NPC_BSMark2_Default( void )
 		Mark2_Idle();
 	}
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_AI_Mark2
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_AI_Mark2
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

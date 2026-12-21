@@ -6,21 +6,22 @@
 		visible					0
 		fullScreen				0				// MENU_TRUE			
 		rect					0 0 640 480
-		focusColor				0 0.4 0.8 1			// Focus color for text and items
+		focusColor			1 1 1 1
 		outOfBoundsClick							// this closes the window if it gets a click out of the rectangle					// In miliseconds
 		descX					320
-		descY					434
-		descScale				1
-		descColor				0.7 0.7 0.7 1		// Focus color for text and items
+		descY					421
+		descScale				0.75
+		descColor				1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER		
 		popup
 										
 		onESC 
-		{ 
-			close				"videowarningMenu" ;
+		{
+				hide obp_word_hover ;
+				close				"videowarningMenu" ;
 			setcvar				"ui_r_modified" 0 ;
 			rundeferred ;
-		}
+			}
 
 
 		itemDef 
@@ -49,14 +50,14 @@
 			group				vidwarn
 			style				WINDOW_STYLE_SHADER
 			background			"gfx/menus/menu_blendbox"
-			text				@MENUS_UNAPPLIED_VIDEO_CHANGES
+			text				"@OBP_UI_UNAPPLIED_VIDEO_CHANGES_C599858A6E"
       			rect				120 129 400 20
-			font				3
-			textscale			1
+			font				4
+			textscale			1.25
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			200
 			textaligny			-3
-			forecolor			0.7 0.7 0.7 1
+			forecolor			1 1 1 1
       			visible				1 
       			decoration 
 		}
@@ -67,13 +68,13 @@
 			name				vidwarn_text1
 			group				vidwarn
 			text				@MENUS_YOU_HAVE_MADE_CHANGES
-			rect				210 230 220 20
+			rect				120 230 400 20
 			textalign			ITEM_ALIGN_CENTER
 			text2aligny			18
-			textalignx			110
-			font				2
-			textscale			1        
-			forecolor			0.7 0.7 0.7 1
+			textalignx			200
+			font				4
+			textscale			0.75        
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -83,12 +84,12 @@
 			name				vidwarn_text2
 			group				vidwarn
 			text				@MENUS_APPLY_THESE_CHANGES_OR
-			rect				210 250 220 20
+			rect				120 250 400 20
 			textalign			ITEM_ALIGN_CENTER
-			textalignx			110
-			font				2
-			textscale			1        
-			forecolor			0.7 0.7 0.7 1
+			textalignx			200
+			font				4
+			textscale			0.75        
+			forecolor			1 1 1 1
 			visible				1
 		}
 
@@ -98,22 +99,40 @@
 		{
 			name				vidwarn_no
 			group				vidwarn
-			text				@MENUS_DISCARD
+			text				"@OBP_UI_DISCARD_EB1A70E392"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
 			rect				180 386 120 24 
-			font				2
-			textscale			1        
+			font				4
+			textscale			1.0        
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			60
 			textaligny			-3
 			descText			@MENUS_DO_NOT_APPLY_CHANGES
-			forecolor			1 0.7 0.7 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ; 
+			
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_4 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
 				close			"videowarningMenu" ;
 
 				setcvar			"ui_r_modified" 0 ;
@@ -128,22 +147,40 @@
 		{
 			name				vidwarn_yes
 			group				vidwarn
-			text				@MENUS_APPLY
+			text				"@OBP_UI_APPLY_31E392D1C0"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_EMPTY
 			rect				340 386 120 24 
-			font				2
-			textscale			1        
+			font				4
+			textscale			1.0        
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			60
 			textaligny			-3
 			descText			@MENUS_APPLY_CHANGES_AND_THEN
-			forecolor			0.7 0.7 1 1
+			forecolor			0.8 0.8 0.8 1
 			visible				1
 
-			action 
-			{ 
-				play			"sound/interface/button1.wav" ; 
+			
+			mouseEnter
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_5 ;
+			}
+
+			mouseExit
+			{
+				hide obp_word_hover ;
+			}
+action 
+			{
+				hide obp_word_hover ;
+				play				"sound/interface/button1.mp3" ; 
+				
 
 				uiScript		updatevideosetup ;
 
@@ -152,9 +189,58 @@
 			}  	  
 		}
 	
+	
+
+		// Shared hover glow for text buttons that use dynamic setitemrect.
+		
+
+			onopen
+			{
+				hide obp_word_hover ;
+				
+			}
+		
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+			name obp_word_4
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 386 120 24
+			text "@OBP_UI_DISCARD_EB1A70E392"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 60
+			textaligny -3
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_5
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 340 386 120 24
+			text "@OBP_UI_APPLY_31E392D1C0"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 60
+			textaligny -3
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
 	}	
 }
-
 
 
 

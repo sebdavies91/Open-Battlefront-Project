@@ -14,27 +14,30 @@
 		fullscreen					0
 //		outOfBoundsClick									// this closes the window if it gets a click out of the rectangle
 		rect						120 45 570 400
-		focusColor					0 0.4 0.8 1								// Focus color for text and items
+		focusColor					1 1 1 1								// Focus color for text and items
 		style						1
 		border						1
 		descX						380
 		descY						422
-		descScale					1
-		descColor					0 0.4 0.8 1
+		descScale					0.75
+		descColor					1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER		
 		onOpen  
-		{ 
-			uiScript setForce "none"
-		}
+		{
+				hide obp_word_hover ;
+				uiScript setForce "none"
+			}
 		onClose 
-		{ 
-			uiScript setForce "none"
-		//	open			ingame_player 
-		}
+		{
+				hide obp_word_hover ;
+				uiScript setForce "none"
+		//	open			ingame_player
+			}
 		onEsc
 		{
-			close ingame_playergadgets2 ;
-		}
+				hide obp_word_hover ;
+				close ingame_playergadgets2 ;
+			}
 		
 //------------------------------------------------------------------------------------------------
 // gadgets2
@@ -45,18 +48,18 @@
 		{
 			name 				gadgets2title
 			style				WINDOW_STYLE_FILLED
-			text				"Choose your other items"
-			rect				5 0 520 25
+			text				"@OBP_UI_CHOOSE_YOUR_OTHER_ITEMS_F747C40B58"
+			rect				8 6 508 21
 			textalign			ITEM_ALIGN_CENTER		
-			textalignx			255
-			textaligny			0
-			outlinecolor		1 .5 .5 .5
-			backcolor			0 0 0 1
-			font				3
-			textscale			1
+			textalignx			254
+			textaligny			-2
+			outlinecolor		.5 .5 .5 .5
+			backcolor			0.1 0.1 0.1 0.5
+			font				4
+			textscale			1.25
 			forecolor			1 1 1 1
 			border				0
-			bordercolor			0 0 0 0
+			bordercolor			.33 .33 .33 1
 			visible				1 
 		}
 		
@@ -65,7 +68,7 @@
 			name				descbackground
 			style				0
 			rect				5 390 520 20
-			backcolor			0 0 0 1
+			backcolor			0.1 0.1 0.1 0.5
 			forecolor			1 1 1 1
 			border				0
 			visible				1
@@ -77,14 +80,14 @@
 			name				siderank
 			group				"playersettingforcegroup"
 			style				WINDOW_STYLE_EMPTY	
-			text				@MENUS_POINTS_REMAINING
+			text				"@OBP_UI_POINTS_REMAINING_0290BF4E21"
 			ownerdraw			UI_FORCE_POINTS
 			rect				180 45 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			0
 			textaligny			0
-			font				2
-			textscale			0.7
+			font				4
+			textscale			1.0
 			forecolor			1 1 1 1
 			outlinecolor		1 .5 .5 .5
 			backcolor			0 0 0 0
@@ -109,18 +112,18 @@
 			name				forceranktitle
 			group				"playersettingforcegroup"
 			style				0	
-			text				"Jetpacks"
+			text				"@OBP_UI_JETPACKS_080A884582"
 			rect				180 75 0 0
 			textalign			ITEM_ALIGN_RIGHT		
 			textalignx			0
 			textaligny			0
-						forecolor				.2 1 .2 1
+						forecolor				1 1 1 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				0 0 0 0
 			font				4
-			textscale		   	1 
+			textscale		   	1.0 
 			visible				1 
 			decoration
 		}
@@ -130,18 +133,18 @@
 			name				forceranktitle2
 			group				"playersettingforcegroup"
 			style				0	
-			text				@MENUS_1_2_3
+			text				" 1     2     3"
 			rect				130 75 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			115
 			textaligny			0
-						forecolor				.2 1 .2 1
+						forecolor				1 1 1 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				0 0 0 0
 			font				4
-			textscale		    1
+			textscale		    1.0
 			visible				1 
 			decoration
 		}
@@ -151,14 +154,14 @@
 			name					setsk_jetpack
 			group					gunpowers
 			style					0	
-			text					"Jetpack:"
+			text					"@OBP_UI_JETPACK_28C9249F61"
 			rect					180 90 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-					forecolor				.2 1 .2 1
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -179,12 +182,12 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-			forecolor				.2 1 .2 1
+			forecolor				1 1 1 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				0 0 0 0
-			descText				"Jetpack"
+			descText				"@OBP_DESC_JETPACK_D35EDFBED2"
 			visible					1 
 			action 
 			{ 
@@ -192,12 +195,18 @@
 			}
 
 			mouseenter 
-			{ 
-				setitemcolor	setsk_jetpack forecolor .7 1 2. 1
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_6 ;
 			}
 			mouseexit 
-			{ 
-				setitemcolor	setsk_jetpack forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
@@ -208,14 +217,14 @@
 			name					setsk_JETPACKA
 			group					gunpowers
 			style					0	
-			text					"Z-6M / Z-6B / Back:"
+			text	"@OBP_UI_Z6_M_Z6_B_JT12_M_6BA1A085A3"
 			rect					180 105 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-					forecolor				.2 1 .2 1
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -238,12 +247,12 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor				.2 1 .2 1
+				forecolor				1 1 1 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				0 0 0 0
-			descText				"Mitrinomon Z-6 Metal Jetpack / Mitrinomon Z-6 Blue Jetpack / Back Jetpack"
+			descText "@OBP_DESC_Z_6_METAL_Z_6_BLUE_JT_12_METAL_41F77C531E"
 			visible					1 
 			action 
 			{ 
@@ -251,29 +260,34 @@
 			}
 
 			mouseenter 
-			{ 
-				setitemcolor	setsk_JETPACKA forecolor .7 1 2. 1
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_8 ;
 			}
 			mouseexit 
-			{ 
-				setitemcolor	setsk_JETPACKA forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}		
-		
-	// JetpackB title
+			// JetpackB title
 		itemDef 
 		{
 			name					setsk_JETPACKB
 			group					gunpowers
 			style					0	
-			text					"JT-12M / JT-12W / CT-20:"
+			text	"@OBP_UI_JT12_B_PACK_W_PACK_S_EE8E0DA111"
 			rect					180 120 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-					forecolor				.2 1 .2 1
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -293,12 +307,12 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor				.2 1 .2 1
+				forecolor				1 1 1 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				0 0 0 0
-			descText				"Merr-Sonn JT-12 Metal Jetpack / Merr-Sonn JT-12 White Jetpack / Kaminoan CT-20 Jetpack"
+			descText "@OBP_DESC_JT_12_BLUE_BACKPACK_WHITE_BACKPACK_SAND_A74E517F39"
 			visible					1 
 			action 
 			{ 
@@ -306,29 +320,34 @@
 			}
 
 			mouseenter 
-			{ 
-				setitemcolor	setsk_JETPACKB forecolor .7 1 2. 1
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_10 ;
 			}
 			mouseexit 
-			{ 
-				setitemcolor	setsk_JETPACKB forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}	
-	
-	// JetpackC title
+		// JetpackC title
 		itemDef 
 		{
 			name					setsk_JETPACKC
 			group					gunpowers
 			style					0	
-			text					"RT-SB / RT-SW / RB:"
+			text	"@OBP_UI_SWT_M_SWT_O_CODY_W_1E9AA02DCD"
 			rect					180 135 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-					forecolor				.2 1 .2 1
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -348,12 +367,12 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor				.2 1 .2 1
+				forecolor				1 1 1 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				0 0 0 0
-			descText				"Imperial RT-SB Black Jetpack / First Order RT-SW White Jetpack / Mitrinomon Rocket Boots"
+			descText "@OBP_DESC_SWTOR_SINGLE_METAL_SWTOR_SINGLE_OLIVE_CLONE_SINGLE_W_7B98C0A48D"
 			visible					1 
 			action 
 			{ 
@@ -361,12 +380,204 @@
 			}
 
 			mouseenter 
-			{ 
-				setitemcolor	setsk_JETPACKC forecolor .7 1 2. 1
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_12 ;
 			}
 			mouseexit 
+			{
+
+				hide obp_word_hover ;
+			}
+		}	
+		
+		
+			// JetpackD title
+		itemDef 
+		{
+			name                    setsk_JETPACKD
+			group					gunpowers
+			style					0	
+			text	"@OBP_UI_CODY_S_CLONE_W_CLONE_M_D21AD138C3"
+			rect					180 150 110 15
+			textalign				ITEM_ALIGN_RIGHT												
+			textalignx				0
+			textaligny				0
+			font					4
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			visible					1 
+			decoration
+		}		
+		// JetpackD assign
+		itemDef 
+		{
+			name					setsk_JETPACKD
+			group					gunpowers
+			style					0	
+			ownerdraw				UI_FORCE_RANK_JETPACKD
+			rect					80 150 175 15
+			textalign				ITEM_ALIGN_RIGHT		
+			textalignx				115
+			textaligny				-5
+			textscale				.25        
+				forecolor				1 1 1 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			descText "@OBP_DESC_CLONE_SINGLE_SAND_CLONE_TROOPER_WHITE_CLONE_TROOPER_1FDD5D53AB"
+			visible					1 
+			action 
 			{ 
-				setitemcolor	setsk_JETPACKC forecolor .2 1 .2 1
+				play			"sound/interface/button1.wav" ;
+			}
+
+			mouseenter 
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_48 ;
+			}
+			mouseexit 
+			{
+
+				hide obp_word_hover ;
+			}
+		}	
+		
+		
+			// JetpackE title
+		itemDef 
+		{
+			name                    setsk_JETPACKE
+			group					gunpowers
+			style					0	
+			text	"@OBP_UI_DARK_W_DARK_M_SPACE_M_6D060E61E6"
+			rect					180 165 110 15
+			textalign				ITEM_ALIGN_RIGHT												
+			textalignx				0
+			textaligny				0
+			font					4
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			visible					1 
+			decoration
+		}		
+		// JetpackE assign
+		itemDef 
+		{
+			name					setsk_JETPACKE
+			group					gunpowers
+			style					0	
+			ownerdraw				UI_FORCE_RANK_JETPACKE
+			rect					80 165 175 15
+			textalign				ITEM_ALIGN_RIGHT		
+			textalignx				115
+			textaligny				-5
+			textscale				.25        
+				forecolor				1 1 1 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			descText "@OBP_DESC_DARK_TROOPER_WHITE_DARK_TROOPER_METAL_SPACEJET_METAL_56567EB399"
+			visible					1 
+			action 
+			{ 
+				play			"sound/interface/button1.wav" ;
+			}
+
+			mouseenter 
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_50 ;
+			}
+			mouseexit 
+			{
+
+				hide obp_word_hover ;
+			}
+		}	
+		
+		
+			// JetpackF title
+		itemDef 
+		{
+			name                    setsk_JETPACKF
+			group					gunpowers
+			style					0	
+			text	"@OBP_UI_SPACE_O_BOOTS_A_BOOTS_B_93B4BE3A95"
+			rect					180 180 110 15
+			textalign				ITEM_ALIGN_RIGHT												
+			textalignx				0
+			textaligny				0
+			font					4
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			visible					1 
+			decoration
+		}		
+		// JetpackF assign
+		itemDef 
+		{
+			name					setsk_JETPACKF
+			group					gunpowers
+			style					0	
+			ownerdraw				UI_FORCE_RANK_JETPACKF
+			rect					80 180 175 15
+			textalign				ITEM_ALIGN_RIGHT		
+			textalignx				115
+			textaligny				-5
+			textscale				.25        
+				forecolor				1 1 1 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			descText "@OBP_DESC_SPACEJET_OLIVE_ROCKETBOOTS_ORANGE_ROCKETBOOTS_BLUE_1D71AD8C56"
+			visible					1 
+			action 
+			{ 
+				play			"sound/interface/button1.wav" ;
+			}
+
+			mouseenter 
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_52 ;
+			}
+			mouseexit 
+			{
+
+				hide obp_word_hover ;
 			}
 		}	
 		
@@ -378,18 +589,18 @@
 			name				forceranktitleA
 			group				"playersettingforcegroup"
 			style				0	
-			text				"Backpack Rockets"
-			rect				180 180 0 0
+			text				"@OBP_UI_BACKPACK_ROCKETS_107220FA47"
+			rect				180 225 0 0
 			textalign			ITEM_ALIGN_RIGHT		
 			textalignx			0
 			textaligny			0
-						forecolor				.2 1 .2 1
+						forecolor				1 1 1 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				0 0 0 0
 			font				4
-			textscale		   	1 
+			textscale		   	1.0 
 			visible				1 
 			decoration
 		}
@@ -399,18 +610,18 @@
 			name				forceranktitle2A
 			group				"playersettingforcegroup"
 			style				0	
-			text				@MENUS_1_2_3
-			rect				130 180 0 0
+			text				" 1     2     3"
+			rect				130 225 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			115
 			textaligny			0
-						forecolor				.2 1 .2 1
+						forecolor				1 1 1 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				0 0 0 0
 			font				4
-			textscale		    1
+			textscale		    1.0
 			visible				1 
 			decoration
 		}
@@ -421,14 +632,14 @@
 			name					setsk_BACKPACKROCKET
 			group					gunpowers
 			style					0	
-			text					"Backpack Rocket:"
-			rect					180 195 110 15
+			text					"@OBP_UI_BACKPACK_ROCKET_9AEA3EB28D"
+			rect					180 240 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-					forecolor				.2 1 .2 1
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -443,17 +654,17 @@
 			group					gunpowers
 			style					0	
 			ownerdraw				UI_FORCE_RANK_BACKPACKROCKET
-			rect					80 195 175 15
+			rect					80 240 175 15
 			textalign				ITEM_ALIGN_RIGHT		
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor				.2 1 .2 1
+				forecolor				1 1 1 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				0 0 0 0
-			descText				"Backpack Rocket"
+			descText				"@OBP_DESC_BACKPACK_ROCKET_E10A849DDC"
 			visible					1 
 			action 
 			{ 
@@ -461,12 +672,18 @@
 			}
 
 			mouseenter 
-			{ 
-				setitemcolor	setsk_BACKPACKROCKET forecolor .7 1 2. 1
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_16 ;
 			}
 			mouseexit 
-			{ 
-				setitemcolor	setsk_BACKPACKROCKET forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
@@ -476,14 +693,14 @@
 			name					setsk_BACKPACKROCKETA
 			group					gunpowers
 			style					0	
-			text					"Thermal / Flame / Conc:"
-			rect					180 210 110 15
+			text					"@OBP_UI_THERMAL_FLAME_CONC_D30681783C"
+			rect					180 255 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-					forecolor				.2 1 .2 1
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -498,17 +715,17 @@
 			group					gunpowers
 			style					0	
 			ownerdraw				UI_FORCE_RANK_BACKPACKROCKETA
-			rect					80 210 175 15
+			rect					80 255 175 15
 			textalign				ITEM_ALIGN_RIGHT		
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor				.2 1 .2 1
+				forecolor				1 1 1 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				0 0 0 0
-			descText				"Merr Sonn Thermal Rocket / Czerka Flame Rocket / Stouker Concussion Rocket"
+			descText				"@OBP_DESC_MERR_SONN_THERMAL_ROCKET_CZERKA_FLAME_ROCKET_STOUKER_378CC22F90"
 			visible					1 
 			action 
 			{ 
@@ -516,12 +733,18 @@
 			}
 
 			mouseenter 
-			{ 
-				setitemcolor	setsk_BACKPACKROCKETA forecolor .7 1 2. 1
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_18 ;
 			}
 			mouseexit 
-			{ 
-				setitemcolor	setsk_BACKPACKROCKETA forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 		
@@ -531,18 +754,18 @@
 			name				forceranktitleB
 			group				"playersettingforcegroup"
 			style				0	
-			text				"Squad Teams"
+			text				"@OBP_UI_SQUAD_TEAMS_389EBE8EDD"
 			rect				430 75 0 0
 			textalign			ITEM_ALIGN_RIGHT		
 			textalignx			0
 			textaligny			0
-						forecolor				.2 1 .2 1
+						forecolor				1 1 1 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				0 0 0 0
 			font				4
-			textscale		   	1 
+			textscale		   	1.0 
 			visible				1 
 			decoration
 		}
@@ -552,18 +775,18 @@
 			name				forceranktitle2B
 			group				"playersettingforcegroup"
 			style				0	
-			text				@MENUS_1_2_3
+			text				" 1     2     3"
 			rect				380 75 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			115
 			textaligny			0
-						forecolor				.2 1 .2 1
+						forecolor				1 1 1 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				0 0 0 0
 			font				4
-			textscale		    1
+			textscale		    1.0
 			visible				1 
 			decoration
 		}			
@@ -576,14 +799,14 @@
 			name					setsk_SQUADTEAM
 			group					gunpowers
 			style					0	
-			text					"Squad Team:"
+			text					"@OBP_UI_SQUAD_TEAM_C7895B12A5"
 			rect					430 90 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-					forecolor				.2 1 .2 1
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -603,12 +826,12 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor				.2 1 .2 1
+				forecolor				1 1 1 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				0 0 0 0
-			descText				"Squad Team"
+			descText				"@OBP_DESC_SQUAD_TEAM_C86A7D70C5"
 			visible					1 
 			action 
 			{ 
@@ -616,38 +839,42 @@
 			}
 
 			mouseenter 
-			{ 
-				setitemcolor	setsk_SQUADTEAM forecolor .7 1 2. 1
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_22 ;
 			}
 			mouseexit 
-			{ 
-				setitemcolor	setsk_SQUADTEAM forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		//  title
+		// SquadTeamA title
 		itemDef 
 		{
 			name					setsk_SQUADTEAMA
 			group					gunpowers
 			style					0	
-			text					"EMP / REB / MERC:"
+			text					"@OBP_UI_OLD_REPUBLIC_B3A4DF0246"
 			rect					430 105 110 15
-			textalign				ITEM_ALIGN_RIGHT												
+			textalign				ITEM_ALIGN_RIGHT								
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-					forecolor				.2 1 .2 1
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				0 0 0 0
 			visible					1 
 			decoration
-		}	
-
-	
+		}		
 		// SquadTeamA assign
 		itemDef 
 		{
@@ -660,12 +887,12 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor				.2 1 .2 1
+				forecolor				1 1 1 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				0 0 0 0
-			descText				"Empire Squad / Rebellion Squad / Mercenaries Squad"
+			descText				"@OBP_DESC_OLD_REPUBLIC_405066CB4C"
 			visible					1 
 			action 
 			{ 
@@ -673,15 +900,20 @@
 			}
 
 			mouseenter 
-			{ 
-				setitemcolor	setsk_SQUADTEAMA forecolor .7 1 2. 1
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_24 ;
 			}
 			mouseexit 
-			{ 
-				setitemcolor	setsk_SQUADTEAMA forecolor .2 1 .2 1
-			}
-		}	
+			{
 
+				hide obp_word_hover ;
+			}
+		}
 
 		// SquadTeamB title
 		itemDef 
@@ -689,14 +921,14 @@
 			name					setsk_SQUADTEAMB
 			group					gunpowers
 			style					0	
-			text					"CIS / REP / MAN:"
+			text					"@OBP_UI_SITH_EMPIRE_BD0C986813"
 			rect					430 120 110 15
-			textalign				ITEM_ALIGN_RIGHT												
+			textalign				ITEM_ALIGN_RIGHT								
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-					forecolor				.2 1 .2 1
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -716,12 +948,12 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor				.2 1 .2 1
+				forecolor				1 1 1 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				0 0 0 0
-			descText				"Confederacy Squad / Republic Squad / Mandalorian Squad"
+			descText				"@OBP_DESC_SITH_EMPIRE_90A1E950DA"
 			visible					1 
 			action 
 			{ 
@@ -729,14 +961,20 @@
 			}
 
 			mouseenter 
-			{ 
-				setitemcolor	setsk_SQUADTEAMB forecolor .7 1 2. 1
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_26 ;
 			}
 			mouseexit 
-			{ 
-				setitemcolor	setsk_SQUADTEAMB forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
-		}	
+		}
 
 		// SquadTeamC title
 		itemDef 
@@ -744,14 +982,14 @@
 			name					setsk_SQUADTEAMC
 			group					gunpowers
 			style					0	
-			text					"TSE / TOR / CIV:"
+			text					"@OBP_UI_MANDALORIANS_29152C279A"
 			rect					430 135 110 15
-			textalign				ITEM_ALIGN_RIGHT												
+			textalign				ITEM_ALIGN_RIGHT								
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-					forecolor				.2 1 .2 1
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -771,12 +1009,12 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor				.2 1 .2 1
+				forecolor				1 1 1 1
 			outlinecolor			1 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				0 0 0 0
-			descText				"Sith Empire Squad / Old Republic Squad / Civilization Squad"
+			descText				"@OBP_DESC_MANDALORIANS_8298F48492"
 			visible					1 
 			action 
 			{ 
@@ -784,15 +1022,973 @@
 			}
 
 			mouseenter 
-			{ 
-				setitemcolor	setsk_SQUADTEAMC forecolor .7 1 2. 1
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_28 ;
 			}
 			mouseexit 
-			{ 
-				setitemcolor	setsk_SQUADTEAMC forecolor .2 1 .2 1
+			{
+
+				hide obp_word_hover ;
 			}
 		}
+
+		// SquadTeamD title
+		itemDef 
+		{
+			name					setsk_SQUADTEAMD
+			group					gunpowers
+			style					0	
+			text					"@OBP_UI_REPUBLIC_8BEECDB035"
+			rect					430 150 110 15
+			textalign				ITEM_ALIGN_RIGHT								
+			textalignx				0
+			textaligny				0
+			font					4
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			visible					1 
+			decoration
+		}		
+		// SquadTeamD assign
+		itemDef 
+		{
+			name					setsk_SQUADTEAMD
+			group					gunpowers
+			style					0	
+			ownerdraw				UI_FORCE_RANK_SQUADTEAMD
+			rect					330 150 175 15
+			textalign				ITEM_ALIGN_RIGHT		
+			textalignx				115
+			textaligny				-5
+			textscale				.25        
+				forecolor				1 1 1 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			descText				"@OBP_DESC_REPUBLIC_78FC359766"
+			visible					1 
+			action 
+			{ 
+				play			"sound/interface/button1.wav" ;
+			}
+
+			mouseenter 
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_30 ;
+			}
+			mouseexit 
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+		// SquadTeamE title
+		itemDef 
+		{
+			name					setsk_SQUADTEAME
+			group					gunpowers
+			style					0	
+			text					"@OBP_UI_SEPARATISTS_2D8751F3D5"
+			rect					430 165 110 15
+			textalign				ITEM_ALIGN_RIGHT								
+			textalignx				0
+			textaligny				0
+			font					4
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			visible					1 
+			decoration
+		}		
+		// SquadTeamE assign
+		itemDef 
+		{
+			name					setsk_SQUADTEAME
+			group					gunpowers
+			style					0	
+			ownerdraw				UI_FORCE_RANK_SQUADTEAME
+			rect					330 165 175 15
+			textalign				ITEM_ALIGN_RIGHT		
+			textalignx				115
+			textaligny				-5
+			textscale				.25        
+				forecolor				1 1 1 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			descText				"@OBP_DESC_SEPARATISTS_81D213C0C1"
+			visible					1 
+			action 
+			{ 
+				play			"sound/interface/button1.wav" ;
+			}
+
+			mouseenter 
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_32 ;
+			}
+			mouseexit 
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+		// SquadTeamF title
+		itemDef 
+		{
+			name					setsk_SQUADTEAMF
+			group					gunpowers
+			style					0	
+			text					"@OBP_UI_BOUNTY_HUNTERS_C50A13F9E2"
+			rect					430 180 110 15
+			textalign				ITEM_ALIGN_RIGHT								
+			textalignx				0
+			textaligny				0
+			font					4
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			visible					1 
+			decoration
+		}		
+		// SquadTeamF assign
+		itemDef 
+		{
+			name					setsk_SQUADTEAMF
+			group					gunpowers
+			style					0	
+			ownerdraw				UI_FORCE_RANK_SQUADTEAMF
+			rect					330 180 175 15
+			textalign				ITEM_ALIGN_RIGHT		
+			textalignx				115
+			textaligny				-5
+			textscale				.25        
+				forecolor				1 1 1 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			descText				"@OBP_DESC_BOUNTY_HUNTERS_4F00C19678"
+			visible					1 
+			action 
+			{ 
+				play			"sound/interface/button1.wav" ;
+			}
+
+			mouseenter 
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_34 ;
+			}
+			mouseexit 
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+		// SquadTeamG title
+		itemDef 
+		{
+			name					setsk_SQUADTEAMG
+			group					gunpowers
+			style					0	
+			text					"@OBP_UI_REBELLION_6AEA4F05C1"
+			rect					430 195 110 15
+			textalign				ITEM_ALIGN_RIGHT								
+			textalignx				0
+			textaligny				0
+			font					4
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			visible					1 
+			decoration
+		}		
+		// SquadTeamG assign
+		itemDef 
+		{
+			name					setsk_SQUADTEAMG
+			group					gunpowers
+			style					0	
+			ownerdraw				UI_FORCE_RANK_SQUADTEAMG
+			rect					330 195 175 15
+			textalign				ITEM_ALIGN_RIGHT		
+			textalignx				115
+			textaligny				-5
+			textscale				.25        
+				forecolor				1 1 1 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			descText				"@OBP_DESC_REBELLION_16A0E32AED"
+			visible					1 
+			action 
+			{ 
+				play			"sound/interface/button1.wav" ;
+			}
+
+			mouseenter 
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_36 ;
+			}
+			mouseexit 
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+		// SquadTeamH title
+		itemDef 
+		{
+			name					setsk_SQUADTEAMH
+			group					gunpowers
+			style					0	
+			text					"@OBP_UI_EMPIRE_B50650D86D"
+			rect					430 210 110 15
+			textalign				ITEM_ALIGN_RIGHT								
+			textalignx				0
+			textaligny				0
+			font					4
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			visible					1 
+			decoration
+		}		
+		// SquadTeamH assign
+		itemDef 
+		{
+			name					setsk_SQUADTEAMH
+			group					gunpowers
+			style					0	
+			ownerdraw				UI_FORCE_RANK_SQUADTEAMH
+			rect					330 210 175 15
+			textalign				ITEM_ALIGN_RIGHT		
+			textalignx				115
+			textaligny				-5
+			textscale				.25        
+				forecolor				1 1 1 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			descText				"@OBP_DESC_EMPIRE_BB577D43FB"
+			visible					1 
+			action 
+			{ 
+				play			"sound/interface/button1.wav" ;
+			}
+
+			mouseenter 
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_38 ;
+			}
+			mouseexit 
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+		// SquadTeamI title
+		itemDef 
+		{
+			name					setsk_SQUADTEAMI
+			group					gunpowers
+			style					0	
+			text					"@OBP_UI_PIRATES_0C72828CA2"
+			rect					430 225 110 15
+			textalign				ITEM_ALIGN_RIGHT								
+			textalignx				0
+			textaligny				0
+			font					4
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			visible					1 
+			decoration
+		}		
+		// SquadTeamI assign
+		itemDef 
+		{
+			name					setsk_SQUADTEAMI
+			group					gunpowers
+			style					0	
+			ownerdraw				UI_FORCE_RANK_SQUADTEAMI
+			rect					330 225 175 15
+			textalign				ITEM_ALIGN_RIGHT		
+			textalignx				115
+			textaligny				-5
+			textscale				.25        
+				forecolor				1 1 1 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			descText				"@OBP_DESC_PIRATES_346D91AAC4"
+			visible					1 
+			action 
+			{ 
+				play			"sound/interface/button1.wav" ;
+			}
+
+			mouseenter 
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_40 ;
+			}
+			mouseexit 
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+		// SquadTeamJ title
+		itemDef 
+		{
+			name					setsk_SQUADTEAMJ
+			group					gunpowers
+			style					0	
+			text					"@OBP_UI_RESISTANCE_6BEE0A4AC3"
+			rect					430 240 110 15
+			textalign				ITEM_ALIGN_RIGHT								
+			textalignx				0
+			textaligny				0
+			font					4
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			visible					1 
+			decoration
+		}		
+		// SquadTeamJ assign
+		itemDef 
+		{
+			name					setsk_SQUADTEAMJ
+			group					gunpowers
+			style					0	
+			ownerdraw				UI_FORCE_RANK_SQUADTEAMJ
+			rect					330 240 175 15
+			textalign				ITEM_ALIGN_RIGHT		
+			textalignx				115
+			textaligny				-5
+			textscale				.25        
+				forecolor				1 1 1 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			descText				"@OBP_DESC_RESISTANCE_C35070BCE1"
+			visible					1 
+			action 
+			{ 
+				play			"sound/interface/button1.wav" ;
+			}
+
+			mouseenter 
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_42 ;
+			}
+			mouseexit 
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+		// SquadTeamK title
+		itemDef 
+		{
+			name					setsk_SQUADTEAMK
+			group					gunpowers
+			style					0	
+			text					"@OBP_UI_FIRST_ORDER_2116E9B2CD"
+			rect					430 255 110 15
+			textalign				ITEM_ALIGN_RIGHT								
+			textalignx				0
+			textaligny				0
+			font					4
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			visible					1 
+			decoration
+		}		
+		// SquadTeamK assign
+		itemDef 
+		{
+			name					setsk_SQUADTEAMK
+			group					gunpowers
+			style					0	
+			ownerdraw				UI_FORCE_RANK_SQUADTEAMK
+			rect					330 255 175 15
+			textalign				ITEM_ALIGN_RIGHT		
+			textalignx				115
+			textaligny				-5
+			textscale				.25        
+				forecolor				1 1 1 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			descText				"@OBP_DESC_FIRST_ORDER_1B7B016914"
+			visible					1 
+			action 
+			{ 
+				play			"sound/interface/button1.wav" ;
+			}
+
+			mouseenter 
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_44 ;
+			}
+			mouseexit 
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
+		// SquadTeamL title
+		itemDef 
+		{
+			name					setsk_SQUADTEAML
+			group					gunpowers
+			style					0	
+			text					"@OBP_UI_CIVILIANS_C061E1E291"
+			rect					430 270 110 15
+			textalign				ITEM_ALIGN_RIGHT								
+			textalignx				0
+			textaligny				0
+			font					4
+			textscale				1.0
+					forecolor				0.8 0.8 0.8 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			visible					1 
+			decoration
+		}		
+		// SquadTeamL assign
+		itemDef 
+		{
+			name					setsk_SQUADTEAML
+			group					gunpowers
+			style					0	
+			ownerdraw				UI_FORCE_RANK_SQUADTEAML
+			rect					330 270 175 15
+			textalign				ITEM_ALIGN_RIGHT		
+			textalignx				115
+			textaligny				-5
+			textscale				.25        
+				forecolor				1 1 1 1
+			outlinecolor			1 .5 .5 .5
+			backcolor				0 0 0 0
+			border					0
+			bordercolor				0 0 0 0
+			descText				"@OBP_DESC_CIVILIANS_49A0F9EB02"
+			visible					1 
+			action 
+			{ 
+				play			"sound/interface/button1.wav" ;
+			}
+
+			mouseenter 
+			{
+				hide obp_word_hover ;
+
+
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_46 ;
+			}
+			mouseexit 
+			{
+
+				hide obp_word_hover ;
+			}
+		}
+
 	
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+			name obp_word_6
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 90 110 15
+			text "@OBP_UI_JETPACK_28C9249F61"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_8
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 105 110 15
+			text "@OBP_UI_Z6_M_Z6_B_JT12_M_6BA1A085A3"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_10
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 120 110 15
+			text "@OBP_UI_JT12_B_PACK_W_PACK_S_EE8E0DA111"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_12
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 135 110 15
+			text "@OBP_UI_SWT_M_SWT_O_CODY_W_1E9AA02DCD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_16
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 240 110 15
+			text "@OBP_UI_BACKPACK_ROCKET_9AEA3EB28D"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_18
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 255 110 15
+			text "@OBP_UI_THERMAL_FLAME_CONC_D30681783C"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_22
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 90 110 15
+			text "@OBP_UI_SQUAD_TEAM_C7895B12A5"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_24
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 105 110 15
+			text "@OBP_UI_OLD_REPUBLIC_B3A4DF0246"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_26
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 120 110 15
+			text "@OBP_UI_SITH_EMPIRE_BD0C986813"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_28
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 135 110 15
+			text "@OBP_UI_MANDALORIANS_29152C279A"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_30
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 150 110 15
+			text "@OBP_UI_REPUBLIC_8BEECDB035"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_32
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 165 110 15
+			text "@OBP_UI_SEPARATISTS_2D8751F3D5"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_34
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 180 110 15
+			text "@OBP_UI_BOUNTY_HUNTERS_C50A13F9E2"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_36
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 195 110 15
+			text "@OBP_UI_REBELLION_6AEA4F05C1"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_38
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 210 110 15
+			text "@OBP_UI_EMPIRE_B50650D86D"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_40
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 225 110 15
+			text "@OBP_UI_PIRATES_0C72828CA2"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_42
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 240 110 15
+			text "@OBP_UI_RESISTANCE_6BEE0A4AC3"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_44
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 255 110 15
+			text "@OBP_UI_FIRST_ORDER_2116E9B2CD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_46
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 270 110 15
+			text "@OBP_UI_CIVILIANS_C061E1E291"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_48
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 150 110 15
+			text "@OBP_UI_CODY_S_CLONE_W_CLONE_M_D21AD138C3"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_word_50
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 165 110 15
+			text "@OBP_UI_DARK_W_DARK_M_SPACE_M_6D060E61E6"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
+		itemDef
+		{
+			name obp_word_52
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 180 110 15
+			text "@OBP_UI_SPACE_O_BOOTS_A_BOOTS_B_93B4BE3A95"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+
 	}
 }	
 //[/NewMenus]

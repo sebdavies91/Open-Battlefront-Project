@@ -137,6 +137,7 @@ BG_field_t fields[] = {
 
 	{"soundSet", FOFS(soundSet), F_LSTRING},
 	{"radius", FOFS(radius), F_FLOAT},
+	{"turfrange", FOFS(radius), F_FLOAT}, // original sand creature territorial range
 	{"numchunks", FOFS(radius), F_FLOAT},//for func_breakables
 	{"chunksize", FOFS(mass), F_FLOAT},//for func_breakables
 
@@ -808,6 +809,8 @@ qboolean G_CallSpawn( gentity_t *ent ) {
 		return qfalse;
 	}
 
+	if (G_CampaignSpawn(ent)) return qtrue;
+
 	// check item spawn functions
 	for ( item=bg_itemlist+1 ; item->classname ; item++ ) {
 		if ( !strcmp(item->classname, ent->classname) ) {
@@ -905,8 +908,10 @@ void BG_ParseField( BG_field_t *l_fields, const char *key, const char *value, by
 void G_SpawnGEntityFromSpawnVars( qboolean inSubBSP ) {
 	int			i;
 	gentity_t	*ent;
-	char		*s, *value, *gametypeName;
-	static char *gametypeNames[] = {"ffa", "holocron", "jedimaster", "duel", "powerduel", "single", "team", "siege", "ctf", "cty"};
+	char		*s, *value;
+	const char	*gametypeName;
+	// Keep the legacy "single" entity tag for both cloned map modes.
+	static const char *gametypeNames[GT_MAX_GAME_TYPE] = {"single", "ffa", "holocron", "jedimaster", "duel", "powerduel", "single", "team", "siege", "ctf", "cty"};
 
 	// get the next free entity
 	ent = G_Spawn();
@@ -915,15 +920,21 @@ void G_SpawnGEntityFromSpawnVars( qboolean inSubBSP ) {
 		BG_ParseField( fields, level.spawnVars[i][0], level.spawnVars[i][1], (byte *)ent );
 	}
 
+	if (BG_IsCooperativeGametype(g_gametype.integer) &&
+		(ent->spawnflags & (1 << (8 + G_CampaignScriptSkill())))) {
+		G_FreeEntity(ent);
+		return;
+	}
+
 	// check for "notsingle" flag
-	if ( g_gametype.integer == GT_SINGLE_PLAYER ) {
+	if ( BG_IsCooperativeGametype(g_gametype.integer) ) {
 		G_SpawnInt( "notsingle", "0", &i );
 		if ( i ) {
 			G_FreeEntity( ent );
 			return;
 		}
 	}
-	// check for "notteam" flag (GT_FFA, GT_DUEL, GT_SINGLE_PLAYER)
+	// check for "notteam" flag (GT_FFA, GT_DUEL, GT_COOPERATIVE/GT_SINGLEPLAYER)
 	if ( g_gametype.integer >= GT_TEAM ) {
 		G_SpawnInt( "notteam", "0", &i );
 		if ( i ) {
@@ -945,7 +956,7 @@ void G_SpawnGEntityFromSpawnVars( qboolean inSubBSP ) {
 	}
 
 	if( G_SpawnString( "gametype", NULL, &value ) ) {
-		if( g_gametype.integer >= GT_FFA && g_gametype.integer < GT_MAX_GAME_TYPE ) {
+		if( g_gametype.integer >= GT_SINGLEPLAYER && g_gametype.integer < GT_MAX_GAME_TYPE ) {
 			gametypeName = gametypeNames[g_gametype.integer];
 
 			s = strstr( value, gametypeName );
@@ -963,7 +974,9 @@ void G_SpawnGEntityFromSpawnVars( qboolean inSubBSP ) {
 	// if we didn't get a classname, don't bother spawning anything
 	if ( !G_CallSpawn( ent ) ) {
 		G_FreeEntity( ent );
+		return;
 	}
+	if (!ent->inuse) return;
 
 	//Tag on the ICARUS scripting information only to valid recipients
 	if ( trap_ICARUS_ValidEnt( ent ) )
@@ -974,7 +987,8 @@ void G_SpawnGEntityFromSpawnVars( qboolean inSubBSP ) {
 		{
 			if ( Q_strncmp( "NPC_", ent->classname, 4 ) != 0 )
 			{//Not an NPC_spawner (rww - probably don't even care for MP, but whatever)
-				G_ActivateBehavior( ent, BSET_SPAWN );
+				if (G_CampaignWaitingForPlayer()) G_CampaignDeferSpawn(ent);
+				else G_ActivateBehavior( ent, BSET_SPAWN );
 			}
 		}
 	}
@@ -1411,6 +1425,7 @@ BSP Options
 */
 //[DynamicMusic]
 void LoadDynamicMusic(void);
+void DMS_ClearData(void);
 //[/DynamicMusic]
 
 extern void EWebPrecache(void); //g_items.c
@@ -1475,10 +1490,9 @@ void SP_worldspawn( void )
 		}
 	}
 
-	if (g_gametype.integer == GT_SIEGE)
-	{ //a tad bit of a hack, but..
-		EWebPrecache();
-	}
+	/* R188: portable E-Web can be deployed in every gametype. Register
+	 * its assets during map load, not on the first live deployment. */
+	EWebPrecache();
 
 	// make some data visible to connecting client
 	trap_SetConfigstring( CS_GAME_VERSION, GAME_VERSION );
@@ -1487,6 +1501,7 @@ void SP_worldspawn( void )
 
 	G_SpawnString( "music", "", &text );
 	//[DynamicMusic]
+	DMS_ClearData();
 	if ( text && text[0] )
 	{// The map supplied explicit music. Use it exactly as authored.
 		trap_SetConfigstring( CS_MUSIC, text );
@@ -1528,7 +1543,7 @@ void SP_worldspawn( void )
 	//Don't use warm up in CoOp
 	else if ( g_doWarmup.integer && g_gametype.integer != GT_DUEL 
 		&& g_gametype.integer != GT_POWERDUEL
-		&& g_gametype.integer != GT_SINGLE_PLAYER ) 
+		&& !BG_IsCooperativeGametype(g_gametype.integer) ) 
 	{ // Turn it on
 	//else if ( g_doWarmup.integer && g_gametype.integer != GT_DUEL && g_gametype.integer != GT_POWERDUEL ) { // Turn it on
 	//[/CoOp]
@@ -1657,9 +1672,22 @@ void G_SpawnEntitiesFromString( qboolean inSubBSP ) {
 
 	if (!inSubBSP)
 	{
+		/* R213: optional inventory warmup (controlled by g_inventoryPrecache).
+		 * Keep the ordinary map-spawn registration above and do not warm
+		 * inventory types again for sub-BSPs. */
+		extern void G_PrecacheInventorySpawnables(void);
+		G_PrecacheInventorySpawnables();
 		level.spawning = qfalse;			// any future calls to G_Spawn*() will be errors
 	}
 
+	if (!inSubBSP) Rail_Initialize();
 	G_PrecacheSoundsets();
 }
 
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_spawn
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_spawn
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

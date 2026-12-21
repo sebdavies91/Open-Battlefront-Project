@@ -14,27 +14,30 @@
 		fullscreen					0
 //		outOfBoundsClick									// this closes the window if it gets a click out of the rectangle
 		rect						120 45 570 400
-		focusColor			0.82 0.84 0.88 1
+		focusColor			1 1 1 1
 		style						1
 		border						1
 		descX						320
 		descY					421
-		descScale					1
-		descColor			0.82 0.84 0.88 1
+		descScale					0.75
+		descColor			1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER		
 		onOpen  
-		{ 
-			uiScript setForce "none"
-		}
+		{
+				hide obp_word_hover ;
+				uiScript setForce "none"
+			}
 		onClose 
-		{ 
-			uiScript setForce "none"
-		//	open			ingame_player 
-		}
+		{
+				hide obp_word_hover ;
+				uiScript setForce "none"
+		//	open			ingame_player
+			}
 		onEsc
 		{
-			close ingame_playergunnery3 ;
-		}
+				hide obp_word_hover ;
+				close ingame_playergunnery3 ;
+			}
 		
 //------------------------------------------------------------------------------------------------
 // Gunnery3
@@ -45,16 +48,16 @@
 		{
 			name 				gunnery3title
 			style				WINDOW_STYLE_FILLED
-			text				"Choose your explosives"
+			text				"@OBP_UI_CHOOSE_YOUR_EXPLOSIVES_815015494C"
 			rect			8 6 508 21
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			254
 			textaligny			-2
 			outlinecolor		.5 .5 .5 .5
 			backcolor			0.1 0.1 0.1 0.5
-			font				3
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.25
+			forecolor			1 1 1 1
 			border				0
 			bordercolor			.33 .33 .33 1
 			visible				1 
@@ -66,7 +69,7 @@
 			style				0
 			rect				5 390 520 20
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				0
 			visible				1
 		}
@@ -77,15 +80,15 @@
 			name				siderank
 			group				"playersettingforcegroup"
 			style				WINDOW_STYLE_EMPTY	
-			text				@MENUS_POINTS_REMAINING
+			text				"@OBP_UI_POINTS_REMAINING_0290BF4E21"
 			ownerdraw			UI_FORCE_POINTS
 			rect				180 45 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			0
 			textaligny			0
-			font				2
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.0
+			forecolor			1 1 1 1
 			outlinecolor		.5 .5 .5 .5
 			backcolor			0 0 0 0
 			border				0
@@ -105,18 +108,18 @@
 			name				forceranktitle
 			group				"playersettingforcegroup"
 			style				0	
-			text				"Grenades"
+			text				"@OBP_UI_GRENADES_0288F85B40"
 			rect				180 75 0 0
 			textalign			ITEM_ALIGN_RIGHT		
 			textalignx			0
 			textaligny			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		   	1 
+			textscale		   	1.0 
 			visible				1 
 			decoration
 		}
@@ -126,18 +129,18 @@
 			name				forceranktitle2
 			group				"playersettingforcegroup"
 			style				0	
-			text				@MENUS_1_2_3
+			text				" 1     2     3"
 			rect				130 75 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			115
 			textaligny			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		    1
+			textscale		    1.0
 			visible				1 
 			decoration
 		}
@@ -150,14 +153,14 @@
 			name					setsk_thermal
 			group					gunpowers
 			style					0	
-			text					"Grenade:"
+			text					"@OBP_UI_GRENADE_EB2C5DB7BA"
 			rect					180 90 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-					forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+					forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -165,27 +168,7 @@
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_thermal_labelblink
-			group					gunpowers
-			style					0	
-			text					"Grenade:"
-			rect					180 90 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-					forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 	
 		// thermal assign
@@ -200,16 +183,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-					forecolor			0.82 0.84 0.88 1
+					forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Grenade"
+			descText				"@OBP_DESC_GRENADE_74723F182A"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_7 ;
 			}
 
 			action 
@@ -218,40 +208,15 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_thermal_blink
-				show			setsk_thermal_labelblink
-				setitemcolor		setsk_thermal	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_thermal_blink
-				hide			setsk_thermal_labelblink
-				setitemcolor		setsk_thermal	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_thermal_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_THERMALS
-			rect				80 90 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 			// thermalA title
 		itemDef 
@@ -259,14 +224,14 @@
 			name					setsk_thermalA
 			group					gunpowers
 			style					0	
-			text					"Thermal / Flame / Dioxis:"
+			text					"@OBP_UI_THERMAL_FLAME_DIOXIS_D89FC3805C"
 			rect					180 105 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -274,27 +239,7 @@
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_thermalA_labelblink
-			group					gunpowers
-			style					0	
-			text					"Thermal / Flame / Dioxis:"
-			rect					180 105 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-				forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 
 	
@@ -310,16 +255,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor			0.82 0.84 0.88 1
+				forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Merr Sonn Thermal Detonator / Czerka Flame Grenade / Baktoid Dioxis Grenade"
+			descText				"@OBP_DESC_MERR_SONN_THERMAL_DETONATOR_CZERKA_FLAME_GRENADE_BAK_26C01B1223"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_11 ;
 			}
 
 			action 
@@ -328,40 +280,15 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_thermalA_blink
-				show			setsk_thermalA_labelblink
-				setitemcolor		setsk_thermalA	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_thermalA_blink
-				hide			setsk_thermalA_labelblink
-				setitemcolor		setsk_thermalA	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_thermalA_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_THERMALSA
-			rect				80 105 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 
 
@@ -373,14 +300,14 @@
 			name					setsk_thermalB
 			group					gunpowers
 			style					0	
-			text					"Ion / Sonic / Flash:"
+			text					"@OBP_UI_ION_SONIC_FLASH_98D9AE2636"
 			rect					180 120 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -388,27 +315,7 @@
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_thermalB_labelblink
-			group					gunpowers
-			style					0	
-			text					"Ion / Sonic / Flash:"
-			rect					180 120 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-				forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 	
 		// thermalB assign
@@ -423,16 +330,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor			0.82 0.84 0.88 1
+				forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Kirgo Ion Grenade / Geonosian Sonic Grenade / Stouker Flash Grenade"
+			descText				"@OBP_DESC_KIRGO_ION_GRENADE_GEONOSIAN_SONIC_GRENADE_STOUKER_FL_ECBD21E045"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_15 ;
 			}
 
 			action 
@@ -441,58 +355,33 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_thermalB_blink
-				show			setsk_thermalB_labelblink
-				setitemcolor		setsk_thermalB	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_thermalB_blink
-				hide			setsk_thermalB_labelblink
-				setitemcolor		setsk_thermalB	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_thermalB_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_THERMALSB
-			rect				80 120 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
 			name				forceranktitleA
 			group				"playersettingforcegroup"
 			style				0	
-			text				"Mines"
+			text				"@OBP_UI_MINES_DD4ADD0CDD"
 			rect				430 75 0 0
 			textalign			ITEM_ALIGN_RIGHT		
 			textalignx			0
 			textaligny			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		   	1 
+			textscale		   	1.0 
 			visible				1 
 			decoration
 		}
@@ -502,18 +391,18 @@
 			name				forceranktitle2A
 			group				"playersettingforcegroup"
 			style				0	
-			text				@MENUS_1_2_3
+			text				" 1     2     3"
 			rect				380 75 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			115
 			textaligny			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		    1
+			textscale		    1.0
 			visible				1 
 			decoration
 		}		
@@ -523,14 +412,14 @@
 			name					setsk_tripmine
 			group					gunpowers
 			style					0	
-			text					"Mine:"
+			text					"@OBP_UI_MINE_2DD41B84C2"
 			rect					430 90 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-					forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+					forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -538,27 +427,7 @@
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_tripmine_labelblink
-			group					gunpowers
-			style					0	
-			text					"Mine:"
-			rect					430 90 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-					forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 	
 		// tripmine assign
@@ -573,16 +442,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-					forecolor			0.82 0.84 0.88 1
+					forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Mine"
+			descText				"@OBP_DESC_MINE_F57AFB7D27"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_21 ;
 			}
 
 			action 
@@ -591,40 +467,15 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_tripmine_blink
-				show			setsk_tripmine_labelblink
-				setitemcolor		setsk_tripmine	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_tripmine_blink
-				hide			setsk_tripmine_labelblink
-				setitemcolor		setsk_tripmine	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_tripmine_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_TRIPMINE
-			rect				330 90 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 			// tripmineA title
 		itemDef 
@@ -632,14 +483,14 @@
 			name					setsk_tripmineA
 			group					gunpowers
 			style					0	
-			text					"Thermal / Flame / Dioxis:"
+			text					"@OBP_UI_THERMAL_FLAME_DIOXIS_D89FC3805C"
 			rect					430 105 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -647,27 +498,7 @@
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_tripmineA_labelblink
-			group					gunpowers
-			style					0	
-			text					"Thermal / Flame / Dioxis:"
-			rect					430 105 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-				forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 
 	
@@ -683,16 +514,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor			0.82 0.84 0.88 1
+				forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Golan Arms Thermal Mine / Czerka Flame Mine / Baktoid Dioxis Mine"
+			descText				"@OBP_DESC_GOLAN_ARMS_THERMAL_MINE_CZERKA_FLAME_MINE_BAKTOID_DI_9A95CB3A54"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_25 ;
 			}
 
 			action 
@@ -701,40 +539,15 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_tripmineA_blink
-				show			setsk_tripmineA_labelblink
-				setitemcolor		setsk_tripmineA	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_tripmineA_blink
-				hide			setsk_tripmineA_labelblink
-				setitemcolor		setsk_tripmineA	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_tripmineA_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_TRIPMINEA
-			rect				330 105 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 
 
@@ -746,14 +559,14 @@
 			name					setsk_tripmineB
 			group					gunpowers
 			style					0	
-			text					"Ion / Sonic / Flash:"
+			text					"@OBP_UI_ION_SONIC_FLASH_98D9AE2636"
 			rect					430 120 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -761,27 +574,7 @@
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_tripmineB_labelblink
-			group					gunpowers
-			style					0	
-			text					"Ion / Sonic / Flash:"
-			rect					430 120 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-				forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 	
 		// tripmineB assign
@@ -796,16 +589,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor			0.82 0.84 0.88 1
+				forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Kirgo Ion Mine / Geonosian Sonic Mine / Stouker Flash Mine"
+			descText				"@OBP_DESC_KIRGO_ION_MINE_GEONOSIAN_SONIC_MINE_STOUKER_FLASH_MI_165770C36A"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_29 ;
 			}
 
 			action 
@@ -814,58 +614,33 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_tripmineB_blink
-				show			setsk_tripmineB_labelblink
-				setitemcolor		setsk_tripmineB	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_tripmineB_blink
-				hide			setsk_tripmineB_labelblink
-				setitemcolor		setsk_tripmineB	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_tripmineB_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_TRIPMINEB
-			rect				330 120 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 					
 		itemDef 
 		{
 			name				forceranktitleB
 			group				"playersettingforcegroup"
 			style				0	
-			text				"Bombs"
+			text				"@OBP_UI_BOMBS_0C081F92AC"
 			rect				180 165 0 0
 			textalign			ITEM_ALIGN_RIGHT		
 			textalignx			0
 			textaligny			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		   	1 
+			textscale		   	1.0 
 			visible				1 
 			decoration
 		}
@@ -875,18 +650,18 @@
 			name				forceranktitle2B
 			group				"playersettingforcegroup"
 			style				0	
-			text				@MENUS_1_2_3
+			text				" 1     2     3"
 			rect				130 165 0 0
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			115
 			textaligny			0
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
 			font				4
-			textscale		    1
+			textscale		    1.0
 			visible				1 
 			decoration
 		}
@@ -896,14 +671,14 @@
 			name					setsk_detpack
 			group					gunpowers
 			style					0	
-			text					"Bomb:"
+			text					"@OBP_UI_BOMB_1337515E14"
 			rect					180 180 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-					forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+					forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -911,27 +686,7 @@
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_detpack_labelblink
-			group					gunpowers
-			style					0	
-			text					"Bomb:"
-			rect					180 180 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-					forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 	
 		// detpack assign
@@ -946,16 +701,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-						forecolor			0.82 0.84 0.88 1
+						forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Bomb"
+			descText				"@OBP_DESC_BOMB_359BE5F850"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_35 ;
 			}
 
 			action 
@@ -964,40 +726,15 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_detpack_blink
-				show			setsk_detpack_labelblink
-				setitemcolor		setsk_detpack	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_detpack_blink
-				hide			setsk_detpack_labelblink
-				setitemcolor		setsk_detpack	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_detpack_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_DETPACK
-			rect				80 180 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 			
 			// detpackA title
@@ -1006,14 +743,14 @@
 			name					setsk_detpackA
 			group					gunpowers
 			style					0	
-			text					"Thermal / Flame / Dioxis:"
+			text					"@OBP_UI_THERMAL_FLAME_DIOXIS_D89FC3805C"
 			rect					180 195 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -1021,27 +758,7 @@
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_detpackA_labelblink
-			group					gunpowers
-			style					0	
-			text					"Thermal / Flame / Dioxis:"
-			rect					180 195 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-				forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 
 	
@@ -1057,16 +774,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor			0.82 0.84 0.88 1
+				forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Merr Sonn Thermal Bomb / Czerka Flame Bomb / Baktoid Dioxis Bomb"
+			descText				"@OBP_DESC_MERR_SONN_THERMAL_BOMB_CZERKA_FLAME_BOMB_BAKTOID_DIO_DEAD947268"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_39 ;
 			}
 
 			action 
@@ -1075,40 +799,15 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_detpackA_blink
-				show			setsk_detpackA_labelblink
-				setitemcolor		setsk_detpackA	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_detpackA_blink
-				hide			setsk_detpackA_labelblink
-				setitemcolor		setsk_detpackA	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
-		{
-			name				setsk_detpackA_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_DETPACKA
-			rect				80 195 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
-			decoration
-		}
+		
 
 
 
@@ -1120,14 +819,14 @@
 			name					setsk_detpackB
 			group					gunpowers
 			style					0	
-			text					"Ion / Sonic / Flash:"
+			text					"@OBP_UI_ION_SONIC_FLASH_98D9AE2636"
 			rect					180 210 110 15
 			textalign				ITEM_ALIGN_RIGHT												
 			textalignx				0
 			textaligny				0
 			font					4
-			textscale				1
-				forecolor			0.82 0.84 0.88 1
+			textscale				1.0
+				forecolor			0.8 0.8 0.8 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
@@ -1135,27 +834,7 @@
 			visible					1 
 			decoration
 		}
-		itemDef 
-		{
-			name					setsk_detpackB_labelblink
-			group					gunpowers
-			style					0	
-			text					"Ion / Sonic / Flash:"
-			rect					180 210 110 15
-			textalign				ITEM_ALIGN_RIGHT												
-			textalignx				0
-			textaligny				0
-			font					4
-			textscale				1
-			textstyle			1
-				forecolor			0.82 0.84 0.88 1
-			outlinecolor			.5 .5 .5 .5
-			backcolor				0 0 0 0
-			border					0
-			bordercolor				.33 .33 .33 1
-			visible			0
-			decoration
-		}
+		
 
 	
 		// detpackB assign
@@ -1170,16 +849,23 @@
 			textalignx				115
 			textaligny				-5
 			textscale				.25        
-				forecolor			0.82 0.84 0.88 1
+				forecolor			1 1 1 1
 			outlinecolor			.5 .5 .5 .5
 			backcolor				0 0 0 0
 			border					0
 			bordercolor				.33 .33 .33 1
-			descText				"Kirgo Ion Bomb / Geonosian Sonic Bomb / Stouker Flash Bomb"
+			descText				"@OBP_DESC_KIRGO_ION_BOMB_GEONOSIAN_SONIC_BOMB_STOUKER_FLASH_BO_641371782A"
 			visible					1 
 			mouseEnter
 			{
+				hide obp_word_hover ;
+
+
 				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_43 ;
 			}
 
 			action 
@@ -1188,43 +874,184 @@
 				
 			}
 
-			mouseenter 
-			{ 
-				show			setsk_detpackB_blink
-				show			setsk_detpackB_labelblink
-				setitemcolor		setsk_detpackB	forecolor 0.82 0.84 0.88 1 ;
-			}
+			
 			mouseexit 
-			{ 
-				hide			setsk_detpackB_blink
-				hide			setsk_detpackB_labelblink
-				setitemcolor		setsk_detpackB	forecolor 0.82 0.84 0.88 1 ;
+			{
+
+				hide obp_word_hover ;
 			}
 		}
 
-		itemDef 
+		
+		
+
+		
+	
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
 		{
-			name				setsk_detpackB_blink
-			group				gunpowers
-			style				0
-			ownerdraw			UI_FORCE_RANK_DETPACKB
-			rect				80 210 175 15
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			115
-			textaligny			-5
-			textscale			.25
-			textstyle			1
-			forecolor			0.82 0.84 0.88 1
-			outlinecolor		.5 .5 .5 .5
-			backcolor			0 0 0 0
-			border				0
-			bordercolor			.33 .33 .33 1
-			visible				0
+			name obp_word_7
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 90 110 15
+			text "@OBP_UI_GRENADE_EB2C5DB7BA"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
 			decoration
 		}
-		
-
-		
+		itemDef
+		{
+			name obp_word_11
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 105 110 15
+			text "@OBP_UI_THERMAL_FLAME_DIOXIS_D89FC3805C"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_15
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 120 110 15
+			text "@OBP_UI_ION_SONIC_FLASH_98D9AE2636"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_21
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 90 110 15
+			text "@OBP_UI_MINE_2DD41B84C2"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_25
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 105 110 15
+			text "@OBP_UI_THERMAL_FLAME_DIOXIS_D89FC3805C"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_29
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 430 120 110 15
+			text "@OBP_UI_ION_SONIC_FLASH_98D9AE2636"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_35
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 180 110 15
+			text "@OBP_UI_BOMB_1337515E14"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_39
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 195 110 15
+			text "@OBP_UI_THERMAL_FLAME_DIOXIS_D89FC3805C"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_43
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 180 210 110 15
+			text "@OBP_UI_ION_SONIC_FLASH_98D9AE2636"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_RIGHT
+			textalignx 0
+			textaligny 0
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
 	}
 }
 //[/NewMenus]

@@ -1,4 +1,4 @@
-﻿// Copyright (C) 1999-2000 Id Software, Inc.
+// Copyright (C) 1999-2000 Id Software, Inc.
 //
 // g_bot.c
 
@@ -15,6 +15,13 @@ static char		*g_arenaInfos[MAX_ARENAS];
 
 #define BOT_BEGIN_DELAY_BASE		2000
 #define BOT_BEGIN_DELAY_INCREMENT	1500
+/*
+ * Never begin a large bot batch in one server frame.  ClientConnect/userinfo
+ * setup may still be queued by the engine together, but actual ClientBegin
+ * calls are serialized so spawn occupancy, AI startup, Ghoul2 attachment and
+ * snapshot work cannot avalanche at one spawn point.
+ */
+#define BOT_BEGIN_STAGGER_MSEC	750
 
 #define BOT_SPAWN_QUEUE_DEPTH	MAX_CLIENTS
 
@@ -25,6 +32,8 @@ typedef struct {
 
 //static int			botBeginDelay = 0;  // bk001206 - unused, init
 static botSpawnQueue_t	botSpawnQueue[BOT_SPAWN_QUEUE_DEPTH];
+static int			botNextBeginTime;
+static int			botCheckMinimumPlayersTime;
 
 vmCvar_t bot_minplayers;
 
@@ -139,97 +148,17 @@ static void G_LoadArenasFromFile(char* filename) {
 
 int G_GetMapTypeBits(char *type)
 {
-	int typeBits = 0;
+    int typeBits = BG_GetArenaTypeBits(type);
 
-	if( *type ) {
-		if( strstr( type, "ffa" ) ) {
-			typeBits |= (1 << GT_FFA);
-
-			//[OLDGAMETYPES]
-			//all ffa maps support JediMaster mode with the new code that
-			//adds a info_jedimaster_start to maps that don't have them.
-			typeBits |= (1 << GT_JEDIMASTER);
-			//[/OLDGAMETYPES]
-
-		//[Asteroids]
-			//typeBits |= (1 << GT_TEAM);
-		//[/Asteroids]
-		}
-
-		//[CoOp]
-		if( strstr( type, "coop" ) ) {
-			typeBits |= (1 << GT_SINGLE_PLAYER);
-		}
-		//[CoOp]
-
-		if( strstr( type, "team" ) ) {
-			typeBits |= (1 << GT_TEAM);
-		}	
-		//[/Asteroids]
-		if( strstr( type, "holocron" ) ) {
-			typeBits |= (1 << GT_HOLOCRON);
-		}
-		if( strstr( type, "jedimaster" ) ) {
-			typeBits |= (1 << GT_JEDIMASTER);
-		}
-		if( strstr( type, "duel" ) ) {
-			typeBits |= (1 << GT_DUEL);
-			typeBits |= (1 << GT_POWERDUEL);
-		}
-		if( strstr( type, "powerduel" ) ) {
-			typeBits |= (1 << GT_DUEL);
-			typeBits |= (1 << GT_POWERDUEL);
-		}
-		if( strstr( type, "siege" ) ) {
-			typeBits |= (1 << GT_SIEGE);
-		}
-				//[CoOp]
-		if( strstr( type, "coop" ) ) {
-			typeBits |= (1 << GT_SINGLE_PLAYER);
-		}
-		//[CoOp]
-		if( strstr( type, "ctf" ) ) {
-			typeBits |= (1 << GT_CTF);
-//[OLDGAMETYPES]
-			typeBits |= (1 << GT_CTY);
-//[/OLDGAMETYPES]
-		}
-		if( strstr( type, "cty" ) ) {
-			typeBits |= (1 << GT_CTY);
-		//[NewGametypes][EnhancedImpliment]
-		/*
-		} // MJN - RPG
-		if( strstr( type, "rpg" ) ) {
-			typeBits |= (1 << GT_RPG);
-		}
-		if( strstr( type, "single" ) ) {
-			typeBits |= (1 << GT_COOP);
-		}
-		// MJN - ITG
-		if( strstr( type, "instagib" ) ) {
-			typeBits |= (1 << GT_ITG);
-		}
-		if( strstr( type, "attack" ) ) {
-			typeBits |= (1 << GT_ATTACK);
-		}
-		if( strstr( type, "defence" ) ) {
-			typeBits |= (1 << GT_DEFENCE);
-		}
-		if( strstr( type, "scenario" ) ) {
-			typeBits |= (1 << GT_SCENARIO);
-		*/
-		//[/NewGametypes][EnhancedImpliment]
-		}
-	} else {
-		typeBits |= (1 << GT_FFA);
-		//[OLDGAMETYPES]
-		//all ffa maps support JediMaster mode with the new code that
-		//adds a info_jedimaster_start to maps that don't have them.
-		typeBits |= (1 << GT_JEDIMASTER);
-		//[/OLDGAMETYPES]
-	}
-
-	return typeBits;
+    /* Keep the existing multiplayer compatibility rules. Campaign membership
+     * comes only from its own arena token and never from another gametype. */
+    if (typeBits & (1 << GT_FFA))
+        typeBits |= 1 << GT_JEDIMASTER;
+    if (typeBits & ((1 << GT_DUEL) | (1 << GT_POWERDUEL)))
+        typeBits |= (1 << GT_DUEL) | (1 << GT_POWERDUEL);
+    if (typeBits & (1 << GT_CTF))
+        typeBits |= 1 << GT_CTY;
+    return typeBits;
 }
 
 qboolean G_DoesMapSupportGametype(const char *mapname, int gametype)
@@ -935,11 +864,26 @@ int G_CountBotPlayers( int team ) {
 		}
 		num++;
 	}
+	/* A queued bot already owns a client slot and must count toward population
+	   even before its delayed ClientBegin time.  Ignoring future queue entries
+	   makes bot_minplayers add duplicates while a large staggered batch is still
+	   joining. */
 	for( n = 0; n < BOT_SPAWN_QUEUE_DEPTH; n++ ) {
+		int queuedClient;
 		if( !botSpawnQueue[n].spawnTime ) {
 			continue;
 		}
-		if ( botSpawnQueue[n].spawnTime > level.time ) {
+		queuedClient = botSpawnQueue[n].clientNum;
+		if ( queuedClient < 0 || queuedClient >= level.maxclients ) {
+			continue;
+		}
+		cl = &level.clients[queuedClient];
+		if ( g_gametype.integer == GT_SIEGE ) {
+			if ( team >= 0 && cl->sess.siegeDesiredTeam != team ) {
+				continue;
+			}
+		}
+		else if ( team >= 0 && cl->sess.sessionTeam != team ) {
 			continue;
 		}
 		num++;
@@ -965,7 +909,8 @@ void G_CheckMinimumPlayers( void ) {
 	//[BotTweaks]
 	int humanplayers2, botplayers2;
 	//[/BotTweaks]
-	static int checkminimumplayers_time;
+
+	if (g_gametype.integer == GT_SINGLEPLAYER) return;
 
 	//[TABBot]
 	//We want the minimum players system to work in siege.
@@ -996,10 +941,11 @@ void G_CheckMinimumPlayers( void ) {
 
 	if (level.intermissiontime) return;
 	//only check once each 10 seconds
-	if (checkminimumplayers_time > level.time - 10000) {
+	if (botCheckMinimumPlayersTime > level.time - 10000) {
 		return;
 	}
-	checkminimumplayers_time = level.time;
+	botCheckMinimumPlayersTime = level.time;
+	if (trap_Cvar_VariableIntegerValue("g_obpArmyRosterLock")) return;
 	trap_Cvar_Update(&bot_minplayers);
 	minplayers = bot_minplayers.integer;
 
@@ -1027,7 +973,7 @@ void G_CheckMinimumPlayers( void ) {
 	if(g_allowBotLimit.integer == 1)
 	{//use the new bot code that Chosen One did for us.
 		// Teams each get Max Bots specified
-		if (g_gametype.integer >= GT_TEAM) 
+		if (BG_IsTeamGametype(g_gametype.integer)) 
 		{//team gametypes
 			// MJN - Make sure numbers don't exceed maxclients
 			if (minplayers >= g_maxclients.integer / 2) 
@@ -1206,7 +1152,7 @@ void G_CheckMinimumPlayers( void ) {
 			if (!G_RemoveRandomBot(TEAM_SPECTATOR))
 			{
 				//[AdminSys]
-				if(g_gametype.integer < GT_TEAM)
+				if(!BG_IsTeamGametype(g_gametype.integer))
 				{//no teams, just remove a bot.
 					G_RemoveRandomBot(-1);
 				}
@@ -1359,48 +1305,85 @@ G_CheckBotSpawn
 */
 //RACC - Checks and does all the bot spawning stuff needed for this frame.
 void G_CheckBotSpawn( void ) {
-	int		n;
+	int n;
+	int best = -1;
+	int bestTime = 0x7fffffff;
+
+	if (g_gametype.integer == GT_SINGLEPLAYER) {
+		memset(botSpawnQueue, 0, sizeof(botSpawnQueue));
+		return;
+	}
 
 	G_CheckMinimumPlayers();
 
-	for( n = 0; n < BOT_SPAWN_QUEUE_DEPTH; n++ ) {
-		if( !botSpawnQueue[n].spawnTime ) {
-			continue;
-		}
-		if ( botSpawnQueue[n].spawnTime > level.time ) {
-			continue;
-		}
-		ClientBegin( botSpawnQueue[n].clientNum, qfalse );
-		botSpawnQueue[n].spawnTime = 0;
+	if ( level.intermissiontime || botNextBeginTime > level.time ) {
+		return;
+	}
 
-		/*
-		if( g_gametype.integer == GT_SINGLE_PLAYER ) {
-			trap_GetUserinfo( botSpawnQueue[n].clientNum, userinfo, sizeof(userinfo) );
-			PlayerIntroSound( Info_ValueForKey (userinfo, "model") );
+	/* Spawn at most one queued bot per interval.  This is deliberately based on
+	   actual ClientBegin time, not only the requested addbot delay: after a long
+	   frame/hitch several queue entries can be overdue simultaneously, and the
+	   old loop would begin every overdue bot in that single frame. */
+	for( n = 0; n < BOT_SPAWN_QUEUE_DEPTH; n++ ) {
+		if( !botSpawnQueue[n].spawnTime || botSpawnQueue[n].spawnTime > level.time ) {
+			continue;
 		}
-		*/
+		if ( botSpawnQueue[n].spawnTime < bestTime ) {
+			bestTime = botSpawnQueue[n].spawnTime;
+			best = n;
+		}
+	}
+
+	if ( best >= 0 ) {
+		const int clientNum = botSpawnQueue[best].clientNum;
+		botSpawnQueue[best].spawnTime = 0;
+		botSpawnQueue[best].clientNum = -1;
+		ClientBegin( clientNum, qfalse );
+		botNextBeginTime = level.time + BOT_BEGIN_STAGGER_MSEC;
 	}
 }
 
 
 /*
 ===============
-AddBotToSpawnQueue
+G_QueueBotBegin
 ===============
 */
-static void AddBotToSpawnQueue( int clientNum, int delay ) {
-	int		n;
+void G_QueueBotBegin( int clientNum, int delay ) {
+	int n;
+
+	if (g_gametype.integer == GT_SINGLEPLAYER) return;
+
+	if ( delay < 0 ) {
+		delay = 0;
+	}
+
+	/* A map-load reconnect and an addbot command must never queue the same
+	   client twice.  This also makes the map-transition interception idempotent. */
+	for( n = 0; n < BOT_SPAWN_QUEUE_DEPTH; n++ ) {
+		if ( botSpawnQueue[n].spawnTime && botSpawnQueue[n].clientNum == clientNum ) {
+			return;
+		}
+	}
 
 	for( n = 0; n < BOT_SPAWN_QUEUE_DEPTH; n++ ) {
 		if( !botSpawnQueue[n].spawnTime ) {
+			/* level.time can legitimately be zero at map start; use +1 so zero
+			   remains the queue's unambiguously-empty sentinel. */
 			botSpawnQueue[n].spawnTime = level.time + delay;
+			if ( botSpawnQueue[n].spawnTime <= 0 ) {
+				botSpawnQueue[n].spawnTime = 1;
+			}
 			botSpawnQueue[n].clientNum = clientNum;
 			return;
 		}
 	}
 
-	G_Printf( S_COLOR_YELLOW "Unable to delay spawn\n" );
-	ClientBegin( clientNum, qfalse );
+	/* With queue depth == MAX_CLIENTS this should be impossible after the map
+	   reset below.  Do not defeat the safety mechanism by beginning the bot
+	   immediately; release the client cleanly instead. */
+	G_Printf( S_COLOR_RED "Bot spawn queue overflow for client %i\n", clientNum );
+	trap_DropClient( clientNum, "Bot spawn queue overflow" );
 }
 
 
@@ -1416,9 +1399,9 @@ void G_RemoveQueuedBotBegin( int clientNum ) {
 	int		n;
 
 	for( n = 0; n < BOT_SPAWN_QUEUE_DEPTH; n++ ) {
-		if( botSpawnQueue[n].clientNum == clientNum ) {
+		if( botSpawnQueue[n].spawnTime && botSpawnQueue[n].clientNum == clientNum ) {
 			botSpawnQueue[n].spawnTime = 0;
-			return;
+			botSpawnQueue[n].clientNum = -1;
 		}
 	}
 }
@@ -1432,6 +1415,8 @@ G_BotConnect
 qboolean G_BotConnect( int clientNum, qboolean restart ) {
 	bot_settings_t	settings;
 	char			userinfo[MAX_INFO_STRING];
+
+	if (g_gametype.integer == GT_SINGLEPLAYER) return qfalse;
 
 	trap_GetUserinfo( clientNum, userinfo, sizeof(userinfo) );
 
@@ -1468,6 +1453,7 @@ static void G_AddBot( const char *name, float skill, const char *team, int delay
 	char			*s;
 	char			*botname;
 	char			*model;
+	char			*denied;
 //	char			*headmodel;
 	char			userinfo[MAX_INFO_STRING];
 	int				preTeam = 0;
@@ -1478,6 +1464,8 @@ static void G_AddBot( const char *name, float skill, const char *team, int delay
 	int				gunoption=0;
 	*/
 	//[/DuelGuns][EnhancedImpliment]
+
+	if (g_gametype.integer == GT_SINGLEPLAYER) return;
 
 	// get the botinfo from bots.txt
 	botinfo = G_GetBotInfoByName( name );
@@ -1661,6 +1649,12 @@ static void G_AddBot( const char *name, float skill, const char *team, int delay
 
 	// have the server allocate a client slot
 	clientNum = trap_BotAllocateClient();
+	if ( clientNum == -1 ) {
+//		G_Printf( S_COLOR_RED "Unable to add bot.  All player slots are in use.\n" );
+//		G_Printf( S_COLOR_RED "Start server with more 'open' slots.\n" );
+		trap_SendServerCommand( -1, va("print \"%s\n\"", G_GetStringEdString("MP_SVGAME", "UNABLE_TO_ADD_BOT")));
+		return;
+	}
 	
 	
 // Preserve bot team across map changes / match restarts.
@@ -1672,7 +1666,7 @@ static void G_AddBot( const char *name, float skill, const char *team, int delay
 // However, client session data is persisted across level loads in cvars named
 // "session<clientNum>" where the first integer is sess.sessionTeam.
 // If a prior session exists for this client slot, prefer it.
-if( (!team || !*team) && g_gametype.integer >= GT_TEAM )
+if( (!team || !*team) && BG_IsTeamGametype(g_gametype.integer) )
 {
     char sessionStr[MAX_STRING_CHARS];
     int sessionTeam = TEAM_FREE;
@@ -1692,17 +1686,6 @@ if( (!team || !*team) && g_gametype.integer >= GT_TEAM )
 }
 	
 	
-	
-	
-	
-	
-	if ( clientNum == -1 ) {
-//		G_Printf( S_COLOR_RED "Unable to add bot.  All player slots are in use.\n" );
-//		G_Printf( S_COLOR_RED "Start server with more 'open' slots.\n" );
-		trap_SendServerCommand( -1, va("print \"%s\n\"", G_GetStringEdString("MP_SVGAME", "UNABLE_TO_ADD_BOT")));
-		return;
-	}
-
 	//[DuelGuns][EnhancedImpliment]
 	/*
 	if(bot_dualguns)
@@ -1714,7 +1697,7 @@ if( (!team || !*team) && g_gametype.integer >= GT_TEAM )
 
 	// initialize the bot settings
 	if( !team || !*team ) {
-		if( g_gametype.integer >= GT_TEAM ) {
+		if( BG_IsTeamGametype(g_gametype.integer) ) {
 			//[AdminSys]
 			if( PickTeam(clientNum, qtrue) == TEAM_RED) {
 			//if( PickTeam(clientNum) == TEAM_RED) {
@@ -1745,7 +1728,7 @@ if( (!team || !*team) && g_gametype.integer >= GT_TEAM )
 
 	//[NewGameTypes][EnhancedImpliment]
 	//if (g_gametype.integer >= GT_TEAM && g_gametype.integer != GT_RPG)
-	if (g_gametype.integer >= GT_TEAM)
+	if (BG_IsTeamGametype(g_gametype.integer))
 	//[/NewGameTypes][EnhancedImpliment]
 	{
 		if (team && Q_stricmp(team, "red") == 0)
@@ -1774,7 +1757,13 @@ if( (!team || !*team) && g_gametype.integer >= GT_TEAM )
 	preTeam = bot->client->sess.sessionTeam;
 
 	// have it connect to the game as a normal client
-	if ( ClientConnect( clientNum, qtrue, qtrue ) ) {
+	denied = ClientConnect( clientNum, qtrue, qtrue );
+	if ( denied ) {
+		G_Printf(S_COLOR_RED "Bot '%s' was rejected during ClientConnect: %s\n", name, denied);
+		bot->r.svFlags &= ~SVF_BOT;
+		bot->inuse = qfalse;
+		trap_SetUserinfo(clientNum, "");
+		trap_BotFreeClient(clientNum);
 		return;
 	}
 
@@ -1816,7 +1805,10 @@ if( (!team || !*team) && g_gametype.integer >= GT_TEAM )
 
 		bot->client->ps.persistant[ PERS_TEAM ] = bot->client->sess.sessionTeam;
 
-		G_ReadSessionData( bot->client );
+		/* Persist the corrected team.  Reading the session cvar here restores
+		   the stale spectator value that caused otherwise valid addbot clients
+		   to remain in the spectator list. */
+		G_WriteClientSessionData( bot->client );
 		ClientUserinfoChanged( clientNum );
  
 	}
@@ -1853,16 +1845,10 @@ if( (!team || !*team) && g_gametype.integer >= GT_TEAM )
 	}
 	else
 	{
-		if( delay == 0 ) {
-			ClientBegin( clientNum, qfalse );
-			//UNIQUEFIX - what's the purpose of this?
-			//ClientUserinfoChanged( clientNum );
-			return;
-		}
-
-		AddBotToSpawnQueue( clientNum, delay );
-		//UNIQUEFIX - what's the purpose of this?
-		//ClientUserinfoChanged( clientNum );
+		/* Always use the begin queue, including addbot commands with delay 0.
+		   Large cfg/menu bot batches commonly specify zero for every bot; bypassing
+		   the queue here was the path that let dozens of bots spawn in one frame. */
+		G_QueueBotBegin( clientNum, delay );
 	}
 }
 
@@ -1883,8 +1869,9 @@ void Svcmd_AddBot_f( void ) {
 	int				bottype;
 	//[/TABBot]
 
-	// are bots enabled?
-	if ( !trap_Cvar_VariableIntegerValue( "bot_enable" ) ) {
+	// Singleplayer never accepts bots, even if a cfg changes bot_enable.
+	if (g_gametype.integer == GT_SINGLEPLAYER ||
+		!trap_Cvar_VariableIntegerValue( "bot_enable" ) ) {
 		return;
 	}
 
@@ -2154,6 +2141,13 @@ G_InitBots
 ===============
 */
 void G_InitBots( qboolean restart ) {
+	/* Native game modules survive map changes, so file-static queue state must be
+	   cleared explicitly.  Otherwise delayed ClientBegin records from the prior
+	   level can fire on the next map using recycled client slots. */
+	memset( botSpawnQueue, 0, sizeof(botSpawnQueue) );
+	botNextBeginTime = 0;
+	botCheckMinimumPlayersTime = level.time;
+
 	G_LoadBots();
 	G_LoadArenas();
 

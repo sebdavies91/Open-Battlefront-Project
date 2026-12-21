@@ -128,7 +128,7 @@ void NPC_SetMoveGoal( gentity_t *ent, vec3_t point, int radius, qboolean isNavGo
 	
 	//Copy the mins and maxs to the tempGoal
 	VectorCopy( ent->r.mins, ent->NPC->tempGoal->r.mins );
-	VectorCopy( ent->r.mins, ent->NPC->tempGoal->r.maxs );
+	VectorCopy( ent->r.maxs, ent->NPC->tempGoal->r.maxs );
 
 	ent->NPC->tempGoal->target = NULL;
 	ent->NPC->tempGoal->clipmask = ent->clipmask;
@@ -1676,7 +1676,15 @@ static waypointData_t tempWaypointList[MAX_STORED_WAYPOINTS]; //rwwFIXMEFIXME: N
 
 void NAV_ClearStoredWaypoints(void)
 {
+	/*
+	 * OBP map-cycle safety: these waypoints are temporary scratch data used
+	 * only while rebuilding a missing/outdated .nav file.  The game module
+	 * can remain loaded across map changes, so both the count and backing
+	 * records must be reset or target strings/node IDs from an older map can
+	 * leak into the next navigation build.
+	 */
 	numStoredWaypoints = 0;
+	memset( tempWaypointList, 0, sizeof( tempWaypointList ) );
 }
 
 
@@ -1933,3 +1941,11 @@ void NAV_FindPlayerWaypoint( int clNum )
 
 //
 //JWEIER ADDITIONS END
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_nav
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_nav
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

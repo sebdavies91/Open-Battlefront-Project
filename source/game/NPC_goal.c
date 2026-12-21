@@ -292,3 +292,11 @@ gentity_t *UpdateGoal( void )
 
 	return goal;
 }
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_goal
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_goal
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

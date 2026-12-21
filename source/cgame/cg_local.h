@@ -1,4 +1,4 @@
-﻿// Copyright (C) 1999-2000 Id Software, Inc.
+// Copyright (C) 1999-2000 Id Software, Inc.
 //
 #ifndef __CG_LOCAL_H__
 #define __CG_LOCAL_H__
@@ -61,7 +61,7 @@
 #define	MAX_STEP_CHANGE		32
 
 #define	MAX_VERTS_ON_POLY	10
-#define	MAX_MARK_POLYS		256
+#define	MAX_MARK_POLYS		OBP_CG_MAX_MARK_POLYS
 
 #define STAT_MINUS			10	// num frame for '-' stats digit
 
@@ -256,7 +256,7 @@ typedef struct {
 	char			skinName[MAX_QPATH];
 //	char			headModelName[MAX_QPATH];
 //	char			headSkinName[MAX_QPATH];
-	char			forcePowers[MAX_QPATH];
+	char			forcePowers[MAX_FORCE_PROFILE_STRING];
 //	char			redTeam[MAX_TEAMNAME];
 //	char			blueTeam[MAX_TEAMNAME];
 
@@ -270,6 +270,7 @@ typedef struct {
 	int				brokenLimbs;
 
 	qboolean		deferred;
+	qboolean        modelFallback;
 
 	qboolean		newAnims;		// true if using the new mission pack animations
 	qboolean		fixedlegs;		// true if legs yaw is always the same as torso yaw
@@ -394,6 +395,18 @@ typedef struct cgLoopSound_s {
 	sfxHandle_t sfx;
 } cgLoopSound_t;
 
+/* A missed short flight is retained outside the cosmetic FX/localEntity
+ * pools.  At most one bounded segment can belong to an entity slot. */
+typedef struct cgProjectileReceipt_s {
+	int activeIndex; /* one-based index in cg.projectileReceiptEntities */
+	int generation;
+	int startTime;
+	qboolean isPortal;
+	vec3_t start, end;
+	byte color[3];
+	float radius;
+} cgProjectileReceipt_t;
+
 // centity_t have a direct corespondence with gentity_t in the game, but
 // only the entityState_t is directly communicated to the cgame
 typedef struct centity_s {
@@ -413,6 +426,13 @@ typedef struct centity_s {
 	qboolean		currentValid;	// true if cg.frame holds this entity
 
 	int				muzzleFlashTime;	// move to playerEntity?
+	/* Last successfully emitted impulse muzzle effect, independently per hand. */
+	int             muzzleEffectTime[2];
+	/* Reset for each CG_Missile call: separate eyes/portal scenes can share a
+	 * client frame, while the trail fallback must not add a second core. */
+	qboolean        projectileCoreSubmitted;
+	int             projectileSeenGeneration;
+	cgProjectileReceipt_t projectileReceipt;
 	// Dual view-weapon sync: per-hand timestamps for viewmodel recoil when the
 	// third-person torso anim is a static "dual hold" that doesn't map to weapon frames.
 	int             dualMuzzleFlashTime[2]; // [0]=right, [1]=left
@@ -611,7 +631,8 @@ typedef enum {
 	LE_SCOREPLUM,
 	LE_OLINE,
 	LE_SHOWREFENTITY,
-	LE_LINE
+	LE_LINE,
+	LE_OBP_SONIC_RING
 } leType_t;
 
 typedef enum {
@@ -1014,6 +1035,7 @@ typedef struct {
 	score_t		scores[MAX_CLIENTS];
 	qboolean	showScores;
 	qboolean	scoreBoardShowing;
+	int			scoreboardPage;
 	int			scoreFadeTime;
 	char		killerName[MAX_NAME_LENGTH];
 	char			spectatorList[MAX_STRING_CHARS];		// list of names
@@ -1161,12 +1183,18 @@ Ghoul2 Insert End
 	char				sharedBuffer[MAX_CG_SHARED_BUFFER_SIZE];
 
 	short				radarEntityCount;
-	short				radarEntities[MAX_CLIENTS+16];
+	short				radarEntities[MAX_GENTITIES];
 
 	short				bracketedEntityCount;
-	short				bracketedEntities[MAX_CLIENTS+16];
+	short				bracketedEntities[MAX_GENTITIES];
 
 	float				distanceCull;
+
+	/* Compact active list: no full entity scan in ordinary rendered frames. */
+	qboolean projectileVisibilityClockValid;
+	int projectileVisibilityTime;
+	int projectileReceiptCount;
+	unsigned short projectileReceiptEntities[MAX_GENTITIES];
 
 	chatBoxItem_t		chatItems[MAX_CHATBOX_ITEMS];
 	int					chatItemActive;
@@ -1236,6 +1264,7 @@ typedef enum
 typedef struct {
 	qhandle_t	charsetShader;
 	qhandle_t	whiteShader;
+	qhandle_t	obpProjectileCoreShader; // reset with cgs on every CG_Init
 
 	qhandle_t	loadBarLED;
 	qhandle_t	loadBarLEDCap;
@@ -1446,6 +1475,7 @@ typedef struct {
 
 	// Disruptor zoom graphics
 	qhandle_t	disruptorMask;
+	qhandle_t	obpSniperScope[6]; /* One optic per disruptor weapon option. */
 	qhandle_t	disruptorInsert;
 	qhandle_t	disruptorLight;
 	qhandle_t	disruptorInsertTick;
@@ -1544,9 +1574,11 @@ typedef struct {
 	sfxHandle_t deploySquadTeam;
 	sfxHandle_t deployVehicleMount;	
 	sfxHandle_t noforceSound;
+    sfxHandle_t forceChargeLoop[2][4]; // Destruction, Blinding; low to full charge
 
 	sfxHandle_t deploySeeker;
 	sfxHandle_t medkitSound;
+	sfxHandle_t shieldBoosterSound;
 
 	// teamplay sounds
 #ifdef JK2AWARDS
@@ -1613,7 +1645,8 @@ typedef struct {
 	qhandle_t weaponIcons5_NA[WP_NUM_WEAPONS];
 	qhandle_t weaponIcons6[WP_NUM_WEAPONS];
 	qhandle_t weaponIcons6_NA[WP_NUM_WEAPONS];
-	//holdable inventory item icons
+	// Holdable inventory item icons. OBP intentionally keeps twelve parallel lists
+	// so Squad Team A-L can select faction-specific inventory artwork without a new structure.
 	qhandle_t invenIcons[HI_NUM_HOLDABLE];
 	qhandle_t invenIcons2[HI_NUM_HOLDABLE];
 	qhandle_t invenIcons3[HI_NUM_HOLDABLE];
@@ -1622,7 +1655,10 @@ typedef struct {
 	qhandle_t invenIcons6[HI_NUM_HOLDABLE];	
 	qhandle_t invenIcons7[HI_NUM_HOLDABLE];	
 	qhandle_t invenIcons8[HI_NUM_HOLDABLE];	
-//	qhandle_t invenIcons9[HI_NUM_HOLDABLE];		
+	qhandle_t invenIcons9[HI_NUM_HOLDABLE];
+	qhandle_t invenIcons10[HI_NUM_HOLDABLE];
+	qhandle_t invenIcons11[HI_NUM_HOLDABLE];
+	qhandle_t invenIcons12[HI_NUM_HOLDABLE];		
 	//force power icons
 	qhandle_t forcePowerIcons[NUM_FORCE_POWERS];
 	qhandle_t forcePowerIcons2[NUM_FORCE_POWERS];
@@ -1810,6 +1846,9 @@ typedef struct
 	fxHandle_t forceDestructionShot;
 	fxHandle_t forceDestructionExplosion;
 	fxHandle_t forceBlinding;
+    fxHandle_t forceChargeShot[3];
+    fxHandle_t forceChargeExplosion[3];
+    fxHandle_t forceChargeBlinding[3];
 	//TURRET
 	fxHandle_t turretShotEffect;
 
@@ -2029,6 +2068,8 @@ extern	vmCvar_t		cg_crosshairX;
 extern	vmCvar_t		cg_crosshairY;
 extern	vmCvar_t		cg_crosshairSize;
 extern	vmCvar_t		cg_crosshairHealth;
+extern	vmCvar_t		cg_drawTargetHealth;
+extern	vmCvar_t		cg_drawTargetArmor;
 extern	vmCvar_t		cg_drawStatus;
 extern	vmCvar_t		cg_draw2D;
 extern	vmCvar_t		cg_animSpeed;
@@ -2227,6 +2268,11 @@ void QDECL CG_Printf( const char *msg, ... );
 void QDECL CG_Error( const char *msg, ... );
 
 void CG_StartMusic( qboolean bForceStart );
+qhandle_t CG_GameModelForIndex( int modelIndex );
+sfxHandle_t CG_GameSoundForIndex( int soundIndex );
+const char *CG_GameSoundConfigStringForIndex( int soundIndex );
+fxHandle_t CG_GameEffectForIndex( int effectIndex );
+const char *CG_GameEffectConfigStringForIndex( int effectIndex );
 
 void CG_UpdateCvars( void );
 
@@ -2257,6 +2303,7 @@ void CG_ZoomDown_f( void );
 void CG_ZoomUp_f( void );
 void CG_AddBufferedSound( sfxHandle_t sfx);
 
+qboolean CG_IsVehicleWeaponMissile( const entityState_t *es );
 void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demoPlayback );
 /*
 Ghoul2 Insert Start
@@ -2318,6 +2365,7 @@ void CG_AddLagometerSnapshotInfo( snapshot_t *snap );
 void CG_CenterPrint( const char *str, int y, int charWidth );
 void CG_DrawHead( float x, float y, float w, float h, int clientNum, vec3_t headAngles );
 void CG_DrawActive( stereoFrame_t stereoView );
+qboolean CG_RadarRevealsFaction(const centity_t *cent);
 void CG_DrawFlagModel( float x, float y, float w, float h, int team, qboolean force2D );
 void CG_DrawTeamBackground( int x, int y, int w, int h, float alpha, int team );
 void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y, int ownerDraw, int ownerDrawFlags, int align, float special, float scale, vec4_t color, qhandle_t shader, int textStyle,int font);
@@ -2356,9 +2404,14 @@ int FindGender( const char *modelPath, centity_t *cent );
 void CG_DestroyNPCClient(clientInfo_t **ci);
 
 void CG_Player( centity_t *cent );
+void CG_DrawLocalForceCharge(void);
+void CG_DrawChargedForceOrb(const vec3_t origin, qboolean blinding, float radius);
+void FX_ChargedDestructionImpact(vec3_t origin, vec3_t dir, int percent);
+void FX_ChargedBlindingRelease(vec3_t origin, vec3_t dir, int percent);
 void CG_ResetPlayerEntity( centity_t *cent );
 void CG_AddRefEntityWithPowerups( refEntity_t *ent, entityState_t *state, int team );
 void CG_NewClientInfo( int clientNum, qboolean entitiesInitialized );
+void CG_ResetAnimationEventCache( void );
 sfxHandle_t	CG_CustomSound( int clientNum, const char *soundName );
 void CG_PlayerShieldHit(int entitynum, vec3_t angles, int amount);
 
@@ -2448,6 +2501,13 @@ void CG_MissileHitPlayer6( int weapon, vec3_t origin, vec3_t dir, int entityNum,
 void CG_AddViewWeapon (playerState_t *ps);
 void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent, int team, vec3_t newAngles, qboolean thirdPerson, qboolean leftweap );//[DualPistols]
 void CG_DrawWeaponSelect( void );
+float CG_HudTextScale(void);
+int CG_OBPTextPaintWidth(const char *text, float scale, int font);
+void CG_OBPFitText(char *out, int outSize, const char *text, float scale, int font, float width);
+void CG_SetHudSelectionIcon(qhandle_t shader, float size);
+void CG_DrawHudSelectionLabel(const char *text, const float *color);
+qboolean CG_AutoMapHudActive(void);
+extern qboolean cg_autoMapInitialized;
 void CG_DrawIconBackground(void);
 
 void CG_OutOfAmmoChange( int oldWeapon );	// should this be in pmove?   
@@ -2470,6 +2530,7 @@ void	CG_ImpactMark( qhandle_t markShader,
 //
 void	CG_InitLocalEntities( void );
 localEntity_t	*CG_AllocLocalEntity( void );
+void CG_MarkLocalEntityImportant( localEntity_t *le );
 void	CG_AddLocalEntities( void );
 
 //
@@ -2501,6 +2562,15 @@ localEntity_t *CG_MakeExplosion( vec3_t origin, vec3_t dir,
 void CG_SurfaceExplosion( vec3_t origin, vec3_t normal, float radius, float shake_speed, qboolean smoke );
 
 void CG_TestLine( vec3_t start, vec3_t end, int time, unsigned int color, int radius);
+qboolean CG_OBP_MassFirePresentation( void );
+qhandle_t CG_OBP_ProjectileCoreShader( void );
+qboolean CG_OBP_ProjectileVectorIsFinite( const vec3_t value );
+qboolean CG_OBP_DrawProjectileCore( const vec3_t start, const vec3_t end, int r, int g, int b, float radius );
+qboolean CG_OBP_GetVisualMuzzle(int n, int hand, int weapon, int flags, const vec3_t fallback, vec3_t out);
+void CG_OBP_DrawCheapProjectileBolt( centity_t *cent, const vec3_t forward, int r, int g, int b, float length, float radius );
+void CG_OBP_DrawEWebProjectileBolt( centity_t *cent, const vec3_t forward, int team );
+void CG_OBP_ResetProjectileVisibility( void );
+void CG_OBP_RecordBoltImpactReceipt( centity_t *cent );
 
 void CG_InitGlass( void );
 
@@ -2513,6 +2583,10 @@ void CG_ProcessSnapshots( void );
 // cg_info.c
 //
 void CG_LoadingString( const char *s );
+void CG_ResetLoadingAssets(void);
+void CG_BeginLoadingAssets(void);
+void CG_LoadingAssetRefresh(void);
+void CG_EndLoadingAssets(void);
 void CG_LoadingItem( int itemNum );
 void CG_LoadingClient( int clientNum );
 void CG_DrawInformation( void );
@@ -2520,8 +2594,11 @@ void CG_DrawInformation( void );
 //
 // cg_scoreboard.c
 //
+qboolean CG_ScoreboardVisible( void );
 qboolean CG_DrawOldScoreboard( void );
 void CG_DrawOldTourneyScoreboard( void );
+void CG_ScoreboardClearClientTeam( int clientNum );
+void CG_ScoreboardTrackClientTeam( int clientNum, team_t team );
 
 //
 // cg_consolecmds.c
@@ -2533,6 +2610,12 @@ void CG_InitConsoleCommands( void );
 // cg_servercmds.c
 //
 void CG_ExecuteNewServerCommands( int latestSequence );
+void CG_ResetEntitiesForSnapshotEpoch(void);
+void CG_ResetScreenEffects(void);
+void CG_ResetWeaponEffects(void);
+void CG_ResetViewEffects(void);
+void CG_ResetPrediction(void);
+void CG_TransitionPermanent(void);
 void CG_ParseServerinfo( void );
 void CG_SetConfigValues( void );
 void CG_ShaderStateChanged(void);
@@ -2540,7 +2623,8 @@ void CG_ShaderStateChanged(void);
 //
 // cg_playerstate.c
 //
-int CG_IsMindTricked(int trickIndex1, int trickIndex2, int trickIndex3, int trickIndex4, int client);
+qboolean CG_SaberWielderHidden(const centity_t *owner);
+int CG_IsMindTricked(const int *words, int client);
 void CG_Respawn( void );
 void CG_TransitionPlayerState( playerState_t *ps, playerState_t *ops );
 void CG_CheckChangedPredictableEvents( playerState_t *ps );
@@ -2676,6 +2760,7 @@ qhandle_t	trap_R_RegisterModel( const char *name );			// returns rgb axis if not
 qhandle_t	trap_R_RegisterSkin( const char *name );			// returns all white if not found
 qhandle_t	trap_R_RegisterShader( const char *name );			// returns all white if not found
 qhandle_t	trap_R_RegisterShaderNoMip( const char *name );			// returns all white if not found
+qboolean trap_R_GetShaderImageBounds( qhandle_t shader, float *bounds );
 qhandle_t	trap_R_RegisterFont( const char *name );
 int			trap_R_Font_StrLenPixels(const char *text, const int iFontIndex, const float scale);
 int			trap_R_Font_StrLenChars(const char *text);
@@ -3047,3 +3132,42 @@ void CG_SetSiegeTimerCvar( int msec );
 Ghoul2 Insert End
 */
 #endif
+
+void CG_InitSkinFactionVisuals(void);
+
+
+extern vmCvar_t cg_drawFaction;
+
+// Campaign client presentation; no script/task authority crosses into cgame.
+qboolean CG_CampaignServerCommand(const char *command);
+void CG_CampaignReset(qboolean requestSync);
+void CG_CampaignResetActors(void);
+void CG_CampaignShutdown(void);
+qboolean CG_CampaignVideoFrame(void);
+void CG_CampaignSkip_f(void);
+qboolean CG_CampaignHideHUD(void);
+void CG_CampaignDraw(void);
+void CG_CampaignUpdateMissionMenu(void);
+qboolean CG_CampaignCheckpointProfilePending(void);
+void CG_CampaignConfigChanged(void);
+void CG_CampaignObjectives_f(void);
+void CG_CampaignObjectivesNext_f(void);
+void CGCam_DrawWideScreen(void);
+
+qboolean CG_CampaignRemoteView(void);
+qboolean CG_CampaignPanelView(void);
+void CG_CampaignApplyView(void);
+
+qboolean CG_CampaignNoAngles(centity_t *cent);
+void CG_CampaignFace(centity_t *cent, int *animation, int *eyes);
+void CG_CampaignSaber(centity_t *cent, clientInfo_t *ci, int saber);
+int CG_CampaignPlayerWeaponOwner(int entityNum);
+int CG_CampaignPlayerJetpackChoice(int entityNum);
+void CG_CampaignPlayerJetpackSurfaces(centity_t *cent);
+void CG_CampaignActorRender(centity_t *cent, refEntity_t *body, vec3_t angles);
+
+qboolean trap_FX_PlayBeamEffectID(int id, const vec3_t start, const vec3_t end);
+
+qboolean CG_CampaignIsViewEntity(centity_t *cent);
+void CG_CampaignLerpEntity(centity_t *cent);
+void CG_CalcEntityLerpPositions(centity_t *cent);

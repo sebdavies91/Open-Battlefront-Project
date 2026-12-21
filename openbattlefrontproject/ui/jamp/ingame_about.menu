@@ -10,13 +10,13 @@
 		fullscreen				0     
 		outOfBoundsClick							// this closes the window if it gets a click out of the rectangle     
 		rect					0 45 640 440   
-		focusColor			0.82 0.84 0.88 1
+		focusColor			1 1 1 1
 		style					1     
 		border					1     
             descX						320
 		descY					421
-		descScale					1
-		descColor			0.82 0.84 0.88 1
+		descScale					0.75
+		descColor			1 1 1 1
 		descAlignment				ITEM_ALIGN_CENTER	
 	// Overall window backdrop
 		itemDef 
@@ -28,7 +28,7 @@
 			border				1
 			bordercolor			.33 .33 .33 1
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -37,16 +37,16 @@
 		{
 			name				playerconfigtitle
 			style				WINDOW_STYLE_FILLED
-			text				"About"
+			text				"@OBP_UI_ABOUT_4EFCA0D10C"
 			rect				3 6 633 21
 			textalign			ITEM_ALIGN_CENTER		
 			textalignx			316
 			textaligny			-2
 			outlinecolor		.5 .5 .5 .5
 			backcolor			0.1 0.1 0.1 0.5
-			font				3
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			font				4
+			textscale			1.25
+			forecolor			1 1 1 1
 			border				0
 			bordercolor			.33 .33 .33 1
 			visible				1 
@@ -59,7 +59,7 @@
 			style				WINDOW_STYLE_SHADER
 			rect				112 45 245 135	
 			background			"gfx/menus/menu_box1"					// Frame
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -68,12 +68,14 @@
 	
 		itemDef 
 		{
+			bordersize 1
+
 			name				setup_background2
 			group				none
 			style				WINDOW_STYLE_FILLED
-			rect				195 45 360 330
+			rect				134 45 478 330
 			backcolor			0.1 0.1 0.1 0.5
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			border				1
 			bordercolor			.33 .33 .33 1
 			visible				1
@@ -83,19 +85,21 @@
 		itemDef      
 		{
 			name				about     
-			rect				220 75 360 20     
+			rect				158 75 430 20     
 			style				WINDOW_STYLE_FILLED	     
 			type				4     
-			text				@MENUS_HOST_NAME     
+			text				"@OBP_UI_HOST_NAME_769D5556C8"     
 			cvar				"ui_about_hostname"      
+			cvarTest			"g_gametype"
+			hideCvar { "0" }
 			maxPaintChars		40     
 			textalign			ITEM_ALIGN_RIGHT		     
-			textalignx			150     
+			textalignx			190     
 			textaligny			-2         
-			font				2     
-			textscale			0.7     
+			font				4     
+			textscale			1.0     
 			backcolor			0 0 0 0     
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1     
 			decoration     
 		}     
@@ -103,18 +107,20 @@
 		itemDef      
 		{
 			name				about     
-			rect				220 95 360 20     
+			rect				158 95 430 20     
 			style				0	     
 			type				4     
-			text				@MENUS_ADDRESS     
+			text				"@OBP_UI_ADDRESS_FA0882E216"     
 			cvar				"cl_currentServerAddress"      
+			cvarTest			"g_gametype"
+			hideCvar { "0" }
 			maxPaintChars		24     
 			textalign			ITEM_ALIGN_RIGHT		     
-			textalignx			150     
+			textalignx			190     
 			textaligny			-3         
-			forecolor			0.82 0.84 0.88 1
-			font				2     
-			textscale			0.7     
+			forecolor			1 1 1 1
+			font				4     
+			textscale			1.0     
 			visible				1     
 			decoration     
 		}     
@@ -122,18 +128,20 @@
 		itemDef      
 		{
 			name				about     
-			rect				220 115 360 20     
+			rect				158 115 430 20     
 			type				4     
 			style				0	     
-			text				@MENUS_MAP_NAME     
+			text				"@OBP_UI_MAP_NAME_7071F1474E"     
 			cvar				"ui_about_mapname"     
+			cvarTest			"g_gametype"
+			hideCvar { "0" }
 			maxPaintChars		20     
 			textalign			ITEM_ALIGN_RIGHT		     
-			textalignx			150     
+			textalignx			190     
 			textaligny			-3        
-			font				2     
-			textscale			0.7     
-			forecolor			0.82 0.84 0.88 1
+			font				4     
+			textscale			1.0     
+			forecolor			1 1 1 1
 			visible				1     
 			decoration     
 		}     
@@ -141,31 +149,35 @@
 		itemDef      
 		{
 			name				about     
-			rect				220 135 360 20     
+			rect				158 135 430 20     
 			style				0     
 			//type 4
 			textalign			ITEM_ALIGN_RIGHT	     
-			text				@MENUS_TYPE     
+			text				"@OBP_UI_GAME_TYPE_357C927EC5"     
 			type				ITEM_TYPE_MULTI	     
 			cvar				"ui_about_gametype"	     
+			cvarTest			"g_gametype"
+			hideCvar { "0" }
 			cvarFloatList      
 			{ 
-				@MENUS_FREE_FOR_ALL		0 
-				@MENUS_HOLOCRON_FFA		1 
-				@MENUS_JEDI_MASTER		2 
-				@MENUS_DUEL			3 
-				@MENUS_POWERDUEL		4 
-				@MENUS_TEAM_FFA			6 
-				@MENUS_SIEGE			7 
-				@MENUS_CAPTURE_THE_FLAG		8 
-				@MENUS_CAPTURE_THE_YSALIMARI	9 
+				"@OBP_OPTIONS_SINGLEPLAYER_C2DD7913F0"		0
+				"@OBP_OPTIONS_FREE_FOR_ALL_03C0D492BA"		1 
+				"@OBP_OPTIONS_HOLOCRON_FFA_0912ABD78C"		2 
+				"@OBP_OPTIONS_JEDI_MASTER_5FAC760C8A"		3 
+				"@OBP_OPTIONS_DUEL_15EA5C59D2"			4 
+				"@OBP_OPTIONS_POWER_DUEL_BE8E477631"		5 
+				"@OBP_OPTIONS_COOPERATIVE_2BA147F408"			6
+				"@OBP_OPTIONS_TEAM_FFA_B8DE16C19F"			7 
+				"@OBP_OPTIONS_SIEGE_58C501D8C3"			8 
+				"@OBP_OPTIONS_CAPTURE_THE_FLAG_D053F09D87"		9 
+				"@OBP_OPTIONS_CAPTURE_THE_YSALAMIRI_08360225B5"	10 
 			}		     
     
-			textalignx			150
+			textalignx			190
 			textaligny			-3    
-			font				2     
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4     
+			textscale			1.0
+			forecolor			1 1 1 1
 			backcolor			0.1 0.1 0.1 0.5     
 			visible				1     
 			decoration
@@ -176,18 +188,20 @@
 		itemDef      
 		{
 			name				about     
-			rect				220 155 360 20     
+			rect				158 155 430 20     
 			type				4     
 			style				0	     
-			text				@MENUS_MAXIMUM_PLAYERS     
+			text				"@OBP_UI_PLAYER_SLOTS_209974FE38"     
 			cvar				"ui_about_maxclients"      
+			cvarTest			"g_gametype"
+			hideCvar { "0" }
 			maxPaintChars			12     
 			textalign			ITEM_ALIGN_RIGHT		     
-			textalignx			150     
+			textalignx			190     
 			textaligny			-3         
-			font				2     
-			textscale			0.7     
-			forecolor			0.82 0.84 0.88 1
+			font				4     
+			textscale			1.0     
+			forecolor			1 1 1 1
 			visible				1     
 			decoration     
 		}     
@@ -195,18 +209,20 @@
 		itemDef      
 		{
 			name				about     
-			rect				220 175 360 20     
+			rect				158 175 430 20     
 			type				4     
 			style				0	     
-			text				@MENUS_TIME_LIMIT     
+			text				"@OBP_UI_TIME_LIMIT_A0447166BE"     
 			maxPaintChars			12     
 			cvar				"ui_about_timelimit"     
+			cvarTest			"g_gametype"
+			hideCvar { "0" }
 			textalign			ITEM_ALIGN_RIGHT		     
-			textalignx			150     
+			textalignx			190     
 			textaligny			-3        
-			font				2     
-			textscale			0.7     
-			forecolor			0.82 0.84 0.88 1
+			font				4     
+			textscale			1.0     
+			forecolor			1 1 1 1
 			visible				1     
 			decoration     
 		}     
@@ -214,29 +230,30 @@
 		itemDef      
 		{
 			name				about     
-			rect				220 195 360 20     
+			rect				158 195 430 20     
 			type				4     
 			style				0	     
-			text				@MENUS_FRAG_LIMIT     
-			cvarTest			"ui_about_gametype"     
+			text				"@OBP_UI_FRAG_LIMIT_44DD57577D"     
+			cvarTest			"g_gametype"     
 			hideCvar      
 			{ 
-				"1" ; 
+				"0" ;
 				"2" ; 
-				"3" ;
+				"3" ; 
 				"4" ;
-				"7" ;
+				"5" ;
 				"8" ;
 				"9" ;
+				"10" ;
 			}     
 			maxPaintChars			12
 			cvar				"ui_about_fraglimit" 
 			textalign			ITEM_ALIGN_RIGHT		
-			textalignx			150
+			textalignx			190
 			textaligny			-3    
-			font				2     
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4     
+			textscale			1.0
+			forecolor			1 1 1 1
 			visible				1     
 			decoration
 		}
@@ -244,24 +261,24 @@
 		itemDef      
 		{
 			name				about     
-			rect				220 195 360 20     
+			rect				158 195 430 20     
 			type				4     
 			style				0	     
-			text				@MENUS_CAPTURE_LIMIT      
-			cvarTest			"ui_about_gametype"     
+			text				"@OBP_UI_CAPTURE_LIMIT_3D75057710"      
+			cvarTest			"g_gametype"     
 			showCvar      
 			{ 
-				"8" ; 
 				"9" ; 
+				"10" ; 
 			}     
 			maxPaintChars			12
 			cvar				"ui_about_capturelimit" 
 			textalign			ITEM_ALIGN_RIGHT		
-			textalignx			150
+			textalignx			190
 			textaligny			-3    
-			font				2     
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4     
+			textscale			1.0
+			forecolor			1 1 1 1
 			visible				1     
 			decoration
 		}
@@ -269,24 +286,24 @@
 		itemDef      
 		{
 			name				about     
-			rect				220 195 360 20     
+			rect				158 195 430 20     
 			type				4     
 			style				0	     
-			text				@MENUS_DUEL_LIMIT     
-			cvarTest			"ui_about_gametype"     
+			text				"@OBP_UI_DUEL_LIMIT_CF58E23679"     
+			cvarTest			"g_gametype"     
 			showCvar      
 			{ 
-				"3" ;
 				"4" ;
+				"5" ;
 			}     
 			maxPaintChars			12
 			cvar				"ui_about_duellimit" 
 			textalign			ITEM_ALIGN_RIGHT		
-			textalignx			150
+			textalignx			190
 			textaligny			-3    
-			font				2     
-			textscale			0.7
-			forecolor			0.82 0.84 0.88 1
+			font				4     
+			textscale			1.0
+			forecolor			1 1 1 1
 			visible				1     
 			decoration
 		}
@@ -294,40 +311,145 @@
 		itemDef      
 		{
 			name				about     
-			rect				220 215 360 20     
+			rect				158 215 430 20     
 			type				4     
 			maxPaintChars			4     
 			style				0	     
-			text				@MENUS_MINIMUM_PLAYERS     
+			text				"@OBP_UI_MINIMUM_PLAYERS_DCA9045DF6"     
 			cvar				"ui_about_botminplayers"      
+			cvarTest			"g_gametype"
+			hideCvar { "0" }
 			textalign			ITEM_ALIGN_RIGHT		     
-			textalignx			150     
+			textalignx			190     
 			textaligny			-3        
-			font				2     
-			textscale			0.7     
-			forecolor			0.82 0.84 0.88 1
+			font				4     
+			textscale			1.0     
+			forecolor			1 1 1 1
 			visible				1     
 			decoration     
 		}     
 
-		itemDef      
+		// Keep the version label aligned with the other About rows.
+		itemDef
 		{
-			name				about     
-			rect				220 235 360 20     
-			type				4     
-			style				0	     
-			text				@MENUS_VERSION     
-			cvar				version      
-			maxPaintChars			40     
-			textalign			ITEM_ALIGN_CENTER		     
-			textalignx			180     
-			textaligny			14       
-			font				4     
-			textscale			0.7     
-			forecolor			0.82 0.84 0.88 1
-			visible				1     
-			decoration     
+			name				about_version_label
+			rect				158 235 430 20
+			type				ITEM_TYPE_TEXT
+			style				0
+			text				"@OBP_UI_VERSION_4C5726EE16"
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			190
+			textaligny			-3
+			font				4
+			textscale			1.0
+			forecolor			1 1 1 1
+			cvarTest			"g_gametype"
+			hideCvar { "0" }
+			visible				1
+			decoration
+		}
+
+		// Display a stable product name instead of the dynamic engine build string.
+		itemDef
+		{
+			name				about_version_value
+			rect				358 235 230 20
+			type				ITEM_TYPE_TEXT
+			style				0
+			text				"@OBP_UI_OPEN_BATTLEFRONT_PROJECT_25481F896B"
+			textalign			ITEM_ALIGN_LEFT
+			textalignx			0
+			textaligny			-3
+			font				4
+			textscale			1.0
+			forecolor			1 1 1 1
+			cvarTest			"g_gametype"
+			hideCvar { "0" }
+			visible				1
+			decoration
 		}     
+
+		// Singleplayer uses the same frame, with only its campaign information.
+		itemDef
+		{
+			name				about_singleplayer_map
+			rect				158 75 430 20
+			type				4
+			style				0
+			text				"@OBP_UI_MAP_NAME_7071F1474E"
+			cvar				"ui_about_mapname"
+			maxPaintChars		20
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			190
+			textaligny			-3
+			font				4
+			textscale			1.0
+			forecolor			1 1 1 1
+			cvarTest			"g_gametype"
+			showCvar { "0" }
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			name				about_singleplayer_gametype
+			rect				158 95 430 20
+			style				0
+			textalign			ITEM_ALIGN_RIGHT
+			text				"@OBP_UI_GAME_TYPE_357C927EC5"
+			type				ITEM_TYPE_MULTI
+			cvar				"ui_about_gametype"
+			cvarFloatList { "@OBP_OPTIONS_SINGLEPLAYER_C2DD7913F0" 0 }
+			textalignx			190
+			textaligny			-3
+			font				4
+			textscale			1.0
+			forecolor			1 1 1 1
+			backcolor			0.1 0.1 0.1 0.5
+			cvarTest			"g_gametype"
+			showCvar { "0" }
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			name				about_singleplayer_version_label
+			rect				158 115 430 20
+			type				ITEM_TYPE_TEXT
+			style				0
+			text				"@OBP_UI_VERSION_4C5726EE16"
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			190
+			textaligny			-3
+			font				4
+			textscale			1.0
+			forecolor			1 1 1 1
+			cvarTest			"g_gametype"
+			showCvar { "0" }
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			name				about_singleplayer_version_value
+			rect				358 115 230 20
+			type				ITEM_TYPE_TEXT
+			style				0
+			text				"@OBP_UI_OPEN_BATTLEFRONT_PROJECT_25481F896B"
+			textalign			ITEM_ALIGN_LEFT
+			textalignx			0
+			textaligny			-3
+			font				4
+			textscale			1.0
+			forecolor			1 1 1 1
+			cvarTest			"g_gametype"
+			showCvar { "0" }
+			visible				1
+			decoration
+		}
 
 	}
 }

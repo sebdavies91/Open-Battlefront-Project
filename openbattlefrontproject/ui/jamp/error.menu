@@ -6,11 +6,11 @@
 	   	visible					0
 	   	fullscreen				0
 	   	rect					158 80 320 320
-		focusColor			0.82 0.84 0.88 1
+		focusColor			1 1 1 1
 		descX				320
 		descY					421
-		descScale			1
-		descColor				0.82 0.84 0.88 1
+		descScale			0.75
+		descColor				1 1 1 1
 		descAlignment			ITEM_ALIGN_CENTER
 
 		style					WINDOW_STYLE_FILLED
@@ -19,19 +19,23 @@
 		outOfBoundsClick
 
 		onClose 
-		{ 
-			uiScript			clearError 
-		}
+		{
+				hide obp_word_hover ;
+				uiScript			clearError
+			}
 		
 		onOpen 
-		{ 
-		}
+		{
+				hide obp_word_hover ;
+				
+			}
 		
 		onESC 
-		{ 
-			close				error_popmenu ; 
-			open				main 
-		}
+		{
+				hide obp_word_hover ;
+				close				error_popmenu ; 
+			open				main
+			}
 
 
 
@@ -40,10 +44,10 @@
 			name				window
 			rect				10 15 300 320
 			style 				WINDOW_STYLE_FILLED
-			backcolor			.015 .015 .229 1
-			forecolor			0.82 0.84 0.88 1
+			backcolor			.1 .1 .1 .95
+			forecolor			1 1 1 1
 			border				1
-			bordercolor 0.38 0.41 0.46 1
+			bordercolor .33 .33 .33 1
 			bordersize			5
 			visible				1
 			decoration
@@ -51,19 +55,23 @@
 
 		itemDef 
 		{
+			font 4
+
 			name				errorinfo
 			rect				0 50 320 20	
-			text 				@MENUS_ERROR
+			text 				"@OBP_UI_ERROR_6170629067"
 			textalign			ITEM_ALIGN_CENTER
 			textstyle			6
-			textscale			1
+			textscale			1.0
 			textalignx			160
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
 		itemDef 
 		{
+			font 4
+
 			name				errorinfo
 			rect				60 80 200 270
 			type				ITEM_TYPE_TEXT
@@ -73,8 +81,8 @@
 			cvar 				"com_errorMessage"
 			textalign			ITEM_ALIGN_CENTER
 			textalignx			90
-			textscale			1
-			forecolor			0.82 0.84 0.88 1
+			textscale			0.75
+			forecolor			1 1 1 1
 			visible				1
 			decoration
 		}
@@ -83,47 +91,31 @@
 //--------------------------------------------------------------------------------
 //	BUTTON	
 //--------------------------------------------------------------------------------
-		itemDef 
-		{
-			name				button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				138 295 45 26
-			background			"gfx/menus/menu_buttonback"
-			visible				0
-			decoration
-		}
+		
 
-		itemDef
-		{
-			name				exit_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				138 295 45 26
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
-			decoration
-		}
+		
 
 		itemDef 
 		{
+			font 4
+
 			name				exit
 			group				grpControlbutton
 			style				WINDOW_STYLE_EMPTY
 			type				ITEM_TYPE_BUTTON
 			rect				138 295 45 26
-			text				@MENUS_OKAY
+			text				"@OBP_UI_OKAY_16584052FD"
 			descText			@MENUS_OKAY_DESC
-			textscale			1
+			textscale			1.0
 			textalign			ITEM_ALIGN_CENTER
 			textalignx 			22
-			forecolor			0.82 0.84 0.88 1
+			forecolor			0.8 0.8 0.8 1
 
 			visible				1
 						
 			action 
 			{
+				hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				close			error_popmenu  
@@ -131,14 +123,42 @@
 			}
 			
 			mouseEnter 
-			{  
-				show			exit_glow 
+			{
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_5 ;
 			}
 			mouseExit 
-			{ 
-				hide			exit_glow 
+			{
+				hide obp_word_hover ;
 			}	  	  
 		}	
+	
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
+		itemDef
+		{
+			font 4
+
+			name obp_word_5
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 138 295 45 26
+			text "@OBP_UI_OKAY_16584052FD"
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 22
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
 	}
 }
 

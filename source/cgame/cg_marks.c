@@ -32,6 +32,7 @@ void	CG_InitMarkPolys( void ) {
 
 	cg_activeMarkPolys.nextMark = &cg_activeMarkPolys;
 	cg_activeMarkPolys.prevMark = &cg_activeMarkPolys;
+	markTotal = 0;
 	cg_freeMarkPolys = cg_markPolys;
 	for ( i = 0 ; i < MAX_MARK_POLYS - 1 ; i++ ) {
 		cg_markPolys[i].nextMark = &cg_markPolys[i+1];
@@ -66,6 +67,9 @@ void CG_FreeMarkPoly(markPoly_t* le) {
 	}
 
 	// The free list is singly linked
+	if ( markTotal > 0 ) {
+		markTotal--;
+	}
 	le->nextMark = cg_freeMarkPolys;
 	cg_freeMarkPolys = le;
 }
@@ -111,6 +115,7 @@ markPoly_t* CG_AllocMark(void) {
 	le->prevMark = &cg_activeMarkPolys;
 	cg_activeMarkPolys.nextMark->prevMark = le;
 	cg_activeMarkPolys.nextMark = le;
+	markTotal++;
 
 	return le;
 }
@@ -159,6 +164,23 @@ void CG_ImpactMark( qhandle_t markShader, const vec3_t origin, const vec3_t dir,
 
 	if ( radius <= 0 ) {
 		CG_Error( "CG_ImpactMark called with <= 0 radius" );
+	}
+
+	/*
+	 * R144: avoid the mark-fragment trace/clip work itself when persistent
+	 * gun-impact marks are already saturating the scene.  Temporary marks
+	 * (notably character shadows) are never affected.
+	 */
+	if ( !temporary )
+	{
+		const float markDistSq = DistanceSquared( origin, cg.refdef.vieworg );
+		if ( ( markTotal >= OBP_MARK_HARD_ACTIVE &&
+			   markDistSq > OBP_MARK_HARD_CULL_DIST * OBP_MARK_HARD_CULL_DIST ) ||
+			 ( markTotal >= OBP_MARK_SOFT_ACTIVE &&
+			   markDistSq > OBP_MARK_SOFT_CULL_DIST * OBP_MARK_SOFT_CULL_DIST ) )
+		{
+			return;
+		}
 	}
 
 	//if ( markTotal >= MAX_MARK_POLYS ) {
@@ -230,7 +252,6 @@ void CG_ImpactMark( qhandle_t markShader, const vec3_t origin, const vec3_t dir,
 		mark->color[2] = blue;
 		mark->color[3] = alpha;
 		memcpy( mark->verts, verts, mf->numPoints * sizeof( verts[0] ) );
-		markTotal++;
 	}
 }
 
@@ -262,6 +283,29 @@ void CG_AddMarks( void ) {
 		// see if it is time to completely remove it
 		if ( cg.time > mp->time + MARK_TOTAL_TIME ) {
 			CG_FreeMarkPoly( mp );
+			continue;
+		}
+
+		/*
+		 * R144: old impact decals are a large render-command multiplier when
+		 * hundreds of blasters hit geometry at once.  Keep nearby marks intact,
+		 * but stop submitting remote marks once the live pool is under pressure.
+		 */
+		if ( markTotal >= OBP_MARK_HARD_ACTIVE &&
+			 DistanceSquared( mp->verts[0].xyz, cg.refdef.vieworg ) >
+			 OBP_MARK_HARD_CULL_DIST * OBP_MARK_HARD_CULL_DIST )
+		{
+			/* Retire mature remote marks early so the pressure actually recedes. */
+			if ( cg.time - mp->time > 3000 )
+			{
+				CG_FreeMarkPoly( mp );
+			}
+			continue;
+		}
+		if ( markTotal >= OBP_MARK_SOFT_ACTIVE &&
+			 DistanceSquared( mp->verts[0].xyz, cg.refdef.vieworg ) >
+			 OBP_MARK_SOFT_CULL_DIST * OBP_MARK_SOFT_CULL_DIST )
+		{
 			continue;
 		}
 
@@ -400,7 +444,7 @@ static int	numShaderAnims;
 // done.
 
 #define		PARTICLE_GRAVITY	40
-#define		MAX_PARTICLES	4096
+#define		MAX_PARTICLES	8192
 
 cparticle_t	*active_particles, *free_particles;
 cparticle_t	particles[MAX_PARTICLES];

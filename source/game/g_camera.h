@@ -1,3 +1,5 @@
+#ifndef OBP_GAME_CAMERA_H
+#define OBP_GAME_CAMERA_H
 //[CoOp]
 //
 // g_camera.c
@@ -49,7 +51,8 @@ typedef struct camera_s
 	float	pan_duration;
 
 	//Following information
-	char	cameraGroup[MAX_QPATH];
+	int		cameraGroup[MAX_CAMERA_GROUP_SUBJECTS];
+	int cameraGroupGeneration[MAX_CAMERA_GROUP_SUBJECTS];
 	float	cameraGroupZOfs;
 	char	cameraGroupTag[MAX_QPATH];
 	vec3_t	subjectPos;
@@ -62,6 +65,7 @@ typedef struct camera_s
 
 	//Tracking information
 	int		trackEntNum;
+	int trackGeneration;
 	vec3_t	trackToOrg;
 	vec3_t	moveDir;
 	float	speed;
@@ -106,6 +110,9 @@ typedef struct camera_s
 	int		roff_frame;		// current frame in the roff data
 	int		next_roff_time;	// time when it's ok to apply the next roff frame 
 
+	float rollSource, rollDest, rollTime, rollDuration;
+	qboolean rollActive;
+	int lastUpdateTime, lastPoseTime;
 } camera_t;
 
 extern	qboolean		in_camera;
@@ -150,3 +157,16 @@ void GCam_FollowUpdate ( void );
 void DisablePlayerCameraPos(void);
 //[CoOp]
 
+
+void GCam_Send(int clientNum, const char *format, ...);
+void G_CampaignCameraSync(int clientNum);
+qboolean G_CampaignCameraCommand(const char *command);
+void GCam_SetGroupTag(const char *tag);
+void GCam_SetGroupZOffset(float offset);
+void GCam_Zoom2(float start, float end, float duration);
+void GCam_ZoomAccel(float start, float velocity, float acceleration, float duration);
+void GCam_FollowDisable(void);
+void UpdatePlayerCameraOrigin(gentity_t *ent, vec3_t origin);
+void UpdatePlayerCameraAngle(gentity_t *ent, vec3_t angles);
+
+#endif

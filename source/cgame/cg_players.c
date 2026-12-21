@@ -1,8 +1,10 @@
-﻿
+
 // Copyright (C) 1999-2000 Id Software, Inc.
 //
 // cg_players.c -- handle the media and animation for player entities
 #include "cg_local.h"
+#include "cg_camera.h"
+#include "../shared/obp_force_charge.h"
 #include <stdint.h>
 #include "../ghoul2/g2.h"
 #include "../game/bg_saga.h"
@@ -84,6 +86,8 @@ extern void CG_InitWeaponOptionFlagsForClient( centity_t *cent );
 extern void CG_SetWeaponOptionFlagsFromConfigString( int clientNum, const char *weaponFlags );
 extern void CG_SetDualWeaponFlagsFromConfigString( int clientNum, const char *dualFlags );
 extern qboolean CG_DualWeaponEnabledForClientWeapon( int clientNum, int weapon );
+extern qboolean CG_ShouldDisplayDualWeapon( const centity_t *cent, const playerState_t *ps, int weapon );
+extern void CG_ClearWeaponStateForClient( int clientNum );
 
 void CG_InvalidateHolsteredWeaponModelsForClient( int clientNum )
 {
@@ -96,33 +100,12 @@ void CG_InvalidateHolsteredWeaponModelsForClient( int clientNum )
 
 	ci = &cgs.clientinfo[clientNum];
 
-	// Force both active and holstered weapon G2 attachments to be recopied
-	// immediately when weapon option/dual flags change.  This prevents a
-	// one-frame base/intermediate model while hovering through weapon variants.
+	// Invalidate only this client's cached sources.  Recopying immediately from
+	// inside configstring parsing caused repeated/re-entrant Ghoul2 work while a
+	// large bot roster was still being created.  The normal player render/update
+	// path performs one coherent copy using the final option and dual state.
 	cg_entities[clientNum].ghoul2weapon = NULL;
 	cg_entities[clientNum].ghoul2weapon2 = NULL;
-
-	if (cg_entities[clientNum].ghoul2 &&
-		cg_entities[clientNum].currentState.weapon > WP_NONE &&
-		cg_entities[clientNum].currentState.weapon < MAX_WEAPONS &&
-		!(cg_entities[clientNum].currentState.eFlags & EF_DEAD) &&
-		!cg_entities[clientNum].torsoBolt)
-	{
-		// Re-copy now, in the same call that updates/invalidates the flags.
-		// Otherwise the old/base model can remain visible until the normal
-		// player update path reaches this entity.
-		CG_CopyG2WeaponInstance(&cg_entities[clientNum],
-			cg_entities[clientNum].currentState.weapon,
-			cg_entities[clientNum].ghoul2);
-		cg_entities[clientNum].ghoul2weapon = CG_G2WeaponInstance(&cg_entities[clientNum],
-			cg_entities[clientNum].currentState.weapon);
-		if ((cg_entities[clientNum].currentState.eFlags & EF_DUAL_WEAPONS) &&
-			CG_DualWeaponEnabledForClientWeapon(clientNum, cg_entities[clientNum].currentState.weapon))
-		{
-			cg_entities[clientNum].ghoul2weapon2 = CG_G2WeaponInstance2(&cg_entities[clientNum],
-				cg_entities[clientNum].currentState.weapon);
-		}
-	}
 
 	ci->blaster_holstered = 0;
 	ci->blaster2_holstered = 0;
@@ -1013,6 +996,13 @@ cgLoadedEvents_t cgAllEvents[MAX_ANIM_FILES];
 int cgNumAnimEvents = 1;
 static int cg_animParseIncluding = 0;
 
+void CG_ResetAnimationEventCache(void)
+{
+    memset(cgAllEvents, 0, sizeof(cgAllEvents));
+    cgNumAnimEvents = 1;
+    cg_animParseIncluding = 0;
+}
+
 int CG_ParseAnimationEvtFile(char* as_filename, int animFileIndex, int eventFileIndex)
 {
     const char* text_p;
@@ -1032,8 +1022,9 @@ int CG_ParseAnimationEvtFile(char* as_filename, int animFileIndex, int eventFile
     assert(animFileIndex < MAX_ANIM_FILES);
     assert(eventFileIndex < MAX_ANIM_FILES);
 
-    if (animFileIndex < 0 || animFileIndex >= MAX_ANIM_FILES || eventFileIndex >= MAX_ANIM_FILES)
+    if (animFileIndex < 0 || animFileIndex >= MAX_ANIM_FILES || eventFileIndex < -1 || eventFileIndex >= MAX_ANIM_FILES)
     {
+        Com_Printf(S_COLOR_YELLOW "CG_ParseAnimationEvtFile: animation/event index outside MAX_ANIM_FILES (%d)\n", MAX_ANIM_FILES);
         return 0;
     }
 
@@ -1225,7 +1216,14 @@ fin:
         Q_strncpyz( cgAllEvents[forcedIndex].filename, as_filename, sizeof(cgAllEvents[forcedIndex].filename) );
         if (forcedIndex)
         {
-            cgNumAnimEvents++;
+            if (cgNumAnimEvents < MAX_ANIM_FILES)
+            {
+                cgNumAnimEvents++;
+            }
+            else
+            {
+                Com_Printf(S_COLOR_YELLOW "CG_ParseAnimationEvtFile: MAX_ANIM_FILES (%d) event cache full\n", MAX_ANIM_FILES);
+            }
         }
     }
 
@@ -1319,7 +1317,7 @@ sfxHandle_t	CG_CustomSound( int clientNum, const char *soundName ) {
 		}
 	}
 
-    if (cgs.gametype >= GT_TEAM || cg_buildScript.integer)
+    if (BG_IsTeamGametype(cgs.gametype) || cg_buildScript.integer)
 	{ //siege only
 		for (i = 0; i < MAX_CUSTOM_SOUNDS; i++)
 		{
@@ -1356,7 +1354,7 @@ sfxHandle_t	CG_CustomSound( int clientNum, const char *soundName ) {
 		{
 			return ci->sounds[i];
 		}
-		else if ( (cgs.gametype >= GT_TEAM || cg_buildScript.integer) && i < numCSiegeSounds && !strcmp( lSoundName, bg_customSiegeSoundNames[i] ) )
+		else if ( (BG_IsTeamGametype(cgs.gametype) || cg_buildScript.integer) && i < numCSiegeSounds && !strcmp( lSoundName, bg_customSiegeSoundNames[i] ) )
 		{ //siege only
 			return ci->siegeSounds[i];
 		}
@@ -1542,6 +1540,7 @@ static qboolean CG_RegisterClientModelname(clientInfo_t* ci, const char* modelNa
 	char        GLAName[MAX_QPATH];
 	vec3_t      tempVec = { 0,0,0 };
 	qboolean    badModel = qfalse;
+	qboolean    triedDefault = qfalse;
 	char        surfOff[MAX_SURF_LIST_SIZE];
 	char        surfOn[MAX_SURF_LIST_SIZE];
 	int         checkSkin;
@@ -1552,6 +1551,7 @@ static qboolean CG_RegisterClientModelname(clientInfo_t* ci, const char* modelNa
 	trueviewwarning = qfalse;
 	//[/TrueView]
 
+ci->modelFallback = qfalse;
 retryModel:
 	if (badModel)
 	{
@@ -1560,6 +1560,13 @@ retryModel:
 			Com_Printf("WARNING: Attempted to load an unsupported multiplayer model %s! (bad or missing bone, or missing animation sequence)\n", modelName);
 		}
 
+		if (triedDefault || (!Q_stricmp(modelName, DEFAULT_MODEL) && !Q_stricmp(skinName, "default"))) {
+			if (ci->ghoul2Model && trap_G2_HaveWeGhoul2Models(ci->ghoul2Model))
+				trap_G2API_CleanGhoul2Models(&ci->ghoul2Model);
+			return qfalse;
+		}
+		triedDefault = qtrue;
+		ci->modelFallback = qtrue;
 		modelName = DEFAULT_MODEL;
 		skinName = "default";
 
@@ -1574,14 +1581,16 @@ retryModel:
 
 	if (!BG_IsValidCharacterModel(modelName, skinName))
 	{
-		modelName = DEFAULT_MODEL;
+		// An invalid menu/first-person skin is not a reason to discard the model.
+		CG_Printf("OBP character: invalid skin %s/%s; trying this model with default skin\n", modelName, skinName);
+		ci->modelFallback = qtrue;
 		skinName = "default";
 	}
 
-	if (cgs.gametype >= GT_TEAM && !cgs.jediVmerc && cgs.gametype != GT_SIEGE)
+	if (BG_IsTeamGametype(cgs.gametype) && cgs.gametype != GT_SINGLEPLAYER && !cgs.jediVmerc && cgs.gametype != GT_SIEGE)
 	{ //We won't force colors for siege.
-		BG_ValidateSkinForTeam(ci->modelName, ci->skinName, ci->team, ci->colorOverride);
-		skinName = ci->skinName;
+		if (!ci->modelFallback && modelName == ci->modelName && skinName == ci->skinName)
+			BG_ValidateSkinForTeam(ci->modelName, ci->skinName, ci->team, ci->colorOverride);
 	}
 	else
 	{
@@ -1609,13 +1618,19 @@ retryModel:
 	}
 	else
 	{ //fallback to the default skin
-		ci->torsoSkin = trap_R_RegisterSkin(va("models/players/%s/model_default.skin", modelName, skinName));
+		ci->torsoSkin = trap_R_RegisterSkin(va("models/players/%s/model_default.skin", modelName));
+		if (Q_stricmp(skinName, "default")) {
+			CG_Printf("OBP character: missing skin %s/%s; using default skin\n", modelName, skinName);
+			ci->modelFallback = qtrue;
+			skinName = "default";
+		}
 	}
 	Com_sprintf(afilename, sizeof(afilename), "models/players/%s/model.glm", modelName);
 	handle = trap_G2API_InitGhoul2Model(&ci->ghoul2Model, afilename, 0, ci->torsoSkin, 0, 0, 0);
 
 	if (handle < 0)
 	{
+		CG_Printf("OBP character: could not load %s\n", afilename);
 		return qfalse;
 	}
 
@@ -1974,6 +1989,11 @@ void CG_LoadCISounds(clientInfo_t *ci, qboolean modelloaded)
 
 	soundpath[0] = 0;
 
+	if (f && (fLen < 0 || fLen >= sizeof(soundpath))) {
+		CG_Printf("OBP character: invalid sounds.cfg length for %s\n", dir);
+		trap_FS_FCloseFile(f);
+		f = 0;
+	}
 	if (f)
 	{
 		trap_FS_Read(soundpath, fLen, f);
@@ -2060,7 +2080,7 @@ void CG_LoadCISounds(clientInfo_t *ci, qboolean modelloaded)
 		}
 	}
 
-	if (cgs.gametype >= GT_TEAM || cg_buildScript.integer)
+	if (BG_IsTeamGametype(cgs.gametype) || cg_buildScript.integer)
 	{ //load the siege sounds then
 		for ( i = 0 ; i < MAX_CUSTOM_SIEGE_SOUNDS; i++ )
 		{
@@ -2167,6 +2187,14 @@ This will usually be deferred to a safe time
 //[VisualWeapons]
 void CG_LoadHolsterData (clientInfo_t *ci);
 //[/VisualWeapons]
+static int CG_ClientInfoSlot(const clientInfo_t *ci)
+{
+    int i;
+    for (i = 0; i < MAX_CLIENTS; ++i)
+        if (ci == &cgs.clientinfo[i]) return i;
+    return -1;
+}
+
 void CG_LoadClientInfo( clientInfo_t *ci ) {
 	qboolean	modelloaded;
 	int			clientNum;
@@ -2178,7 +2206,7 @@ void CG_LoadClientInfo( clientInfo_t *ci ) {
 	if ( ci->gender == GENDER_FEMALE )
 		fallbackModel = DEFAULT_MODEL_FEMALE;
 
-	clientNum = ci - cgs.clientinfo;
+	clientNum = CG_ClientInfoSlot(ci);
 
 	if (clientNum < 0 || clientNum >= MAX_CLIENTS)
 	{
@@ -2192,7 +2220,7 @@ void CG_LoadClientInfo( clientInfo_t *ci ) {
 	{
 		// reset any existing players and bodies, because they might be in bad
 		// frames for this new model
-		clientNum = ci - cgs.clientinfo;
+		clientNum = CG_ClientInfoSlot(ci);
 		for ( i = 0 ; i < MAX_GENTITIES ; i++ ) {
 			if ( cg_entities[i].currentState.clientNum == clientNum
 				&& cg_entities[i].currentState.eType == ET_PLAYER ) {
@@ -2210,7 +2238,7 @@ void CG_LoadClientInfo( clientInfo_t *ci ) {
 	*/
 
 	teamname[0] = 0;
-	if( cgs.gametype >= GT_TEAM) {
+	if( BG_IsTeamGametype(cgs.gametype)) {
 		if( ci->team == TEAM_BLUE ) {
 			Q_strncpyz(teamname, DEFAULT_BLUETEAM_NAME/*cg_blueTeamName.string*/, sizeof(teamname) );
 		} else {
@@ -2237,14 +2265,14 @@ void CG_LoadClientInfo( clientInfo_t *ci ) {
 			//Give it a chance to load default model for this client instead.
 
 			// fall back to default team name
-			if( cgs.gametype >= GT_TEAM) {
+			if( BG_IsTeamGametype(cgs.gametype)) {
 				// keep skin name
 				if( ci->team == TEAM_BLUE ) {
 					Q_strncpyz(teamname, DEFAULT_BLUETEAM_NAME, sizeof(teamname) );
 				} else {
 					Q_strncpyz(teamname, DEFAULT_REDTEAM_NAME, sizeof(teamname) );
 				}
-				if ( !CG_RegisterClientModelname( ci, fallbackModel, ci->skinName, teamname, -1 ) ) {
+				if ( !CG_RegisterClientModelname( ci, fallbackModel, "default", teamname, -1 ) ) {
 					CG_Error( "DEFAULT_MODEL / skin (%s/%s) failed to register", fallbackModel, ci->skinName );
 				}
 			} else {
@@ -2252,9 +2280,11 @@ void CG_LoadClientInfo( clientInfo_t *ci ) {
 					CG_Error( "DEFAULT_MODEL (%s) failed to register", fallbackModel );
 				}
 			}
+			ci->modelFallback = qtrue;
 			modelloaded = qfalse;
 		}
 	}
+	if (ci->modelFallback) modelloaded = qfalse;
 
 	if (clientNum != -1)
 	{
@@ -2312,7 +2342,7 @@ void CG_LoadClientInfo( clientInfo_t *ci ) {
 
 	// reset any existing players and bodies, because they might be in bad
 	// frames for this new model
-	clientNum = ci - cgs.clientinfo;
+	clientNum = CG_ClientInfoSlot(ci);
 	for ( i = 0 ; i < MAX_GENTITIES ; i++ ) {
 		if ( cg_entities[i].currentState.clientNum == clientNum
 			&& cg_entities[i].currentState.eType == ET_PLAYER ) {
@@ -2394,6 +2424,50 @@ static void CG_InitG2SaberData(int saberNum, clientInfo_t *ci)
 	//[/VisualWeapons]
 }
 
+
+extern void WP_SetSaber(int entNum, saberInfo_t *sabers, int saberNum, const char *name);
+extern void WP_RemoveSaber(saberInfo_t *sabers, int saberNum);
+
+/* Hilt configstrings can change while a cinematic double stays alive. Reload
+ * only that double's weapon instances; its body, animation and props survive. */
+static void CG_CampaignPlayerWeapon(centity_t *cent, clientInfo_t *ci)
+{
+	const char *names[MAX_SABERS];
+	int indices[MAX_SABERS], i;
+	qboolean changed = qfalse;
+	if (!cent || !ci || !cent->ghoul2 || cent->currentState.eType != ET_NPC ||
+		CG_CampaignPlayerWeaponOwner(cent->currentState.number) < 0) return;
+	CG_CampaignPlayerJetpackSurfaces(cent);
+	indices[0] = cent->currentState.npcSaber1;
+	indices[1] = cent->currentState.npcSaber2;
+	for (i = 0; i < MAX_SABERS; ++i) {
+		names[i] = indices[i] > 0 && indices[i] < MAX_MODELS ? CG_ConfigString(CS_MODELS + indices[i]) : "";
+		if (indices[i] && names[i][0] != '@') return; /* Await a valid model configstring. */
+		if (names[i][0]) ++names[i];
+		if ((!names[i][0] && ci->saber[i].model[0]) ||
+			(names[i][0] && (Q_stricmp(names[i], ci->saber[i].name) || !ci->saber[i].model[0]))) changed = qtrue;
+	}
+	if (!changed) return;
+	for (i = 0; i < MAX_SABERS; ++i) {
+		if (ci->ghoul2Weapons[i]) trap_G2API_CleanGhoul2Models(&ci->ghoul2Weapons[i]);
+		if (ci->ghoul2HolsterWeapons[i]) trap_G2API_CleanGhoul2Models(&ci->ghoul2HolsterWeapons[i]);
+		if (trap_G2API_HasGhoul2ModelOnIndex(&cent->ghoul2, i + 1))
+			trap_G2API_RemoveGhoul2Model(&cent->ghoul2, i + 1);
+		if (names[i][0]) WP_SetSaber(cent->currentState.number, ci->saber, i, names[i]);
+		else WP_RemoveSaber(ci->saber, i);
+	}
+	for (i = 0; i < MAX_SABERS; ++i)
+		if (ci->saber[i].model[0]) CG_InitG2SaberData(i, ci);
+	/* A freed handle can be reallocated at the same address. Force the normal
+	 * attachment path to copy both freshly built hands exactly once. */
+	cent->ghoul2weapon = cent->ghoul2weapon2 = NULL;
+}
+
+static int CG_CampaignSaberColorClient(int clientNum)
+{
+	int owner = CG_CampaignPlayerWeaponOwner(clientNum);
+	return owner >= 0 ? owner : clientNum;
+}
 
 /*
 ======================
@@ -2506,34 +2580,33 @@ static void CG_CopyClientInfoModel( clientInfo_t *from, clientInfo_t *to )
 CG_ScanForExistingClientInfo
 ======================
 */
+static qboolean CG_CharacterCacheMatches(const clientInfo_t *ci, const clientInfo_t *match, qboolean sameClient, int gametype)
+{
+    return match->infoValid && !match->deferred &&
+        (!match->modelFallback || (sameClient && ci->team == match->team)) &&
+        !Q_stricmp(ci->modelName, match->modelName) &&
+        !Q_stricmp(ci->skinName, match->skinName) &&
+        (sameClient || (!Q_stricmp(ci->saberName, match->saberName) &&
+                         !Q_stricmp(ci->saber2Name, match->saber2Name))) &&
+        (!BG_IsTeamGametype(gametype) || BG_IsCooperativeGametype(gametype) || ci->team == match->team) &&
+        ci->siegeIndex == match->siegeIndex && match->ghoul2Model && match->bolt_head >= 0 &&
+        trap_G2_HaveWeGhoul2Models(match->ghoul2Model);
+}
+
 static qboolean CG_ScanForExistingClientInfo( clientInfo_t *ci, int clientNum ) {
-	int		i;
+	int		i, offset;
 	clientInfo_t	*match;
 
-	for ( i = 0 ; i < cgs.maxclients ; i++ ) {
+	// Prefer the client's own valid instance before cloning another client's.
+	for ( offset = 0 ; offset < cgs.maxclients ; offset++ ) {
+		i = (clientNum + offset) % cgs.maxclients;
 		match = &cgs.clientinfo[ i ];
-		if ( !match->infoValid ) {
-			continue;
-		}
-		if ( match->deferred ) {
-			continue;
-		}
-		if ( !Q_stricmp( ci->modelName, match->modelName )
-			&& !Q_stricmp( ci->skinName, match->skinName )
-			&& !Q_stricmp( ci->saberName, match->saberName)
-			&& !Q_stricmp( ci->saber2Name, match->saber2Name)
-//			&& !Q_stricmp( ci->headModelName, match->headModelName )
-//			&& !Q_stricmp( ci->headSkinName, match->headSkinName ) 
-//			&& !Q_stricmp( ci->blueTeam, match->blueTeam ) 
-//			&& !Q_stricmp( ci->redTeam, match->redTeam )
-			&& (cgs.gametype < GT_TEAM || ci->team == match->team) 
-			&& ci->siegeIndex == match->siegeIndex
-			&& match->ghoul2Model
-			&& match->bolt_head) //if the bolts haven't been initialized, this "match" is useless to us
+		if (CG_CharacterCacheMatches(ci, match, i == clientNum, cgs.gametype))
 		{
 			// this clientinfo is identical, so use it's handles
 
 			ci->deferred = qfalse;
+			ci->modelFallback = match->modelFallback;
 
 			//rww - Filthy hack. If this is actually the info already belonging to us, just reassign the pointer.
 			//Switching instances when not necessary produces small animation glitches.
@@ -2658,7 +2731,7 @@ static void CG_SetDeferredClientInfo( clientInfo_t *ci ) {
 			 Q_stricmp( ci->modelName, match->modelName ) ||
 //			 Q_stricmp( ci->headModelName, match->headModelName ) ||
 //			 Q_stricmp( ci->headSkinName, match->headSkinName ) ||
-			 (cgs.gametype >= GT_TEAM && ci->team != match->team && ci->team != TEAM_SPECTATOR) ) {
+			 (BG_IsTeamGametype(cgs.gametype) && ci->team != match->team && ci->team != TEAM_SPECTATOR) ) {
 			continue;
 		}
 
@@ -2676,7 +2749,7 @@ static void CG_SetDeferredClientInfo( clientInfo_t *ci ) {
 	}
 
 	// if we are in teamplay, only grab a model if the skin is correct
-	if ( cgs.gametype >= GT_TEAM ) {
+	if ( BG_IsTeamGametype(cgs.gametype) ) {
 		for ( i = 0 ; i < cgs.maxclients ; i++ ) {
 			match = &cgs.clientinfo[ i ];
 			if ( !match->infoValid || match->deferred ) {
@@ -2684,7 +2757,7 @@ static void CG_SetDeferredClientInfo( clientInfo_t *ci ) {
 			}
 			if ( ci->team != TEAM_SPECTATOR &&
 				(Q_stricmp( ci->skinName, match->skinName ) ||
-				 (cgs.gametype >= GT_TEAM && ci->team != match->team)) ) {
+				 (BG_IsTeamGametype(cgs.gametype) && ci->team != match->team)) ) {
 				continue;
 			}
 
@@ -2808,6 +2881,8 @@ void CG_NewClientInfo( int clientNum, qboolean entitiesInitialized ) {
 			k++;
 		}
 
+		CG_ClearWeaponStateForClient(clientNum);
+		CG_ScoreboardClearClientTeam(clientNum);
 		memset( ci, 0, sizeof( *ci ) );
 		return;		// player just left
 	}
@@ -2852,6 +2927,7 @@ void CG_NewClientInfo( int clientNum, qboolean entitiesInitialized ) {
 	// team
 	v = Info_ValueForKey( configstring, "t" );
 	newInfo.team = atoi( v );
+	CG_ScoreboardTrackClientTeam( clientNum, newInfo.team );
 
 //copy team info out to menu
 	if ( clientNum == cg.clientNum)	//this is me
@@ -2910,7 +2986,9 @@ void CG_NewClientInfo( int clientNum, qboolean entitiesInitialized ) {
 
 	// model
 	v = Info_ValueForKey( configstring, "model" );
-	if ( cg_forceModel.integer ) {
+	if (!*v && BG_IsCooperativeGametype(cgs.gametype) && ci->infoValid && ci->modelName[0])
+		v = va("%s/%s", ci->modelName, ci->skinName);
+	if ( cg_forceModel.integer && !(BG_IsCooperativeGametype(cgs.gametype) && clientNum == cg.clientNum) ) {
 		// forcemodel makes everyone use a single model
 		// to prevent load hitches
 		char modelStr[MAX_QPATH];
@@ -2925,7 +3003,7 @@ void CG_NewClientInfo( int clientNum, qboolean entitiesInitialized ) {
 		Q_strncpyz( newInfo.skinName, skin, sizeof( newInfo.skinName ) );
 		Q_strncpyz( newInfo.modelName, modelStr, sizeof( newInfo.modelName ) );
 
-		if ( cgs.gametype >= GT_TEAM ) {
+		if ( BG_IsTeamGametype(cgs.gametype) ) {
 			// keep skin name
 			slash = strchr( v, '/' );
 			if ( slash ) {
@@ -3123,7 +3201,7 @@ void CG_NewClientInfo( int clientNum, qboolean entitiesInitialized ) {
 	v = Info_ValueForKey( configstring, "forcepowers" );
 	Q_strncpyz( newInfo.forcePowers, v, sizeof( newInfo.forcePowers ) );
 
-	if (cgs.gametype >= GT_TEAM	&& !cgs.jediVmerc && cgs.gametype != GT_SIEGE )
+	if (BG_IsTeamGametype(cgs.gametype) && cgs.gametype != GT_SINGLEPLAYER && !cgs.jediVmerc && cgs.gametype != GT_SIEGE )
 	{ //We won't force colors for siege.
 		BG_ValidateSkinForTeam( newInfo.modelName, newInfo.skinName, newInfo.team, newInfo.colorOverride );
 	}
@@ -3136,9 +3214,12 @@ void CG_NewClientInfo( int clientNum, qboolean entitiesInitialized ) {
 	// so we can avoid loading checks if possible
 	if ( !CG_ScanForExistingClientInfo( &newInfo, clientNum ) ) {
 		// if we are defering loads, just have it pick the first valid
-		if (cg.snap && cg.snap->ps.clientNum == clientNum)
+		if (clientNum == cg.clientNum || (cg.snap && cg.snap->ps.clientNum == clientNum))
 		{ //rww - don't defer your own client info ever
+			int start = trap_Milliseconds();
 			CG_LoadClientInfo( &newInfo );
+			if (trap_Milliseconds() - start >= 100)
+				CG_Printf("OBP character load: %s/%s (%d ms)\n", newInfo.modelName, newInfo.skinName, trap_Milliseconds() - start);
 		}
 		else if (  cg_deferPlayers.integer && cgs.gametype != GT_SIEGE && !cg_buildScript.integer && !cg.loading ) {
 			// keep whatever they had if it won't violate team skins
@@ -3185,14 +3266,13 @@ void CG_NewClientInfo( int clientNum, qboolean entitiesInitialized ) {
 		CG_InitWeaponOptionFlagsForClient(&cg_entities[clientNum]);
 	}
 
-	//force a weapon change anyway, for all clients being rendered to the current client
-	while (i < MAX_CLIENTS)
-	{
-		cg_entities[i].ghoul2weapon = NULL;
-		i++;
-	}
+	// Only this slot changed.  Invalidating every client here made one joining bot
+	// rebuild all active/holstered weapons, producing O(clients^2) Ghoul2 churn
+	// and cross-client weapon corruption during 50-64 client roster creation.
+	if (oldGhoul2 != ci->ghoul2Model || saberUpdate[0] || saberUpdate[1])
+		CG_InvalidateHolsteredWeaponModelsForClient(clientNum);
 
-	if (clientNum != -1)
+	if (clientNum != -1 && oldGhoul2 != ci->ghoul2Model)
 	{ //don't want it using an invalid pointer to share
 		trap_G2API_ClearAttachedInstance(clientNum);
 	}
@@ -3208,7 +3288,7 @@ void CG_NewClientInfo( int clientNum, qboolean entitiesInitialized ) {
 
 			anim = &bgHumanoidAnimations[(cg_entities[clientNum].currentState.legsAnim)];
 
-			if (anim)
+			if (anim && (cent->currentState.legsAnim < OBP_JK2_FIRST_ANIM || anim->numFrames > 0))
 			{
 				int flags = BONE_ANIM_OVERRIDE_FREEZE;
 				int firstFrame = anim->firstFrame;
@@ -3233,7 +3313,7 @@ void CG_NewClientInfo( int clientNum, qboolean entitiesInitialized ) {
 
 			anim = &bgHumanoidAnimations[(cg_entities[clientNum].currentState.torsoAnim)];
 
-			if (anim)
+			if (anim && (cent->currentState.torsoAnim < OBP_JK2_FIRST_ANIM || anim->numFrames > 0))
 			{
 				int flags = BONE_ANIM_OVERRIDE_FREEZE;
 				int firstFrame = anim->firstFrame;
@@ -3346,14 +3426,23 @@ Called at the beginning of CG_Player if cgQueueLoad is set.
 */
 void CG_ActualLoadDeferredPlayers( void )
 {
-	int		i;
-	clientInfo_t	*ci;
+	int i;
+	clientInfo_t *ci;
 
-	// scan for a deferred player to load
+	/* Loading dozens of unique Ghoul2/player models in one render frame causes a
+	   visible freeze.  Load one deferred client at a time and re-arm the queue
+	   while more remain; CG_DrawActiveFrame will continue on following frames. */
 	for ( i = 0, ci = cgs.clientinfo ; i < cgs.maxclients ; i++, ci++ ) {
 		if ( ci->infoValid && ci->deferred ) {
 			CG_LoadClientInfo( ci );
-//			break;
+			break;
+		}
+	}
+
+	for ( i = 0, ci = cgs.clientinfo ; i < cgs.maxclients ; i++, ci++ ) {
+		if ( ci->infoValid && ci->deferred ) {
+			cgQueueLoad = qtrue;
+			break;
 		}
 	}
 }
@@ -3620,8 +3709,9 @@ static void CG_PlayerFootsteps( centity_t *cent, footstepType_t footStepType )
 
 
 		//FIXME: get yaw orientation of the foot and use on decal
-		trap_G2API_GetBoltMatrix( cent->ghoul2, 0, footBolt, &boltMatrix, tempAngles, cent->lerpOrigin, 
-				cg.time, cgs.gameModels, cent->modelScale);
+		if ( footBolt == -1 || !trap_G2API_GetBoltMatrix( cent->ghoul2, 0, footBolt, &boltMatrix, tempAngles, cent->lerpOrigin,
+				cg.time, cgs.gameModels, cent->modelScale) )
+			return;
 		BG_GiveMeVectorFromMatrix( &boltMatrix, ORIGIN, sideOrigin );
 		sideOrigin[2] += 15;	//fudge up a bit for coplanar
 		_PlayerFootStep( sideOrigin, cent->pe.legs.yawAngle, 6, cent, footStepType );
@@ -3748,6 +3838,7 @@ void CG_PlayerAnimEventDo( centity_t *cent, animevent_t *animEvent )
 		CG_PlayerFootsteps( cent, (footstepType_t)animEvent->eventData[AED_FOOTSTEP_TYPE] );
 		break;
 	case AEV_EFFECT:
+	{
 #if 0 //SP method
 		//add bolt, play effect
 		if ( animEvent->stringData != NULL && cent && cent->gent && cent->gent->ghoul2.size() )
@@ -3764,57 +3855,74 @@ void CG_PlayerAnimEventDo( centity_t *cent, animevent_t *animEvent )
 			theFxScheduler.PlayEffect( animEvent->eventData[AED_EFFECTINDEX], cent->lerpOrigin, qfalse );
 		}
 #else //my method
+		/* OBP R71: animation-event definitions are shared by all entities that
+		 * use this animation file.  A bolt/model index is specific to one
+		 * entity's current Ghoul2 vector, so never cache it back into animEvent.
+		 * Weapon submodels can be rebuilt independently when many clients change
+		 * options/models, making a previously cached model index stale. */
+		int effectModelIndex = 0;
+		int effectBoltIndex = -1;
+		qboolean matrixValid = qfalse;
+
 		if (animEvent->stringData && animEvent->stringData[0] && cent && cent->ghoul2)
 		{
-			animEvent->eventData[AED_MODELINDEX] = 0;
-			if ( ( Q_stricmpn( "*blade", animEvent->stringData, 6 ) == 0 
-					|| Q_stricmp( "*flash", animEvent->stringData ) == 0 ) )
-			{//must be a weapon, try weapon 0?
-				animEvent->eventData[AED_BOLTINDEX] = trap_G2API_AddBolt( cent->ghoul2, 1, animEvent->stringData );
-				if ( animEvent->eventData[AED_BOLTINDEX] != -1 )
-				{//found it!
-					animEvent->eventData[AED_MODELINDEX] = 1;
-				}
-				else
-				{//hmm, just try on the player model, then?
-					animEvent->eventData[AED_BOLTINDEX] = trap_G2API_AddBolt( cent->ghoul2, 0, animEvent->stringData );
-				}
-			}
-			else
+			if (Q_stricmpn("*blade", animEvent->stringData, 6) == 0 ||
+				Q_stricmp("*flash", animEvent->stringData) == 0)
 			{
-				animEvent->eventData[AED_BOLTINDEX] = trap_G2API_AddBolt( cent->ghoul2, 0, animEvent->stringData );
+				if (trap_G2API_HasGhoul2ModelOnIndex(&(cent->ghoul2), 1))
+				{
+					effectBoltIndex = trap_G2API_AddBolt(cent->ghoul2, 1, animEvent->stringData);
+					if (effectBoltIndex != -1)
+					{
+						effectModelIndex = 1;
+					}
+				}
+
+				if (effectBoltIndex == -1 && trap_G2API_HasGhoul2ModelOnIndex(&(cent->ghoul2), 0))
+				{
+					effectModelIndex = 0;
+					effectBoltIndex = trap_G2API_AddBolt(cent->ghoul2, 0, animEvent->stringData);
+				}
 			}
-			animEvent->stringData[0] = 0;
+			else if (trap_G2API_HasGhoul2ModelOnIndex(&(cent->ghoul2), 0))
+			{
+				effectBoltIndex = trap_G2API_AddBolt(cent->ghoul2, 0, animEvent->stringData);
+			}
 		}
-		if ( animEvent->eventData[AED_BOLTINDEX] != -1 )
+
+		if (effectBoltIndex != -1 && cent && cent->ghoul2 &&
+			trap_G2API_HasGhoul2ModelOnIndex(&(cent->ghoul2), effectModelIndex))
 		{
 			vec3_t lAngles;
 			vec3_t bPoint, bAngle;
 			mdxaBone_t matrix;
 
 			VectorSet(lAngles, 0, cent->lerpAngles[YAW], 0);
-
-			trap_G2API_GetBoltMatrix(cent->ghoul2, animEvent->eventData[AED_MODELINDEX], animEvent->eventData[AED_BOLTINDEX], &matrix, lAngles,
+			matrixValid = trap_G2API_GetBoltMatrix(cent->ghoul2, effectModelIndex, effectBoltIndex, &matrix, lAngles,
 				cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale);
-			BG_GiveMeVectorFromMatrix(&matrix, ORIGIN, bPoint);
-			VectorSet(bAngle, 0, 1, 0);
-
-			trap_FX_PlayEffectID(animEvent->eventData[AED_EFFECTINDEX], bPoint, bAngle, -1, -1);
+			if (matrixValid)
+			{
+				BG_GiveMeVectorFromMatrix(&matrix, ORIGIN, bPoint);
+				VectorSet(bAngle, 0, 1, 0);
+				trap_FX_PlayEffectID(animEvent->eventData[AED_EFFECTINDEX], bPoint, bAngle, -1, -1);
+			}
 		}
-		else
+
+		if (!matrixValid && cent->currentState.NPC_class != CLASS_VEHICLE)
 		{
 			vec3_t bAngle;
-
 			VectorSet(bAngle, 0, 1, 0);
 			trap_FX_PlayEffectID(animEvent->eventData[AED_EFFECTINDEX], cent->lerpOrigin, bAngle, -1, -1);
 		}
 #endif
 		break;
+	}
 	//Would have to keep track of this on server to for these, it's not worth it.
 	case AEV_FIRE:
 		if (cent && cent->currentState.weapon != WP_SABER)
 		{ // 74145: Just trigger muzzle flash for now, seems to only be used for t1_sour.
 			cent->muzzleFlashTime = cg.time;
+			cent->muzzleEffectTime[0] = cent->muzzleEffectTime[1] = -1;
 		}
 		break;		
 	case AEV_MOVE:
@@ -4270,6 +4378,20 @@ static void CG_SetLerpFrameAnimation( centity_t *cent, clientInfo_t *ci, lerpFra
 	lf->animation = anim;
 	lf->animationTime = lf->frameTime + abs(anim->frameLerp);
 
+	if (newAnimation >= OBP_JK2_FIRST_ANIM && newAnimation < MAX_ANIMATIONS &&
+		anim->numFrames == 0)
+	{
+		static qboolean warnedMissingCinematic = qfalse;
+		// A server can have the cinematic pack while this client does not. Keep
+		// the current bone pose instead of submitting an empty 0-to-0 animation.
+		if (!warnedMissingCinematic)
+		{
+			CG_Printf(S_COLOR_YELLOW "Outcast cinematic animations are unavailable; install the matching cinematic asset pack.\n");
+			warnedMissingCinematic = qtrue;
+		}
+		return;
+	}
+
 	if (cent->localAnimIndex > 1 &&
 		anim->firstFrame == 0 &&
 		anim->numFrames == 0)
@@ -4344,6 +4466,8 @@ static void CG_SetLerpFrameAnimation( centity_t *cent, clientInfo_t *ci, lerpFra
 		}
 
 
+		if (torsoOnly && BG_PunchAnim(newAnimation))
+			blendTime /= animSpeedMult;
 		animSpeed *= animSpeedMult;
 
 		//[FatigueSys]
@@ -4426,17 +4550,15 @@ static void CG_SetLerpFrameAnimation( centity_t *cent, clientInfo_t *ci, lerpFra
 				beginFrame = -1;
 			}
 
-			if (cent->currentState.torsoAnim == cent->currentState.legsAnim &&
+			if (!cent->noLumbar && cent->currentState.torsoAnim == cent->currentState.legsAnim &&
 				(ci->legsAnim != newAnimation || oldSpeed != animSpeed))
-			{ //alright, we are starting an anim on the legs, and that same anim is already playing on the toro, so pick up the frame.
+			{ //Synchronize humanoid legs to their torso; droids only animate model_root.
 				float GBAcFrame = 0;
-				int oldBeginFrame = beginFrame;
 
-				trap_G2API_GetBoneFrame(cent->ghoul2, "lower_lumbar", cg.time, &GBAcFrame, NULL, 0);
-				beginFrame = GBAcFrame;
-				if ((beginFrame < firstFrame) || (beginFrame > lastFrame))
-				{ //out of range, don't use it then.
-					beginFrame = oldBeginFrame;
+				if (trap_G2API_GetBoneFrame(cent->ghoul2, "lower_lumbar", cg.time, &GBAcFrame, NULL, 0) &&
+					GBAcFrame >= firstFrame && GBAcFrame <= lastFrame)
+				{ //A missing/inactive torso animation must not replace a valid root resume frame.
+					beginFrame = GBAcFrame;
 				}
 			}
 
@@ -4794,6 +4916,7 @@ static void CG_PlayerAnimation( centity_t *cent, int *legsOld, int *legs, float 
 		speedScale = 1.0f;
 	}
 
+
 	if (cent->currentState.eType == ET_NPC)
 	{
 		ci = cent->npcClient;
@@ -4804,6 +4927,8 @@ static void CG_PlayerAnimation( centity_t *cent, int *legsOld, int *legs, float 
 		ci = &cgs.clientinfo[ clientNum ];
 	}
 
+	speedScale *= BG_OverloadAttackAnimRate(cent->currentState.powerups & (1 << PW_OVERLOADED),
+			cent->currentState.eFlags2, cent->currentState.weapon, cent->currentState.legsAnim);
 	CG_RunLerpFrame( cent, ci, &cent->pe.legs, cent->currentState.legsFlip, cent->currentState.legsAnim, speedScale, qfalse);
 
 	if (!(cent->currentState.forcePowersActive & (1 << FP_RAGE)))
@@ -4823,6 +4948,12 @@ static void CG_PlayerAnimation( centity_t *cent, int *legsOld, int *legs, float 
 	if ( cent->currentState.NPC_class != CLASS_VEHICLE )
 	{	
 
+		if (BG_PunchAnim(cent->currentState.torsoAnim))
+			speedScale = BG_PunchPlaybackRate(cent->currentState.userInt1,
+				&bgAllAnims[cent->localAnimIndex].anims[cent->currentState.torsoAnim]);
+		else
+			speedScale *= BG_OverloadAttackAnimRate(cent->currentState.powerups & (1 << PW_OVERLOADED),
+				cent->currentState.eFlags2, cent->currentState.weapon, cent->currentState.torsoAnim);
 		CG_RunLerpFrame( cent, ci, &cent->pe.torso, cent->currentState.torsoFlip, cent->currentState.torsoAnim, speedScale, qtrue );
 
 		*torsoOld = cent->pe.torso.oldFrame;
@@ -5435,7 +5566,36 @@ void CG_G2ServerBoneAngles(centity_t *cent)
 				right = (cent->currentState.boneOrient>>3)&7; //3 bits from bit 3
 				up = (cent->currentState.boneOrient>>6)&7; //3 bits from bit 6
 
-				trap_G2API_SetBoneAngles(cent->ghoul2, 0, boneName, boneAngles, flags, up, right, forward, cgs.gameModels, 100, cg.time);
+				{
+					int blendTime = 100;
+
+					/*
+					 * Open Battlefront Project R104: keep the client Ghoul2 pose in
+					 * lockstep with pilot-controlled articulated turrets.  The stock
+					 * 100 ms server-bone blend is appropriate for NPC heads/limbs, but
+					 * continuously re-blending a vehicle cannon pitch makes it lag or
+					 * appear stuck until yaw changes.  Only negative-passenger turret
+					 * yaw/pitch bones bypass the blend; everything else stays vanilla.
+					 */
+					if ( cent->currentState.NPC_class == CLASS_VEHICLE
+						&& cent->m_pVehicle && cent->m_pVehicle->m_pVehicleInfo )
+					{
+						int turretNum;
+						for ( turretNum = 0; turretNum < MAX_VEHICLE_TURRETS; turretNum++ )
+						{
+							turretStats_t *turretStats = &cent->m_pVehicle->m_pVehicleInfo->turret[turretNum];
+							if ( turretStats->passengerNum < 0
+								&& ((turretStats->yawBone && !Q_stricmp(boneName, turretStats->yawBone))
+									|| (turretStats->pitchBone && !Q_stricmp(boneName, turretStats->pitchBone))) )
+							{
+								blendTime = 0;
+								break;
+							}
+						}
+					}
+
+					trap_G2API_SetBoneAngles(cent->ghoul2, 0, boneName, boneAngles, flags, up, right, forward, cgs.gameModels, blendTime, cg.time);
+				}
 			}
 		}
 
@@ -5468,7 +5628,7 @@ void CG_G2ServerBoneAngles(centity_t *cent)
 CG_G2SetHeadBlink
 -------------------------
 */
-static void CG_G2SetHeadBlink( centity_t *cent, qboolean bStart )
+static void CG_G2SetHeadBlink( centity_t *cent, qboolean bStart, qboolean scripted )
 {
 	vec3_t	desiredAngles;
 	int blendTime = 80;
@@ -5486,7 +5646,7 @@ static void CG_G2SetHeadBlink( centity_t *cent, qboolean bStart )
 	if (bStart)
 	{
 		desiredAngles[YAW] = -50;
-		if ( random() > 0.95f )
+		if ( !scripted && random() > 0.95f )
 		{
 			bWink = qtrue;
 			blendTime /=3;
@@ -5560,6 +5720,7 @@ static void CG_G2SetHeadAnim( centity_t *cent, int anim )
 
 qboolean CG_G2PlayerHeadAnims( centity_t *cent )
 {
+	int scriptedAnim, scriptedEyes;
 	clientInfo_t *ci = NULL;
 	int anim = -1;
 	int voiceVolume = 0;
@@ -5588,6 +5749,13 @@ qboolean CG_G2PlayerHeadAnims( centity_t *cent )
 		return qfalse;
 	}
 
+	CG_CampaignFace(cent, &scriptedAnim, &scriptedEyes);
+	if (!(cent->currentState.eFlags & EF_DEAD) && scriptedEyes >= 0)
+	{
+		CG_G2SetHeadBlink(cent, scriptedEyes != 0, qtrue);
+		ci->facial_blink = cg.time + 4000;
+	}
+
 	if ( cent->currentState.eFlags & EF_DEAD )
 	{//Dead people close their eyes and don't make faces!
 		anim = FACE_DEAD;
@@ -5608,14 +5776,14 @@ qboolean CG_G2PlayerHeadAnims( centity_t *cent )
 			if (-(ci->facial_blink) < cg.time)
 			{	// yes, so reset blink timer
 				ci->facial_blink = cg.time + flrand(4000.0, 8000.0);
-				CG_G2SetHeadBlink( cent, qfalse );	//stop the blink
+				CG_G2SetHeadBlink( cent, qfalse, qfalse );	//stop the blink
 			}
 		}
 		else // no we aren't blinking 
 		{	
 			if (ci->facial_blink < cg.time)// but should we start ?
 			{
-				CG_G2SetHeadBlink( cent, qtrue );
+				CG_G2SetHeadBlink( cent, qtrue, qfalse );
 				if (ci->facial_blink == 1)
 				{//requested to stay shut by SET_FACEEYESCLOSED
 					ci->facial_blink = -(cg.time + 99999999.0f);// set blink timer
@@ -5682,6 +5850,7 @@ qboolean CG_G2PlayerHeadAnims( centity_t *cent )
 
 		}//talking
 	}//dead
+	if (!(cent->currentState.eFlags & EF_DEAD) && scriptedAnim >= 0) anim = scriptedAnim;
 	if (anim != -1)
 	{
 		CG_G2SetHeadAnim( cent, anim );
@@ -5714,6 +5883,21 @@ static void CG_G2PlayerAngles( centity_t *cent, vec3_t legs[3], vec3_t legsAngle
 	{//racc - disable rag doll.
 		cent->isRagging = qfalse;
 		trap_G2API_SetRagDoll(cent->ghoul2, NULL); //calling with null parms resets to no ragdoll.
+	}
+
+	if (CG_CampaignNoAngles(cent))
+	{
+		static const char *bones[] = { "cranium", "cervical", "thoracic", "upper_lumbar", "lower_lumbar" };
+		int i;
+		VectorCopy(cent->lerpAngles, legsAngles);
+		legsAngles[PITCH] = legsAngles[ROLL] = 0;
+		for (i = 0; i < (int)(sizeof(bones) / sizeof(bones[0])); ++i)
+			trap_G2API_SetBoneAngles(cent->ghoul2, 0, bones[i], vec3_origin, BONE_ANGLES_POSTMULT,
+				POSITIVE_X, NEGATIVE_Y, NEGATIVE_Z, cgs.gameModels, 0, cg.time);
+		cent->pe.torso.pitchAngle = cent->pe.torso.yawAngle = 0;
+		cent->pe.legs.pitchAngle = 0; cent->pe.legs.yawAngle = legsAngles[YAW];
+		AnglesToAxis(legsAngles, legs);
+		return;
 	}
 
 	if (cent->currentState.eType == ET_NPC)
@@ -6092,12 +6276,13 @@ Float sprites over the player's head
 static void CG_PlayerSprites( centity_t *cent ) {
 //	int		team;
 
+	if (in_camera && BG_IsCooperativeGametype(cgs.gametype))
+	{
+		return; // Gameplay voice/chat markers do not belong in a campaign shot.
+	}
+
 	if (cg.snap &&
-		CG_IsMindTricked(cent->currentState.trickedentindex,
-		cent->currentState.trickedentindex2,
-		cent->currentState.trickedentindex3,
-		cent->currentState.trickedentindex4,
-		cg.snap->ps.clientNum))
+		CG_IsMindTricked(cent->currentState.trickedentindex, cg.snap->ps.clientNum))
 	{
 		return; //this entity is mind-tricking the current client, so don't render it
 	}
@@ -6158,11 +6343,7 @@ static qboolean CG_PlayerShadow( centity_t *cent, float *shadowPlane ) {
 		return qfalse;
 	}
 
-	if (CG_IsMindTricked(cent->currentState.trickedentindex,
-		cent->currentState.trickedentindex2,
-		cent->currentState.trickedentindex3,
-		cent->currentState.trickedentindex4,
-		cg.snap->ps.clientNum))
+	if (CG_IsMindTricked(cent->currentState.trickedentindex, cg.snap->ps.clientNum))
 	{
 		return qfalse; //this entity is mind-tricking the current client, so don't render it
 	}
@@ -6359,6 +6540,7 @@ static void CG_ForcePushBlur( vec3_t org, centity_t *cent )
 		localEntity_t	*ex;
 
 		ex = CG_AllocLocalEntity();
+		CG_MarkLocalEntityImportant(ex);
 		ex->leType = LE_PUFF;
 		ex->refEntity.reType = RT_SPRITE;
 		ex->radius = 2.0f;
@@ -6375,6 +6557,7 @@ static void CG_ForcePushBlur( vec3_t org, centity_t *cent )
 		ex->refEntity.customShader = trap_R_RegisterShader( "gfx/effects/forcePush" );
 
 		ex = CG_AllocLocalEntity();
+		CG_MarkLocalEntityImportant(ex);
 		ex->leType = LE_PUFF;
 		ex->refEntity.reType = RT_SPRITE;
 		ex->refEntity.rotation = 180.0f;
@@ -6542,6 +6725,7 @@ static void CG_ForceExplodeBlur( vec3_t org, centity_t *cent )
 		localEntity_t	*ex;
 
 		ex = CG_AllocLocalEntity();
+		CG_MarkLocalEntityImportant(ex);
 		ex->leType = LE_PUFF;
 		ex->refEntity.reType = RT_SPRITE;
 		ex->radius = 2.0f;
@@ -6558,6 +6742,7 @@ static void CG_ForceExplodeBlur( vec3_t org, centity_t *cent )
 		ex->refEntity.customShader = trap_R_RegisterShader( "gfx/effects/forcePush" );
 
 		ex = CG_AllocLocalEntity();
+		CG_MarkLocalEntityImportant(ex);
 		ex->leType = LE_PUFF;
 		ex->refEntity.reType = RT_SPRITE;
 		ex->refEntity.rotation = 180.0f;
@@ -6711,11 +6896,7 @@ static void CG_ForcePushBodyBlur( centity_t *cent )
 	}
 
 	if (cg.snap &&
-		CG_IsMindTricked(cent->currentState.trickedentindex,
-		cent->currentState.trickedentindex2,
-		cent->currentState.trickedentindex3,
-		cent->currentState.trickedentindex4,
-		cg.snap->ps.clientNum))
+		CG_IsMindTricked(cent->currentState.trickedentindex, cg.snap->ps.clientNum))
 	{
 		return; //this entity is mind-tricking the current client, so don't render it
 	}
@@ -6745,6 +6926,7 @@ static void CG_ForceGraspEffect( vec3_t org )
 	float wv = sin( cg.time * 0.004f ) * 0.08f + 0.1f;
 
 	ex = CG_AllocLocalEntity();
+	CG_MarkLocalEntityImportant(ex);
 	ex->leType = LE_PUFF;
 	ex->refEntity.reType = RT_SPRITE;
 	ex->radius = 2.0f;
@@ -6765,6 +6947,7 @@ static void CG_ForceGraspEffect( vec3_t org )
 	ex->refEntity.customShader = trap_R_RegisterShader( "gfx/effects/forcePush" );
 
 	ex = CG_AllocLocalEntity();
+	CG_MarkLocalEntityImportant(ex);
 	ex->leType = LE_PUFF;
 	ex->refEntity.reType = RT_SPRITE;
 	ex->refEntity.rotation = 180.0f;
@@ -6794,6 +6977,7 @@ static void CG_ForceGripEffect( vec3_t org )
 	float wv = sin( cg.time * 0.004f ) * 0.08f + 0.1f;
 
 	ex = CG_AllocLocalEntity();
+	CG_MarkLocalEntityImportant(ex);
 	ex->leType = LE_PUFF;
 	ex->refEntity.reType = RT_SPRITE;
 	ex->radius = 2.0f;
@@ -6814,6 +6998,7 @@ static void CG_ForceGripEffect( vec3_t org )
 	ex->refEntity.customShader = trap_R_RegisterShader( "gfx/effects/forcePush" );
 
 	ex = CG_AllocLocalEntity();
+	CG_MarkLocalEntityImportant(ex);
 	ex->leType = LE_PUFF;
 	ex->refEntity.reType = RT_SPRITE;
 	ex->refEntity.rotation = 180.0f;
@@ -6849,11 +7034,13 @@ Also called by CG_Missile for quad rockets, but nobody can tell...
 */
 void CG_AddRefEntityWithPowerups( refEntity_t *ent, entityState_t *state, int team ) {
 
-	if (CG_IsMindTricked(state->trickedentindex,
-		state->trickedentindex2,
-		state->trickedentindex3,
-		state->trickedentindex4,
-		cg.snap->ps.clientNum))
+    /* Vehicle missiles carry G_VehMuzzleFireFX's fired-muzzle bitmask in
+     * trickedentindex. It is not a Force Mind Trick recipient mask. Reading
+     * it as one hides muzzle 1 from client 0, muzzle 2 from client 1, etc. */
+    const qboolean vehicleMissile = state->eType == ET_MISSILE &&
+        (state->eFlags & EF_JETPACK_ACTIVE);
+
+    if (!vehicleMissile && CG_IsMindTricked(state->trickedentindex, cg.snap->ps.clientNum))
 	{
 		return; //this entity is mind-tricking the current client, so don't render it
 	}
@@ -6870,7 +7057,7 @@ void CG_PlayerShieldHit(int entitynum, vec3_t dir, int amount)
 	centity_t *cent;
 	int	time;
 
-	if (entitynum<0 || entitynum >= MAX_ENTITIES)
+	if (entitynum<0 || entitynum >= MAX_GENTITIES)
 	{
 		return;
 	}
@@ -7137,6 +7324,7 @@ void RGB_AdjustPimpSaberColor(clientInfo_t *ci, vec3_t color, int n)
 static void CG_RGBForSaberColor( saber_colors_t color, vec3_t rgb, int cnum, int bnum )
 //[/RGBSabers]
 {
+	cnum = CG_CampaignSaberColorClient(cnum);
 	switch( color )
 	{
 		case SABER_RED:
@@ -10892,7 +11080,7 @@ qboolean CG_G2TraceCollide(trace_t* tr, vec3_t const mins, vec3_t const maxs, co
 	if (!tr) {
 		return qfalse;
 	}
-	if (tr->entityNum < 0 || tr->entityNum >= MAX_ENTITIES) {
+	if (tr->entityNum < 0 || tr->entityNum >= MAX_GENTITIES) {
 		return qfalse;
 	}
 	if (!lastValidStart || !lastValidEnd) {
@@ -11077,11 +11265,24 @@ void CG_G2SaberEffects(vec3_t start, vec3_t end, centity_t *owner)
 
 #define CG_MAX_SABER_COMP_TIME 400 //last registered saber entity hit must match within this many ms for the client effect to take place.
 
+static qboolean CG_GoreFloatIsSane(float value)
+{
+	/* NaN fails value == value; infinities fail the magnitude bound. */
+	return (qboolean)(value == value && fabs(value) < 1.0e30f);
+}
+
+static qboolean CG_GoreVec3IsSane(const vec3_t value)
+{
+	return (qboolean)(CG_GoreFloatIsSane(value[0]) &&
+		CG_GoreFloatIsSane(value[1]) &&
+		CG_GoreFloatIsSane(value[2]));
+}
+
 void CG_AddGhoul2Mark(int shader, float size, vec3_t start, vec3_t end, int entnum,
 	vec3_t entposition, float entangle, void* ghoul2, vec3_t scale, int lifeTime)
 {
 	vec3_t rayDir;
-	SSkinGoreData* goreSkin = NULL;
+	SSkinGoreData goreSkin;
 
 	if (!ghoul2 || !scale || !start || !end || !entposition)
 		return;
@@ -11095,68 +11296,70 @@ void CG_AddGhoul2Mark(int shader, float size, vec3_t start, vec3_t end, int entn
 	if (cg_entities[entnum].ghoul2 != ghoul2)
 		return;
 
-	VectorSubtract(end, start, rayDir);
-	if (VectorNormalize(rayDir) < 0.1f)
-		return;
-
-	trap_TrueMalloc((void**)&goreSkin, sizeof(*goreSkin));
-	if (!goreSkin)
+	if (!CG_GoreFloatIsSane(size) || !(size > 0.0001f) ||
+		!CG_GoreFloatIsSane(entangle) ||
+		!CG_GoreVec3IsSane(start) || !CG_GoreVec3IsSane(end) ||
+		!CG_GoreVec3IsSane(entposition) || !CG_GoreVec3IsSane(scale))
 	{
-		Com_Printf("CG_AddGhoul2Mark: failed to allocate goreSkin\n");
 		return;
 	}
-	memset(goreSkin, 0, sizeof(*goreSkin));
 
-	VectorCopy(rayDir, goreSkin->rayDirection);
+	VectorSubtract(end, start, rayDir);
+	if (!(VectorNormalize(rayDir) >= 0.1f) || !CG_GoreVec3IsSane(rayDir))
+		return;
+
+	memset(&goreSkin, 0, sizeof(goreSkin));
 
 	if (trap_G2API_GetNumGoreMarks(ghoul2, 0) >= cg_ghoul2Marks.integer)
 	{
-		trap_TrueFree((void**)&goreSkin);
 		return;
 	}
 
-	goreSkin->growDuration = -1;
-	goreSkin->goreScaleStartFraction = 1.0f;
-	goreSkin->frontFaces = qtrue;
-	goreSkin->backFaces = qtrue;
-	goreSkin->lifeTime = lifeTime;
-	goreSkin->baseModelOnly = qfalse;
+	goreSkin.growDuration = -1;
+	goreSkin.goreScaleStartFraction = 1.0f;
+	goreSkin.frontFaces = qtrue;
+	goreSkin.backFaces = qtrue;
+	goreSkin.lifeTime = lifeTime;
+	goreSkin.baseModelOnly = qfalse;
 
-	goreSkin->currentTime = cg.time;
-	goreSkin->entNum = entnum;
-	goreSkin->SSize = size;
-	goreSkin->TSize = size;
-	goreSkin->theta = flrand(0.0f, 6.28f);
-	goreSkin->shader = shader;
+	goreSkin.currentTime = cg.time;
+	goreSkin.entNum = entnum;
+	goreSkin.SSize = size;
+	goreSkin.TSize = size;
+	goreSkin.theta = flrand(0.0f, 6.28f);
+	goreSkin.shader = shader;
 
 	if (!scale[0] && !scale[1] && !scale[2])
 	{
-		VectorSet(goreSkin->scale, 1.0f, 1.0f, 1.0f);
+		VectorSet(goreSkin.scale, 1.0f, 1.0f, 1.0f);
 	}
 	else
 	{
-		VectorCopy(scale, goreSkin->scale);
+		/* A zero scale axis makes the transformed model degenerate.  Gore is
+		 * cosmetic, so skip the mark instead of feeding a bad transform to G2. */
+		if (!(fabs(scale[0]) > 0.0001f) ||
+			!(fabs(scale[1]) > 0.0001f) ||
+			!(fabs(scale[2]) > 0.0001f))
+		{
+			return;
+		}
+		VectorCopy(scale, goreSkin.scale);
 	}
 
-	VectorCopy(start, goreSkin->hitLocation);
+	VectorCopy(start, goreSkin.hitLocation);
+	VectorCopy(rayDir, goreSkin.rayDirection);
+	VectorCopy(entposition, goreSkin.position);
+	goreSkin.angles[YAW] = entangle;
 
-	VectorSubtract(end, start, goreSkin->rayDirection);
-	if (VectorNormalize(goreSkin->rayDirection) < .1f)
-	{
-		trap_TrueFree((void**)&goreSkin);
-		return;
-	}
-
-	VectorCopy(entposition, goreSkin->position);
-	goreSkin->angles[YAW] = entangle;
-
+	/* The Ghoul2 pointer can be replaced when a client/model is rebuilt. */
 	if (cg_entities[entnum].ghoul2 != ghoul2)
 	{
-		trap_TrueFree((void**)&goreSkin);
 		return;
 	}
 
-	trap_G2API_AddSkinGore(ghoul2, goreSkin);
+	/* This syscall is synchronous.  Keep the gore descriptor on the stack;
+	 * the previous TrueMalloc version leaked one allocation for every mark. */
+	trap_G2API_AddSkinGore(ghoul2, &goreSkin);
 }
 
 void CG_SaberCompWork(vec3_t start, vec3_t end, centity_t *owner, int saberNum, int bladeNum)
@@ -11402,6 +11605,7 @@ void CG_AddSaberBlade( centity_t *cent, centity_t *scent, refEntity_t *saber, in
 		client = &cgs.clientinfo[cent->currentState.number];
 	}
 
+	CG_CampaignSaber(cent, client, saberNum);
 	saberEnt = &cg_entities[cent->currentState.saberEntityNum];
 	saberLen = client->saber[saberNum].blade[bladeNum].length;
 
@@ -11481,7 +11685,8 @@ void CG_AddSaberBlade( centity_t *cent, centity_t *scent, refEntity_t *saber, in
 	//[RGBSabers]
 	if(((obp_teamrgbsabers.integer < 1) 
 		|| (obp_teamrgbsabers.integer == 1 && cg.snap && cg.snap->ps.clientNum != cent->currentState.number)) &&
-		cgs.gametype >= GT_TEAM &&
+		BG_IsTeamGametype(cgs.gametype) &&
+		cgs.gametype != GT_SINGLEPLAYER &&
 		cgs.gametype != GT_SIEGE &&
 		!cgs.jediVmerc &&
 		cent->currentState.eType != ET_NPC)
@@ -11827,7 +12032,7 @@ CheckTrail:
 							//[RGBSabers]
 							case SABER_RGB:
 								{
-									int cnum = cent->currentState.clientNum;
+									int cnum = CG_CampaignSaberColorClient(cent->currentState.clientNum);
 									if(cnum < MAX_CLIENTS)
 									{
 										clientInfo_t *ci = &cgs.clientinfo[cnum];
@@ -11843,7 +12048,7 @@ CheckTrail:
 								break;
 							case SABER_PIMP:
 								{
-									int cnum = cent->currentState.clientNum;
+									int cnum = CG_CampaignSaberColorClient(cent->currentState.clientNum);
 									if(cnum < MAX_CLIENTS)
 									{
 										clientInfo_t *ci = &cgs.clientinfo[cnum];
@@ -11857,7 +12062,7 @@ CheckTrail:
 								break;
 							case SABER_SCRIPTED:
 								{
-									int cnum = cent->currentState.clientNum;
+									int cnum = CG_CampaignSaberColorClient(cent->currentState.clientNum);
 									if(cnum < MAX_CLIENTS)
 									{
 										clientInfo_t *ci = &cgs.clientinfo[cnum];
@@ -12101,7 +12306,7 @@ CheckTrail:
 							//[RGBSabers]
 							case SABER_RGB:
 							{
-									int cnum = cent->currentState.clientNum;
+									int cnum = CG_CampaignSaberColorClient(cent->currentState.clientNum);
 									if(cnum < MAX_CLIENTS)
 									{
 											clientInfo_t *ci = &cgs.clientinfo[cnum];
@@ -12117,7 +12322,7 @@ CheckTrail:
 									break;
 							case SABER_PIMP:
 							{
-									int cnum = cent->currentState.clientNum;
+									int cnum = CG_CampaignSaberColorClient(cent->currentState.clientNum);
 									if(cnum < MAX_CLIENTS)
 									{
 											clientInfo_t *ci = &cgs.clientinfo[cnum];
@@ -12131,7 +12336,7 @@ CheckTrail:
 									break;
 							case SABER_SCRIPTED:
 							{
-									int cnum = cent->currentState.clientNum;
+									int cnum = CG_CampaignSaberColorClient(cent->currentState.clientNum);
 									if(cnum < MAX_CLIENTS)
 									{
 											clientInfo_t *ci = &cgs.clientinfo[cnum];
@@ -12313,45 +12518,88 @@ JustDoIt:
 	//[/SFXSabers]
 }
 
-int CG_IsMindTricked(int trickIndex1, int trickIndex2, int trickIndex3, int trickIndex4, int client)
+int CG_IsMindTricked(const int *words, int client)
 {
-	int checkIn;
-	int sub = 0;
+	return OBP_ClientMaskContains(words, client) &&
+		!(cg_entities[client].currentState.forcePowersActive & (1 << FP_SEE));
+}
 
-	if (cg_entities[client].currentState.forcePowersActive & (1 << FP_SEE))
-	{
-		return 0;
-	}
+/* The caster carries the mask of viewers affected by their mind trick. */
+static qboolean CG_MindTrickHidesOwner(const centity_t *owner)
+{
+	const entityState_t *state = &owner->currentState;
+	int viewer;
 
-	if (client > 47)
-	{
-		checkIn = trickIndex4;
-		sub = 48;
-	}
-	else if (client > 31)
-	{
-		checkIn = trickIndex3;
-		sub = 32;
-	}
-	else if (client > 15)
-	{
-		checkIn = trickIndex2;
-		sub = 16;
-	}
-	else
-	{
-		checkIn = trickIndex1;
-	}
+	if (!cg.snap)
+		return qtrue;
+	viewer = cg.snap->ps.clientNum;
+	if (viewer < 0 || viewer >= MAX_CLIENTS)
+		return qtrue;
+	return (owner->trickAlphaTime && owner->trickAlpha < 255) ||
+		CG_IsMindTricked(state->trickedentindex, viewer);
+}
 
-	if (checkIn & (1 << (client-sub)))
-	{
-		return 1;
-	}
+qboolean CG_SaberWielderHidden(const centity_t *owner)
+{
+	const entityState_t *state = &owner->currentState;
+	if (CG_MindTrickHidesOwner(owner))
+		return qtrue;
 
-	return 0;
+	if ((state->powerups & (1 << PW_CLOAKED)) || owner->cloaked || owner->uncloaking > cg.time)
+		return cg.snap->ps.clientNum == state->number || !(cg.snap->ps.fd.forcePowersActive & (1 << FP_SEE));
+	return qfalse;
 }
 
 #define SPEED_TRAIL_DISTANCE 6
+
+/* Keep every authored effect. Only color shells on the first-person view owner
+ * opt in to the small renderer fade; base models and vision effects do not. */
+static qboolean CG_IsFirstPersonEffectOwner(const centity_t *cent)
+{
+	if (!cent || cg.renderingThirdPerson)
+	{
+		return qfalse;
+	}
+	if (CG_CampaignRemoteView())
+	{
+		return CG_CampaignIsViewEntity((centity_t *)cent);
+	}
+	return cg.snap && cent->currentState.number == cg.snap->ps.clientNum;
+}
+
+static void CG_AddSelfPowerOverlay(const centity_t *cent, const refEntity_t *effect)
+{
+	refEntity_t faded;
+	/* Do not alter the caller's refEntity: subsequent skins, weapon and vision
+	 * passes must retain their original flags and authored colors.  Carry the
+	 * shield/power importance marker in every view, retaining model admission. */
+	faded = *effect;
+	faded.renderfx |= RF_OBP_IMPORTANT_FX;
+	if (CG_IsFirstPersonEffectOwner(cent))
+		faded.renderfx |= RF_SELF_POWER_OVERLAY;
+	trap_R_AddRefEntityToScene(&faded);
+}
+
+// Shield colour represents game allegiance, not profile/faction colour.
+// Singleplayer uses a red session slot internally for the protagonist.
+static qboolean CG_SphereShieldUsesRed(int gametype, const entityState_t *state, int clientTeam)
+{
+	if (gametype == GT_SINGLEPLAYER)
+		return state->eType == ET_NPC && state->teamowner == NPCTEAM_ENEMY;
+	if (!BG_IsTeamGametype(gametype))
+		return qfalse;
+	// NPC clientInfo.team is deliberately TEAM_FREE; the server publishes
+	// actual NPC allegiance in teamowner (NPCTEAM_ENEMY == TEAM_RED).
+	if (state->eType == ET_NPC)
+		return state->teamowner == NPCTEAM_ENEMY;
+	return clientTeam == TEAM_RED;
+}
+
+static qhandle_t CG_SphereShieldShader(const centity_t *cent, const clientInfo_t *ci)
+{
+	return CG_SphereShieldUsesRed(cgs.gametype, &cent->currentState, ci->team) ?
+		cgs.media.ysaliredShader : cgs.media.ysaliblueShader;
+}
 
 void CG_DrawPlayerSphere(centity_t *cent, vec3_t origin, float scale, int shader)
 {
@@ -12401,7 +12649,7 @@ void CG_DrawPlayerSphere(centity_t *cent, vec3_t origin, float scale, int shader
 							
 	  
 
-	trap_R_AddRefEntityToScene( &ent );
+	CG_AddSelfPowerOverlay(cent, &ent);
 
 	if (!cg.renderingThirdPerson && cent->currentState.number == cg.predictedPlayerState.clientNum)
 	{ //don't do the rest then
@@ -12461,7 +12709,7 @@ void CG_DrawPlayerSphere(centity_t *cent, vec3_t origin, float scale, int shader
 	VectorMA(ent.origin, 40.0f, viewDir, ent.origin);
 
 	ent.customShader = trap_R_RegisterShader("effects/refract_2");
-	trap_R_AddRefEntityToScene( &ent );
+	CG_AddSelfPowerOverlay(cent, &ent);
 }
 
 void CG_AddLightningBeam(vec3_t start, vec3_t end)
@@ -12876,6 +13124,9 @@ void CG_G2AnimEntModelLoad(centity_t *cent)
 					// Create the fighter (making sure all it's data is initialized).
 					G_CreateFighterNPC( &cent->m_pVehicle, vehType );
 					break;
+				case VH_FLOATER:
+					G_CreateFloaterNPC( &cent->m_pVehicle, iVehIndex );
+					break;
 				case VH_WALKER:
 					// Create the walker (making sure all it's data is initialized).
 					G_CreateWalkerNPC( &cent->m_pVehicle, vehType );
@@ -12933,7 +13184,6 @@ void CG_G2AnimEntModelLoad(centity_t *cent)
 			if (cent->currentState.NPC_class == CLASS_VEHICLE &&
 				cent->m_pVehicle)
 			{ //do special vehicle stuff
-				char strTemp[128];
 				int i;
 
 				// Setup the default first bolt
@@ -12951,13 +13201,7 @@ void CG_G2AnimEntModelLoad(centity_t *cent)
 				// Setup the Muzzles.
 				for ( i = 0; i < MAX_VEHICLE_MUZZLES; i++ )
 				{
-					Com_sprintf( strTemp, 128, "*muzzle%i", i + 1 );
-					cent->m_pVehicle->m_iMuzzleTag[i] = trap_G2API_AddBolt( cent->ghoul2, 0, strTemp );
-					if ( cent->m_pVehicle->m_iMuzzleTag[i] == -1 )
-					{//ergh, try *flash?
-						Com_sprintf( strTemp, 128, "*flash%i", i + 1 );
-						cent->m_pVehicle->m_iMuzzleTag[i] = trap_G2API_AddBolt( cent->ghoul2, 0, strTemp );
-					}
+					cent->m_pVehicle->m_iMuzzleTag[i] = BG_VehicleMuzzleBolt( cent->ghoul2, cent->m_pVehicle->m_pVehicleInfo->type, i );
 				}
 
 				// Setup the Turrets.
@@ -13129,13 +13373,13 @@ static void CG_CreateSurfaceDebris(centity_t *cent, int surfNum, int fxID, qbool
 	mdxaBone_t boltMatrix;
 	const char *surfName = NULL;	
 	//const char *surfName = bgToggleableSurfaces[surfNum];
-	if ( surfNum > 0 )
+	if ( surfNum >= 0 && surfNum < BG_NUM_TOGGLEABLE_SURFACES )
 	{
 		surfName = bgToggleableSurfaces[surfNum];
 	}
 	//[/Asteroids]
 
-	if (!cent->ghoul2)
+	if (!cent->ghoul2 || !surfName)
 	{ //oh no
 		return;
 	}
@@ -13197,34 +13441,13 @@ static void CG_CreateSurfaceDebris(centity_t *cent, int surfNum, int fxID, qbool
 		b = trap_G2API_AddBolt(cent->ghoul2, 0, surfName);
 	}
 
-	/*
-	if (b == -1)
-	{ //couldn't find this surface apparently
+	if ( b == -1 )
+		b = trap_G2API_AddBolt(cent->ghoul2, 0, surfName);
+	if ( b == -1 || !trap_G2API_GetBoltMatrix(cent->ghoul2, 0, b, &boltMatrix,
+		cent->lerpAngles, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale) )
 		return;
-	*/
-	if (b == -1 || surfNum == -1)
-	{ //couldn't find this surface apparently, so play on origin?
-		VectorCopy( cent->lerpOrigin, v );
-		AngleVectors( cent->lerpAngles, d, NULL, NULL );
-		VectorNormalize( d );
-	}
-	else
-	{
-		//now let's get the position and direction of this surface and make a big explosion
-		trap_G2API_GetBoltMatrix(cent->ghoul2, 0, b, &boltMatrix, cent->lerpAngles, cent->lerpOrigin, cg.time,
-			cgs.gameModels, cent->modelScale);
-		BG_GiveMeVectorFromMatrix(&boltMatrix, ORIGIN, v);
-		BG_GiveMeVectorFromMatrix(&boltMatrix, POSITIVE_Z, d);
-	}
-
-	/*
-	//now let's get the position and direction of this surface and make a big explosion
-	trap_G2API_GetBoltMatrix(cent->ghoul2, 0, b, &boltMatrix, cent->lerpAngles, cent->lerpOrigin, cg.time,
-		cgs.gameModels, cent->modelScale);
 	BG_GiveMeVectorFromMatrix(&boltMatrix, ORIGIN, v);
 	BG_GiveMeVectorFromMatrix(&boltMatrix, POSITIVE_Z, d);
-	*/
-	//[/Asteroids]
 
 	trap_FX_PlayEffectID(fxID, v, d, -1, -1);
 	if ( throwPart && lostPartFX )
@@ -13277,8 +13500,9 @@ static void CG_CreateSurfaceSmoke(centity_t *cent, int shipSurf, int fxID)
 	}
 
 	//now let's get the position and direction of this surface and make a big explosion
-	trap_G2API_GetBoltMatrix(cent->ghoul2, 0, b, &boltMatrix, cent->lerpAngles, cent->lerpOrigin, cg.time,
-		cgs.gameModels, cent->modelScale);
+	if ( !trap_G2API_GetBoltMatrix(cent->ghoul2, 0, b, &boltMatrix, cent->lerpAngles, cent->lerpOrigin, cg.time,
+		cgs.gameModels, cent->modelScale) )
+		return;
 	BG_GiveMeVectorFromMatrix(&boltMatrix, ORIGIN, v);
 	BG_GiveMeVectorFromMatrix(&boltMatrix, POSITIVE_Z, d);
 
@@ -13335,6 +13559,120 @@ qboolean CG_VehicleAttachDroidUnit( centity_t *droidCent, refEntity_t *legs )
 	return qfalse;
 }
 
+/*
+ * OBP Basilisk War Droid wing deployment.
+ *
+ * The Basilisk asset package supplies five baked FoC wing-pose surface groups
+ * (s0..s4).  JKA's runtime skeleton has no wing bones, so the only reliable
+ * way to reproduce the original deploy animation is to select the baked
+ * endpoint surfaces on the Ghoul2 instance.  We intentionally use only the
+ * genuine FoC endpoints:
+ *   s0 = wings open
+ *   s4 = wings swept fully backward
+ *
+ * This runs from CG_G2Animated, i.e. on the actual ET_NPC vehicle Ghoul2
+ * instance immediately before CG_Player renders it.
+ */
+#define BASILISK_G2_SURFACE_ON   0x00000000
+#define BASILISK_G2_SURFACE_OFF  0x00000002 /* G2SURFACEFLAG_OFF */
+
+static void CG_BasiliskUpdateWingSurfaces(centity_t *cent)
+{
+    Vehicle_t *pVeh;
+    float speed;
+    int desiredPose;
+    int openStatus;
+    int foldedStatus;
+    int pose;
+    int side;
+    int piece;
+    char surfaceName[32];
+
+    if (!cent || !cent->ghoul2 ||
+        cent->currentState.eType != ET_NPC ||
+        cent->currentState.NPC_class != CLASS_VEHICLE ||
+        !cent->m_pVehicle || !cent->m_pVehicle->m_pVehicleInfo ||
+        !cent->m_pVehicle->m_pVehicleInfo->name)
+    {
+        return;
+    }
+
+    pVeh = cent->m_pVehicle;
+    if (Q_stricmp(pVeh->m_pVehicleInfo->name, "basilisk"))
+    {
+        return;
+    }
+
+    /* playerState::speed is the signed live speeder speed.  Use the predicted
+     * value for the local vehicle so wing response follows input immediately. */
+    if (cent->currentState.number == cg.predictedPlayerState.m_iVehicleNum)
+    {
+        speed = cg.predictedVehicleState.speed;
+    }
+    else if (cent->playerState)
+    {
+        speed = cent->playerState->speed;
+    }
+    else
+    {
+        speed = cent->currentState.speed;
+    }
+
+    /* Pressing brake/reverse opens immediately, even before forward speed has
+     * decayed.  Pressing forward folds immediately.  While coasting, positive
+     * forward speed keeps the wings swept back. */
+    if (pVeh->m_ucmd.forwardmove < 0)
+    {
+        desiredPose = 0;
+    }
+    else if (pVeh->m_ucmd.forwardmove > 0 || speed > 12.0f)
+    {
+        desiredPose = 4;
+    }
+    else
+    {
+        desiredPose = 0;
+    }
+
+    /* Avoid 50 SetSurface calls every frame, but also detect a rebuilt Ghoul2
+     * instance by checking both endpoint surfaces before taking the fast path. */
+    openStatus = trap_G2API_GetSurfaceRenderStatus(cent->ghoul2, 0, "wl1_s0");
+    foldedStatus = trap_G2API_GetSurfaceRenderStatus(cent->ghoul2, 0, "wl1_s4");
+    if (openStatus >= 0 && foldedStatus >= 0)
+    {
+        if (desiredPose == 0 &&
+            !(openStatus & BASILISK_G2_SURFACE_OFF) &&
+            (foldedStatus & BASILISK_G2_SURFACE_OFF))
+        {
+            return;
+        }
+        if (desiredPose == 4 &&
+            (openStatus & BASILISK_G2_SURFACE_OFF) &&
+            !(foldedStatus & BASILISK_G2_SURFACE_OFF))
+        {
+            return;
+        }
+    }
+
+    /* Force exactly one FoC pose group.  s1..s3 are deliberately hidden so
+     * no intermediate geometry can overlap the selected endpoint. */
+    for (pose = 0; pose <= 4; pose++)
+    {
+        const int flags = (pose == desiredPose) ?
+            BASILISK_G2_SURFACE_ON : BASILISK_G2_SURFACE_OFF;
+
+        for (side = 0; side < 2; side++)
+        {
+            for (piece = 1; piece <= 5; piece++)
+            {
+                Com_sprintf(surfaceName, sizeof(surfaceName), "w%c%d_s%d",
+                    side ? 'r' : 'l', piece, pose);
+                trap_G2API_SetSurfaceOnOff(cent->ghoul2, surfaceName, flags);
+            }
+        }
+    }
+}
+
 void CG_G2Animated( centity_t *cent )
 {
 #ifdef SMOOTH_G2ANIM_LERPANGLES
@@ -13349,6 +13687,8 @@ void CG_G2Animated( centity_t *cent )
 		cent->npcLocalSurfOn = 0;
 		return;
 	}
+
+	CG_BasiliskUpdateWingSurfaces(cent);
 
 	if (cent->npcLocalSurfOff != cent->currentState.surfacesOff ||
 		cent->npcLocalSurfOn != cent->currentState.surfacesOn)
@@ -14188,360 +14528,603 @@ static void CG_ForceIncineration( centity_t *cent, const vec3_t origin, vec3_t t
 
 
 
+// OBPS jetpacks: the original JKA per-model Ghoul2 instance structure,
+// extended to sixteen independently loaded model instances in roster order.
+// Slots 17-18 (rocketboots) are purely foot exhausts and have no model.
+// Slot 1 is the original unflagged default; slots 2-18 use distinct FLAG2 bits.
+static int s_obpJetpackLastChoice[MAX_GENTITIES];
+static int CG_OBPJetpackChoice(int flags)
+{
+    const unsigned int selected = (unsigned int)flags & FLAG2_JETPACK_MASK;
+    int i;
+    if (!selected || (selected & (selected - 1u))) return 1;
+    for (i = 2; i <= OBP_JETPACK_CHOICES; ++i)
+    {
+        if (selected & (1u << (FLAG2_JETPACK2 + i - 2))) return i;
+    }
+    return 1;
+}
+
+/* Cinematic player doubles carry pack appearance independently of flight. */
+static int CG_VisibleJetpackChoice(const centity_t *cent)
+{
+    int choice = CG_CampaignPlayerJetpackChoice(cent->currentState.number);
+    if (choice >= 0) return choice;
+    return (cent->currentState.eFlags & EF_JETPACK) ? CG_OBPJetpackChoice(cent->currentState.userInt1) : 0;
+}
+
+// 01. Z-6 Metal - normal exhaust.
 void *cg_g2JetpackInstance = NULL;
-
-#define JETPACK_MODEL "models/weapons2/jetpack/model.glm"
-
-
-
+#define JETPACK_MODEL "models/weapons2/jetpack_z6_metal/model.glm"
 void CG_InitJetpackGhoul2(void)
 {
-
-
-	if (cg_g2JetpackInstance)
-	{
-		assert(!"Tried to init jetpack inst, already init'd");
-		return;
-	}
-
-	trap_G2API_InitGhoul2Model(&cg_g2JetpackInstance, JETPACK_MODEL, 0, 0, 0, 0, 0);
-
-	assert(cg_g2JetpackInstance);
-
-	//Indicate which bolt on the player we will be attached to
-	//In this case bolt 0 is rhand, 1 is lhand, and 2 is the bolt
-	//for the jetpack (*chestg)
-	trap_G2API_SetBoltInfo(cg_g2JetpackInstance, 0, 2);
-
-	//Add the bolts jet effects will be played from
-	trap_G2API_AddBolt(cg_g2JetpackInstance, 0, "torso_ljet");
-	trap_G2API_AddBolt(cg_g2JetpackInstance, 0, "torso_rjet");
+    if (cg_g2JetpackInstance) return;
+    trap_G2API_InitGhoul2Model(&cg_g2JetpackInstance, JETPACK_MODEL, 0, 0, 0, 0, 0);
+    if (!cg_g2JetpackInstance) return;
+    // Original Ghoul2 chest bolt (2) and individually registered jet bolts.
+    trap_G2API_SetBoltInfo(cg_g2JetpackInstance, 0, 2);
+    trap_G2API_AddBolt(cg_g2JetpackInstance, 0, "torso_ljet");
+    trap_G2API_AddBolt(cg_g2JetpackInstance, 0, "torso_rjet");
 }
-
 void CG_CleanJetpackGhoul2(void)
 {
-	if (cg_g2JetpackInstance)
-	{
-		trap_G2API_CleanGhoul2Models(&cg_g2JetpackInstance);
-		cg_g2JetpackInstance = NULL;
-	}
+    if (cg_g2JetpackInstance)
+    {
+        trap_G2API_CleanGhoul2Models(&cg_g2JetpackInstance);
+        cg_g2JetpackInstance = NULL;
+    }
 }
 
-
-
-
+// 02. Z-6 Blue - blue exhaust.
 void *cg_g2Jetpack2Instance = NULL;
-
-#define JETPACK2_MODEL "models/weapons2/jetpack_blue/model.glm"
-
-
+#define JETPACK2_MODEL "models/weapons2/jetpack_z6_jango_blue/model.glm"
 void CG_InitJetpack2Ghoul2(void)
 {
-
-
-	if (cg_g2Jetpack2Instance)
-	{
-		assert(!"Tried to init jetpack inst, already init'd");
-		return;
-	}
-
-	trap_G2API_InitGhoul2Model(&cg_g2Jetpack2Instance, JETPACK2_MODEL, 0, 0, 0, 0, 0);
-
-	assert(cg_g2Jetpack2Instance);
-
-	//Indicate which bolt on the player we will be attached to
-	//In this case bolt 0 is rhand, 1 is lhand, and 2 is the bolt
-	//for the jetpack (*chestg)
-	trap_G2API_SetBoltInfo(cg_g2Jetpack2Instance, 0, 2);
-
-	//Add the bolts jet effects will be played from
-	trap_G2API_AddBolt(cg_g2Jetpack2Instance, 0, "torso_ljet");
-	trap_G2API_AddBolt(cg_g2Jetpack2Instance, 0, "torso_rjet");
+    if (cg_g2Jetpack2Instance) return;
+    trap_G2API_InitGhoul2Model(&cg_g2Jetpack2Instance, JETPACK2_MODEL, 0, 0, 0, 0, 0);
+    if (!cg_g2Jetpack2Instance) return;
+    // Original Ghoul2 chest bolt (2) and individually registered jet bolts.
+    trap_G2API_SetBoltInfo(cg_g2Jetpack2Instance, 0, 2);
+    trap_G2API_AddBolt(cg_g2Jetpack2Instance, 0, "torso_ljet");
+    trap_G2API_AddBolt(cg_g2Jetpack2Instance, 0, "torso_rjet");
 }
-
 void CG_CleanJetpack2Ghoul2(void)
 {
-	if (cg_g2Jetpack2Instance)
-	{
-		trap_G2API_CleanGhoul2Models(&cg_g2Jetpack2Instance);
-		cg_g2Jetpack2Instance = NULL;
-	}
+    if (cg_g2Jetpack2Instance)
+    {
+        trap_G2API_CleanGhoul2Models(&cg_g2Jetpack2Instance);
+        cg_g2Jetpack2Instance = NULL;
+    }
 }
 
-
+// 03. JT-12 Metal - normal exhaust.
 void *cg_g2Jetpack3Instance = NULL;
-
-
-#define JETPACK3_MODEL "models/weapons2/b_jetpack/model.glm"
-
+#define JETPACK3_MODEL "models/weapons2/jetpack_jt12_metal/model.glm"
 void CG_InitJetpack3Ghoul2(void)
 {
-
-
-	if (cg_g2Jetpack3Instance)
-	{
-		assert(!"Tried to init jetpack inst, already init'd");
-		return;
-	}
-
-	trap_G2API_InitGhoul2Model(&cg_g2Jetpack3Instance, JETPACK3_MODEL, 0, 0, 0, 0, 0);
-
-	assert(cg_g2Jetpack3Instance);
-
-	//Indicate which bolt on the player we will be attached to
-	//In this case bolt 0 is rhand, 1 is lhand, and 2 is the bolt
-	//for the jetpack (*chestg)
-	trap_G2API_SetBoltInfo(cg_g2Jetpack3Instance, 0, 2);
-
-	//Add the bolts jet effects will be played from
-	trap_G2API_AddBolt(cg_g2Jetpack3Instance, 0, "torso_ljet");
-	trap_G2API_AddBolt(cg_g2Jetpack3Instance, 0, "torso_rjet");
+    if (cg_g2Jetpack3Instance) return;
+    trap_G2API_InitGhoul2Model(&cg_g2Jetpack3Instance, JETPACK3_MODEL, 0, 0, 0, 0, 0);
+    if (!cg_g2Jetpack3Instance) return;
+    // Original Ghoul2 chest bolt (2) and individually registered jet bolts.
+    trap_G2API_SetBoltInfo(cg_g2Jetpack3Instance, 0, 2);
+    trap_G2API_AddBolt(cg_g2Jetpack3Instance, 0, "torso_ljet");
+    trap_G2API_AddBolt(cg_g2Jetpack3Instance, 0, "torso_rjet");
 }
-
 void CG_CleanJetpack3Ghoul2(void)
 {
-	if (cg_g2Jetpack3Instance)
-	{
-		trap_G2API_CleanGhoul2Models(&cg_g2Jetpack3Instance);
-		cg_g2Jetpack3Instance = NULL;
-	}
+    if (cg_g2Jetpack3Instance)
+    {
+        trap_G2API_CleanGhoul2Models(&cg_g2Jetpack3Instance);
+        cg_g2Jetpack3Instance = NULL;
+    }
 }
 
-
-
+// 04. JT-12 Blue - blue exhaust.
 void *cg_g2Jetpack4Instance = NULL;
-
-
-#define JETPACK4_MODEL "models/weapons2/jetpack_metal/model.glm"
-
+#define JETPACK4_MODEL "models/weapons2/jetpack_jt12_jango_blue/model.glm"
 void CG_InitJetpack4Ghoul2(void)
 {
-
-
-	if (cg_g2Jetpack4Instance)
-	{
-		assert(!"Tried to init jetpack inst, already init'd");
-		return;
-	}
-
-	trap_G2API_InitGhoul2Model(&cg_g2Jetpack4Instance, JETPACK4_MODEL, 0, 0, 0, 0, 0);
-
-	assert(cg_g2Jetpack4Instance);
-
-	//Indicate which bolt on the player we will be attached to
-	//In this case bolt 0 is rhand, 1 is lhand, and 2 is the bolt
-	//for the jetpack (*chestg)
-	trap_G2API_SetBoltInfo(cg_g2Jetpack4Instance, 0, 2);
-
-	//Add the bolts jet effects will be played from
-	trap_G2API_AddBolt(cg_g2Jetpack4Instance, 0, "torso_ljet");
-	trap_G2API_AddBolt(cg_g2Jetpack4Instance, 0, "torso_rjet");
+    if (cg_g2Jetpack4Instance) return;
+    trap_G2API_InitGhoul2Model(&cg_g2Jetpack4Instance, JETPACK4_MODEL, 0, 0, 0, 0, 0);
+    if (!cg_g2Jetpack4Instance) return;
+    // Original Ghoul2 chest bolt (2) and individually registered jet bolts.
+    trap_G2API_SetBoltInfo(cg_g2Jetpack4Instance, 0, 2);
+    trap_G2API_AddBolt(cg_g2Jetpack4Instance, 0, "torso_ljet");
+    trap_G2API_AddBolt(cg_g2Jetpack4Instance, 0, "torso_rjet");
 }
-
 void CG_CleanJetpack4Ghoul2(void)
 {
-	if (cg_g2Jetpack4Instance)
-	{
-		trap_G2API_CleanGhoul2Models(&cg_g2Jetpack4Instance);
-		cg_g2Jetpack4Instance = NULL;
-	}
+    if (cg_g2Jetpack4Instance)
+    {
+        trap_G2API_CleanGhoul2Models(&cg_g2Jetpack4Instance);
+        cg_g2Jetpack4Instance = NULL;
+    }
 }
 
-
-
-
+// 05. Backpack White - normal exhaust.
 void *cg_g2Jetpack5Instance = NULL;
-
-
-#define JETPACK5_MODEL "models/weapons2/jetpack_white/model.glm"
-
-
+#define JETPACK5_MODEL "models/weapons2/jetpack_backpack_white/model.glm"
 void CG_InitJetpack5Ghoul2(void)
 {
-
-
-	if (cg_g2Jetpack5Instance)
-	{
-		assert(!"Tried to init jetpack inst, already init'd");
-		return;
-	}
-
-	trap_G2API_InitGhoul2Model(&cg_g2Jetpack5Instance, JETPACK5_MODEL, 0, 0, 0, 0, 0);
-
-	assert(cg_g2Jetpack5Instance);
-
-	//Indicate which bolt on the player we will be attached to
-	//In this case bolt 0 is rhand, 1 is lhand, and 2 is the bolt
-	//for the jetpack (*chestg)
-	trap_G2API_SetBoltInfo(cg_g2Jetpack5Instance, 0, 2);
-
-	//Add the bolts jet effects will be played from
-	trap_G2API_AddBolt(cg_g2Jetpack5Instance, 0, "torso_ljet");
-	trap_G2API_AddBolt(cg_g2Jetpack5Instance, 0, "torso_rjet");
+    if (cg_g2Jetpack5Instance) return;
+    trap_G2API_InitGhoul2Model(&cg_g2Jetpack5Instance, JETPACK5_MODEL, 0, 0, 0, 0, 0);
+    if (!cg_g2Jetpack5Instance) return;
+    // Original Ghoul2 chest bolt (2) and individually registered jet bolts.
+    trap_G2API_SetBoltInfo(cg_g2Jetpack5Instance, 0, 2);
+    trap_G2API_AddBolt(cg_g2Jetpack5Instance, 0, "torso_ljet");
+    trap_G2API_AddBolt(cg_g2Jetpack5Instance, 0, "torso_rjet");
 }
-
 void CG_CleanJetpack5Ghoul2(void)
 {
-	if (cg_g2Jetpack5Instance)
-	{
-		trap_G2API_CleanGhoul2Models(&cg_g2Jetpack5Instance);
-		cg_g2Jetpack5Instance = NULL;
-	}
+    if (cg_g2Jetpack5Instance)
+    {
+        trap_G2API_CleanGhoul2Models(&cg_g2Jetpack5Instance);
+        cg_g2Jetpack5Instance = NULL;
+    }
 }
 
-
-
+// 06. Backpack Sand - normal exhaust.
 void *cg_g2Jetpack6Instance = NULL;
-
-#define JETPACK6_MODEL "models/weapons2/jetc/model.glm"
-
-
+#define JETPACK6_MODEL "models/weapons2/jetpack_backpack_sand/model.glm"
 void CG_InitJetpack6Ghoul2(void)
 {
-
-
-	if (cg_g2Jetpack6Instance)
-	{
-		assert(!"Tried to init jetpack inst, already init'd");
-		return;
-	}
-
-	trap_G2API_InitGhoul2Model(&cg_g2Jetpack6Instance, JETPACK6_MODEL, 0, 0, 0, 0, 0);
-
-	assert(cg_g2Jetpack6Instance);
-
-	//Indicate which bolt on the player we will be attached to
-	//In this case bolt 0 is rhand, 1 is lhand, and 2 is the bolt
-	//for the jetpack (*chestg)
-	trap_G2API_SetBoltInfo(cg_g2Jetpack6Instance, 0, 2);
-
-	//Add the bolts jet effects will be played from
-	trap_G2API_AddBolt(cg_g2Jetpack6Instance, 0, "torso_ljet");
-	trap_G2API_AddBolt(cg_g2Jetpack6Instance, 0, "torso_rjet");
+    if (cg_g2Jetpack6Instance) return;
+    trap_G2API_InitGhoul2Model(&cg_g2Jetpack6Instance, JETPACK6_MODEL, 0, 0, 0, 0, 0);
+    if (!cg_g2Jetpack6Instance) return;
+    // Original Ghoul2 chest bolt (2) and individually registered jet bolts.
+    trap_G2API_SetBoltInfo(cg_g2Jetpack6Instance, 0, 2);
+    trap_G2API_AddBolt(cg_g2Jetpack6Instance, 0, "torso_ljet");
+    trap_G2API_AddBolt(cg_g2Jetpack6Instance, 0, "torso_rjet");
 }
-
 void CG_CleanJetpack6Ghoul2(void)
 {
-	if (cg_g2Jetpack6Instance)
-	{
-		trap_G2API_CleanGhoul2Models(&cg_g2Jetpack6Instance);
-		cg_g2Jetpack6Instance = NULL;
-	}
+    if (cg_g2Jetpack6Instance)
+    {
+        trap_G2API_CleanGhoul2Models(&cg_g2Jetpack6Instance);
+        cg_g2Jetpack6Instance = NULL;
+    }
 }
 
+// 07. SWTOR Single Metal - blue exhaust.
 void *cg_g2Jetpack7Instance = NULL;
-
-#define JETPACK7_MODEL "models/weapons2/spacejet/model.glm"
-
-
+#define JETPACK7_MODEL "models/weapons2/jetpack_swtor_metal/model.glm"
 void CG_InitJetpack7Ghoul2(void)
 {
-
-
-	if (cg_g2Jetpack7Instance)
-	{
-		assert(!"Tried to init jetpack inst, already init'd");
-		return;
-	}
-
-	trap_G2API_InitGhoul2Model(&cg_g2Jetpack7Instance, JETPACK7_MODEL, 0, 0, 0, 0, 0);
-
-	assert(cg_g2Jetpack7Instance);
-
-	//Indicate which bolt on the player we will be attached to
-	//In this case bolt 0 is rhand, 1 is lhand, and 2 is the bolt
-	//for the jetpack (*chestg)
-	trap_G2API_SetBoltInfo(cg_g2Jetpack7Instance, 0, 2);
-
-	//Add the bolts jet effects will be played from
-	trap_G2API_AddBolt(cg_g2Jetpack7Instance, 0, "torso_ljet");
-	trap_G2API_AddBolt(cg_g2Jetpack7Instance, 0, "torso_rjet");
+    if (cg_g2Jetpack7Instance) return;
+    trap_G2API_InitGhoul2Model(&cg_g2Jetpack7Instance, JETPACK7_MODEL, 0, 0, 0, 0, 0);
+    if (!cg_g2Jetpack7Instance) return;
+    // Original Ghoul2 chest bolt (2) and individually registered jet bolts.
+    trap_G2API_SetBoltInfo(cg_g2Jetpack7Instance, 0, 2);
+    trap_G2API_AddBolt(cg_g2Jetpack7Instance, 0, "torso_ljet");
+    trap_G2API_AddBolt(cg_g2Jetpack7Instance, 0, "torso_rjet");
 }
-
 void CG_CleanJetpack7Ghoul2(void)
 {
-	if (cg_g2Jetpack7Instance)
-	{
-		trap_G2API_CleanGhoul2Models(&cg_g2Jetpack7Instance);
-		cg_g2Jetpack7Instance = NULL;
-	}
+    if (cg_g2Jetpack7Instance)
+    {
+        trap_G2API_CleanGhoul2Models(&cg_g2Jetpack7Instance);
+        cg_g2Jetpack7Instance = NULL;
+    }
 }
 
+// 08. SWTOR Single Olive - normal exhaust.
 void *cg_g2Jetpack8Instance = NULL;
-
-#define JETPACK8_MODEL "models/weapons2/spacejetw/model.glm"
-
-
+#define JETPACK8_MODEL "models/weapons2/jetpack_swtor_olive/model.glm"
 void CG_InitJetpack8Ghoul2(void)
 {
-
-
-	if (cg_g2Jetpack8Instance)
-	{
-		assert(!"Tried to init jetpack inst, already init'd");
-		return;
-	}
-
-	trap_G2API_InitGhoul2Model(&cg_g2Jetpack8Instance, JETPACK8_MODEL, 0, 0, 0, 0, 0);
-
-	assert(cg_g2Jetpack8Instance);
-
-	//Indicate which bolt on the player we will be attached to
-	//In this case bolt 0 is rhand, 1 is lhand, and 2 is the bolt
-	//for the jetpack (*chestg)
-	trap_G2API_SetBoltInfo(cg_g2Jetpack8Instance, 0, 2);
-
-	//Add the bolts jet effects will be played from
-	trap_G2API_AddBolt(cg_g2Jetpack8Instance, 0, "torso_ljet");
-	trap_G2API_AddBolt(cg_g2Jetpack8Instance, 0, "torso_rjet");
+    if (cg_g2Jetpack8Instance) return;
+    trap_G2API_InitGhoul2Model(&cg_g2Jetpack8Instance, JETPACK8_MODEL, 0, 0, 0, 0, 0);
+    if (!cg_g2Jetpack8Instance) return;
+    // Original Ghoul2 chest bolt (2) and individually registered jet bolts.
+    trap_G2API_SetBoltInfo(cg_g2Jetpack8Instance, 0, 2);
+    trap_G2API_AddBolt(cg_g2Jetpack8Instance, 0, "torso_ljet");
+    trap_G2API_AddBolt(cg_g2Jetpack8Instance, 0, "torso_rjet");
 }
-
 void CG_CleanJetpack8Ghoul2(void)
 {
-	if (cg_g2Jetpack8Instance)
-	{
-		trap_G2API_CleanGhoul2Models(&cg_g2Jetpack8Instance);
-		cg_g2Jetpack8Instance = NULL;
-	}
+    if (cg_g2Jetpack8Instance)
+    {
+        trap_G2API_CleanGhoul2Models(&cg_g2Jetpack8Instance);
+        cg_g2Jetpack8Instance = NULL;
+    }
 }
 
+// 09. Clone Single White - blue exhaust.
 void *cg_g2Jetpack9Instance = NULL;
-
-#define JETPACK9_MODEL "models/weapons2/noweap/noweap.glm"
-
-
+#define JETPACK9_MODEL "models/weapons2/jp_spec_white/model.glm"
 void CG_InitJetpack9Ghoul2(void)
 {
-
-
-	if (cg_g2Jetpack9Instance)
-	{
-		assert(!"Tried to init jetpack inst, already init'd");
-		return;
-	}
-
-	trap_G2API_InitGhoul2Model(&cg_g2Jetpack9Instance, JETPACK9_MODEL, 0, 0, 0, 0, 0);
-
-	assert(cg_g2Jetpack9Instance);
-
-	//Indicate which bolt on the player we will be attached to
-	//In this case bolt 0 is rhand, 1 is lhand, and 2 is the bolt
-	//for the jetpack (*chestg)
-	trap_G2API_SetBoltInfo(cg_g2Jetpack9Instance, 0, 2);
-
-	//Add the bolts jet effects will be played from
-	trap_G2API_AddBolt(cg_g2Jetpack9Instance, 0, "torso_ljet");
-	trap_G2API_AddBolt(cg_g2Jetpack9Instance, 0, "torso_rjet");
+    if (cg_g2Jetpack9Instance) return;
+    trap_G2API_InitGhoul2Model(&cg_g2Jetpack9Instance, JETPACK9_MODEL, 0, 0, 0, 0, 0);
+    if (!cg_g2Jetpack9Instance) return;
+    // Original Ghoul2 chest bolt (2) and individually registered jet bolts.
+    trap_G2API_SetBoltInfo(cg_g2Jetpack9Instance, 0, 2);
+    trap_G2API_AddBolt(cg_g2Jetpack9Instance, 0, "torso_ljet");
+    trap_G2API_AddBolt(cg_g2Jetpack9Instance, 0, "torso_rjet");
 }
-
 void CG_CleanJetpack9Ghoul2(void)
 {
-	if (cg_g2Jetpack9Instance)
-	{
-		trap_G2API_CleanGhoul2Models(&cg_g2Jetpack9Instance);
-		cg_g2Jetpack9Instance = NULL;
-	}
+    if (cg_g2Jetpack9Instance)
+    {
+        trap_G2API_CleanGhoul2Models(&cg_g2Jetpack9Instance);
+        cg_g2Jetpack9Instance = NULL;
+    }
 }
+
+// 10. Clone Single Sand - normal exhaust.
+void *cg_g2Jetpack10Instance = NULL;
+#define JETPACK10_MODEL "models/weapons2/jetpack_clonespecialist_sand/model.glm"
+void CG_InitJetpack10Ghoul2(void)
+{
+    if (cg_g2Jetpack10Instance) return;
+    trap_G2API_InitGhoul2Model(&cg_g2Jetpack10Instance, JETPACK10_MODEL, 0, 0, 0, 0, 0);
+    if (!cg_g2Jetpack10Instance) return;
+    // Original Ghoul2 chest bolt (2) and individually registered jet bolts.
+    trap_G2API_SetBoltInfo(cg_g2Jetpack10Instance, 0, 2);
+    trap_G2API_AddBolt(cg_g2Jetpack10Instance, 0, "torso_ljet");
+    trap_G2API_AddBolt(cg_g2Jetpack10Instance, 0, "torso_rjet");
+}
+void CG_CleanJetpack10Ghoul2(void)
+{
+    if (cg_g2Jetpack10Instance)
+    {
+        trap_G2API_CleanGhoul2Models(&cg_g2Jetpack10Instance);
+        cg_g2Jetpack10Instance = NULL;
+    }
+}
+
+// 11. Clone Trooper White - blue exhaust.
+void *cg_g2Jetpack11Instance = NULL;
+#define JETPACK11_MODEL "models/weapons2/jetpack_clonetrooper_white/model.glm"
+void CG_InitJetpack11Ghoul2(void)
+{
+    if (cg_g2Jetpack11Instance) return;
+    trap_G2API_InitGhoul2Model(&cg_g2Jetpack11Instance, JETPACK11_MODEL, 0, 0, 0, 0, 0);
+    if (!cg_g2Jetpack11Instance) return;
+    // Original Ghoul2 chest bolt (2) and individually registered jet bolts.
+    trap_G2API_SetBoltInfo(cg_g2Jetpack11Instance, 0, 2);
+    trap_G2API_AddBolt(cg_g2Jetpack11Instance, 0, "torso_ljet");
+    trap_G2API_AddBolt(cg_g2Jetpack11Instance, 0, "torso_rjet");
+}
+void CG_CleanJetpack11Ghoul2(void)
+{
+    if (cg_g2Jetpack11Instance)
+    {
+        trap_G2API_CleanGhoul2Models(&cg_g2Jetpack11Instance);
+        cg_g2Jetpack11Instance = NULL;
+    }
+}
+
+// 12. Clone Trooper Metal - normal exhaust.
+void *cg_g2Jetpack12Instance = NULL;
+#define JETPACK12_MODEL "models/weapons2/jetpack_clonetrooper_metal/model.glm"
+void CG_InitJetpack12Ghoul2(void)
+{
+    if (cg_g2Jetpack12Instance) return;
+    trap_G2API_InitGhoul2Model(&cg_g2Jetpack12Instance, JETPACK12_MODEL, 0, 0, 0, 0, 0);
+    if (!cg_g2Jetpack12Instance) return;
+    // Original Ghoul2 chest bolt (2) and individually registered jet bolts.
+    trap_G2API_SetBoltInfo(cg_g2Jetpack12Instance, 0, 2);
+    trap_G2API_AddBolt(cg_g2Jetpack12Instance, 0, "torso_ljet");
+    trap_G2API_AddBolt(cg_g2Jetpack12Instance, 0, "torso_rjet");
+}
+void CG_CleanJetpack12Ghoul2(void)
+{
+    if (cg_g2Jetpack12Instance)
+    {
+        trap_G2API_CleanGhoul2Models(&cg_g2Jetpack12Instance);
+        cg_g2Jetpack12Instance = NULL;
+    }
+}
+
+// 13. Dark Trooper White - normal exhaust.
+void *cg_g2Jetpack13Instance = NULL;
+#define JETPACK13_MODEL "models/weapons2/jetpack_darktrooper_white/model.glm"
+void CG_InitJetpack13Ghoul2(void)
+{
+    if (cg_g2Jetpack13Instance) return;
+    trap_G2API_InitGhoul2Model(&cg_g2Jetpack13Instance, JETPACK13_MODEL, 0, 0, 0, 0, 0);
+    if (!cg_g2Jetpack13Instance) return;
+    // Original Ghoul2 chest bolt (2) and individually registered jet bolts.
+    trap_G2API_SetBoltInfo(cg_g2Jetpack13Instance, 0, 2);
+    trap_G2API_AddBolt(cg_g2Jetpack13Instance, 0, "torso_ljet");
+    trap_G2API_AddBolt(cg_g2Jetpack13Instance, 0, "torso_rjet");
+}
+void CG_CleanJetpack13Ghoul2(void)
+{
+    if (cg_g2Jetpack13Instance)
+    {
+        trap_G2API_CleanGhoul2Models(&cg_g2Jetpack13Instance);
+        cg_g2Jetpack13Instance = NULL;
+    }
+}
+
+// 14. Dark Trooper Metal - blue exhaust.
+void *cg_g2Jetpack14Instance = NULL;
+#define JETPACK14_MODEL "models/weapons2/jetpack_darktrooper_metal/model.glm"
+void CG_InitJetpack14Ghoul2(void)
+{
+    if (cg_g2Jetpack14Instance) return;
+    trap_G2API_InitGhoul2Model(&cg_g2Jetpack14Instance, JETPACK14_MODEL, 0, 0, 0, 0, 0);
+    if (!cg_g2Jetpack14Instance) return;
+    // Original Ghoul2 chest bolt (2) and individually registered jet bolts.
+    trap_G2API_SetBoltInfo(cg_g2Jetpack14Instance, 0, 2);
+    trap_G2API_AddBolt(cg_g2Jetpack14Instance, 0, "torso_ljet");
+    trap_G2API_AddBolt(cg_g2Jetpack14Instance, 0, "torso_rjet");
+}
+void CG_CleanJetpack14Ghoul2(void)
+{
+    if (cg_g2Jetpack14Instance)
+    {
+        trap_G2API_CleanGhoul2Models(&cg_g2Jetpack14Instance);
+        cg_g2Jetpack14Instance = NULL;
+    }
+}
+
+// 15. Spacejet Metal - blue exhaust.
+void *cg_g2Jetpack15Instance = NULL;
+#define JETPACK15_MODEL "models/weapons2/jetpack_spacejet_metal/model.glm"
+void CG_InitJetpack15Ghoul2(void)
+{
+    if (cg_g2Jetpack15Instance) return;
+    trap_G2API_InitGhoul2Model(&cg_g2Jetpack15Instance, JETPACK15_MODEL, 0, 0, 0, 0, 0);
+    if (!cg_g2Jetpack15Instance) return;
+    // Original Ghoul2 chest bolt (2) and individually registered jet bolts.
+    trap_G2API_SetBoltInfo(cg_g2Jetpack15Instance, 0, 2);
+    trap_G2API_AddBolt(cg_g2Jetpack15Instance, 0, "torso_ljet");
+    trap_G2API_AddBolt(cg_g2Jetpack15Instance, 0, "torso_rjet");
+}
+void CG_CleanJetpack15Ghoul2(void)
+{
+    if (cg_g2Jetpack15Instance)
+    {
+        trap_G2API_CleanGhoul2Models(&cg_g2Jetpack15Instance);
+        cg_g2Jetpack15Instance = NULL;
+    }
+}
+
+// 16. Spacejet Olive - normal exhaust.
+void *cg_g2Jetpack16Instance = NULL;
+#define JETPACK16_MODEL "models/weapons2/jetpack_spacejet_olive_khaki/model.glm"
+void CG_InitJetpack16Ghoul2(void)
+{
+    if (cg_g2Jetpack16Instance) return;
+    trap_G2API_InitGhoul2Model(&cg_g2Jetpack16Instance, JETPACK16_MODEL, 0, 0, 0, 0, 0);
+    if (!cg_g2Jetpack16Instance) return;
+    // Original Ghoul2 chest bolt (2) and individually registered jet bolts.
+    trap_G2API_SetBoltInfo(cg_g2Jetpack16Instance, 0, 2);
+    trap_G2API_AddBolt(cg_g2Jetpack16Instance, 0, "torso_ljet");
+    trap_G2API_AddBolt(cg_g2Jetpack16Instance, 0, "torso_rjet");
+}
+void CG_CleanJetpack16Ghoul2(void)
+{
+    if (cg_g2Jetpack16Instance)
+    {
+        trap_G2API_CleanGhoul2Models(&cg_g2Jetpack16Instance);
+        cg_g2Jetpack16Instance = NULL;
+    }
+}
+
+// Explicit instance routing, the same way the original client selected the
+// model-specific cg_g2JetpackNInstance before copying it to Ghoul2 index 3.
+static void *CG_OBPJetpackInstance(int choice)
+{
+    switch (choice)
+    {
+    case 1: return cg_g2JetpackInstance;
+    case 2: return cg_g2Jetpack2Instance;
+    case 3: return cg_g2Jetpack3Instance;
+    case 4: return cg_g2Jetpack4Instance;
+    case 5: return cg_g2Jetpack5Instance;
+    case 6: return cg_g2Jetpack6Instance;
+    case 7: return cg_g2Jetpack7Instance;
+    case 8: return cg_g2Jetpack8Instance;
+    case 9: return cg_g2Jetpack9Instance;
+    case 10: return cg_g2Jetpack10Instance;
+    case 11: return cg_g2Jetpack11Instance;
+    case 12: return cg_g2Jetpack12Instance;
+    case 13: return cg_g2Jetpack13Instance;
+    case 14: return cg_g2Jetpack14Instance;
+    case 15: return cg_g2Jetpack15Instance;
+    case 16: return cg_g2Jetpack16Instance;
+    default: return NULL; // rocketboots do not attach any model
+    }
+}
+
+/* R219: these FX emit down their NEGATIVE local X axis.  Work with the
+ * actual direction of exhaust first, then negate it for the FX API.
+ * Both Z-6 variants and the separate rocketboots keep their original path. */
+typedef struct {
+    vec3_t back, right;
+    float scale;
+    float rearPlane;
+    vec3_t feet[2];
+    qboolean gotFoot[2];
+} obpJetpackFrame_t;
+
+static float CG_OBPJetpackClamp(float x, float lo, float hi)
+{
+    return x < lo ? lo : (x > hi ? hi : x);
+}
+
+static qboolean CG_OBPJetpackMatrix(centity_t *cent, int model, const char *name, mdxaBone_t *mat)
+{
+    const int bolt = trap_G2API_AddBolt(cent->ghoul2, model, name);
+    if (bolt < 0) return qfalse;
+    return trap_G2API_GetBoltMatrix(cent->ghoul2, model, bolt, mat,
+        cent->turAngles, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale);
+}
+
+static void CG_OBPJetpackFrame(centity_t *cent, obpJetpackFrame_t *frame)
+{
+    vec3_t angles, fwd, pelvis, delta;
+    mdxaBone_t mat;
+    int n;
+    memset(frame, 0, sizeof(*frame));
+    frame->scale = cent->modelScale[0] > 0.0f ? cent->modelScale[0] : 1.0f;
+    VectorSet(angles, 0, cent->turAngles[YAW], 0);
+    AngleVectors(angles, fwd, frame->right, NULL);
+    VectorNegate(fwd, frame->back);
+    // The rear plane uses the live, animated pelvis where present, not a
+    // fixed world-space offset. This approximate clearance plane guides
+    // direction, not unconditional relocation of a physical nozzle tag.
+    frame->rearPlane = 9.0f * frame->scale + 3.5f;
+    if (CG_OBPJetpackMatrix(cent, 0, "pelvis", &mat))
+    {
+        BG_GiveMeVectorFromMatrix(&mat, ORIGIN, pelvis);
+        VectorSubtract(pelvis, cent->lerpOrigin, delta);
+        frame->rearPlane += MAX(0.0f, DotProduct(delta, frame->back));
+    }
+    for (n = 0; n < 2; ++n)
+    {
+        if (CG_OBPJetpackMatrix(cent, 0, n ? "*r_leg_foot" : "*l_leg_foot", &mat) ||
+            CG_OBPJetpackMatrix(cent, 0, n ? "*foot_rg" : "*foot_lg", &mat))
+        {
+            BG_GiveMeVectorFromMatrix(&mat, ORIGIN, frame->feet[n]);
+            frame->gotFoot[n] = qtrue;
+        }
+    }
+}
+
+/* R221: keep the R220 height and clone separation fixes, but constrain
+ * rear displacement to a small correction relative to each physical
+ * nozzle tag. The estimated body clearance plane must never pull a flame
+ * far away from its own model. Use mild directional clearance instead. */
+static void CG_OBPJetpackClearNozzle(const obpJetpackFrame_t *frame, const vec3_t body,
+    int nozzleCount, int cloneLane, vec3_t pos, vec3_t fxDir)
+{
+    vec3_t delta, jet;
+    float rear, side, rearSlope, sideSlope, down, minSlope, rearOffset;
+    int n;
+    // Preserve R220's upward adjustment for the visible flame root.
+    // R221 uses the original orange/blue effect assets without edits.
+    pos[2] += 3.0f * frame->scale;
+    if (cloneLane)
+        VectorMA(pos, 2.25f * frame->scale * cloneLane, frame->right, pos);
+    VectorSubtract(pos, body, delta);
+    rear = DotProduct(delta, frame->back);
+    side = DotProduct(delta, frame->right);
+    // Limit horizontal movement to 1.25 scaled units from the tag,
+    // even if the animated pelvis is unusually far behind the player.
+    rearOffset = CG_OBPJetpackClamp(frame->rearPlane - rear, 0.0f, 1.25f * frame->scale);
+    VectorMA(pos, rearOffset, frame->back, pos);
+    rear += rearOffset;
+    // Keep the flame nearly vertical near the nozzle. Only the actual
+    // model axis or swept-back feet may call for additional aft cant.
+    minSlope = CG_OBPJetpackClamp(0.12f - (rear - frame->rearPlane) * 0.035f, 0.0f, 0.12f);
+    VectorNegate(fxDir, jet);
+    VectorNormalize(jet);
+    if (jet[2] > 0.0f) VectorNegate(jet, jet);
+    down = MAX(0.5f, -jet[2]);
+    rearSlope = CG_OBPJetpackClamp(DotProduct(jet, frame->back) / down, minSlope, 0.30f);
+    sideSlope = CG_OBPJetpackClamp(DotProduct(jet, frame->right) / down, -0.15f, 0.15f);
+    // Never steer a twin jet across the opposite nozzle or a single jet
+    // sideways through the character. Preserve small outward tag cant.
+    if (nozzleCount == 1) sideSlope = 0.0f;
+    else if (cloneLane > 0) sideSlope = MAX(0.055f, sideSlope);
+    else if (cloneLane < 0) sideSlope = MIN(-0.055f, sideSlope);
+    else if (side >= 0.0f) sideSlope = MAX(0.0f, sideSlope);
+    else sideSlope = MIN(0.0f, sideSlope);
+    for (n = 0; n < 2; ++n)
+    {
+        if (frame->gotFoot[n])
+        {
+            float drop = pos[2] - frame->feet[n][2];
+            float required;
+            VectorSubtract(frame->feet[n], body, delta);
+            // Feet well outside this jet's lateral lane need not affect it.
+            if (fabsf(DotProduct(delta, frame->right) - side) > 10.0f * frame->scale + 4.0f)
+                continue;
+            if (drop > 4.0f * frame->scale)
+            {
+                required = (DotProduct(delta, frame->back) + 4.0f * frame->scale + 4.0f - rear) / drop;
+                // Best feasible clearance without a strongly detached
+                // looking plume. Do not trade attachment for an unlimited
+                // aft offset or extreme angle on unusual character poses.
+                rearSlope = MAX(rearSlope, CG_OBPJetpackClamp(required, 0.0f, 0.45f));
+            }
+        }
+    }
+    VectorSet(jet, 0, 0, -1.0f);
+    VectorMA(jet, rearSlope, frame->back, jet);
+    VectorMA(jet, sideSlope, frame->right, jet);
+    VectorNormalize(jet);
+    // No downward translation: the emitter stays at the corrected mouth.
+    VectorNegate(jet, fxDir);
+}
+
+/* This is intentionally called AFTER CG_G2PlayerAngles and
+ * CG_PlayerAnimation, so the Ghoul2 bolt is evaluated using the same
+ * skeleton that will be rendered. Model selection is still done earlier. */
+static void CG_OBPDrawCorrectedJetpack(centity_t *cent)
+{
+    int choice, n, nozzleCount, cloneLane[2] = {0, 0};
+    qboolean blue, gotNozzle[2] = {qfalse, qfalse};
+    vec3_t pos[2], dir[2], delta;
+    fxHandle_t effect;
+    obpJetpackFrame_t frame;
+    if (!cent->ghoul2 || (cent->currentState.eFlags & EF_DEAD) ||
+        !(cent->currentState.eFlags & EF_JETPACK_ACTIVE) ||
+        (cent->currentState.eType == ET_NPC && cent->currentState.NPC_class == CLASS_VEHICLE) ||
+        CG_CampaignPlayerJetpackChoice(cent->currentState.number) >= 0)
+        return;
+    choice = CG_VisibleJetpackChoice(cent);
+    if (choice < 3 || choice > 16) return;
+    if (!trap_G2API_HasGhoul2ModelOnIndex(&cent->ghoul2, 3)) return;
+    nozzleCount = choice >= 7 && choice <= 10 ? 1 : 2;
+    blue = (choice == 4 || choice == 7 || choice == 9 ||
+            choice == 11 || choice == 14 || choice == 15) ? qtrue : qfalse;
+    // Use the same unmodified original exhaust effects as the legacy path.
+    effect = blue ? cgs.effects.mRocketJet : cgs.effects.mBobaJet;
+    CG_OBPJetpackFrame(cent, &frame);
+    for (n = 0; n < nozzleCount; ++n)
+    {
+        mdxaBone_t mat;
+        if (!CG_OBPJetpackMatrix(cent, 3, n ? "torso_rjet" : "torso_ljet", &mat))
+            continue;
+        BG_GiveMeVectorFromMatrix(&mat, ORIGIN, pos[n]);
+        BG_GiveMeVectorFromMatrix(&mat, (choice == 7 || choice == 8) ? POSITIVE_X : NEGATIVE_X, dir[n]);
+        gotNozzle[n] = qtrue;
+    }
+    if (choice == 11 || choice == 12)
+    {
+        if (gotNozzle[0] && gotNozzle[1])
+        {
+            // Derive side from the pair, independent of the model's tag
+            // naming convention. Coincident tags use opposite fixed lanes.
+            VectorSubtract(pos[1], pos[0], delta);
+            cloneLane[1] = DotProduct(delta, frame.right) >= 0.0f ? 1 : -1;
+            cloneLane[0] = -cloneLane[1];
+        }
+        else
+        {
+            for (n = 0; n < nozzleCount; ++n)
+            {
+                if (!gotNozzle[n]) continue;
+                VectorSubtract(pos[n], cent->lerpOrigin, delta);
+                cloneLane[n] = DotProduct(delta, frame.right) >= 0.0f ? 1 : -1;
+            }
+        }
+    }
+    for (n = 0; n < nozzleCount; ++n)
+    {
+        if (!gotNozzle[n]) continue;
+        CG_OBPJetpackClearNozzle(&frame, cent->lerpOrigin, nozzleCount, cloneLane[n], pos[n], dir[n]);
+        // R222: the original blue HeadFlare starts at its emitter, while
+        // the orange glow starts five units down the exhaust axis.
+        // Lower only the restored blue root; keep R221's rear/lateral
+        // position, direction and the original effect itself unchanged.
+        if (blue) pos[n][2] -= 5.0f * frame.scale;
+        if (effect)
+            trap_FX_PlayEffectID(effect, pos[n], dir[n], -1, -1);
+    }
+    if (cent->currentState.eFlags & EF_JETPACK_FLAMING)
+        trap_S_AddLoopingSound(cent->currentState.number, cent->lerpOrigin, vec3_origin,
+            trap_S_RegisterSound("sound/effects/fire_lp"));
+    trap_S_AddLoopingSound(cent->currentState.number, cent->lerpOrigin, vec3_origin,
+        trap_S_RegisterSound("sound/boba/JETHOVER"));
+}
+
 
 #define RARMBIT			(1 << (G2_MODELPART_RARM-10))
 #define RHANDBIT		(1 << (G2_MODELPART_RHAND-10))
@@ -14688,6 +15271,19 @@ static int CG_VehicleAddExhaustBolt( void *ghoul2, int modelIndex, int exhaustNu
         if ( bolt != -1 ) return bolt;
     }
 
+    // R109: the HH-87 model contains two additional *real* exhaust
+    // attachment surfaces. These are not synthetic offsets, and this is
+    // only a fallback after ordinary numbered/engine/thruster tags fail.
+    if ( exhaustNum == 2 )
+    {
+        bolt = trap_G2API_AddBolt( ghoul2, modelIndex, "*aux_exhaust_left" );
+        if ( bolt != -1 ) return bolt;
+    }
+    else if ( exhaustNum == 3 )
+    {
+        bolt = trap_G2API_AddBolt( ghoul2, modelIndex, "*aux_exhaust_right" );
+        if ( bolt != -1 ) return bolt;
+    }
     return -1;
 }
 
@@ -14697,6 +15293,7 @@ static int CG_VehicleAddExhaustBolt( void *ghoul2, int modelIndex, int exhaustNu
 // Retry bolt setup from the render/effects path so engine FX recover cleanly.
 static qboolean CG_EnsureVehicleExhaustBolts( centity_t *cent )
 {
+	static int nextRetry[MAX_GENTITIES];
 	int i;
 	qboolean haveBolt = qfalse;
 
@@ -14705,6 +15302,14 @@ static qboolean CG_EnsureVehicleExhaustBolts( centity_t *cent )
 		return qfalse;
 	}
 
+	if ( nextRetry[cent->currentState.number] > cg.time &&
+         nextRetry[cent->currentState.number] <= cg.time + 1000 )
+    {
+        for ( i=0; i<MAX_VEHICLE_EXHAUSTS; i++ )
+            if ( cent->m_pVehicle->m_iExhaustTag[i] >= 0 ) return qtrue;
+        return qfalse;
+    }
+    nextRetry[cent->currentState.number] = cg.time + 1000;
 	for ( i = 0; i < MAX_VEHICLE_EXHAUSTS; i++ )
 	{
 		if ( cent->m_pVehicle->m_iExhaustTag[i] != -1 )
@@ -14828,6 +15433,9 @@ static void CG_EnsureVehicleClientObject( centity_t *cent )
 		case VH_FIGHTER:
 			G_CreateFighterNPC( &cent->m_pVehicle, g_vehicleInfo[iVehIndex].name );
 			break;
+		case VH_FLOATER:
+			G_CreateFloaterNPC( &cent->m_pVehicle, iVehIndex );
+			break;
 		case VH_WALKER:
 			G_CreateWalkerNPC( &cent->m_pVehicle, g_vehicleInfo[iVehIndex].name );
 			break;
@@ -14857,13 +15465,42 @@ static void CG_EnsureVehicleClientObject( centity_t *cent )
 			cent->m_pVehicle->m_iExhaustTag[i] = CG_VehicleAddExhaustBolt( cent->ghoul2, 0, i + 1 );
 		}
 	}
+	if ( cent->m_pVehicle->m_pVehicleInfo->type == VH_FLOATER )
+	{
+		for ( i = 0; i < MAX_VEHICLE_MUZZLES; i++ )
+		{
+			cent->m_pVehicle->m_iMuzzleTag[i] = cent->ghoul2
+				? BG_VehicleMuzzleBolt( cent->ghoul2, VH_FLOATER, i ) : -1;
+		}
+	}
 }
 
 #define	FLYBYSOUNDTIME 2000
 int	cg_lastHyperSpaceEffectTime = 0;
+static qboolean CG_VehicleHasActivePilot( const centity_t *cent )
+{
+	int owner;
+
+	if ( !cent )
+	{
+		return qfalse;
+	}
+
+	owner = cent->currentState.owner;
+	if ( owner < 0 || owner >= MAX_GENTITIES || owner == ENTITYNUM_NONE ||
+		 owner == cent->currentState.number )
+	{
+		return qfalse;
+	}
+
+	return ( cg_entities[owner].currentState.eType == ET_PLAYER ||
+			 cg_entities[owner].currentState.eType == ET_NPC ) ? qtrue : qfalse;
+}
+
 CGAME_INLINE void CG_VehicleEffects(centity_t *cent)
 {
 	Vehicle_t *pVehNPC;
+	qboolean hasPilot;
 
 	if (cent->currentState.eType != ET_NPC ||
 		cent->currentState.NPC_class != CLASS_VEHICLE)
@@ -14881,6 +15518,19 @@ CGAME_INLINE void CG_VehicleEffects(centity_t *cent)
 	}
 
 	pVehNPC = cent->m_pVehicle;
+	hasPilot = CG_VehicleHasActivePilot( cent );
+	// entityState_t::owner is the authoritative replicated pilot.  Explicitly
+	// clear the client-side pointer after ejection so stale riders cannot keep
+	// engine/thruster effects alive.
+	if ( hasPilot )
+	{
+		pVehNPC->m_pPilot = (bgEntity_t *)&cg_entities[cent->currentState.owner];
+	}
+	else
+	{
+		pVehNPC->m_pPilot = NULL;
+	}
+
 	if ( !pVehNPC->m_pVehicleInfo )
 	{
 		return;
@@ -14946,7 +15596,8 @@ CGAME_INLINE void CG_VehicleEffects(centity_t *cent)
 		}
 	}
 
-	if ( !cent->currentState.speed//was stopped
+	if ( hasPilot
+		&& !cent->currentState.speed//was stopped
 		&& cent->nextState.speed > 0//now moving forward
 		&& cent->m_pVehicle->m_pVehicleInfo->soundEngineStart )
 	{//engines rev up for the first time
@@ -14955,48 +15606,15 @@ CGAME_INLINE void CG_VehicleEffects(centity_t *cent)
 	// Animals don't exude any effects...
 	if ( pVehNPC->m_pVehicleInfo->type != VH_ANIMAL )
 	{
-		//[Asteroids]
-		qboolean didFireTrail = qfalse;
-		//[/Asteroids]		
-		if (pVehNPC->m_pVehicleInfo->surfDestruction && cent->ghoul2)
-		{ //see if anything has been blown off
-			int i = 0;
-			qboolean surfDmg = qfalse;
-
-			while (i < BG_NUM_TOGGLEABLE_SURFACES)
+		if ( pVehNPC->m_pVehicleInfo->surfDestruction && cent->ghoul2 )
+		{
+			int i;
+			for ( i = 0; i < BG_NUM_TOGGLEABLE_SURFACES; ++i )
 			{
-				if (bgToggleableSurfaceDebris[i] > 1)
-				{ //this is decidedly a destroyable surface, let's check its status
-					int surfTest = trap_G2API_GetSurfaceRenderStatus(cent->ghoul2, 0, bgToggleableSurfaces[i]);
-
-					if ( surfTest != -1
-						&& (surfTest&TURN_OFF) )
-					{ //it exists, but it's off...
-						surfDmg = qtrue;
-
-						//create some flames
-                        CG_CreateSurfaceDebris(cent, i, cgs.effects.mShipDestBurning, qfalse);
-						//[Asteroids]
-						didFireTrail = qtrue;
-						//[/Asteroids]
-					}
-				}
-
-				i++;
-			}
-
-			if (surfDmg)
-			{
-				// In MP, surfaces can be off for LOD/variants; do not suppress all FX.
-				// Debris flames were already spawned above.
+				if ( bgToggleableSurfaceDebris[i] > 1 && (cent->currentState.surfacesOff & (1u << i)) )
+					CG_CreateSurfaceDebris(cent, i, cgs.effects.mShipDestBurning, qfalse);
 			}
 		}
-		//[Asteroids]
-		if ( !didFireTrail && (cent->currentState.eFlags&EF_DEAD) )
-		{//spiralling out of control anyway
-            CG_CreateSurfaceDebris(cent, -1, cgs.effects.mShipDestBurning, qfalse);
-		}
-		//[/Asteroids]
 
 		if ( pVehNPC->m_iLastFXTime <= cg.time )
 		{//until we attach it, we need to debounce this
@@ -15008,43 +15626,52 @@ CGAME_INLINE void CG_VehicleEffects(centity_t *cent)
 			AngleVectors( flat, fwd, rt, up );
 			qboolean engineActive;
 
-			// entityState_t::speed is frequently 0 for vehicle NPCs in MP (TR_INTERPOLATE).
-			// Use a client-side estimate, but do not require movement for engine exhaust:
-			// idling/ridden vehicles can have visible engine FX while stationary.
-			vehSpeed = CG_VehicleSpeedEstimate( cent );
-			engineActive = (vehSpeed > 1.0f) ||
-				(cent->currentState.loopSound != 0) ||
-				(pVehNPC->m_pVehicleInfo && pVehNPC->m_pVehicleInfo->speedIdle > 1.0f) ||
-				(cent->currentState.clientNum == cg.predictedPlayerState.m_iVehicleNum);
+			// Fighters use flight state rather than forward speed for their engine plume.
+			// Boarding a landed ship must not light the exhaust merely because its idle
+			// speed/interpolation changes.  Conversely, once airborne the engines stay
+			// visibly lit even when the pilot is not holding acceleration.  A positive
+			// vertical velocity covers the first takeoff frames while the ground contact
+			// bit can still be present.
+			if ( pVehNPC->m_pVehicleInfo->type == VH_FIGHTER )
+			{
+				const qboolean airborne =
+					( cent->currentState.groundEntityNum == ENTITYNUM_NONE );
+				const qboolean liftingOff =
+					( !airborne && cent->currentState.pos.trDelta[2] > 1.0f );
+
+				// Flight/wings-open state is also useful when predicted ground traces
+				// lag behind a takeoff. No engine glow on parked, stationary craft.
+				engineActive = ( airborne || liftingOff ) &&
+                    ( hasPilot || CG_VehicleSpeedEstimate( cent ) > 1.0f );
+			}
+			else if ( !Q_stricmp(pVehNPC->m_pVehicleInfo->name, "mal40") )
+			{
+				nextFXDelay = 25;
+				engineActive = hasPilot && (cent->currentState.eFlags2 & EF2_VEHICLE_DRIVE_INPUT);
+				if ( hasPilot && !cg.demoPlayback && cent->currentState.owner == cg.clientNum &&
+					cent->currentState.number == cg.predictedPlayerState.m_iVehicleNum )
+				{
+					usercmd_t cmd;
+					if ( trap_GetUserCmd(trap_GetCurrentCmdNumber(), &cmd) )
+						engineActive = cmd.forwardmove != 0 && !(cmd.buttons & BUTTON_TALK);
+				}
+			}
+			else
+			{
+				// Ground vehicles retain the existing movement-driven effect rule.
+				vehSpeed = CG_VehicleSpeedEstimate( cent );
+				engineActive = hasPilot &&
+					( cent->currentState.speed > 0 || vehSpeed > 1.0f );
+			}
 
 			if ( engineActive )
 			{
-				vec3_t	org;
-				qboolean doExhaust = qfalse;
-				VectorMA( cent->lerpOrigin, -16, up, org );
-				VectorMA( org, -42, fwd, org );
-				// Play damage effects.
-				//if ( pVehNPC->m_iArmor <= 75 )
-				if (0)
-				{//hurt
-					trap_FX_PlayEffectID( cgs.effects.mBlackSmoke, org, fwd, -1, -1 );
-				}
-				else if ( pVehNPC->m_pVehicleInfo->iTrailFX )
-				{//okay, do normal trail
-					trap_FX_PlayEffectID( pVehNPC->m_pVehicleInfo->iTrailFX, org, fwd, -1, -1 );
-				}
-				//=====================================================================
-				//EXHAUST FX
-				//=====================================================================
+				qboolean doExhaust;
 				//do exhaust
-				if ( (cent->currentState.eFlags&EF_JETPACK_ACTIVE) )
-				{//cheap way of telling us the vehicle is in "turbo" mode
-					doExhaust = (pVehNPC->m_pVehicleInfo->iTurboFX!=0);
-				}
-				else
-				{
-					doExhaust = (pVehNPC->m_pVehicleInfo->iExhaustFX!=0);
-				}
+				// R108: turbo must never extinguish a valid normal engine plume
+				// just because this vehicle has no dedicated turbo effect.
+				doExhaust = ( pVehNPC->m_pVehicleInfo->iExhaustFX != 0 ||
+					pVehNPC->m_pVehicleInfo->iTurboFX != 0 );
 				//[CloakingVehicles]
 				//don't draw engine effects if the ship is cloaked
 				if ( doExhaust && cent->ghoul2 && !(cent->currentState.powerups & (1 <<PW_CLOAKED)) )
@@ -15058,23 +15685,7 @@ CGAME_INLINE void CG_VehicleEffects(centity_t *cent)
 					{
 						if ( pVehNPC->m_iExhaustTag[i] == -1 )
 						{
-							// If the model has no explicit exhaust bolt, draw one fallback
-							// engine plume behind the vehicle instead of losing all engine FX.
-							if ( i == 0 )
-							{
-								vec3_t fallbackOrg;
-								VectorMA( cent->lerpOrigin, -16, up, fallbackOrg );
-								VectorMA( fallbackOrg, -42, fwd, fallbackOrg );
-
-								if ( (cent->currentState.eFlags&EF_JETPACK_ACTIVE) && pVehNPC->m_pVehicleInfo->iTurboFX )
-								{
-									trap_FX_PlayEffectID( pVehNPC->m_pVehicleInfo->iTurboFX, fallbackOrg, fwd, -1, -1 );
-								}
-								else if ( pVehNPC->m_pVehicleInfo->iExhaustFX )
-								{
-									trap_FX_PlayEffectID( pVehNPC->m_pVehicleInfo->iExhaustFX, fallbackOrg, fwd, -1, -1 );
-								}
-							}
+							// No valid emitter: never invent a world-space exhaust position.
 							continue;
 						}
 
@@ -15099,8 +15710,12 @@ CGAME_INLINE void CG_VehicleEffects(centity_t *cent)
 							fx = pVehNPC->m_pVehicleInfo->iTurboFX;
 						}
 						else
-						{//play the normal one
+						{//play the normal one (also serves as safe turbo fallback)
 							fx = pVehNPC->m_pVehicleInfo->iExhaustFX;
+						}
+						if ( !fx )
+						{
+							continue;
 						}
 
 						if (pVehNPC->m_pVehicleInfo->type == VH_FIGHTER)
@@ -15113,8 +15728,9 @@ CGAME_INLINE void CG_VehicleEffects(centity_t *cent)
 							mdxaBone_t boltMatrix;
 							vec3_t boltOrg, boltDir;
 
-							trap_G2API_GetBoltMatrix(cent->ghoul2, 0, pVehNPC->m_iExhaustTag[i], &boltMatrix, flat,
-								cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale);
+							if ( !trap_G2API_GetBoltMatrix(cent->ghoul2, 0, pVehNPC->m_iExhaustTag[i], &boltMatrix, flat,
+								cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale) )
+								continue;
 
 							BG_GiveMeVectorFromMatrix(&boltMatrix, ORIGIN, boltOrg);
 							VectorCopy(fwd, boltDir); //fixme?
@@ -15144,50 +15760,25 @@ CGAME_INLINE void CG_VehicleEffects(centity_t *cent)
 					for ( i = 1; i < 5; i++ )
 					{
 						int trailBolt = trap_G2API_AddBolt(cent->ghoul2, 0, va("*trail%d",i) );
-						// We hit an invalid tag, we quit (they should be created in order so tough luck if not).
 						if ( trailBolt == -1 )
 						{
+							// Without a trail attachment, use the first real engine.
+							if ( i == 1 && pVehNPC->m_iExhaustTag[0] >= 0 )
+								trap_FX_PlayBoltedEffectID(pVehNPC->m_pVehicleInfo->iTrailFX,
+									cent->lerpOrigin, cent->ghoul2, pVehNPC->m_iExhaustTag[0],
+									cent->currentState.number, 0, 0, qfalse);
 							break;
 						}
 
-						trap_G2API_GetBoltMatrix(cent->ghoul2, 0, trailBolt, &boltMatrix, getBoltAngles,
-							cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale);
+						if ( !trap_G2API_GetBoltMatrix(cent->ghoul2, 0, trailBolt, &boltMatrix, getBoltAngles,
+							cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale) )
+							continue;
 
 						BG_GiveMeVectorFromMatrix(&boltMatrix, ORIGIN, boltOrg);
 						VectorCopy(fwd, boltDir); //fixme?
 
 						trap_FX_PlayEffectID( pVehNPC->m_pVehicleInfo->iTrailFX, boltOrg, boltDir, -1, -1 );
 					}
-				}
-			}
-			//FIXME armor needs to be sent over network
-			{
-				if ( (cent->currentState.eFlags&EF_DEAD) )
-				{//just plain dead, use flames 
-					vec3_t	up ={0,0,1};
-					vec3_t boltOrg;
-
-					//if ( pVehNPC->m_iDriverTag == -1 )
-					{//doh!  no tag
-						VectorCopy( cent->lerpOrigin, boltOrg );
-					}
-					//else
-					//{
-					//	mdxaBone_t boltMatrix;
-					//	vec3_t getBoltAngles;
-
-					//	VectorCopy(cent->lerpAngles, getBoltAngles);
-					//	if (pVehNPC->m_pVehicleInfo->type != VH_FIGHTER)
-					//	{ //only fighters use pitch/roll in refent axis
-					//		getBoltAngles[PITCH] = getBoltAngles[ROLL] = 0.0f;
-					//	}
-
-					//	trap_G2API_GetBoltMatrix(cent->ghoul2, 0, pVehNPC->m_iDriverTag, &boltMatrix, getBoltAngles,
-					//		cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale);
-
-					//	BG_GiveMeVectorFromMatrix(&boltMatrix, ORIGIN, boltOrg);
-					//}
-					trap_FX_PlayEffectID( cgs.effects.mShipDestBurning, boltOrg, up, -1, -1 );
 				}
 			}
 			if ( cent->currentState.brokenLimbs )
@@ -15875,6 +16466,25 @@ void ApplyAxisRotation( vec3_t axis[3], int rotType, float value )
 
 
 extern stringID_table_t holsterTypeTable[];
+
+/* R147 dense-scene secondary actor LOD.  The player/NPC model and active
+ * weapon always render; only expensive secondary attachments and distant
+ * ground shadows are eligible for suppression in a mass battle. */
+static qboolean CG_OBP_DenseActorSecondaryLOD( const centity_t *cent, float nearDist, float severeDist )
+{
+	int load;
+	float distSq;
+	float limit;
+	if (!cent || !cg.snap || cent->currentState.number == cg.snap->ps.clientNum)
+		return qfalse;
+	load = cg.snap->numEntities;
+	if (load < 400)
+		return qfalse;
+	distSq = DistanceSquared(cent->lerpOrigin, cg.refdef.vieworg);
+	limit = load >= 1000 ? severeDist : (load >= 640 ? nearDist : nearDist * 1.6f);
+	return distSq > limit * limit ? qtrue : qfalse;
+}
+
 void CG_HolsteredWeaponRender( centity_t *cent, clientInfo_t *ci, int holsterType ) 
 {
 	refEntity_t		ent;
@@ -15898,6 +16508,11 @@ void CG_HolsteredWeaponRender( centity_t *cent, clientInfo_t *ci, int holsterTyp
 	{//no ghoul2 instance on player
 		return;
 	}
+
+	// Holstered weapons cost extra Ghoul2 bolt/model work but do not affect
+	// combat readability.  Keep them nearby, suppress them at dense-scene range.
+	if (CG_OBP_DenseActorSecondaryLOD(cent, 720.0f, 460.0f))
+		return;
 
 	//debugger override for editting the holster positions
 	if(obp_holsterdebug.integer == holsterType)
@@ -16135,7 +16750,7 @@ void CG_VisualWeaponsUpdate( centity_t *cent, clientInfo_t *ci )
 {//renders holstered weapons on players.
 	//flag to indicate that 
 	//used to make sure that 
-	qboolean backInUse = (cent->currentState.eFlags & EF_JETPACK) ? qtrue : qfalse;  
+	qboolean backInUse = CG_VisibleJetpackChoice(cent) > 0 ? qtrue : qfalse;  
 	int rightHipInUse = 0; //the weapon currently holstered on the right hip.
 	int leftHipInUse = 0;
 	int weapInv;
@@ -16157,11 +16772,7 @@ void CG_VisualWeaponsUpdate( centity_t *cent, clientInfo_t *ci )
 		{//no rendering holstered weapons on other players.
 			return;
 		}
-		else if(CG_IsMindTricked(cent->currentState.trickedentindex,
-			cent->currentState.trickedentindex2,
-			cent->currentState.trickedentindex3,
-			cent->currentState.trickedentindex4,
-			cg.predictedPlayerState.clientNum))
+		else if(CG_IsMindTricked(cent->currentState.trickedentindex, cg.predictedPlayerState.clientNum))
 		{//this player has mind tricked the client, don't render weapons on this dude.
 			return;
 		}
@@ -16727,7 +17338,7 @@ static qboolean CG_DrawSimpleMD3NPC( centity_t *cent )
 	VectorCopy( cent->lerpOrigin, ent.oldorigin );
 	AnglesToAxis( cent->lerpAngles, ent.axis );
 	ent.reType = RT_MODEL;
-	ent.hModel = cgs.gameModels[cent->currentState.modelindex];
+	ent.hModel = CG_GameModelForIndex(cent->currentState.modelindex);
 	ent.renderfx = RF_LIGHTING_ORIGIN;
 	VectorCopy( cent->lerpOrigin, ent.lightingOrigin );
 
@@ -16738,6 +17349,113 @@ static qboolean CG_DrawSimpleMD3NPC( centity_t *cent )
 
 	trap_R_AddRefEntityToScene( &ent );
 	return qtrue;
+}
+
+#include "cg_skinfactions.h"
+
+static void CG_CampaignActorLighting(centity_t *cent, const clientInfo_t *ci,
+	refEntity_t *body, const vec3_t angles)
+{
+	mdxaBone_t matrix;
+	vec3_t origin;
+	int axis;
+	if (!in_camera || !BG_IsCooperativeGametype(cgs.gametype) || !cent || !ci ||
+		!body || !cent->ghoul2 || ci->bolt_llumbar < 0)
+		return;
+	/* Cinematic animations can move the visible actor well outside the entity
+	 * origin. Sample light at the animated torso, not the original spawn point
+	 * (which may now lie in a different light cell or beside a colored light).
+	 * Reuse the existing bolt and retain ordinary lighting if it is unavailable.
+	 * Profile colors and authored Force/shader effects remain untouched. */
+	if (!trap_G2API_GetBoltMatrix(cent->ghoul2, 0, ci->bolt_llumbar, &matrix,
+		angles, body->origin, cg.time, cgs.gameModels, cent->modelScale))
+		return;
+	for (axis = 0; axis < 3; ++axis)
+	{
+		origin[axis] = matrix.matrix[axis][3];
+		if (!(origin[axis] >= MIN_WORLD_COORD && origin[axis] <= MAX_WORLD_COORD))
+			return;
+	}
+	VectorCopy(origin, body->lightingOrigin);
+	body->renderfx |= RF_LIGHTING_ORIGIN;
+}
+
+/* Native radial sprites do not wait for the FX scheduler and do not leave
+ * long-lived particles behind while a player holds the button. */
+typedef struct { int start, last; } forceChargeVisual_t;
+static forceChargeVisual_t forceChargeVisual[MAX_GENTITIES];
+
+static float CG_ForceChargeRadius(int number, qboolean active)
+{
+    forceChargeVisual_t *v;
+    int percent;
+    if (number < 0 || number >= MAX_GENTITIES) return 0;
+    v = &forceChargeVisual[number];
+    if (!active) { v->start = v->last = 0; return 0; }
+    if (!v->last || cg.time + 1 < v->last || cg.time + 1 - v->last > 300)
+        v->start = cg.time + 1;
+    v->last = cg.time + 1;
+    percent = OBP_ForceChargePercent(cg.time + 1 - v->start);
+    return 5.0f + 0.19f * percent; // 9.75 -> 24 units
+}
+
+void CG_DrawChargedForceOrb(const vec3_t origin, qboolean blinding, float radius)
+{
+    refEntity_t re;
+    qhandle_t shader = trap_R_RegisterShader("*obp_fx_fallback");
+    memset(&re, 0, sizeof(re));
+    re.reType = RT_SPRITE;
+    re.customShader = shader;
+    VectorCopy(origin, re.origin);
+    re.radius = radius * 1.65f;
+    re.shaderRGBA[0] = 255;
+    re.shaderRGBA[1] = re.shaderRGBA[2] = blinding ? 255 : 12;
+    re.shaderRGBA[3] = 160;
+    trap_R_AddRefEntityToScene(&re);
+    re.radius = radius;
+    re.shaderRGBA[1] = re.shaderRGBA[2] = blinding ? 255 : 40;
+    re.shaderRGBA[3] = 255;
+    trap_R_AddRefEntityToScene(&re);
+    re.radius = radius * 0.36f;
+    re.shaderRGBA[1] = re.shaderRGBA[2] = blinding ? 255 : 125;
+    trap_R_AddRefEntityToScene(&re);
+    trap_R_AddLightToScene(origin, radius*4.0f, 1.0f, blinding ? 1.0f : 0.10f, blinding ? 1.0f : 0.10f);
+}
+
+/* One spatial loop per charging actor. Four phase-matched PCM variants
+ * strengthen the hum as the same charge clock grows the visible sphere.
+ * Frame-scoped looping stops without an extra key-up sound event. */
+static void CG_AddForceChargeSound(int number, qboolean blinding, const vec3_t origin)
+{
+    int elapsed, stage;
+    sfxHandle_t sound;
+    if (number < 0 || number >= MAX_GENTITIES || !forceChargeVisual[number].last)
+        return;
+    elapsed = cg.time + 1 - forceChargeVisual[number].start;
+    if (elapsed < 0) elapsed = 0;
+    stage = elapsed >= OBP_FORCE_CHARGE_MSEC ? 3 : elapsed * 3 / OBP_FORCE_CHARGE_MSEC;
+    sound = cgs.media.forceChargeLoop[blinding ? 1 : 0][stage];
+    if (sound)
+        trap_S_AddLoopingSound(number, origin, vec3_origin, sound);
+}
+
+void CG_DrawLocalForceCharge(void)
+{
+    playerState_t *ps = &cg.predictedPlayerState;
+    qboolean active = (ps->fd.forcePowersActive & (1 << FP_TEAM_FORCE)) && ps->stats[STAT_HEALTH] > 0;
+    float radius;
+    vec3_t org;
+    if (cg.renderingThirdPerson) return;
+    radius = CG_ForceChargeRadius(ps->clientNum, active);
+    if (!radius || ps->pm_type == PM_SPECTATOR || cg.hyperspace) return;
+    VectorMA(cg.refdef.vieworg, 46.0f, cg.refdef.viewaxis[0], org);
+    // Level 3 melee channels a single sphere/light between both hands.
+    if (!(ps->weapon == WP_MELEE && ps->activeForcePass > FORCE_LEVEL_2))
+        VectorMA(org, 14.0f, cg.refdef.viewaxis[1], org);
+    VectorMA(org, -15.0f, cg.refdef.viewaxis[2], org);
+    CG_DrawChargedForceOrb(org, (ps->userInt3 & (1u << FLAG_DESTRUCTION2)) != 0, radius);
+    CG_AddForceChargeSound(ps->clientNum, (ps->userInt3 & (1u << FLAG_DESTRUCTION2)) != 0,
+        cg.refdef.vieworg);
 }
 
 void CG_Player( centity_t *cent ) {
@@ -16762,7 +17480,11 @@ void CG_Player( centity_t *cent ) {
 	qboolean		gotREyeMatrix = qfalse;
 	qboolean		g2HasWeapon = qfalse;
 	qboolean		drawPlayerSaber = qfalse;
+	qboolean        hideSaber;
 	qboolean		checkDroidShields = qfalse;
+	void			*desiredG2Weapon = NULL;
+	void			*desiredG2Weapon2 = NULL;
+	qboolean		displayDualWeapon = qfalse;
 
 	//first if we are not an npc and we are using an emplaced gun then make sure our
 	//angles are visually capped to the constraints (otherwise it's possible to lerp
@@ -16971,24 +17693,23 @@ void CG_Player( centity_t *cent ) {
 		ci = cent->npcClient;
 	}
 
+	CG_CampaignPlayerWeapon(cent, ci);
+
 	// it is possible to see corpses from disconnected players that may
 	// not have valid clientinfo
 	if ( !ci->infoValid ) {
 		return;
 	}
 
-	// Add the player to the radar if on the same team and its a team game
-			
-																												   
-	  
-	if (cgs.gametype >= GT_TEAM)
+	/* Collect living players and humanoid NPCs in every mode. The HUD applies
+	 * the server-provided skill range and visibility rules. */
+	if (cent->currentState.number != cg.snap->ps.clientNum &&
+		!(cent->currentState.eFlags & (EF_DEAD | EF_NODRAW)) &&
+		!(cent->currentState.powerups & (1 << PW_CLOAKED)) &&
+		ci->team != TEAM_SPECTATOR &&
+		!(cent->currentState.eType == ET_NPC && cent->currentState.NPC_class == CLASS_VEHICLE))
 	{
-		if ( cent->currentState.eType != ET_NPC &&
-			cg.snap->ps.clientNum != cent->currentState.number &&
-			ci->team == cg.snap->ps.persistant[PERS_TEAM] )
-		{
-			CG_AddRadarEnt(cent);
-		}
+		CG_AddRadarEnt(cent);
 	}
 
 	if (cent->currentState.eType == ET_NPC &&
@@ -17098,11 +17819,12 @@ void CG_Player( centity_t *cent ) {
 			int boltIndex = (i == 0) ? boltIndex1 : boltIndex2;
 			if (boltIndex == -1)
 				continue;
-			trap_G2API_GetBoltMatrix( cent->ghoul2, 0,
+			if (!trap_G2API_GetBoltMatrix( cent->ghoul2, 0,
 						   boltIndex,
 						   &mat, cent->turAngles, cent->lerpOrigin, cg.time,
 						   cgs.gameModels,
-						   cent->modelScale );
+						   cent->modelScale ))
+				continue; // Absent/invalid tag must not feed an uninitialized matrix to FX.
 			BG_GiveMeVectorFromMatrix( &mat, ORIGIN, boltOrg );
 			BG_GiveMeVectorFromMatrix( &mat, NEGATIVE_X, boltAng );
 			trap_FX_PlayEffectID(trap_FX_RegisterEffect( "rockettrooper/flameNEW" ), boltOrg, boltAng, -1, -1);
@@ -17110,289 +17832,125 @@ void CG_Player( centity_t *cent ) {
 						 trap_S_RegisterSound( "sound/chars/boba/jethover" ) );
 		}
 	}
-	if ((cent->currentState.eFlags & EF_JETPACK) && !(cent->currentState.eFlags & EF_DEAD))
-	{ //should have a jetpack attached
-		//1 is rhand weap, 2 is lhand weap (akimbo sabs), 3 is jetpack
-		if (!trap_G2API_HasGhoul2ModelOnIndex(&(cent->ghoul2), 3))
+	if (!(cent->currentState.eType == ET_NPC && cent->currentState.NPC_class == CLASS_VEHICLE) &&
+		CG_VisibleJetpackChoice(cent) > 0 && !(cent->currentState.eFlags & EF_DEAD))
+	{
+		const int choice = CG_VisibleJetpackChoice(cent);
+		const qboolean boots = (choice >= 17) ? qtrue : qfalse;
+		const int entityNum = cent->currentState.number;
+		if (s_obpJetpackLastChoice[entityNum] != choice)
 		{
-			if(cent->currentState.userInt3 & (1 << FLAG_JETPACK3) && cent->currentState.userInt3 & (1 << FLAG_JETPACK4))
-			{
-			if(cg_g2Jetpack9Instance)
-			{
-			trap_G2API_CopySpecificGhoul2Model(cg_g2Jetpack9Instance, 0, cent->ghoul2, 3);
-			}
-			}
-			else if(cent->currentState.userInt3 & (1 << FLAG_JETPACK2) && cent->currentState.userInt3 & (1 << FLAG_JETPACK5))
-			{
-			if(cg_g2Jetpack8Instance)
-			{
-			trap_G2API_CopySpecificGhoul2Model(cg_g2Jetpack8Instance, 0, cent->ghoul2, 3);
-			}
-			}
-			else if(cent->currentState.userInt3 & (1 << FLAG_JETPACK2) && cent->currentState.userInt3 & (1 << FLAG_JETPACK4))
-			{
-			if(cg_g2Jetpack7Instance)
-			{
-			trap_G2API_CopySpecificGhoul2Model(cg_g2Jetpack7Instance, 0, cent->ghoul2, 3);
-			}
-			}
-			else if(cent->currentState.userInt3 & (1 << FLAG_JETPACK2) && cent->currentState.userInt3 & (1 << FLAG_JETPACK3))
-			{
-			if(cg_g2Jetpack6Instance)
-			{
-			trap_G2API_CopySpecificGhoul2Model(cg_g2Jetpack6Instance, 0, cent->ghoul2, 3);
-			}
-			}
-			else if(cent->currentState.userInt3 & (1 << FLAG_JETPACK5))
-			{
-			if(cg_g2Jetpack5Instance)
-			{
-			trap_G2API_CopySpecificGhoul2Model(cg_g2Jetpack5Instance, 0, cent->ghoul2, 3);
-			}
-			}
-			else if(cent->currentState.userInt3 & (1 << FLAG_JETPACK4))
-			{
-			if(cg_g2Jetpack4Instance)
-			{
-			trap_G2API_CopySpecificGhoul2Model(cg_g2Jetpack4Instance, 0, cent->ghoul2, 3);
-			}
-			}
-			else if(cent->currentState.userInt3 & (1 << FLAG_JETPACK3))
-			{
-			if(cg_g2Jetpack3Instance)
-			{
-			trap_G2API_CopySpecificGhoul2Model(cg_g2Jetpack3Instance, 0, cent->ghoul2, 3);
-			}
-			}
-			else if(cent->currentState.userInt3 & (1 << FLAG_JETPACK2))
-			{
-			if(cg_g2Jetpack2Instance)
-			{
-			trap_G2API_CopySpecificGhoul2Model(cg_g2Jetpack2Instance, 0, cent->ghoul2, 3);
-			}
-			}
-			else
-			{
-			if(cg_g2JetpackInstance)
-			{
-			trap_G2API_CopySpecificGhoul2Model(cg_g2JetpackInstance, 0, cent->ghoul2, 3);
-			} 
-			}
+			if (trap_G2API_HasGhoul2ModelOnIndex(&(cent->ghoul2), 3))
+				trap_G2API_RemoveGhoul2Model(&(cent->ghoul2), 3);
+			s_obpJetpackLastChoice[entityNum] = choice;
 		}
-
-		if (cent->currentState.eFlags & EF_JETPACK_ACTIVE)
+		if (boots)
 		{
-			mdxaBone_t mat;
-			vec3_t flamePos, flameDir;
-			int n = 0;
-
-			while (n < 2)
+			if (trap_G2API_HasGhoul2ModelOnIndex(&(cent->ghoul2), 3))
+				trap_G2API_RemoveGhoul2Model(&(cent->ghoul2), 3);
+		}
+		else if (!trap_G2API_HasGhoul2ModelOnIndex(&(cent->ghoul2), 3))
+		{
+			// Use the same individual-instance copy operation as the original
+			// CG_Player jetpack branches. Never substitute a different model.
+			void *instance = CG_OBPJetpackInstance(choice);
+			if (instance)
+				trap_G2API_CopySpecificGhoul2Model(instance, 0, cent->ghoul2, 3);
+		}
+		if ((choice == 1 || choice == 2 || boots) && CG_CampaignPlayerJetpackChoice(cent->currentState.number) < 0 &&
+			(cent->currentState.eFlags & EF_JETPACK_ACTIVE))
+		{
+			int n;
+			for (n = 0; n < ((choice >= 7 && choice <= 10) ? 1 : 2); ++n)
 			{
-				qboolean rocketBoots = ((cent->currentState.userInt3 & (1 << FLAG_JETPACK3)) &&
-					(cent->currentState.userInt3 & (1 << FLAG_JETPACK4))) ? qtrue : qfalse;
-				qboolean classicBobaPack = (!(cent->currentState.userInt3 & (1 << FLAG_JETPACK2)) &&
-					!(cent->currentState.userInt3 & (1 << FLAG_JETPACK3)) &&
-					!(cent->currentState.userInt3 & (1 << FLAG_JETPACK4)) &&
-					!(cent->currentState.userInt3 & (1 << FLAG_JETPACK5))) ? qtrue : qfalse;
-				qboolean classicBluePack = ((cent->currentState.userInt3 & (1 << FLAG_JETPACK2)) &&
-					!(cent->currentState.userInt3 & (1 << FLAG_JETPACK3)) &&
-					!(cent->currentState.userInt3 & (1 << FLAG_JETPACK4)) &&
-					!(cent->currentState.userInt3 & (1 << FLAG_JETPACK5))) ? qtrue : qfalse;
-
-				if (rocketBoots)
+				mdxaBone_t mat;
+				vec3_t flamePos, flameDir;
+				int bolt = -1;
+				qboolean hasBolt = qfalse;
+				if (boots)
 				{
-					int footBolt = trap_G2API_AddBolt(cent->ghoul2, 0, (n == 0) ? "*l_leg_foot" : "*r_leg_foot");
-
-					if (footBolt != -1)
+					bolt = trap_G2API_AddBolt(cent->ghoul2, 0, n == 0 ? "*l_leg_foot" : "*r_leg_foot");
+					if (bolt >= 0)
 					{
-						trap_G2API_GetBoltMatrix(cent->ghoul2, 0, footBolt, &mat, cent->turAngles, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale);
+						if (!trap_G2API_GetBoltMatrix(cent->ghoul2, 0, bolt, &mat, cent->turAngles, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale))
+							continue; // Rocketboot tag could not be resolved this frame.
 						BG_GiveMeVectorFromMatrix(&mat, ORIGIN, flamePos);
 						BG_GiveMeVectorFromMatrix(&mat, NEGATIVE_Z, flameDir);
 						VectorMA(flamePos, 2.0f, flameDir, flamePos);
-					}
-					else
-					{
-						VectorCopy(cent->lerpOrigin, flamePos);
-						flamePos[2] -= 24.0f;
-						flamePos[0] += (n == 0) ? -5.0f : 5.0f;
-						VectorSet(flameDir, 0.0f, 0.0f, -1.0f);
+						hasBolt = qtrue;
 					}
 				}
-				else if (classicBobaPack || classicBluePack)
+				else if (trap_G2API_HasGhoul2ModelOnIndex(&(cent->ghoul2), 3))
 				{
-					// The stock Boba jetpack and blue variant were already visually correct
-					// with their original JA/OBP tag layout. Preserve that proven placement
-					// and direction instead of forcing them through the new authored-tag path.
-					trap_G2API_GetBoltMatrix(cent->ghoul2, 3, n, &mat, cent->turAngles, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale);
+					// Resolve the named tag on the copied model rather than assuming
+					// its bolt indices are always 0 and 1. Missing tags can return -1.
+					bolt = trap_G2API_AddBolt(cent->ghoul2, 3, n == 0 ? "torso_ljet" : "torso_rjet");
+					if (bolt < 0)
+						continue; // Missing jet attachment: skip this effect safely.
+					if (!trap_G2API_GetBoltMatrix(cent->ghoul2, 3, bolt, &mat, cent->turAngles, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale))
+						continue; // Unavailable matrix: never read an uninitialized mat.
 					BG_GiveMeVectorFromMatrix(&mat, ORIGIN, flamePos);
-					if (n == 0)
+					// Original Z-6 packs have legacy tag orientation and exhaust offsets.
+					if (choice == 1 || choice == 2)
 					{
-						BG_GiveMeVectorFromMatrix(&mat, NEGATIVE_Y, flameDir);
-						VectorMA(flamePos, -9.5f, flameDir, flamePos);
-						BG_GiveMeVectorFromMatrix(&mat, POSITIVE_X, flameDir);
-						VectorMA(flamePos, -13.5f, flameDir, flamePos);
+						if (n == 0)
+						{
+							BG_GiveMeVectorFromMatrix(&mat, NEGATIVE_Y, flameDir);
+							VectorMA(flamePos, -9.5f, flameDir, flamePos);
+							BG_GiveMeVectorFromMatrix(&mat, POSITIVE_X, flameDir);
+							VectorMA(flamePos, -13.5f, flameDir, flamePos);
+						}
+						else
+						{
+							BG_GiveMeVectorFromMatrix(&mat, POSITIVE_X, flameDir);
+							VectorMA(flamePos, -9.5f, flameDir, flamePos);
+							BG_GiveMeVectorFromMatrix(&mat, NEGATIVE_Y, flameDir);
+							VectorMA(flamePos, -13.5f, flameDir, flamePos);
+						}
 					}
+					// The model-specific attachments have different baked jet-axis orientations.
+					// The Backpack pair (5/6) and Spacejet pair (15/16) use -X for
+					// outward/downward exhaust, not +X (which pointed flames upward).
+					// The SWTOR single-nozzle pair (7/8) has the opposite baked orientation:
+					// +X points its exhaust downward. Keep one flame per pack (existing loop).
+					else if (choice == 7 || choice == 8)
+						BG_GiveMeVectorFromMatrix(&mat, POSITIVE_X, flameDir);
 					else
-					{
-						BG_GiveMeVectorFromMatrix(&mat, POSITIVE_X, flameDir);
-						VectorMA(flamePos, -9.5f, flameDir, flamePos);
-						BG_GiveMeVectorFromMatrix(&mat, NEGATIVE_Y, flameDir);
-						VectorMA(flamePos, -13.5f, flameDir, flamePos);
-					}
-				}
-				else
-				{
-					// New backpack models use corrected GLM exhaust tags. Their tag origin is
-					// the exhaust coordinate, so do not add visual-compensation offsets here.
-					trap_G2API_GetBoltMatrix(cent->ghoul2, 3, n, &mat, cent->turAngles, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale);
-					BG_GiveMeVectorFromMatrix(&mat, ORIGIN, flamePos);
-
-					if (
-						// b_jetpack: FLAG_JETPACK3 only.
-						((cent->currentState.userInt3 & (1 << FLAG_JETPACK3)) &&
-						!(cent->currentState.userInt3 & (1 << FLAG_JETPACK2)) &&
-						!(cent->currentState.userInt3 & (1 << FLAG_JETPACK4)) &&
-						!(cent->currentState.userInt3 & (1 << FLAG_JETPACK5))) ||
-						// jetpack_metal: FLAG_JETPACK4 only. In-game test showed its flame vector is inverted
-						// relative to the corrected jetpack_white, so flip only this variant.
-						((cent->currentState.userInt3 & (1 << FLAG_JETPACK4)) &&
-						!(cent->currentState.userInt3 & (1 << FLAG_JETPACK2)) &&
-						!(cent->currentState.userInt3 & (1 << FLAG_JETPACK3)) &&
-						!(cent->currentState.userInt3 & (1 << FLAG_JETPACK5))) ||
-						// spacejet: FLAG_JETPACK2 + FLAG_JETPACK4. Match the now-good
-						// spacejetw exhaust direction.
-						((cent->currentState.userInt3 & (1 << FLAG_JETPACK2)) &&
-						(cent->currentState.userInt3 & (1 << FLAG_JETPACK4)) &&
-						!(cent->currentState.userInt3 & (1 << FLAG_JETPACK3)) &&
-						!(cent->currentState.userInt3 & (1 << FLAG_JETPACK5))) ||
-						// spacejetw: FLAG_JETPACK2 + FLAG_JETPACK5. Keep the good-looking
-						// direction confirmed in-game.
-						((cent->currentState.userInt3 & (1 << FLAG_JETPACK2)) &&
-						(cent->currentState.userInt3 & (1 << FLAG_JETPACK5)) &&
-						!(cent->currentState.userInt3 & (1 << FLAG_JETPACK3)) &&
-						!(cent->currentState.userInt3 & (1 << FLAG_JETPACK4))))
-					{
-						BG_GiveMeVectorFromMatrix(&mat, POSITIVE_X, flameDir);
-					}
-					else
-					{
 						BG_GiveMeVectorFromMatrix(&mat, NEGATIVE_X, flameDir);
-					}
+					hasBolt = qtrue;
 				}
-
-
+				if (!hasBolt)
+				{
+					if (!boots) continue;
+					VectorCopy(cent->lerpOrigin, flamePos);
+					flamePos[2] -= 24.0f;
+					flamePos[0] += (n == 0) ? -5.0f : 5.0f;
+					VectorSet(flameDir, 0.0f, 0.0f, -1.0f);
+				}
+				// A jetpack's exhaust colour is determined by its selected slot,
+				// NOT by the material/paint colour inferred from its model.
+				// Blue exhaust preserved by physical design through reorder: Z6 Blue (2), JT12 Blue (4),
+				// SWTOR Metal (7), Cody White (9), Clone Trooper White (11), Dark Trooper Metal (14),
+				// Spacejet Metal (15), Rocketboots Blue (18).
+				const qboolean blueExhaust = (choice == 2 || choice == 4 || choice == 7 || choice == 9 ||
+					choice == 11 || choice == 14 || choice == 15 || choice == 18) ? qtrue : qfalse;
+				const fxHandle_t exhaustEffect = blueExhaust ? cgs.effects.mRocketJet : cgs.effects.mBobaJet;
+				trap_FX_PlayEffectID(exhaustEffect, flamePos, flameDir, -1, -1);
 				if (cent->currentState.eFlags & EF_JETPACK_FLAMING)
-				{ //create effects
-					//FIXME: Just one big effect
-					//Play the effect
-
-					if ((cent->currentState.userInt3 & (1 << FLAG_JETPACK3) && cent->currentState.userInt3 & (1 << FLAG_JETPACK4))  )
-					{
-					trap_FX_PlayEffectID(cgs.effects.mBobaJet, flamePos, flameDir, -1, -1);
-					trap_FX_PlayEffectID(cgs.effects.mBobaJet, flamePos, flameDir, -1, -1);
-					trap_FX_PlayEffectID(cgs.effects.mBobaJet, flamePos, flameDir, -1, -1);
-					trap_FX_PlayEffectID(cgs.effects.mBobaJet, flamePos, flameDir, -1, -1);
-					}	
-					else if ((cent->currentState.userInt3 & (1 << FLAG_JETPACK2) && cent->currentState.userInt3 & (1 << FLAG_JETPACK5))  )
-					{
-					trap_FX_PlayEffectID(cgs.effects.mBobaJet, flamePos, flameDir, -1, -1);
-					trap_FX_PlayEffectID(cgs.effects.mBobaJet, flamePos, flameDir, -1, -1);
-					}	
-					else if ((cent->currentState.userInt3 & (1 << FLAG_JETPACK2) && cent->currentState.userInt3 & (1 << FLAG_JETPACK4))  )
-					{
-					trap_FX_PlayEffectID(cgs.effects.mRocketJet, flamePos, flameDir, -1, -1);
-					trap_FX_PlayEffectID(cgs.effects.mRocketJet, flamePos, flameDir, -1, -1);
-					}	
-					else if ((cent->currentState.userInt3 & (1 << FLAG_JETPACK2) && cent->currentState.userInt3 & (1 << FLAG_JETPACK3))  )
-					{
-					trap_FX_PlayEffectID(cgs.effects.mRocketJet, flamePos, flameDir, -1, -1);
-					trap_FX_PlayEffectID(cgs.effects.mRocketJet, flamePos, flameDir, -1, -1);
-					}					
-					else if ((cent->currentState.userInt3 & (1 << FLAG_JETPACK5)) )
-					{
-					trap_FX_PlayEffectID(cgs.effects.mRocketJet, flamePos, flameDir, -1, -1);
-					trap_FX_PlayEffectID(cgs.effects.mRocketJet, flamePos, flameDir, -1, -1);
-					}
-					else if ((cent->currentState.userInt3 & (1 << FLAG_JETPACK4) ))
-					{
-					trap_FX_PlayEffectID(cgs.effects.mBobaJet, flamePos, flameDir, -1, -1);
-					trap_FX_PlayEffectID(cgs.effects.mBobaJet, flamePos, flameDir, -1, -1);
-					}		
-					else if ((cent->currentState.userInt3 & (1 << FLAG_JETPACK3) ))
-					{
-					trap_FX_PlayEffectID(cgs.effects.mBobaJet, flamePos, flameDir, -1, -1);
-					trap_FX_PlayEffectID(cgs.effects.mBobaJet, flamePos, flameDir, -1, -1);	
-					}
-					else if ((cent->currentState.userInt3 & (1 << FLAG_JETPACK2) ))
-					{
-					trap_FX_PlayEffectID(cgs.effects.mRocketJet, flamePos, flameDir, -1, -1);
-					trap_FX_PlayEffectID(cgs.effects.mRocketJet, flamePos, flameDir, -1, -1);
-					}					
-					else
-					{
-					trap_FX_PlayEffectID(cgs.effects.mBobaJet, flamePos, flameDir, -1, -1);
-					trap_FX_PlayEffectID(cgs.effects.mBobaJet, flamePos, flameDir, -1, -1);						
-					}
-					//Keep the jet fire sound looping
-					trap_S_AddLoopingSound( cent->currentState.number, cent->lerpOrigin, vec3_origin, 
-						trap_S_RegisterSound( "sound/effects/fire_lp" ) );
+				{
+					trap_S_AddLoopingSound(cent->currentState.number, cent->lerpOrigin, vec3_origin,
+						trap_S_RegisterSound("sound/effects/fire_lp"));
 				}
-				else
-				{ //just idling
-					//FIXME: Different smaller effect for idle
-					//Play the effect
-					if ((cent->currentState.userInt3 & (1 << FLAG_JETPACK3) && cent->currentState.userInt3 & (1 << FLAG_JETPACK4))  )
-					{
-					trap_FX_PlayEffectID(cgs.effects.mBobaJet, flamePos, flameDir, -1, -1);
-					trap_FX_PlayEffectID(cgs.effects.mBobaJet, flamePos, flameDir, -1, -1);
-					}	
-					else if ((cent->currentState.userInt3 & (1 << FLAG_JETPACK2) && cent->currentState.userInt3 & (1 << FLAG_JETPACK5))  )
-					{
-					trap_FX_PlayEffectID(cgs.effects.mBobaJet, flamePos, flameDir, -1, -1);
-					}	
-					else if ((cent->currentState.userInt3 & (1 << FLAG_JETPACK2) && cent->currentState.userInt3 & (1 << FLAG_JETPACK4))  )
-					{
-					trap_FX_PlayEffectID(cgs.effects.mRocketJet, flamePos, flameDir, -1, -1);
-					}	
-					else if ((cent->currentState.userInt3 & (1 << FLAG_JETPACK2) && cent->currentState.userInt3 & (1 << FLAG_JETPACK3))  )
-					{
-					trap_FX_PlayEffectID(cgs.effects.mRocketJet, flamePos, flameDir, -1, -1);
-					}					
-					else if ((cent->currentState.userInt3 & (1 << FLAG_JETPACK5)) )
-					{
-					trap_FX_PlayEffectID(cgs.effects.mRocketJet, flamePos, flameDir, -1, -1);
-					}
-					else if ((cent->currentState.userInt3 & (1 << FLAG_JETPACK4) ))
-					{
-					trap_FX_PlayEffectID(cgs.effects.mBobaJet, flamePos, flameDir, -1, -1);
-					}		
-					else if ((cent->currentState.userInt3 & (1 << FLAG_JETPACK3) ))
-					{
-					trap_FX_PlayEffectID(cgs.effects.mBobaJet, flamePos, flameDir, -1, -1);	
-					}
-					else if ((cent->currentState.userInt3 & (1 << FLAG_JETPACK2) ))
-					{
-					trap_FX_PlayEffectID(cgs.effects.mRocketJet, flamePos, flameDir, -1, -1);
-					}					
-					else
-					{
-					trap_FX_PlayEffectID(cgs.effects.mBobaJet, flamePos, flameDir, -1, -1);				
-					}
-				}
-
-				n++;
 			}
-
-			trap_S_AddLoopingSound( cent->currentState.number, cent->lerpOrigin, vec3_origin, 
-				trap_S_RegisterSound( "sound/boba/JETHOVER" ) );
+			trap_S_AddLoopingSound(cent->currentState.number, cent->lerpOrigin, vec3_origin,
+					trap_S_RegisterSound("sound/boba/JETHOVER"));
 		}
 	}
-	else if (trap_G2API_HasGhoul2ModelOnIndex(&(cent->ghoul2), 3))
-	{ //fixme: would be good if this could be done not every frame
-			
-									 
-	  
-		trap_G2API_RemoveGhoul2Model(&(cent->ghoul2), 3);
+	else
+	{
+		s_obpJetpackLastChoice[cent->currentState.number] = 0;
+		if (trap_G2API_HasGhoul2ModelOnIndex(&(cent->ghoul2), 3))
+			trap_G2API_RemoveGhoul2Model(&(cent->ghoul2), 3);
 	}
 
 	g2HasWeapon = trap_G2API_HasGhoul2ModelOnIndex(&(cent->ghoul2), 1);
@@ -17504,11 +18062,7 @@ void CG_Player( centity_t *cent ) {
    
   
 	 
-	if (CG_IsMindTricked(cent->currentState.trickedentindex,
-		cent->currentState.trickedentindex2,
-		cent->currentState.trickedentindex3,
-		cent->currentState.trickedentindex4,
-		cg.snap->ps.clientNum))
+	if (CG_IsMindTricked(cent->currentState.trickedentindex, cg.snap->ps.clientNum))
 	{
 		if (cent->trickAlpha > 1)
 		{
@@ -17554,7 +18108,7 @@ void CG_Player( centity_t *cent ) {
 
 	// get the player model information
 	renderfx = 0;
-	if ( cent->currentState.number == cg.snap->ps.clientNum) 
+	if ( cent->currentState.number == cg.snap->ps.clientNum && !CG_CampaignRemoteView())
 	{
 		if (!cg.renderingThirdPerson) 
 		{
@@ -17606,92 +18160,91 @@ void CG_Player( centity_t *cent ) {
 	//[/SaberThrowSys]
 
 	//[DualPistols]
-	if (cent->ghoul2 && 
-		(cent->currentState.eType != ET_NPC || (cent->currentState.NPC_class != CLASS_VEHICLE&&cent->currentState.NPC_class != CLASS_REMOTE&&cent->currentState.NPC_class != CLASS_SEEKER)) && //don't add weapon models to NPCs that have no bolt for them!
-		((cent->ghoul2weapon != CG_G2WeaponInstance(cent, cent->currentState.weapon)) ||
-		//WeaponMod FIXME?
-		(cent->ghoul2weapon2 != CG_G2WeaponInstance2(cent, cent->currentState.weapon) && ((cent->currentState.eFlags & EF_DUAL_WEAPONS)/* && (cent->currentState.weapon != WP_SABER)*/)) ||
-		(cent->ghoul2weapon2 != NULL && ((!(cent->currentState.eFlags & EF_DUAL_WEAPONS) )/*|| (cent->currentState.weapon == WP_SABER)*/))) &&
-		!(cent->currentState.eFlags & EF_DEAD) && !cent->torsoBolt &&
-		cg.snap && (cent->currentState.number != cg.snap->ps.clientNum || (cg.snap->ps.pm_flags & PMF_FOLLOW)))
-	//[/DualPistols]
+	if (cent->ghoul2 &&
+		(cent->currentState.eType != ET_NPC ||
+		 (cent->currentState.NPC_class != CLASS_VEHICLE &&
+		  cent->currentState.NPC_class != CLASS_REMOTE &&
+		  cent->currentState.NPC_class != CLASS_SEEKER)) &&
+		!(cent->currentState.eFlags & EF_DEAD) &&
+		!cent->torsoBolt &&
+		cg.snap &&
+		(cent->currentState.number != cg.snap->ps.clientNum || (cg.snap->ps.pm_flags & PMF_FOLLOW)))
 	{
-		if (ci->team == TEAM_SPECTATOR)
-		{
-			cent->ghoul2weapon = NULL;
-			cent->weapon = 0;
-		}
-		else
-		{
-			CG_CopyG2WeaponInstance(cent, cent->currentState.weapon, cent->ghoul2);
-			if (cent->currentState.eType == ET_NPC && cent->currentState.NPC_class == CLASS_ROCKETTROOPER)
-				trap_G2API_SetBoltInfo(cent->ghoul2, 1, 1); // rocki has rhand on bolt 1															 
+		// Resolve both desired sources once.  This keeps the option variant and
+		// second-hand state coherent for the complete Ghoul2 update.
+		displayDualWeapon = CG_ShouldDisplayDualWeapon(cent, NULL, cent->currentState.weapon);
+		desiredG2Weapon = CG_G2WeaponInstance(cent, cent->currentState.weapon);
+		desiredG2Weapon2 = displayDualWeapon ?
+			CG_G2WeaponInstance2(cent, cent->currentState.weapon) : NULL;
 
-			if (cent->currentState.eType != ET_NPC)
+		if (cent->ghoul2weapon != desiredG2Weapon || cent->ghoul2weapon2 != desiredG2Weapon2)
+		{
+			if (ci->team == TEAM_SPECTATOR)
 			{
-				if (cent->weapon == WP_SABER 
-					&& cent->weapon != cent->currentState.weapon 
-					&& !cent->currentState.saberHolstered)
-				{ //switching away from the saber
-					//trap_S_StartSound(cent->lerpOrigin, cent->currentState.number, CHAN_AUTO, trap_S_RegisterSound( "sound/weapons/saber/saberoffquick.wav" ));
-					if (ci->saber[0].soundOff 
-						&& !cent->currentState.saberHolstered)
-					{
-						trap_S_StartSound(cent->lerpOrigin, cent->currentState.number, CHAN_AUTO, ci->saber[0].soundOff);
-					}
+				cent->ghoul2weapon = NULL;
+				cent->ghoul2weapon2 = NULL;
+				cent->weapon = WP_NONE;
+			}
+			else
+			{
+				CG_CopyG2WeaponInstance(cent, cent->currentState.weapon, cent->ghoul2);
+				if (cent->currentState.eType == ET_NPC &&
+					cent->currentState.NPC_class == CLASS_ROCKETTROOPER)
+				{
+					trap_G2API_SetBoltInfo(cent->ghoul2, 1, 1);
+				}
 
-					if (ci->saber[1].soundOff &&
-						ci->saber[1].model[0] &&
+				if (cent->currentState.eType != ET_NPC)
+				{
+					if (cent->weapon == WP_SABER &&
+						cent->weapon != cent->currentState.weapon &&
 						!cent->currentState.saberHolstered)
 					{
-						trap_S_StartSound(cent->lerpOrigin, cent->currentState.number, CHAN_AUTO, ci->saber[1].soundOff);
-					}
+						if (ci->saber[0].soundOff)
+						{
+							trap_S_StartSound(cent->lerpOrigin, cent->currentState.number,
+								CHAN_AUTO, ci->saber[0].soundOff);
+						}
 
-				}
-				else if (cent->currentState.weapon == WP_SABER
-					&& cent->weapon != cent->currentState.weapon 
-					&& !cent->saberWasInFlight)
-				{ //switching to the saber
-					//trap_S_StartSound(cent->lerpOrigin, cent->currentState.number, CHAN_AUTO, trap_S_RegisterSound( "sound/weapons/saber/saberon.wav" ));
-					if (ci->saber[0].soundOn)
+						if (ci->saber[1].soundOff && ci->saber[1].model[0])
+						{
+							trap_S_StartSound(cent->lerpOrigin, cent->currentState.number,
+								CHAN_AUTO, ci->saber[1].soundOff);
+						}
+					}
+					else if (cent->currentState.weapon == WP_SABER &&
+						cent->weapon != cent->currentState.weapon &&
+						!cent->saberWasInFlight)
 					{
-						trap_S_StartSound(cent->lerpOrigin, cent->currentState.number, CHAN_AUTO, ci->saber[0].soundOn);
-					}
+						if (ci->saber[0].soundOn)
+						{
+							trap_S_StartSound(cent->lerpOrigin, cent->currentState.number,
+								CHAN_AUTO, ci->saber[0].soundOn);
+						}
 
-					if (ci->saber[1].soundOn)
-					{
-						trap_S_StartSound(cent->lerpOrigin, cent->currentState.number, CHAN_AUTO, ci->saber[1].soundOn);
-					}
+						if (ci->saber[1].soundOn)
+						{
+							trap_S_StartSound(cent->lerpOrigin, cent->currentState.number,
+								CHAN_AUTO, ci->saber[1].soundOn);
+						}
 
-					BG_SI_SetDesiredLength(&ci->saber[0], 0, -1);
-					BG_SI_SetDesiredLength(&ci->saber[1], 0, -1);
+						BG_SI_SetDesiredLength(&ci->saber[0], 0, -1);
+						BG_SI_SetDesiredLength(&ci->saber[1], 0, -1);
+					}
 				}
+
+				cent->weapon = cent->currentState.weapon;
+				cent->ghoul2weapon = desiredG2Weapon;
+				cent->ghoul2weapon2 = desiredG2Weapon2;
 			}
-
-			cent->weapon = cent->currentState.weapon;
-
-
-			cent->ghoul2weapon = CG_G2WeaponInstance(cent, cent->currentState.weapon);
-			//[DualPistols]
-			if ((cent->currentState.eFlags & EF_DUAL_WEAPONS) &&
-				(cent->currentState.weapon == WP_BRYAR_PISTOL))
-				cent->ghoul2weapon2 = CG_G2WeaponInstance2(cent, cent->currentState.weapon);
-			else if ((cent->currentState.eFlags & EF_DUAL_WEAPONS) &&
-				(cent->currentState.weapon == WP_BRYAR_OLD))
-				cent->ghoul2weapon2 = CG_G2WeaponInstance2(cent, cent->currentState.weapon); 
-			else if ((cent->currentState.eFlags & EF_DUAL_WEAPONS) &&
-				(cent->currentState.weapon == WP_STUN_BATON))
-				cent->ghoul2weapon2 = CG_G2WeaponInstance2(cent, cent->currentState.weapon);
-			else
-				cent->ghoul2weapon2 = NULL;   
-			//[/DualPistols]	
-			
 		}
 	}
 	else if ((cent->currentState.eFlags & EF_DEAD) || cent->torsoBolt)
 	{
-		cent->ghoul2weapon = NULL; //be sure to update after respawning/getting limb regrown
+		cent->ghoul2weapon = NULL;
+		cent->ghoul2weapon2 = NULL;
 	}
+	//[/DualPistols]
 
 	//[VisualWeapons]
 	//Update the visual weapons to make sure everything is place
@@ -17742,101 +18295,23 @@ void CG_Player( centity_t *cent ) {
 
 	team = ci->team;
 
-	if (cgs.gametype >= GT_TEAM && cg_drawFriend.integer &&
-		cent->currentState.number != cg.snap->ps.clientNum &&
-		cent->currentState.eType != ET_NPC)
-	{	// If the view is either a spectator or on the same team as this character, show a symbol above their head.
-		if ((cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR || cg.snap->ps.persistant[PERS_TEAM] == team) &&
-			!(cent->currentState.eFlags & EF_DEAD))
-		{
-			if (cgs.gametype == GT_SIEGE)
-			{ //check for per-map team shaders
-				if (team == SIEGETEAM_TEAM1)
-				{
-					if (cgSiegeTeam1PlShader)
-					{
-						CG_PlayerFloatSprite( cent, cgSiegeTeam1PlShader);
-					}
-					else
-					{ //if there isn't one fallback to default
-						CG_PlayerFloatSprite( cent, cgs.media.teamRedShader);
-					}
-				}
-				else
-				{
-					if (cgSiegeTeam2PlShader)
-					{
-						CG_PlayerFloatSprite( cent, cgSiegeTeam2PlShader);
-					}
-					else
-					{ //if there isn't one fallback to default
-						CG_PlayerFloatSprite( cent, cgs.media.teamBlueShader);
-					}
-				}
-			}
-			else
-			{ //generic teamplay
-				if (team == TEAM_RED)
-				{
-					CG_PlayerFloatSprite( cent, cgs.media.teamRedShader);
-				}
-				else	// if (team == TEAM_BLUE)
-				{
-					CG_PlayerFloatSprite( cent, cgs.media.teamBlueShader);
-				}
-			}
-		}
-	}
-	else if (cgs.gametype == GT_POWERDUEL && cg_drawFriend.integer &&
-		cent->currentState.number != cg.snap->ps.clientNum)
+	/* Faction identity is skin-based and independent of game mode or team. */
+	if (CG_ShowSkinFaction(cent, ci))
 	{
-		if (cg.predictedPlayerState.persistant[PERS_TEAM] != TEAM_SPECTATOR &&
-			cent->currentState.number < MAX_CLIENTS &&
-			!(cent->currentState.eFlags & EF_DEAD) &&
-			ci &&
-			cgs.clientinfo[cg.snap->ps.clientNum].duelTeam == ci->duelTeam)
-		{ //ally in powerduel, so draw the icon
-			CG_PlayerFloatSprite( cent, cgs.media.powerDuelAllyShader);
-		}
-		else if (cg.predictedPlayerState.persistant[PERS_TEAM] == TEAM_SPECTATOR &&
-			cent->currentState.number < MAX_CLIENTS &&
-			!(cent->currentState.eFlags & EF_DEAD) &&
-			ci->duelTeam == DUELTEAM_LONE)
-		{
-			CG_PlayerFloatSprite( cent, cgs.media.powerDuelLoneShader);
-		}
-		else if (cg.predictedPlayerState.persistant[PERS_TEAM] == TEAM_SPECTATOR &&
-			cent->currentState.number < MAX_CLIENTS &&
-			!(cent->currentState.eFlags & EF_DEAD) &&
-			ci->duelTeam == DUELTEAM_DOUBLE)
-		{
-			CG_PlayerFloatSprite( cent, cgs.media.powerDuelDoubleShader);
-		}
+		int faction = CG_SkinFaction(cent, ci);
+		if (faction >= 0 && obpFactionIconShaders[faction])
+			CG_SkinFactionFloatSprite(cent, obpFactionIconShaders[faction]);
 	}
 
-	if (cgs.gametype == GT_JEDIMASTER && cg_drawFriend.integer &&
-		cent->currentState.number != cg.snap->ps.clientNum)			// Don't show a sprite above a player's own head in 3rd person.
-	{	// If the view is either a spectator or on the same team as this character, show a symbol above their head.
-		if ((cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR || cg.snap->ps.persistant[PERS_TEAM] == team) &&
-			!(cent->currentState.eFlags & EF_DEAD))
-		{
-			if (CG_ThereIsAMaster())
-			{
-  
-				if (!cg.snap->ps.isJediMaster)
-				{
-					if (!cent->currentState.isJediMaster)
-					{
-						CG_PlayerFloatSprite( cent, cgs.media.teamRedShader);
-					}
-				}
-  
-			}
-		}
-	}
 
-	// add the shadow
-	shadow = CG_PlayerShadow( cent, &shadowPlane );
+	// add the shadow.  R147 skips distant per-actor shadow traces only in
+	// genuinely dense scenes; actor geometry and active weapons still render.
+	if (CG_OBP_DenseActorSecondaryLOD(cent, 600.0f, 360.0f)) {
+		shadow = qfalse;
+		shadowPlane = 0.0f;
+	} else {
+		shadow = CG_PlayerShadow( cent, &shadowPlane );
+	}
 
 	if ( ((cent->currentState.eFlags & EF_SEEKERDRONE) || cent->currentState.genericenemyindex != -1) && cent->currentState.eType != ET_NPC )
 	{
@@ -17928,6 +18403,7 @@ void CG_Player( centity_t *cent ) {
 
 	VectorCopy( cent->lerpOrigin, legs.lightingOrigin );
 	legs.shadowPlane = shadowPlane;
+	if (CG_CampaignIsViewEntity(cent)) renderfx |= RF_THIRD_PERSON;
 	legs.renderfx = renderfx;
 	if (cg_shadows.integer == 2 && (renderfx & RF_THIRD_PERSON))
 	{ //can see own shadow
@@ -17976,8 +18452,11 @@ void CG_Player( centity_t *cent ) {
 	//It works and we end up only reconstructing it once, but it doesn't seem like the best solution.
 	trap_G2API_GetBoltMatrix(cent->ghoul2, 0, ci->bolt_lhand, &lHandMatrix, cent->turAngles, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale);
 	gotLHandMatrix = qtrue;
-	trap_G2API_GetBoltMatrix(cent->ghoul2, 0, ci->bolt_rhand, &rHandMatrix, cent->turAngles, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale);
-	gotRHandMatrix = qtrue;	
+	/* R193: the left-hand query above already reconstructs the skeleton.
+	 * Every right-hand effect below has its own !gotRHandMatrix guard; defer
+	 * that second query until an active Force/item effect actually uses it.
+	 * Ordinary gunfire no longer pays for an otherwise unused hand matrix. */
+	CG_CampaignActorLighting(cent, ci, &legs, rootAngles);
 	//[TrueView]
 	//Restrict True View Model changes to the player and do the True View camera view work.
 	if (cg.snap && cent->currentState.number == cg.snap->ps.clientNum)
@@ -18258,6 +18737,8 @@ SkipTrueView:
 	// get the animation state (after rotation, to allow feet shuffle)
 	CG_PlayerAnimation( cent, &legs.oldframe, &legs.frame, &legs.backlerp,
 		 &torso.oldframe, &torso.frame, &torso.backlerp );
+
+	CG_OBPDrawCorrectedJetpack(cent);
 
 	// add the talk baloon or disconnect icon
 	CG_PlayerSprites( cent );
@@ -18991,172 +19472,66 @@ SkipTrueView:
 		}
 	}
 
-	if (cent->currentState.activeForcePass && cent->currentState.forcePowersActive & (1 << FP_TEAM_FORCE)
-		&& cent->currentState.NPC_class != CLASS_VEHICLE)
-	{
-	if (cent->currentState.userInt3 & (1 << FLAG_DESTRUCTION2))
-	{
-		vec3_t axis[3];
-		vec3_t tAng, fAng, fxDir;
-		vec3_t efOrgL; //origin left hand
-		vec3_t efOrgR; //origin right hand
-																		  
+    /* Reuse the original two-hand stance at rank 3 with melee selected.
+     * Render one shared charge, matching the server's actual cast origin. */
+    if (cent->currentState.number != cg.predictedPlayerState.clientNum || cg.renderingThirdPerson)
+    {
+        qboolean active = (cent->currentState.forcePowersActive & (1 << FP_TEAM_FORCE)) &&
+            cent->currentState.NPC_class != CLASS_VEHICLE && !(cent->currentState.eFlags & EF_DEAD);
+        float radius = CG_ForceChargeRadius(cent->currentState.number, active);
+        if (radius)
+        {
+            qboolean twoHands = cent->currentState.weapon == WP_MELEE &&
+                (cent->currentState.activeForcePass == FORCE_LEVEL_3 ||
+                 cent->currentState.torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING_HOLD);
+            vec3_t org, forward, right;
+            AngleVectors(cent->lerpAngles, forward, right, NULL);
+            VectorCopy(cent->lerpOrigin, org);
+            org[2] += 16;
+            VectorMA(org, 20.0f, forward, org);
+            if (!twoHands)
+            {
+                VectorMA(org, -10.0f, right, org);
+                if (gotLHandMatrix || (cent->ghoul2 && ci->bolt_lhand >= 0 &&
+                    trap_G2API_GetBoltMatrix(cent->ghoul2, 0, ci->bolt_lhand, &lHandMatrix,
+                        cent->turAngles, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale)))
+                {
+                    gotLHandMatrix = qtrue;
+                    org[0] = lHandMatrix.matrix[0][3];
+                    org[1] = lHandMatrix.matrix[1][3];
+                    org[2] = lHandMatrix.matrix[2][3];
+                    VectorMA(org, 5.0f, forward, org);
+                }
+            }
+            else if (cent->ghoul2 && ci->bolt_lhand >= 0 && ci->bolt_rhand >= 0 &&
+                trap_G2API_GetBoltMatrix(cent->ghoul2, 0, ci->bolt_lhand, &lHandMatrix,
+                    cent->turAngles, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale) &&
+                trap_G2API_GetBoltMatrix(cent->ghoul2, 0, ci->bolt_rhand, &rHandMatrix,
+                    cent->turAngles, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale))
+            {
+                vec3_t leftHand, rightHand, center;
+                float leftDist, rightDist;
+                gotLHandMatrix = gotRHandMatrix = qtrue;
+                VectorSet(leftHand, lHandMatrix.matrix[0][3], lHandMatrix.matrix[1][3], lHandMatrix.matrix[2][3]);
+                VectorSet(rightHand, rHandMatrix.matrix[0][3], rHandMatrix.matrix[1][3], rHandMatrix.matrix[2][3]);
+                leftDist = DistanceSquared(leftHand, cent->lerpOrigin);
+                rightDist = DistanceSquared(rightHand, cent->lerpOrigin);
+                if (leftDist > 4.0f && leftDist < 10000.0f &&
+                    rightDist > 4.0f && rightDist < 10000.0f)
+                {
+                    VectorAdd(leftHand, rightHand, center);
+                    VectorScale(center, 0.5f, center);
+                    VectorMA(center, 5.0f, forward, org);
+                }
+            }
+            CG_DrawChargedForceOrb(org, (cent->currentState.userInt3 & (1u << FLAG_DESTRUCTION2)) != 0, radius);
+            CG_AddForceChargeSound(cent->currentState.number,
+                (cent->currentState.userInt3 & (1u << FLAG_DESTRUCTION2)) != 0,
+                cent->lerpOrigin);
+        }
+    }
 
-		VectorSet( tAng, cent->turAngles[PITCH], cent->turAngles[YAW], cent->turAngles[ROLL] );
-
-		VectorSet( fAng, cent->pe.torso.pitchAngle, cent->pe.torso.yawAngle, 0 );
-
-		AngleVectors( fAng, fxDir, NULL, NULL );
-
-		if (cent->currentState.torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING
-			|| cent->currentState.torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING_START
-			|| cent->currentState.torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING_HOLD
-			|| cent->currentState.torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING_RELEASE)
-		{
-			
-			if (!gotRHandMatrix)
-			{
-				trap_G2API_GetBoltMatrix(cent->ghoul2, 0, ci->bolt_rhand, &rHandMatrix, cent->turAngles, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale);
-				gotRHandMatrix = qtrue;
-			}					
-			efOrgR[0] = rHandMatrix.matrix[0][3]; //right hand matrix -> efOrgR
-			efOrgR[1] = rHandMatrix.matrix[1][3];
-			efOrgR[2] = rHandMatrix.matrix[2][3];
-
-			if (!gotLHandMatrix)
-			{
-				trap_G2API_GetBoltMatrix(cent->ghoul2, 0, ci->bolt_lhand, &lHandMatrix, cent->turAngles, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale);
-				gotLHandMatrix = qtrue;
-			}
-			efOrgL[0] = lHandMatrix.matrix[0][3]; //left hand matrix -> efOrgL
-			efOrgL[1] = lHandMatrix.matrix[1][3];
-			efOrgL[2] = lHandMatrix.matrix[2][3];
-		}
-		else
-		{
-																																																							  
-			if (!gotLHandMatrix)
-			{
-				trap_G2API_GetBoltMatrix(cent->ghoul2, 0, ci->bolt_lhand, &lHandMatrix, cent->turAngles, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale);
-				gotLHandMatrix = qtrue;
-			}
-			efOrgL[0] = lHandMatrix.matrix[0][3]; //just for the simple lightning from the left hand
-			efOrgL[1] = lHandMatrix.matrix[1][3];
-			efOrgL[2] = lHandMatrix.matrix[2][3];
-		}
-
-		AnglesToAxis(fAng, axis);
- 
-		if (cent->currentState.activeForcePass > FORCE_LEVEL_2)
-			{//arc
-			if (cent->currentState.torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING
-				|| cent->currentState.torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING_START
-				|| cent->currentState.torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING_HOLD
-				|| cent->currentState.torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING_RELEASE)
-			{
-		 
-																	  
-																																																								 
-				trap_FX_PlayEntityEffectID(cgs.effects.forceBlinding, efOrgR, axis, -1, -1, -1, -1);
-   
-
-				trap_FX_PlayEntityEffectID(cgs.effects.forceBlinding, efOrgL, axis, -1, -1, -1, -1);
-			}
-			else if ((cent->currentState.torsoAnim == BOTH_FORCELIGHTNING_HOLD)||(cent->currentState.torsoAnim == BOTH_FORCEGRIP_HOLD))
-			{
-				trap_FX_PlayEntityEffectID(cgs.effects.forceBlinding, efOrgL, axis, -1, -1, -1, -1);
-			}
-			}
-		else if (cent->currentState.activeForcePass <= FORCE_LEVEL_2 && ((cent->currentState.torsoAnim == BOTH_FORCELIGHTNING_HOLD)||(cent->currentState.torsoAnim == BOTH_FORCEGRIP_HOLD)) )
-			{
-				trap_FX_PlayEntityEffectID(cgs.effects.forceBlinding, efOrgL, axis, -1, -1, -1, -1);
-			}
-		
-
-	}
-	else
-	{
-		vec3_t axis[3];
-		vec3_t tAng, fAng, fxDir;
-		vec3_t efOrgL; //origin left hand
-		vec3_t efOrgR; //origin right hand
-																		  
-
-		VectorSet( tAng, cent->turAngles[PITCH], cent->turAngles[YAW], cent->turAngles[ROLL] );
-
-		VectorSet( fAng, cent->pe.torso.pitchAngle, cent->pe.torso.yawAngle, 0 );
-
-		AngleVectors( fAng, fxDir, NULL, NULL );
-
-		if (cent->currentState.torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING
-			|| cent->currentState.torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING_START
-			|| cent->currentState.torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING_HOLD
-			|| cent->currentState.torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING_RELEASE)
-		{
-			
-			if (!gotRHandMatrix)
-			{
-				trap_G2API_GetBoltMatrix(cent->ghoul2, 0, ci->bolt_rhand, &rHandMatrix, cent->turAngles, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale);
-				gotRHandMatrix = qtrue;
-			}					
-			efOrgR[0] = rHandMatrix.matrix[0][3]; //right hand matrix -> efOrgR
-			efOrgR[1] = rHandMatrix.matrix[1][3];
-			efOrgR[2] = rHandMatrix.matrix[2][3];
-
-			if (!gotLHandMatrix)
-			{
-				trap_G2API_GetBoltMatrix(cent->ghoul2, 0, ci->bolt_lhand, &lHandMatrix, cent->turAngles, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale);
-				gotLHandMatrix = qtrue;
-			}
-			efOrgL[0] = lHandMatrix.matrix[0][3]; //left hand matrix -> efOrgL
-			efOrgL[1] = lHandMatrix.matrix[1][3];
-			efOrgL[2] = lHandMatrix.matrix[2][3];
-		}
-		else
-		{
-																																																							  
-			if (!gotLHandMatrix)
-			{
-				trap_G2API_GetBoltMatrix(cent->ghoul2, 0, ci->bolt_lhand, &lHandMatrix, cent->turAngles, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale);
-				gotLHandMatrix = qtrue;
-			}
-			efOrgL[0] = lHandMatrix.matrix[0][3]; //just for the simple lightning from the left hand
-			efOrgL[1] = lHandMatrix.matrix[1][3];
-			efOrgL[2] = lHandMatrix.matrix[2][3];
-		}
-
-		AnglesToAxis(fAng, axis);
- 
-		if (cent->currentState.activeForcePass > FORCE_LEVEL_2)
-			{//arc
-			if (cent->currentState.torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING
-				|| cent->currentState.torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING_START
-				|| cent->currentState.torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING_HOLD
-				|| cent->currentState.torsoAnim == BOTH_FORCE_2HANDEDLIGHTNING_RELEASE)
-			{
-		 
-																	  
-																																																								 
-				trap_FX_PlayEntityEffectID(cgs.effects.forceDestruction, efOrgR, axis, -1, -1, -1, -1);
-   
-
-				trap_FX_PlayEntityEffectID(cgs.effects.forceDestruction, efOrgL, axis, -1, -1, -1, -1);
-			}
-			else if ((cent->currentState.torsoAnim == BOTH_FORCELIGHTNING_HOLD)||(cent->currentState.torsoAnim == BOTH_FORCEGRIP_HOLD))
-			{
-				trap_FX_PlayEntityEffectID(cgs.effects.forceDestruction, efOrgL, axis, -1, -1, -1, -1);
-			}
-			}
-		else if (cent->currentState.activeForcePass <= FORCE_LEVEL_2 && ((cent->currentState.torsoAnim == BOTH_FORCELIGHTNING_HOLD)||(cent->currentState.torsoAnim == BOTH_FORCEGRIP_HOLD)) )
-			{
-				trap_FX_PlayEntityEffectID(cgs.effects.forceDestruction, efOrgL, axis, -1, -1, -1, -1);
-			}
-		
-	}	
-	}
-	
-	
-	if( cent->currentState.userInt3 & (1 << FLAG_THROWER) && cent->currentState.userInt3 & (1 << FLAG_THROWER2))
+    if (cent->currentState.userInt3 & (1u << FLAG_THROWER3))
 	{//player is firing icethrower, render effect.
 		vec3_t axis[3];
 		vec3_t tAng, fAng, fxDir;
@@ -19384,7 +19759,7 @@ SkipTrueView:
 
 
 
-	if( cent->currentState.userInt3 & (1 << FLAG_ADVANCEDTHROWER) && cent->currentState.userInt3 & (1 << FLAG_ADVANCEDTHROWER2))
+	if (cent->currentState.userInt3 & (1u << FLAG_ADVANCEDTHROWER3))
 	{//player is firing electroshocker, render effect.
 		vec3_t axis[3];
 		vec3_t tAng, fAng, fxDir;
@@ -20162,11 +20537,7 @@ SkipTrueView:
 
 	//If you've tricked this client.
 
-		if (cg.snap && cent && CG_IsMindTricked(cg.snap->ps.fd.forceMindtrickTargetIndex,
-			cg.snap->ps.fd.forceMindtrickTargetIndex2,
-			cg.snap->ps.fd.forceMindtrickTargetIndex3,
-			cg.snap->ps.fd.forceMindtrickTargetIndex4,
-			cent->currentState.number)) {
+		if (cg.snap && cent && CG_IsMindTricked(cg.snap->ps.fd.mindTrickTargets, cent->currentState.number)) {
 			if (cent->ghoul2) {
 				vec3_t efOrg;
 				vec3_t tAng, fxAng;
@@ -20391,6 +20762,22 @@ if(cent)
 	}
  }
 stillDoSaber:
+	hideSaber = CG_SaberWielderHidden(cent);
+	if (hideSaber && cent->currentState.weapon == WP_SABER)
+	{
+		int slot, blade;
+		for (slot = 0; slot < MAX_SABERS; ++slot)
+		{
+			for (blade = 0; blade < ci->saber[slot].numBlades; ++blade)
+			{
+				saberTrail_t *trail = &ci->saber[slot].blade[blade].trail;
+				/* Start fresh on reveal, even when the wielder moved during a short cloak. */
+				trail->lastTime = -2001;
+				trail->inAction = 0;
+				memset(trail->haveOldPos, 0, sizeof(trail->haveOldPos));
+			}
+		}
+	}
 
 			  
 											  
@@ -20740,7 +21127,8 @@ stillDoSaber:
 				}
 
 				saberEnt->currentState.modelGhoul2 = 1;
-				CG_ManualEntityRender(saberEnt);
+				if (!hideSaber)
+					CG_ManualEntityRender(saberEnt);
 				saberEnt->bolt3 = 0;
 				saberEnt->currentState.modelGhoul2 = 127;
 
@@ -20800,7 +21188,7 @@ stillDoSaber:
 
 				
 				//[SaberThrowSys]
-				if( cent->currentState.saberHolstered < 2 )
+				if (!hideSaber && cent->currentState.saberHolstered < 2)
 				{//racc - saber blades are active, render them for thrown sabers.
 					//while (l < MAX_SABERS)
 					//Only want to do for the first saber actually, it's the one in flight.
@@ -20881,31 +21269,34 @@ stillDoSaber:
 				*/
 				//[/SaberThrowSys]
 
-				//Make the player's hand glow while guiding the saber
-				VectorSet( tAng, cent->turAngles[PITCH], cent->turAngles[YAW], cent->turAngles[ROLL] );
+				if (!hideSaber)
+				{
+					//Make the player's hand glow while guiding the saber
+					VectorSet( tAng, cent->turAngles[PITCH], cent->turAngles[YAW], cent->turAngles[ROLL] );
 
-				trap_G2API_GetBoltMatrix(cent->ghoul2, 0, ci->bolt_rhand, &boltMatrix, tAng, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale);
+					trap_G2API_GetBoltMatrix(cent->ghoul2, 0, ci->bolt_rhand, &boltMatrix, tAng, cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale);
 
-				efOrg[0] = boltMatrix.matrix[0][3];
-				efOrg[1] = boltMatrix.matrix[1][3];
-				efOrg[2] = boltMatrix.matrix[2][3];
+					efOrg[0] = boltMatrix.matrix[0][3];
+					efOrg[1] = boltMatrix.matrix[1][3];
+					efOrg[2] = boltMatrix.matrix[2][3];
 
-				wv = sin( cg.time * 0.003f ) * 0.08f + 0.1f;
+					wv = sin( cg.time * 0.003f ) * 0.08f + 0.1f;
 
-				//trap_FX_AddSprite( NULL, efOrg, NULL, NULL, 8.0f, 8.0f, wv, wv, 0.0f, 0.0f, 1.0f, cgs.media.yellowSaberGlowShader, 0x08000000 );
-				VectorCopy(efOrg, fxSArgs.origin);
-				VectorClear(fxSArgs.vel);
-				VectorClear(fxSArgs.accel);
-				fxSArgs.scale = 8.0f;
-				fxSArgs.dscale = 8.0f;
-				fxSArgs.sAlpha = wv;
-				fxSArgs.eAlpha = wv;
-				fxSArgs.rotation = 0.0f;
-				fxSArgs.bounce = 0.0f;
-				fxSArgs.life = 1.0f;
-				fxSArgs.shader = cgs.media.yellowDroppedSaberShader;
-				fxSArgs.flags = 0x08000000;
-				trap_FX_AddSprite(&fxSArgs);
+					//trap_FX_AddSprite( NULL, efOrg, NULL, NULL, 8.0f, 8.0f, wv, wv, 0.0f, 0.0f, 1.0f, cgs.media.yellowSaberGlowShader, 0x08000000 );
+					VectorCopy(efOrg, fxSArgs.origin);
+					VectorClear(fxSArgs.vel);
+					VectorClear(fxSArgs.accel);
+					fxSArgs.scale = 8.0f;
+					fxSArgs.dscale = 8.0f;
+					fxSArgs.sAlpha = wv;
+					fxSArgs.eAlpha = wv;
+					fxSArgs.rotation = 0.0f;
+					fxSArgs.bounce = 0.0f;
+					fxSArgs.life = 1.0f;
+					fxSArgs.shader = cgs.media.yellowDroppedSaberShader;
+					fxSArgs.flags = 0x08000000;
+					trap_FX_AddSprite(&fxSArgs);
+				}
 			}
 		}
 		else
@@ -21083,6 +21474,8 @@ stillDoSaber:
 			
 									   
 	  
+		CG_CampaignSaber(cent, ci, 0);
+		CG_CampaignSaber(cent, ci, 1);
 		BG_SI_SetLengthGradual(&ci->saber[0], cg.time);
 		BG_SI_SetLengthGradual(&ci->saber[1], cg.time);
 			
@@ -21132,7 +21525,7 @@ stillDoSaber:
 			l = 1; //The "primary" saber is missing or in flight or something, so only try to draw in the second one
 		}
 
-		while (l < MAX_SABERS)
+		while (!hideSaber && l < MAX_SABERS)
 		{
 			k = 0;
 
@@ -21249,6 +21642,8 @@ stillDoSaber:
 		return;
 		//goto endOfCall;
 	}
+
+	CG_CampaignActorRender(cent, &legs, rootAngles);
 
 	if (cg.snap && cent && (cg.snap->ps.fd.forcePowersActive & (1 << FP_SEE)) && cg.snap->ps.clientNum != cent->currentState.number)
 	{
@@ -21437,7 +21832,7 @@ stillDoSaber:
 											 
 								
 	  
-				trap_R_AddRefEntityToScene( &legs );
+				CG_AddSelfPowerOverlay(cent, &legs);
 
 				legs.shaderRGBA[0] = legs.shaderRGBA[1] = legs.shaderRGBA[2] = 255;
 				legs.shaderRGBA[3] = 255 * (1.0f - perc); // let model alpha in
@@ -21601,6 +21996,7 @@ stillDoSaber:
 		cent->frame_hold_refreshed = 0;
 	}
 
+
 	if (cent->currentState.powerups & (1 << PW_SPHERESHIELDED))
 	{
 		if (!cent->sphereshielded)
@@ -21625,18 +22021,7 @@ stillDoSaber:
 
 			if ( perc2 >= 0.0f && perc2 <= 1.0f )
 			{
-			if (ci->team == TEAM_BLUE)
-			{
-				CG_DrawPlayerSphere(cent, cent->lerpOrigin, 1.25f, cgs.media.ysaliblueShader );
-			}
-			else if (ci->team == TEAM_RED)
-			{
-				CG_DrawPlayerSphere(cent, cent->lerpOrigin, 1.25f, cgs.media.ysaliredShader );
-			}
-			else 
-			{
-				CG_DrawPlayerSphere(cent, cent->lerpOrigin, 1.25f, cgs.media.ysaliblueShader );
-			}
+			CG_DrawPlayerSphere(cent, cent->lerpOrigin, 1.25f, CG_SphereShieldShader(cent, ci));
 			}
 	}
 	else if (( cent->currentState.powerups & ( 1 << PW_SPHERESHIELDED ))) 
@@ -21671,18 +22056,7 @@ stillDoSaber:
 				ScaleModelAxis(&legs);
 				*/
 			
-			if (ci->team == TEAM_BLUE)
-			{
-				CG_DrawPlayerSphere(cent, cent->lerpOrigin, 1.25f, cgs.media.ysaliblueShader );
-			}
-			else if (ci->team == TEAM_RED)
-			{
-				CG_DrawPlayerSphere(cent, cent->lerpOrigin, 1.25f, cgs.media.ysaliredShader );
-			}
-			else 
-			{
-				CG_DrawPlayerSphere(cent, cent->lerpOrigin, 1.25f, cgs.media.ysaliblueShader													 );
-			}
+			CG_DrawPlayerSphere(cent, cent->lerpOrigin, 1.25f, CG_SphereShieldShader(cent, ci));
 				
 			}
 		
@@ -21738,7 +22112,7 @@ stillDoSaber:
 			legs.customShader = cgs.media.electricBody2Shader;
 		}
 
-		trap_R_AddRefEntityToScene(&legs);
+		CG_AddSelfPowerOverlay(cent, &legs);
 	}
 	else
 	{
@@ -21764,7 +22138,7 @@ stillDoSaber:
 										   
 							  
 	  
-		trap_R_AddRefEntityToScene(&legs);
+		CG_AddSelfPowerOverlay(cent, &legs);
 	}
 	}
 
@@ -21779,7 +22153,7 @@ stillDoSaber:
 		legs.renderfx &= ~RF_FORCE_ENT_ALPHA;
 		legs.customShader = cgs.media.playerShieldDamage;
 		
-		trap_R_AddRefEntityToScene( &legs );
+		CG_AddSelfPowerOverlay(cent, &legs);
 	}
 	
 	if ( cent && CG_TeamPowerEffectActive( cent, 7 ) )
@@ -21793,7 +22167,7 @@ stillDoSaber:
 		legs.renderfx &= ~RF_FORCE_ENT_ALPHA;
 		legs.customShader = cgs.media.playerShieldDamage;
 		
-		trap_R_AddRefEntityToScene( &legs );
+		CG_AddSelfPowerOverlay(cent, &legs);
 	}
 	
 
@@ -21877,7 +22251,7 @@ stillDoSaber:
 			legs.customShader = cgs.media.electricBody2Shader;
 		}
 
-		trap_R_AddRefEntityToScene(&legs);
+		CG_AddSelfPowerOverlay(cent, &legs);
 	}
 
 
@@ -21993,7 +22367,7 @@ stillDoSaber:
 										   
 							  
 	  
-		trap_R_AddRefEntityToScene( &prot );
+		CG_AddSelfPowerOverlay(cent, &prot);
 	}
 	}
 	//if (cent->currentState.forcePowersActive & (1 << FP_ABSORB))
@@ -22061,7 +22435,7 @@ stillDoSaber:
 										   
 							  
 	  
-		trap_R_AddRefEntityToScene( &legs );
+		CG_AddSelfPowerOverlay(cent, &legs);
 	}
 	}
 
@@ -22131,62 +22505,13 @@ stillDoSaber:
 			legs.shaderRGBA[1] = 105;
 			legs.shaderRGBA[2] = 20;
 		}
-		//[Enhanced sight] - colors imperial officers with keys with a blue hue like in sp
-		else if( cent->currentState.NPC_class == CLASS_IMPERIAL && cent->currentState.generic1 == 100 )
-		{
-			legs.shaderRGBA[0] = 255;
-			legs.shaderRGBA[1] = 255;
-			legs.shaderRGBA[2] = 0;
-		}
-		//[/Enhanced sight]
-		else if (cgs.gametype == GT_SIEGE)
-		{	// A team game
-			if ( ci->team == TEAM_SPECTATOR || ci->team == TEAM_FREE )
-			{//yellow
-				legs.shaderRGBA[0] = 255;
-				legs.shaderRGBA[1] = 255;
-				legs.shaderRGBA[2] = 0;
-			}
-			else if ( ci->team != cgs.clientinfo[cg.snap->ps.clientNum].team )
-			{//red
-				legs.shaderRGBA[0] = 255;
-				legs.shaderRGBA[1] = 50;
-				legs.shaderRGBA[2] = 50;
-			}
-			else
-			{//green
-				legs.shaderRGBA[0] = 50;
-				legs.shaderRGBA[1] = 255;
-				legs.shaderRGBA[2] = 50;
-			}
-		}
-		else if (cgs.gametype >= GT_TEAM)
-		{	// A team game
-			switch(ci->team)
-			{
-			case TEAM_RED:
-				legs.shaderRGBA[0] = 255;
-				legs.shaderRGBA[1] = 50;
-				legs.shaderRGBA[2] = 50;
-				break;
-			case TEAM_BLUE:
-				legs.shaderRGBA[0] = 75;
-				legs.shaderRGBA[1] = 75;
-				legs.shaderRGBA[2] = 255;
-				break;
-
-			default:
-				legs.shaderRGBA[0] = 255;
-				legs.shaderRGBA[1] = 255;
-				legs.shaderRGBA[2] = 0;
-				break;
-			}
-		}
 		else
-		{	// Not a team game
-			legs.shaderRGBA[0] = 255;
-			legs.shaderRGBA[1] = 255;
-			legs.shaderRGBA[2] = 0;
+		{
+			int faction = CG_SkinFaction(cent, ci);
+			if (faction < 0) faction = 11;
+			legs.shaderRGBA[0] = obpFactionRGB[faction][0];
+			legs.shaderRGBA[1] = obpFactionRGB[faction][1];
+			legs.shaderRGBA[2] = obpFactionRGB[faction][2];
 		}
 
 		{	// Only Force See level 3 and binocular x-ray can see through walls.
@@ -22443,6 +22768,8 @@ void CG_ResetPlayerEntity( centity_t *cent )
 	clientInfo_t *ci;
 	int i = 0;
 	int j = 0;
+
+	cent->muzzleEffectTime[0] = cent->muzzleEffectTime[1] = -1;
 
 //	cent->errorTime = -99999;		// guarantee no error decay added
 //	cent->extrapolated = qfalse;	

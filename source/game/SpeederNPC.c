@@ -305,6 +305,16 @@ static void ProcessMoveCommands( Vehicle_t *pVeh )
 #endif
 
 
+#ifdef _JK2MP
+	if ( parentPS && !Q_stricmp(pVeh->m_pVehicleInfo->name, "mal40") )
+	{
+		if ( parentPS->m_iVehicleNum && pVeh->m_ucmd.forwardmove && !(pVeh->m_ucmd.buttons & BUTTON_TALK) )
+			parentPS->eFlags2 |= EF2_VEHICLE_DRIVE_INPUT;
+		else
+			parentPS->eFlags2 &= ~EF2_VEHICLE_DRIVE_INPUT;
+	}
+#endif
+
 	// If we're flying, make us accelerate at 40% (about half) acceleration rate, and restore the pitch
 	// to origin (straight) position (at 5% increments). 
 	if ( pVeh->m_ulFlags & VEH_FLYING ) 

@@ -236,9 +236,9 @@ qboolean Jedi_CultistDestroyer( gentity_t *self )
 //[CoOp]
 qboolean Jedi_StopKnockdown( gentity_t *self, gentity_t *pusher, const vec3_t pushDir )
 {//certain NPCs can avoid knockdowns, check for that.
-	vec3_t	pDir, fwd, right, ang;
+	vec3_t	pDir = {0}, fwd = {0}, right = {0}, ang = {0};
 	float	fDot, rDot;
-	usercmd_t	tempCmd;
+	usercmd_t	tempCmd = {0};
 	int		strafeTime = Q_irand( 1000, 2000 );
 
 	if ( self->s.number < MAX_CLIENTS || !self->NPC )
@@ -355,7 +355,7 @@ void Tavion_ScepterDamage( void )
 		for ( time = curTime-25; time <= curTime+25&&!hit; time += 25 )
 		{
 			mdxaBone_t	boltMatrix;
-			vec3_t		tip, dir, base, angles;
+			vec3_t		tip = {0}, dir = {0}, base = {0}, angles = {0};
 			trace_t		trace;
 
 			VectorSet(angles, 0, NPC->r.currentAngles[YAW], 0);
@@ -435,15 +435,16 @@ void Tavion_ScepterSlam( void )
 	if ( boltIndex != -1 )
 	{
 		mdxaBone_t	boltMatrix;
-		vec3_t		handle, bottom, angles;
+		vec3_t		handle = {0}, bottom = {0}, angles = {0};
 		trace_t		trace;
 		int			numEnts;
 		const float	radius = 300.0f;
 		const float	halfRad = (radius/2);
 		float		dist;
 		int			i;
-		vec3_t		mins, maxs, entDir;
-		int			radiusEnts[MAX_GENTITIES];
+		vec3_t		mins = {0}, maxs = {0}, entDir = {0};
+		int			*radiusEnts;
+		const int	radiusEntBytes = OBP_MAX_SPATIAL_QUERY_ENTITIES * (int)sizeof(*radiusEnts);
 		gentity_t	*radiusEnt;
 
 		VectorSet(angles, 0, NPC->r.currentAngles[YAW], 0);
@@ -466,8 +467,15 @@ void Tavion_ScepterSlam( void )
 			maxs[i] = trace.endpos[i] + radius;
 		}
 
+		/* Keep each pending query private across nested damage callbacks. */
+		radiusEnts = (int *)BG_TempAlloc(radiusEntBytes);
+		if (!radiusEnts)
+		{
+			return; /* BG_TempAlloc has reported the allocation failure. */
+		}
+
 		//Get the number of entities in a given space
-		numEnts = trap_EntitiesInBox( mins, maxs, radiusEnts, 128 );
+		numEnts = trap_EntitiesInBox( mins, maxs, radiusEnts, OBP_MAX_SPATIAL_QUERY_ENTITIES );
 
 		for ( i = 0; i < numEnts; i++ )
 		{
@@ -553,6 +561,7 @@ void Tavion_ScepterSlam( void )
 				}
 			}
 		}
+		BG_TempFree(radiusEntBytes);
 	}
 }
 
@@ -561,7 +570,7 @@ void Tavion_StartScepterBeam( void )
 {//Activate the scepter beam for the current NPC.
 	//RAFIXME:  This probably needs to be moved to client side.
 	mdxaBone_t	boltMatrix;
-	vec3_t		dir, base, angles;
+	vec3_t		dir = {0}, base = {0}, angles = {0};
 	
 	VectorSet(angles, 0, NPC->r.currentAngles[YAW], 0);
 
@@ -589,7 +598,7 @@ void Tavion_StartScepterSlam( void )
 {//Activate the scepter slam for the current NPC.
 	//RAFIXME:  This probably needs to be moved to client side.
 	mdxaBone_t	boltMatrix;
-	vec3_t		dir, base, angles;
+	vec3_t		dir = {0}, base = {0}, angles = {0};
 
 	VectorSet(angles, 0, NPC->r.currentAngles[YAW], 0);
 
@@ -621,7 +630,7 @@ void Tavion_SithSwordRecharge( void )
 	{
 		int			boltIndex;
 		mdxaBone_t	boltMatrix;
-		vec3_t		dir, base, angles;
+		vec3_t		dir = {0}, base = {0}, angles = {0};
 
 		VectorSet(angles, 0, NPC->r.currentAngles[YAW], 0);
 
@@ -727,6 +736,11 @@ void Overload_On( gentity_t *self )
 	{
 		if ( !self->client->ps.powerups[PW_OVERLOADED] )
 		{//cloak
+			self->client->ps.eFlags2 &= ~EF2_OVERLOAD_MASK;
+			if (self->client->skillLevel[SK_OVERLOAD] == FORCE_LEVEL_1)
+				self->client->ps.eFlags2 |= EF2_OVERLOAD_LEVEL1;
+			else if (self->client->skillLevel[SK_OVERLOAD] == FORCE_LEVEL_3)
+				self->client->ps.eFlags2 |= EF2_OVERLOAD_LEVEL3;
 			self->client->ps.powerups[PW_OVERLOADED] = Q3_INFINITE;
 			//that's this?
 			//self->client->ps.powerups[PW_UNCLOAKING] = level.time + 2000;
@@ -744,6 +758,7 @@ void Overload_Off( gentity_t *self )
 		if ( self->client->ps.powerups[PW_OVERLOADED] )
 		{//Uncloak
 			self->client->ps.powerups[PW_OVERLOADED] = 0;
+			self->client->ps.eFlags2 &= ~EF2_OVERLOAD_MASK;
 			//self->client->ps.powerups[PW_UNCLOAKING] = level.time + 2000;
 			//FIXME: temp sound
 			G_SoundOnEnt( self, CHAN_ITEM, "sound/weapons/overchargeend.wav" );
@@ -793,11 +808,34 @@ void Boba_Precache( void )
 
 //extern void G_CreateG2AttachedWeaponModel( gentity_t *ent, const char *weaponModel, int boltNum, int weaponNum );
 extern void ChangeWeapon( gentity_t *ent, int newWeapon );
+/* Charged weapons fire on button release in Pmove. Clearing the buttons or
+ * weaponTime alone therefore releases a shot instead of cancelling it. */
+static void Boba_CancelWeaponCharge( void )
+{
+	ucmd.buttons &= ~(BUTTON_ATTACK | BUTTON_ALT_ATTACK);
+	/* The NPC scheduler applies an existing burst hold after behavior. Cancel
+	 * its active deadline too, without changing the configured hold duration. */
+	NPCInfo->attackHoldTime = 0;
+	if ( NPC->client->ps.weaponstate == WEAPON_CHARGING ||
+		NPC->client->ps.weaponstate == WEAPON_CHARGING_ALT )
+	{
+		NPC->client->ps.weaponstate = WEAPON_READY;
+		NPC->client->ps.weaponTime = 0;
+		NPC->client->ps.weaponChargeTime = 0;
+		NPC->client->ps.weaponChargeSubtractTime = 0;
+	}
+	NPC->client->ps.eFlags &= ~(EF_FIRING | EF_ALT_FIRING);
+}
+
 void Boba_ChangeWeapon( int wp )
 {
 	if ( NPC->s.weapon == wp )
 	{
 		return;
+	}
+	if ( NPC->client->NPC_class == CLASS_BOBAFETT && NPC->client->ps.weapon != wp )
+	{
+		Boba_CancelWeaponCharge();
 	}
 	NPC_ChangeWeapon( wp );
 	G_AddEvent( NPC, EV_GENERAL_SOUND, G_SoundIndex( "sound/weapons/change.wav" ));
@@ -877,7 +915,7 @@ qboolean Boba_StopKnockdown( gentity_t *self, gentity_t *pusher, const vec3_t pu
 //qboolean Boba_StopKnockdown( gentity_t *self, gentity_t *pusher, vec3_t pushDir, qboolean forceKnockdown ) //forceKnockdown = qfalse
 //[/KnockdownSys]
 {
-	vec3_t	pDir, fwd, right, ang;
+	vec3_t	pDir = {0}, fwd = {0}, right = {0}, ang = {0};
 	float	fDot, rDot;
 	int		strafeTime;
 
@@ -901,7 +939,7 @@ qboolean Boba_StopKnockdown( gentity_t *self, gentity_t *pusher, const vec3_t pu
 
 	if ( Q_irand( 0, 2 ) )
 	{//flip or roll with it
-		usercmd_t	tempCmd;
+		usercmd_t	tempCmd = {0};
 		if ( fDot >= 0.4f )
 		{
 			tempCmd.forwardmove = 127;
@@ -950,6 +988,11 @@ qboolean Boba_StopKnockdown( gentity_t *self, gentity_t *pusher, const vec3_t pu
 
 void Boba_FlyStart( gentity_t *self )
 {//switch to seeker AI for a while
+	if ( self->client->NPC_class == CLASS_BOBAFETT &&
+		!TIMER_Done( self, "bobaGroundRoute" ) )
+	{
+		return;
+	}
 	if ( TIMER_Done( self, "jetRecharge" ) )
 	{
 		// MP-safe: keep normal gravity; PM_JETPACK will handle gravity while thrusting.
@@ -1046,7 +1089,7 @@ void Boba_FireFlameThrower( gentity_t *self )
 	trace_t		tr;
 	gentity_t	*traceEnt = NULL;
 	mdxaBone_t	boltMatrix;
-	vec3_t		start, end, dir, traceMins = {-4, -4, -4}, traceMaxs = {4, 4, 4};
+	vec3_t		start = {0}, end = {0}, dir = {0}, traceMins = {-4, -4, -4}, traceMaxs = {4, 4, 4};
 	vec3_t		fwd;
 
 	// SP inspiration: the flamethrower projects forward from the attacker.
@@ -1181,7 +1224,7 @@ void Boba_DoFlameThrower( gentity_t *self )
 	if ( (self->NPC->aiFlags & NPCAI_FLAMETHROW) && !TIMER_Done( self, "flameTime" ) && TIMER_Done( self, "flameFX" ) )
 	{
 			mdxaBone_t	boltMatrix;
-			vec3_t		org, fxAng, fwd;
+			vec3_t		org = {0}, fxAng = {0}, fwd = {0};
 			int bolt;
 
 		bolt = self->client->renderInfo.handLBolt;
@@ -1246,7 +1289,7 @@ void Boba_DoFlameThrower( gentity_t *self )
 float G_GroundDistance( gentity_t *self )
 {
 	trace_t tr;
-	vec3_t down;
+	vec3_t down = {0};
 
 	if (!self)
 		return 0.0f;
@@ -1272,19 +1315,43 @@ float G_GroundDistance( gentity_t *self )
 }
 //[/CoOp]
 
+/* Use an owned, nonexplosive primary weapon while closing. Do not invent a
+ * blaster for custom NPC loadouts that only contain a rocket launcher. */
+int Boba_CloseRangeWeapon( const gentity_t *self )
+{
+	static const int weapons[] = {
+		WP_BOWCASTER, WP_BLASTER, WP_BRYAR_PISTOL, WP_BRYAR_OLD,
+		WP_DISRUPTOR, WP_REPEATER, WP_DEMP2, WP_FLECHETTE
+	};
+	int i;
+	if ( !self || !self->client )
+	{
+		return WP_NONE;
+	}
+	for ( i = 0; i < (int)(sizeof(weapons) / sizeof(weapons[0])); ++i )
+	{
+		if ( self->client->ps.stats[STAT_WEAPONS] & (1u << weapons[i]) )
+		{
+			return weapons[i];
+		}
+	}
+	return WP_NONE;
+}
+
 void Boba_FireDecide( void )
 {
 	qboolean enemyLOS = qfalse;
 	qboolean enemyCS = qfalse;
 	qboolean enemyInFOV = qfalse;
+	qboolean bobaChargingRocket = qfalse;
 	//qboolean move = qtrue;
 	qboolean faceEnemy = qfalse;
 	qboolean shoot = qfalse;
 	qboolean hitAlly = qfalse;
-	vec3_t	impactPos;
+	vec3_t	impactPos = {0};
 	float	enemyDist;
 	float	dot;
-	vec3_t	enemyDir, shootDir;
+	vec3_t	enemyDir = {0}, shootDir = {0};
 
 	// Static analysis: Boba behavior assumes a valid, client-backed NPC.
 	if ( !NPC || !NPCInfo || !NPC->client )
@@ -1320,13 +1387,46 @@ void Boba_FireDecide( void )
 		}
 	}
 
-	/*
-	if ( NPC->enemy->enemy != NPC && NPC->health == NPC->client->pers.maxHealth )
+	enemyDist = DistanceSquared( NPC->r.currentOrigin, NPC->enemy->r.currentOrigin );
+	if ( NPC->client->NPC_class == CLASS_BOBAFETT )
 	{
-		NPCInfo->scriptFlags |= SCF_ALT_FIRE;
-		Boba_ChangeWeapon( WP_DISRUPTOR );
+		if ( (NPCInfo->scriptFlags & SCF_DONT_FIRE) || (NPC->enemy->flags & FL_DONT_SHOOT) )
+		{
+			if ( NPCInfo->aiFlags & NPCAI_FLAMETHROW )
+			{
+				Boba_StopFlameThrower( NPC );
+			}
+			Boba_CancelWeaponCharge();
+			return;
+		}
+		/* Explicit scripted firing keeps its selected weapon. Autonomous combat
+		 * switches from rockets to an owned rifle before reaching blast range. */
+		if ( !(NPCInfo->scriptFlags & (SCF_FIRE_WEAPON | SCF_FIRE_WEAPON_NO_ANIM)) )
+		{
+			int closeWeapon = Boba_CloseRangeWeapon( NPC );
+			if ( (NPC->client->ps.stats[STAT_WEAPONS] & (1u << WP_ROCKET_LAUNCHER)) &&
+				(closeWeapon == WP_NONE || (NPC->enemy->s.weapon == WP_SABER &&
+				 enemyDist >= BOBA_ROCKET_SAFE_DISTANCE * BOBA_ROCKET_SAFE_DISTANCE)) )
+			{
+				NPCInfo->scriptFlags &= ~SCF_ALT_FIRE;
+				Boba_ChangeWeapon( WP_ROCKET_LAUNCHER );
+			}
+			else if ( closeWeapon != WP_NONE )
+			{
+				NPCInfo->scriptFlags &= ~SCF_ALT_FIRE;
+				Boba_ChangeWeapon( closeWeapon );
+				if ( closeWeapon == WP_BLASTER && NPC->health < NPC->client->pers.maxHealth * 0.5f )
+				{
+					NPCInfo->scriptFlags |= SCF_ALT_FIRE;
+					NPCInfo->burstMin = 3;
+					NPCInfo->burstMean = 12;
+					NPCInfo->burstMax = 20;
+					NPCInfo->burstSpacing = Q_irand( 300, 750 );
+				}
+			}
+		}
 	}
-	else */if ( NPC->enemy->s.weapon == WP_SABER )
+	else if ( NPC->enemy->s.weapon == WP_SABER )
 	{
 		NPCInfo->scriptFlags &= ~SCF_ALT_FIRE;
 			// Prefer rockets vs saber if we actually own them; otherwise don't force a weapon.
@@ -1365,7 +1465,6 @@ void Boba_FireDecide( void )
 	}
 
 	VectorClear( impactPos );
-	enemyDist = DistanceSquared( NPC->r.currentOrigin, NPC->enemy->r.currentOrigin );
 
 	VectorSubtract( NPC->enemy->r.currentOrigin, NPC->r.currentOrigin, enemyDir );
 	VectorNormalize( enemyDir );
@@ -1411,7 +1510,24 @@ void Boba_FireDecide( void )
 	}
 
 	//can we see our target?
-	if ( TIMER_Done( NPC, "nextAttackDelay" ) && TIMER_Done( NPC, "flameTime" ) )
+	if ( NPC->client->NPC_class == CLASS_BOBAFETT && NPC->client->ps.weapon == WP_ROCKET_LAUNCHER &&
+		enemyDist < BOBA_ROCKET_SAFE_DISTANCE * BOBA_ROCKET_SAFE_DISTANCE &&
+		!(NPCInfo->scriptFlags & (SCF_FIRE_WEAPON | SCF_FIRE_WEAPON_NO_ANIM)) )
+	{
+		/* Cancel autonomous charged/homing fire as well as a fresh shot when the
+		 * target closes inside splash range. Authored shots stay script-owned. */
+		Boba_CancelWeaponCharge();
+		NPC->client->ps.weaponTime = 0;
+		return;
+	}
+	bobaChargingRocket = NPC->client->NPC_class == CLASS_BOBAFETT &&
+		NPC->client->ps.weapon == WP_ROCKET_LAUNCHER &&
+		(NPC->client->ps.weaponstate == WEAPON_CHARGING ||
+		 NPC->client->ps.weaponstate == WEAPON_CHARGING_ALT) &&
+		!(NPCInfo->scriptFlags & (SCF_FIRE_WEAPON | SCF_FIRE_WEAPON_NO_ANIM));
+	/* A pending charge is already capable of firing this frame. Its clearance
+	 * must be checked even while the next-new-attack timer is running. */
+	if ( (TIMER_Done( NPC, "nextAttackDelay" ) && TIMER_Done( NPC, "flameTime" )) || bobaChargingRocket )
 	{
 		if ( NPC_ClearLOS4( NPC->enemy ) )
 		{
@@ -1435,7 +1551,14 @@ void Boba_FireDecide( void )
 					int hit = NPC_ShotEntity( NPC->enemy, impactPos );
 					gentity_t *hitEnt = &g_entities[hit];
 
-					if ( hit == NPC->enemy->s.number 
+					if ( NPC->client->NPC_class == CLASS_BOBAFETT && NPC->client->ps.weapon == WP_ROCKET_LAUNCHER &&
+						DistanceSquared( NPC->r.currentOrigin, impactPos ) < BOBA_ROCKET_SAFE_DISTANCE * BOBA_ROCKET_SAFE_DISTANCE &&
+						!(NPCInfo->scriptFlags & (SCF_FIRE_WEAPON | SCF_FIRE_WEAPON_NO_ANIM)) )
+					{
+						Boba_CancelWeaponCharge();
+						hitAlly = qtrue; // A nearby impact would catch us in the blast.
+					}
+					else if ( hit == NPC->enemy->s.number 
 						|| ( hitEnt && hitEnt->client && G_ValidEnemy( NPC, hitEnt ) )
 						|| ( hitEnt && hitEnt->takedamage && ((hitEnt->r.svFlags&SVF_GLASS_BRUSH)||hitEnt->health < 40||NPC->s.weapon == WP_EMPLACED_GUN) ) )
 					{//can hit enemy or enemy ally or will hit glass or other minor breakable (or in emplaced gun), so shoot anyway
@@ -1498,7 +1621,7 @@ void Boba_FireDecide( void )
 					if ( !Q_irand( 0, 10 ) )
 					{
 						//Fire on the last known position
-						vec3_t	muzzle, dir, angles;
+						vec3_t	muzzle = {0}, dir = {0}, angles = {0};
 						qboolean tooClose = qfalse;
 						qboolean tooFar = qfalse;
 						float distThreshold;
@@ -1509,7 +1632,7 @@ void Boba_FireDecide( void )
 						{//never checked ShotEntity this frame, so must do a trace...
 							trace_t tr;
 							//vec3_t	mins = {-2,-2,-2}, maxs = {2,2,2};
-							vec3_t	forward, end;
+							vec3_t	forward = {0}, end = {0};
 							AngleVectors( NPC->client->ps.viewangles, forward, NULL, NULL );
 							VectorMA( muzzle, 8192, forward, end );
 							trap_Trace( &tr, muzzle, vec3_origin, vec3_origin, end, NPC->s.number, MASK_SHOT );
@@ -1521,6 +1644,11 @@ void Boba_FireDecide( void )
 						switch ( NPC->s.weapon )
 						{
 						case WP_ROCKET_LAUNCHER:
+							if ( NPC->client->NPC_class == CLASS_BOBAFETT )
+							{
+								distThreshold = BOBA_ROCKET_SAFE_DISTANCE * BOBA_ROCKET_SAFE_DISTANCE;
+								break;
+							}
 						case WP_FLECHETTE:
 						case WP_THERMAL:
 						case WP_TRIP_MINE:
@@ -1590,6 +1718,10 @@ void Boba_FireDecide( void )
 			}
 		}
 
+		if ( bobaChargingRocket && !enemyCS )
+		{
+			Boba_CancelWeaponCharge();
+		}
 		//FIXME: don't shoot right away!
 		if ( NPC->client->ps.weaponTime > 0 )
 		{
@@ -1897,7 +2029,7 @@ static qboolean Jedi_ClearPathToSpot( vec3_t dest, int impactEntNum )
 {//racc - checks for a clear path between the destination point and the Jedi NPC.
 	//This includes a check for floor between the NPC and the target point
 	trace_t	trace;
-	vec3_t	mins, start, end, dir;
+	vec3_t	mins = {0}, start = {0}, end = {0}, dir = {0};
 	float	dist, drop;
 	float	i;
 
@@ -1955,7 +2087,7 @@ static qboolean Jedi_ClearPathToSpot( vec3_t dest, int impactEntNum )
 
 qboolean NPC_MoveDirClear( int forwardmove, int rightmove, qboolean reset )
 {//racc - Checks for immediate move obsticales, if reset is true, also change the ucmd to avoid.
-	vec3_t	forward, right, testPos, angles, mins;
+	vec3_t	forward = {0}, right = {0}, testPos = {0}, angles = {0}, mins = {0};
 	trace_t	trace;
 	float	fwdDist, rtDist;
 	float	bottom_max = -STEPSIZE*4 - 1;
@@ -2342,7 +2474,7 @@ static int Jedi_SelectAdaptiveSaberStyle(gentity_t *self, int preferredStyle)
 
 	if (self->enemy)
 	{
-		vec3_t enemyDir;
+		vec3_t enemyDir = {0};
 		VectorSubtract(self->enemy->r.currentOrigin, self->r.currentOrigin, enemyDir);
 		enemyDist = VectorLength(enemyDir);
 
@@ -3114,7 +3246,7 @@ static void Jedi_CombatDistance( int enemy_dist )
 		{//FIXME: check for enemy facing away and/or moving away
 			if ( !Q_irand( 0, 10 ) && NPCInfo->blockedSpeechDebounceTime < level.time && jediSpeechDebounceTime[TeamIndexSafe(NPC->client->playerTeam)] < level.time )
 			{
-				if ( NPC_ClearLOS4( NPC->enemy ) )
+				if ( NPC_OBPJediClearLOS4( NPC->enemy ) )
 				{//racc - yell at escaping enemy.
 					G_AddVoiceEvent( NPC, Q_irand( EV_JCHASE1, EV_JCHASE3 ), 3000 );
 				}
@@ -3616,7 +3748,7 @@ evasionType_t Jedi_CheckFlipEvasions( gentity_t *self, float rightdot, float zdi
 	//FIXME: if facing a wall, do forward wall-walk-backflip
 	if (self->client && ( self->client->ps.legsAnim == BOTH_WALL_RUN_LEFT || self->client->ps.legsAnim == BOTH_WALL_RUN_RIGHT ))
 	{//already running on a wall
-		vec3_t right, fwdAngles;
+		vec3_t right = {0}, fwdAngles = {0};
 		int		anim = -1;
 		float animLength;
 
@@ -3677,7 +3809,7 @@ evasionType_t Jedi_CheckFlipEvasions( gentity_t *self, float rightdot, float zdi
 		&& !PM_InKnockDown( &self->client->ps )
 		&& !BG_SaberInSpecialAttack( self->client->ps.torsoAnim ) )
 	{
-		vec3_t fwd, right, traceto, mins, maxs, fwdAngles;
+		vec3_t fwd = {0}, right = {0}, traceto = {0}, mins = {0}, maxs = {0}, fwdAngles = {0};
 		trace_t	trace;
 		int parts, anim;
 		float	speed, checkDist;
@@ -3757,7 +3889,7 @@ evasionType_t Jedi_CheckFlipEvasions( gentity_t *self, float rightdot, float zdi
 		if ( trace.fraction >= 1.0f && allowCartWheels )
 		{//it's clear, let's do it
 			//FIXME: check for drops?
-			vec3_t fwdAngles, jumpRt;
+			vec3_t fwdAngles = {0}, jumpRt = {0};
 
 			NPC_SetAnim( self, parts, anim, SETANIM_FLAG_OVERRIDE|SETANIM_FLAG_HOLD );
 			self->client->ps.weaponTime = self->client->ps.legsTimer;//don't attack again until this anim is done
@@ -3789,7 +3921,7 @@ evasionType_t Jedi_CheckFlipEvasions( gentity_t *self, float rightdot, float zdi
 		{//hit a wall, not a do-not-enter brush
 			//FIXME: before we check any of these jump-type evasions, we should check for headroom, right?
 			//Okay, see if we can flip *off* the wall and go the other way
-			vec3_t	idealNormal;
+			vec3_t	idealNormal = {0};
 			gentity_t *traceEnt;
 
 			VectorSubtract( self->r.currentOrigin, traceto, idealNormal );
@@ -4292,7 +4424,7 @@ extern qboolean G_FindClosestPointOnLineSegment( const vec3_t start, const vec3_
 evasionType_t Jedi_SaberBlockGo( gentity_t *self, usercmd_t *cmd, vec3_t pHitloc, vec3_t phitDir, gentity_t *incoming, float dist ) //dist = 0.0f
 {//racc - find the best evade, block, etc for this attack.  This doesn't nessicarily mean that 
 	//the move is actually committed.
-	vec3_t hitloc, hitdir, diff, fwdangles={0,0,0}, right;
+	vec3_t hitloc = {0}, hitdir = {0}, diff = {0}, fwdangles={0,0,0}, right = {0};
 	float rightdot;
 	float zdiff;
 	int	  duckChance = 0;
@@ -5121,7 +5253,7 @@ static evasionType_t Jedi_CheckEvadeSpecialAttacks( void )
 				|| NPC->client->NPC_class == CLASS_ALORA
 				|| Q_irand( -3, NPCInfo->rank ) > RANK_LT_JG )
 			{//see if we should evade
-				vec3_t yawOnlyAngles;
+				vec3_t yawOnlyAngles = {0};
 				VectorSet(yawOnlyAngles, 0, NPC->enemy->r.currentAngles[YAW], 0); 
 				if ( InFront( NPC->r.currentOrigin, NPC->enemy->r.currentOrigin, yawOnlyAngles, 0.25f ) )
 				{//facing me
@@ -5135,7 +5267,7 @@ static evasionType_t Jedi_CheckEvadeSpecialAttacks( void )
 						if ( (NPCInfo->scriptFlags&SCF_NO_ACROBATICS)
 							|| !doJump )
 						{//roll?
-							vec3_t enemyRight, dir2Me;
+							vec3_t enemyRight = {0}, dir2Me = {0};
 							float dot;
 
 							AngleVectors( yawOnlyAngles, NULL, enemyRight, NULL );
@@ -5261,8 +5393,8 @@ static qboolean Jedi_SaberBlock( void )
 //static qboolean Jedi_SaberBlock( int saberNum, int bladeNum ) //saberNum = 0, bladeNum = 0
 //[/CoOp]
 {//Block/evade attacks from an incoming saber strike from your enemy.
-	vec3_t hitloc, saberTipOld, saberTip, top, bottom, axisPoint, saberPoint, dir;//saberBase, 
-	vec3_t pointDir, baseDir, tipDir, saberHitPoint, saberMins, saberMaxs;
+	vec3_t hitloc = {0}, saberTipOld = {0}, saberTip = {0}, top = {0}, bottom = {0}, axisPoint = {0}, saberPoint = {0}, dir = {0};//saberBase, 
+	vec3_t pointDir = {0}, baseDir = {0}, tipDir = {0}, saberHitPoint = {0}, saberMins = {0}, saberMaxs = {0};
 	float	pointDist, baseDirPerc, dist;
 	//[CoOp]
 	float bestDist = Q3_INFINITE;
@@ -5490,7 +5622,7 @@ static qboolean Jedi_SaberBlock( void )
 	trap_Trace( &tr, saberPoint, saberMins, saberMaxs, hitloc, NPC->enemy->s.number, CONTENTS_BODY );//, G2_RETURNONHIT, 10 );
 	if ( tr.allsolid || tr.startsolid || tr.fraction >= 1.0f )
 	{//estimate
-		vec3_t	dir2Me;
+		vec3_t	dir2Me = {0};
 		VectorSubtract( axisPoint, saberPoint, dir2Me );
 		dist = VectorNormalize( dir2Me );
 		if ( DotProduct( dir, dir2Me ) < 0.2f )
@@ -5611,7 +5743,7 @@ defend if other is using saber and attacking me!
 */
 static void Jedi_EvasionSaber( vec3_t enemy_movedir, float enemy_dist, vec3_t enemy_dir )
 {
-	vec3_t	dirEnemy2Me;
+	vec3_t	dirEnemy2Me = {0};
 	int		evasionChance = 30;//only step aside 30% if he's moving at me but not attacking
 	qboolean	enemy_attacking = qfalse;
 	qboolean	throwing_saber = qfalse;
@@ -5741,8 +5873,8 @@ static void Jedi_EvasionSaber( vec3_t enemy_movedir, float enemy_dist, vec3_t en
 				else if ( throwing_saber )
 				{//he's thrown his saber!  See if it's coming at me
 					float	saberDist;
-					vec3_t	saberDir2Me;
-					vec3_t	saberMoveDir;
+					vec3_t	saberDir2Me = {0};
+					vec3_t	saberMoveDir = {0};
 					gentity_t *saber = &g_entities[NPC->enemy->client->ps.saberEntityNum];
 					VectorSubtract( NPC->r.currentOrigin, saber->r.currentOrigin, saberDir2Me );
 					saberDist = VectorNormalize( saberDir2Me );
@@ -5972,11 +6104,12 @@ INTERNAL AI ROUTINES
 */
 gentity_t *Jedi_FindEnemyInCone( gentity_t *self, gentity_t *fallback, float minDot )
 {//racc - never called.  not updated with SP code
-	vec3_t forward, mins, maxs, dir;
+	vec3_t forward = {0}, mins = {0}, maxs = {0}, dir = {0};
 	float	dist, bestDist = Q3_INFINITE;
 	gentity_t	*enemy = fallback;
 	gentity_t	*check = NULL;
-	int			entityList[MAX_GENTITIES];
+	int			*entityList;
+	const int	entityListBytes = MAX_GENTITIES * (int)sizeof(*entityList);
 	int			e, numListedEntities;
 	trace_t		tr;
 
@@ -5992,6 +6125,13 @@ gentity_t *Jedi_FindEnemyInCone( gentity_t *self, gentity_t *fallback, float min
 		mins[e] = self->r.currentOrigin[e] - 1024;
 		maxs[e] = self->r.currentOrigin[e] + 1024;
 	}
+	/* The LIFO arena also keeps nested queries from replacing this list. */
+	entityList = (int *)BG_TempAlloc(entityListBytes);
+	if (!entityList)
+	{
+		return enemy; /* BG_TempAlloc has reported the allocation failure. */
+	}
+
 	numListedEntities = trap_EntitiesInBox( mins, maxs, entityList, MAX_GENTITIES );
 
 	for ( e = 0 ; e < numListedEntities ; e++ ) 
@@ -6044,6 +6184,7 @@ gentity_t *Jedi_FindEnemyInCone( gentity_t *self, gentity_t *fallback, float min
 			enemy = check;
 		}
 	}
+	BG_TempFree(entityListBytes);
 	return enemy;
 }
 
@@ -6095,7 +6236,7 @@ static void Jedi_SetEnemyInfo( vec3_t enemy_dest, vec3_t enemy_dir, float *enemy
 	{//if he's too far away, see if he's at least facing us or coming towards us
 		if ( *enemy_dist <= 32.0f )
 		{//has to be facing us
-			vec3_t eAngles;
+			vec3_t eAngles = {0};
 			VectorSet(eAngles, 0, NPC->r.currentAngles[YAW], 0);
 			if ( InFOV3( NPC->r.currentOrigin, NPC->enemy->r.currentOrigin, eAngles, 30, 90 ) )
 			{//in striking range
@@ -6107,14 +6248,14 @@ static void Jedi_SetEnemyInfo( vec3_t enemy_dest, vec3_t enemy_dir, float *enemy
 			float vDot = 1.0f;
 			if ( !VectorCompare( NPC->client->ps.velocity, vec3_origin ) )
 			{//I am moving, see if I'm moving toward the enemy
-				vec3_t	eDir;
+				vec3_t	eDir = {0};
 				VectorSubtract( NPC->enemy->r.currentOrigin, NPC->r.currentOrigin, eDir );
 				VectorNormalize( eDir );
 				vDot = DotProduct( eDir, NPC->client->ps.velocity );
 			}
 			else if ( NPC->enemy->client && !VectorCompare( NPC->enemy->client->ps.velocity, vec3_origin ) )
 			{//I'm not moving, but the enemy is, see if he's moving towards me
-				vec3_t	meDir;
+				vec3_t	meDir = {0};
 				VectorSubtract( NPC->r.currentOrigin, NPC->enemy->r.currentOrigin, meDir );
 				VectorNormalize( meDir );
 				vDot = DotProduct( meDir, NPC->enemy->client->ps.velocity );
@@ -7002,7 +7143,7 @@ static qboolean Jedi_AttackDecide( int enemy_dist )
 		{//not already strafing
 			if ( !Q_irand( 0, 3 ) )
 			{//25% chance of doing this
-				vec3_t  right, dir2enemy;
+				vec3_t  right = {0}, dir2enemy = {0};
 
 				AngleVectors( NPC->r.currentAngles, NULL, right, NULL );
 				VectorSubtract( NPC->enemy->r.currentOrigin, NPC->r.currentAngles, dir2enemy );
@@ -7055,12 +7196,12 @@ static qboolean Jedi_Jump( vec3_t dest, int goalEntNum )
 	if ( 1 )
 	{
 		float	targetDist, shotSpeed = 300, travelTime, impactDist, bestImpactDist = Q3_INFINITE;//fireSpeed, 
-		vec3_t	targetDir, shotVel, failCase; 
+		vec3_t	targetDir = {0}, shotVel = {0}, failCase = {0}; 
 		trace_t	trace;
-		trajectory_t	tr;
+		trajectory_t	tr = {0};
 		qboolean	blocked;
 		int		elapsedTime, timeStep = 500, hitCount = 0, maxHits = 7;
-		vec3_t	lastPos, testPos, bottom;
+		vec3_t	lastPos = {0}, testPos = {0}, bottom = {0};
 
 		while ( hitCount < maxHits )
 		{
@@ -7190,7 +7331,7 @@ static qboolean Jedi_Jump( vec3_t dest, int goalEntNum )
 	}
 	else
 	{//a more complicated jump
-		vec3_t		dir, p1, p2, apex;
+		vec3_t		dir = {0}, p1 = {0}, p2 = {0}, apex = {0};
 		float		time, height, forward, z, xy, dist, apexHeight;
 
 		if ( NPC->r.currentOrigin[2] > dest[2] )//NPCInfo->goalEntity->r.currentOrigin
@@ -7287,7 +7428,7 @@ static qboolean Jedi_TryJump( gentity_t *goal )
 		{
 			if ( !PM_InKnockDown( &NPC->client->ps ) && !BG_InRoll( &NPC->client->ps, NPC->client->ps.legsAnim ) )
 			{//enemy is on terra firma
-				vec3_t goal_diff;
+				vec3_t goal_diff = {0};
 				float goal_z_diff;
 				float goal_xy_dist;
 				VectorSubtract( goal->r.currentOrigin, NPC->r.currentOrigin, goal_diff );
@@ -7318,7 +7459,7 @@ static qboolean Jedi_TryJump( gentity_t *goal )
 						if ( goal_z_diff > 0 || goal_xy_dist > 128 )
 						{//Fake a force-jump
 							//Screw it, just do my own calc & throw
-							vec3_t dest;
+							vec3_t dest = {0};
 							VectorCopy( goal->r.currentOrigin, dest );
 							if ( goal == NPC->enemy )
 							{
@@ -7326,7 +7467,7 @@ static qboolean Jedi_TryJump( gentity_t *goal )
 								while( sideTry < 10 )
 								{//FIXME: make it so it doesn't try the same spot again?
 									trace_t	trace;
-									vec3_t	bottom;
+									vec3_t	bottom = {0};
 
 									if ( Q_irand( 0, 1 ) )
 									{
@@ -7562,7 +7703,7 @@ static void Jedi_CheckEnemyMovement( float enemy_dist )
 					{//close
 						if ( Q_irand( 0, NPCInfo->rank ) < RANK_LT )
 						{//be nice and stand still for him...
-							vec3_t enemyFwd, dest, dir;
+							vec3_t enemyFwd = {0}, dest = {0}, dir = {0};
 
 							/*
 							ucmd.forwardmove = ucmd.rightmove = ucmd.upmove = 0;
@@ -7609,7 +7750,7 @@ static void Jedi_CheckEnemyMovement( float enemy_dist )
 					{//behind him
 						if ( !Q_irand( 0, NPCInfo->rank ) )
 						{//be nice and stand still for him...
-							vec3_t enemyFwd, dest, dir;
+							vec3_t enemyFwd = {0}, dest = {0}, dir = {0};
 
 							//stop current movement
 							ucmd.forwardmove = ucmd.rightmove = ucmd.upmove = 0;
@@ -7644,10 +7785,10 @@ static void Jedi_CheckEnemyMovement( float enemy_dist )
 
 static void Jedi_CheckJumps( void )
 {//racc - aborts jump if current jump fails safety checks.
-	vec3_t	jumpVel;
-	trace_t	trace;
-	trajectory_t	tr;
-	vec3_t	lastPos, testPos, bottom;
+	vec3_t	jumpVel = {0};
+	trace_t	trace = {0};
+	trajectory_t	tr = {0};
+	vec3_t	lastPos = {0}, testPos = {0}, bottom = {0};
 	int		elapsedTime;
 
 	if ( (NPCInfo->scriptFlags&SCF_NO_ACROBATICS) )
@@ -7793,7 +7934,7 @@ static void Jedi_Combat( void )
 			if ( !Jedi_ClearPathToSpot( enemy_dest, NPC->enemy->s.number ) )
 			{//hunt him down
 				//Com_Printf( "No Clear Path\n" );
-				if ( (NPC_ClearLOS4( NPC->enemy )||NPCInfo->enemyLastSeenTime>level.time-500) && NPC_FaceEnemy( qtrue ) )//( NPCInfo->rank == RANK_CREWMAN || NPCInfo->rank > RANK_LT_JG ) && 
+				if ( (NPC_OBPJediClearLOS4( NPC->enemy )||NPCInfo->enemyLastSeenTime>level.time-500) && NPC_FaceEnemy( qtrue ) )//( NPCInfo->rank == RANK_CREWMAN || NPCInfo->rank > RANK_LT_JG ) && 
 				{
 					//try to jump to him?
 					/*
@@ -7852,7 +7993,7 @@ static void Jedi_Combat( void )
 				}
 				if ( Jedi_Hunt() && !(NPCInfo->aiFlags&NPCAI_BLOCKED) )//FIXME: have to do this because they can ping-pong forever
 				{//can macro-navigate to him //racc - but we can't actually see him?
-					if ( enemy_dist < 384 && !Q_irand( 0, 10 ) && NPCInfo->blockedSpeechDebounceTime < level.time && jediSpeechDebounceTime[TeamIndexSafe(NPC->client->playerTeam)] < level.time && !NPC_ClearLOS4( NPC->enemy ) )
+					if ( enemy_dist < 384 && !Q_irand( 0, 10 ) && NPCInfo->blockedSpeechDebounceTime < level.time && jediSpeechDebounceTime[TeamIndexSafe(NPC->client->playerTeam)] < level.time && !NPC_OBPJediClearLOS4( NPC->enemy ) )
 					{//racc - bitch about losting our enemy
 						G_AddVoiceEvent( NPC, Q_irand( EV_JLOST1, EV_JLOST3 ), 3000 );
 						jediSpeechDebounceTime[TeamIndexSafe(NPC->client->playerTeam)] = NPCInfo->blockedSpeechDebounceTime = level.time + 3000;
@@ -8035,7 +8176,7 @@ void NPC_Jedi_Pain(gentity_t *self, gentity_t *attacker, int damage)
 	int mod = gPainMOD;
 	//[/CoOp]
 	gentity_t *other = attacker;
-	vec3_t point;
+	vec3_t point = {0};
 
 	VectorCopy(gPainPoint, point);
 
@@ -8077,7 +8218,7 @@ void NPC_Jedi_Pain(gentity_t *self, gentity_t *attacker, int damage)
 		// Figure out what quadrant the hit was in.
 		if ( d_JediAI.integer )
 		{
-			vec3_t	diff, fwdangles, right;
+			vec3_t	diff = {0}, fwdangles = {0}, right = {0};
 			float rightdot, zdiff;
 
 			VectorSubtract( point, self->client->renderInfo.eyePoint, diff );
@@ -8201,6 +8342,11 @@ qboolean Jedi_CheckDanger( void )
 	int alertEvent = NPC_CheckAlertEvents( qtrue, qtrue, -1, qfalse, AEL_MINOR, qfalse );
 	//int alertEvent = NPC_CheckAlertEvents( qtrue, qtrue, -1, qfalse, AEL_MINOR );
 	//[/CoOp]
+	/* The selector returns -1 when there is no new alert. */
+	if ( alertEvent < 0 || alertEvent >= level.numAlertEvents || alertEvent >= MAX_ALERT_EVENTS )
+	{
+		return qfalse;
+	}
 	if ( level.alertEvents[alertEvent].level >= AEL_DANGER )
 	{//run away!
 		if ( !level.alertEvents[alertEvent].owner 
@@ -8223,6 +8369,10 @@ qboolean Jedi_CheckAmbushPlayer( void )
 	gentity_t *player;
 	float target_dist;
 	float zDiff;
+	qboolean cloaked = (NPC->client->ps.powerups[PW_CLOAKED] != 0);
+	/* OBP R86: this answer is NPC-wide, not player-specific.  The old code
+	 * recomputed the complete armed-client/PVS/FOV scan once per client. */
+	qboolean someoneLooking = cloaked ? qfalse : NPC_SomeoneLookingAtMe( NPC );
 
 	for ( i = 0; i < MAX_CLIENTS; i++ )
 	{
@@ -8239,32 +8389,35 @@ qboolean Jedi_CheckAmbushPlayer( void )
 		}
 
 //		if ( NPC->client->ps.powerups[PW_CLOAKED] || g_crosshairEntNum != NPC->s.number )
-		if (NPC->client->ps.powerups[PW_CLOAKED] || !NPC_SomeoneLookingAtMe(NPC)) //rwwFIXMEFIXME: Need to pay attention to who is under crosshair for each player or something.
+		if (cloaked || !someoneLooking) //rwwFIXMEFIXME: Need to pay attention to who is under crosshair for each player or something.
 		{//if I'm not cloaked and the player's crosshair is on me, I will wake up, otherwise do this stuff down here...
-			if ( !trap_InPVS( player->r.currentOrigin, NPC->r.currentOrigin ) )
-			{//must be in same room
-				continue;
-			}
-			else
-			{
-				if ( !NPC->client->ps.powerups[PW_CLOAKED] )
-				{
-					NPC_SetLookTarget( NPC, 0, 0 );
-				}
-			}
+			/* OBP R92: these geometry tests are pure rejectors.  Do them before
+			 * PVS/FOV/LOS so distant or vertically invalid clients never reach the
+			 * more expensive visibility work. */
 			zDiff = NPC->r.currentOrigin[2]-player->r.currentOrigin[2];
 			if ( zDiff <= 0 || zDiff > 512 )
 			{//never ambush if they're above me or way way below me
 				continue;
 			}
 
+			target_dist = DistanceHorizontalSquared( player->r.currentOrigin, NPC->r.currentOrigin );
+			if ( target_dist > 147456 )
+			{//> 384, not close enough to ambush
+				continue;
+			}
+
+			if ( !trap_InPVS( player->r.currentOrigin, NPC->r.currentOrigin ) )
+			{//must be in same room
+				continue;
+			}
+			if ( !NPC->client->ps.powerups[PW_CLOAKED] )
+			{
+				NPC_SetLookTarget( NPC, 0, 0 );
+			}
+
 			//If the target is this close, then wake up regardless
-			if ( (target_dist = DistanceHorizontalSquared( player->r.currentOrigin, NPC->r.currentOrigin )) > 4096 )
+			if ( target_dist > 4096 )
 			{//closer than 64 - always ambush
-				if ( target_dist > 147456 )
-				{//> 384, not close enough to ambush
-					continue;
-				}
 				//Check FOV first
 				if ( NPC->client->ps.powerups[PW_CLOAKED] )
 				{
@@ -8353,7 +8506,7 @@ static void Jedi_Patrol( void )
 		gentity_t *best_enemy = NULL;
 		float	best_enemy_dist = Q3_INFINITE;
 		int i;
-		for ( i = 0; i < ENTITYNUM_WORLD; i++ )
+		for ( i = 0; i < level.num_entities; i++ )
 		{
 			gentity_t *enemy = &g_entities[i];
 			float	enemy_dist;
@@ -8381,8 +8534,8 @@ static void Jedi_Patrol( void )
 						else if ( enemy->client->ps.saberInFlight && !enemy->client->ps.saberHolstered )
 						{//threw his saber, see if it's heading toward me and close enough to consider a threat
 							float	saberDist;
-							vec3_t	saberDir2Me;
-							vec3_t	saberMoveDir;
+							vec3_t	saberDir2Me = {0};
+							vec3_t	saberMoveDir = {0};
 							gentity_t *saber = &g_entities[enemy->client->ps.saberEntityNum];
 							VectorSubtract( NPC->r.currentOrigin, saber->r.currentOrigin, saberDir2Me );
 							saberDist = VectorNormalize( saberDir2Me );
@@ -9274,7 +9427,7 @@ qboolean Kothos_HealRosh( void )
 			if ( NPC->ghoul2 )
 			{
 				mdxaBone_t	boltMatrix;
-				vec3_t		fxOrg, fxDir, angles;
+				vec3_t		fxOrg = {0}, fxDir = {0}, angles = {0};
 				
 				VectorSet(angles, 0, NPC->r.currentAngles[YAW], 0);
 
@@ -9881,3 +10034,11 @@ void NPC_BSJedi_Default( void )
 	//[/CoOp]
 }
 //[/SPPortComplete]
+
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_NPC_AI_Jedi
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_NPC_AI_Jedi
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

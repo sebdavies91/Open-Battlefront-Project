@@ -1,4 +1,4 @@
-﻿// Copyright (C) 1999-2000 Id Software, Inc.
+// Copyright (C) 1999-2000 Id Software, Inc.
 //
 #include "g_local.h"
 #include "../ghoul2/g2.h"
@@ -642,7 +642,7 @@ void JMSaberTouch(gentity_t *self, gentity_t *other, trace_t *trace)
 
 	if (g_jediMasterHints.integer > 0 && !(other->r.svFlags & SVF_BOT))
 	{
-		trap_SendServerCommand(other->s.number, "cp \"You are the Jedi Master.\n\"");
+		trap_SendServerCommand(other->s.number, "cp \"@@@OBP_EVENTS_YOU_ARE_THE_JEDI_MASTER_87197DEC6C\"");
 	}
 	other->client->jediMasterStatusHintTime = level.time + 60000;
 
@@ -843,7 +843,7 @@ SelectNearestDeathmatchSpawnPoint
 Find the spot that we DON'T want to use
 ================
 */
-#define	MAX_SPAWN_POINTS	128
+#define	MAX_SPAWN_POINTS	(2 * MAX_CLIENTS)
 gentity_t *SelectNearestDeathmatchSpawnPoint( vec3_t from ) {
 	gentity_t	*spot;
 	vec3_t		delta;
@@ -875,7 +875,7 @@ SelectRandomDeathmatchSpawnPoint
 go to a random point that doesn't telefrag
 ================
 */
-#define	MAX_SPAWN_POINTS	128
+#define	MAX_SPAWN_POINTS	(2 * MAX_CLIENTS)
 gentity_t *SelectRandomDeathmatchSpawnPoint( void ) {
 	gentity_t	*spot;
 	int			count;
@@ -889,8 +889,10 @@ gentity_t *SelectRandomDeathmatchSpawnPoint( void ) {
 		if ( SpotWouldTelefrag( spot ) ) {
 			continue;
 		}
-		spots[ count ] = spot;
-		count++;
+		if ( count >= MAX_SPAWN_POINTS ) {
+			break;
+		}
+		spots[ count++ ] = spot;
 	}
 
 	if ( !count ) {	// no spots that won't telefrag
@@ -1185,8 +1187,8 @@ gentity_t *SelectRandomFurthestSpawnPoint ( vec3_t avoidPoint, vec3_t origin, ve
 	numSpots = 0;
 	spot = NULL;
 
-	//in Team DM, look for a team start spot first, if any
-	if ( g_gametype.integer == GT_TEAM 
+	// In team combat, look for an authored faction start first, if any.
+	if ( (g_gametype.integer == GT_TEAM || BG_IsCooperativeGametype(g_gametype.integer)) 
 		&& team != TEAM_FREE 
 		&& team != TEAM_SPECTATOR )
 	{
@@ -1584,6 +1586,61 @@ void BodySink( gentity_t *ent ) {
 }
 
 /*
+============================
+OBP_ReclaimOldestPlayerBody
+
+The active OBP game no longer reserves a fixed body queue: player corpses are
+normal entities so g_corpseRemovalTime can control their lifetime.  With rapid
+64-client respawns that can otherwise accumulate multiple generations of
+corpses per client and needlessly consume entity, snapshot, Ghoul2 and corpse
+trace capacity.
+
+Keep at most BODY_QUEUE_SIZE live ET_BODY entities.  This scan runs only when a
+new player corpse is about to be created (never per-frame).  If the cap is
+already full, reclaim the oldest body first.  Flush its Ghoul2 destroy command
+before G_Spawn can reuse the same entity number, preventing a delayed kg2 from
+destroying the newly-created corpse instance on clients.
+============================
+*/
+static void OBP_ReclaimOldestPlayerBody( void )
+{
+	gentity_t *oldest = NULL;
+	int oldestTime = 0;
+	int bodyCount = 0;
+	int i;
+
+	for ( i = MAX_CLIENTS; i < level.num_entities; i++ )
+	{
+		gentity_t *candidate = &g_entities[i];
+
+		if ( !candidate->inuse || candidate->s.eType != ET_BODY )
+		{
+			continue;
+		}
+
+		bodyCount++;
+		if ( !oldest || candidate->timestamp < oldestTime ||
+			(candidate->timestamp == oldestTime && candidate->s.number < oldest->s.number) )
+		{
+			oldest = candidate;
+			oldestTime = candidate->timestamp;
+		}
+	}
+
+	if ( bodyCount < BODY_QUEUE_SIZE || !oldest )
+	{
+		return;
+	}
+
+	/* Body Ghoul2 is created client-side by ircg, so request cleanup even when
+	   modelGhoul2 is not set server-side.  G_FreeEntity may queue the same number
+	   again; G_KillG2Queue de-duplicates it. */
+	G_KillG2Queue( oldest->s.number );
+	G_FreeEntity( oldest );
+	G_FlushG2KillQueue();
+}
+
+/*
 =============
 CopyToBodyQue
 
@@ -1615,6 +1672,9 @@ static qboolean CopyToBodyQue( gentity_t *ent ) {
 	}
 
 	//[NOBODYQUE]
+	/* OBP R91: dynamic corpses retain 64-client headroom without accumulating
+	   unlimited old respawn bodies during sustained firefights. */
+	OBP_ReclaimOldestPlayerBody();
 	body = G_Spawn();
 
 	body->classname = "body";
@@ -1785,13 +1845,38 @@ respawn
 */
 void SiegeRespawn(gentity_t *ent);
 void respawn( gentity_t *ent ) {
+	int clientNum;
+
+	if (!ent || !ent->client)
+	{
+		return;
+	}
+
+	clientNum = (int)(ent - g_entities);
+	if (clientNum < 0 || clientNum >= level.maxclients)
+	{
+		G_Printf("OBP: ignored respawn for non-client entity %i\n",
+			(clientNum >= 0 && clientNum < MAX_GENTITIES) ? clientNum : ent->s.number);
+		return;
+	}
+
+	if (g_gametype.integer == GT_SINGLEPLAYER) {
+		G_CampaignMissionFailed();
+		return;
+	}
+
 	MaintainBodyQueue(ent);
 
-	if (gEscaping || g_gametype.integer == GT_POWERDUEL)
+	/* Cooperative deaths retain the chosen team and ordinary respawn flow.
+	 * Escape failure/timeout remains owned by CheckExitRules; an individual
+	 * death must not silently turn a participant into a permanent spectator. */
+	if ((gEscaping && g_gametype.integer != GT_COOPERATIVE) ||
+		g_gametype.integer == GT_POWERDUEL)
 	{
 		ent->client->sess.sessionTeam = TEAM_SPECTATOR;
 		ent->client->sess.spectatorState = SPECTATOR_FREE;
 		ent->client->sess.spectatorClient = 0;
+		G_CleanupOwnedSupportEntities(ent);
 
 		ent->client->pers.teamState.state = TEAM_BEGIN;
 		ent->client->sess.spectatorTime = level.time;
@@ -2195,224 +2280,219 @@ qboolean BG_IsValidCharacterModel(const char *modelName, const char *skinName);
 qboolean BG_ValidateSkinForTeam( const char *modelName, char *skinName, int team, float *colors );
 void BG_GetVehicleModelName(char *modelname);
 
+static qboolean G_LoadDefaultServerModel(void)
+{
+	if (!precachedKyle) {
+		int handle = trap_G2API_InitGhoul2Model(&precachedKyle, "models/players/" DEFAULT_MODEL "/model.glm", 0, 0, -20, 0, 0);
+		if (handle < 0)
+			return qfalse;
+		int skin = trap_R_RegisterSkin("models/players/" DEFAULT_MODEL "/model_default.skin");
+		trap_G2API_SetSkin(precachedKyle, 0, skin, skin);
+	}
+	return trap_G2_HaveWeGhoul2Models(precachedKyle);
+}
+
 void SetupGameGhoul2Model(gentity_t *ent, char *modelname, char *skinName)
 {
 	int handle;
-	char		afilename[MAX_QPATH];
+
 #if 0
 	char		/**GLAName,*/ *slash;
 #endif
 	char		GLAName[MAX_QPATH];
 	vec3_t	tempVec = {0,0,0};
 
+	if (ent->NPC && ent->client->NPC_class == CLASS_ATST)
+		ent->NPC->atstBoltModel = NULL;
 	// First things first.  If this is a ghoul2 model, then let's make sure we demolish this first.
 	if (ent->ghoul2 && trap_G2_HaveWeGhoul2Models(ent->ghoul2))
 	{
 		trap_G2API_CleanGhoul2Models(&(ent->ghoul2));
 	}
 
-	//rww - just load the "standard" model for the server"
-	if (!precachedKyle)
-	{
-		int defSkin;
+	if (d_perPlayerGhoul2.integer || ent->s.number >= MAX_CLIENTS ||
+		G_PlayerHasCustomSkeleton(ent))
+	{ //rww - allow option for perplayer models on server for collision and bolt stuff.
+		char modelFullPath[MAX_QPATH];
+		char truncModelName[MAX_QPATH];
+		char skin[MAX_QPATH];
+		char vehicleName[MAX_QPATH];
+		int skinHandle = 0;
+		int i = 0;
+		char *p;
 
-		Com_sprintf( afilename, sizeof( afilename ), "models/players/" DEFAULT_MODEL "/model.glm" );
-		handle = trap_G2API_InitGhoul2Model(&precachedKyle, afilename, 0, 0, -20, 0, 0);
-
-		if (handle<0)
+		// If this is a vehicle, get it's model name.
+		if ( ent->client->NPC_class == CLASS_VEHICLE )
 		{
-			return;
-		}
-
-		defSkin = trap_R_RegisterSkin("models/players/" DEFAULT_MODEL "/model_default.skin");
-		trap_G2API_SetSkin(precachedKyle, 0, defSkin, defSkin);
-	}
-
-	if (precachedKyle && trap_G2_HaveWeGhoul2Models(precachedKyle))
-	{
-		if (d_perPlayerGhoul2.integer || ent->s.number >= MAX_CLIENTS ||
-			G_PlayerHasCustomSkeleton(ent))
-		{ //rww - allow option for perplayer models on server for collision and bolt stuff.
-			char modelFullPath[MAX_QPATH];
-			char truncModelName[MAX_QPATH];
-			char skin[MAX_QPATH];
-			char vehicleName[MAX_QPATH];
-			int skinHandle = 0;
-			int i = 0;
-			char *p;
-
-			// If this is a vehicle, get it's model name.
-			if ( ent->client->NPC_class == CLASS_VEHICLE )
+			Q_strncpyz(vehicleName, modelname, sizeof(vehicleName));
+			BG_GetVehicleModelName(modelname);
+			Q_strncpyz(truncModelName, modelname, sizeof(truncModelName));
+			skin[0] = 0;
+			if ( ent->m_pVehicle
+				&& ent->m_pVehicle->m_pVehicleInfo
+				&& ent->m_pVehicle->m_pVehicleInfo->skin
+				&& ent->m_pVehicle->m_pVehicleInfo->skin[0] )
 			{
-				Q_strncpyz(vehicleName, modelname, sizeof(vehicleName));
-				BG_GetVehicleModelName(modelname);
-				Q_strncpyz(truncModelName, modelname, sizeof(truncModelName));
-				skin[0] = 0;
-				if ( ent->m_pVehicle
-					&& ent->m_pVehicle->m_pVehicleInfo
-					&& ent->m_pVehicle->m_pVehicleInfo->skin
-					&& ent->m_pVehicle->m_pVehicleInfo->skin[0] )
-				{
-					skinHandle = trap_R_RegisterSkin(va("models/players/%s/model_%s.skin", modelname, ent->m_pVehicle->m_pVehicleInfo->skin));
-				}
-				else
-				{
-					skinHandle = trap_R_RegisterSkin(va("models/players/%s/model_default.skin", modelname));
-				}
+				skinHandle = trap_R_RegisterSkin(va("models/players/%s/model_%s.skin", modelname, ent->m_pVehicle->m_pVehicleInfo->skin));
 			}
 			else
 			{
-				Q_strncpyz(truncModelName, modelname, sizeof(truncModelName));
-				p = Q_strrchr(truncModelName, '/');
-
-				if (skinName && skinName[0])
-				{
-					Q_strncpyz(skin, skinName, sizeof(skin));
-
-					if (p)
-					{
-						*p = 0;
-					}
-				}
-				else
-				{
-					Q_strncpyz(skin, "default", sizeof(skin));
-
-					if (p)
-					{
-						*p = 0;
-						p++;
-
-						while (p && *p)
-						{
-							skin[i] = *p;
-							i++;
-							p++;
-						}
-						skin[i] = 0;
-						i = 0;
-					}
-
-					if (!BG_IsValidCharacterModel(truncModelName, skin))
-					{
-						Q_strncpyz(truncModelName, DEFAULT_MODEL, sizeof(truncModelName));
-						Q_strncpyz(skin, "default", sizeof(skin));
-					}
-					
-
-					
-					if ( g_gametype.integer >= GT_TEAM && g_gametype.integer != GT_SIEGE && !g_trueJedi.integer )
-					{
-						//[BugFix32]
-						//Also adjust customRGBA for team colors.
-						float colorOverride[3];
-
-						colorOverride[0] = colorOverride[1] = colorOverride[2] = 0.0f;
-
-						BG_ValidateSkinForTeam( truncModelName, skin, ent->client->sess.sessionTeam, colorOverride);
-						if (colorOverride[0] != 0.0f ||
-							colorOverride[1] != 0.0f ||
-							colorOverride[2] != 0.0f)
-						{
-							ent->client->ps.customRGBA[0] = colorOverride[0]*255.0f;
-							ent->client->ps.customRGBA[1] = colorOverride[1]*255.0f;
-							ent->client->ps.customRGBA[2] = colorOverride[2]*255.0f;
-						}
-
-						//BG_ValidateSkinForTeam( truncModelName, skin, ent->client->sess.sessionTeam, NULL );
-						//[/BugFix32]
-					}
-					else if (g_gametype.integer == GT_SIEGE)
-					{ //force skin for class if appropriate
-						if (ent->client->siegeClass != -1)
-						{
-							siegeClass_t *scl = &bgSiegeClasses[ent->client->siegeClass];
-							if (scl->forcedSkin[0])
-							{
-								Q_strncpyz(skin, scl->forcedSkin, sizeof(skin));
-							}
-						}
-					}
-				}
-			}
-
-			if (skin[0])
-			{
-				char *useSkinName;
-
-				if (strchr(skin, '|'))
-				{//three part skin
-					useSkinName = va("models/players/%s/|%s", truncModelName, skin);
-				}
-				else
-				{
-					useSkinName = va("models/players/%s/model_%s.skin", truncModelName, skin);
-				}
-
-				skinHandle = trap_R_RegisterSkin(useSkinName);
-			}
-
-			Q_strncpyz(modelFullPath, va("models/players/%s/model.glm", truncModelName), sizeof(modelFullPath));
-			handle = trap_G2API_InitGhoul2Model(&ent->ghoul2, modelFullPath, 0, skinHandle, -20, 0, 0);
-
-			if (handle<0)
-			{ //Huh. Guess we don't have this model. Use the default.
-
-				if (ent->ghoul2 && trap_G2_HaveWeGhoul2Models(ent->ghoul2))
-				{
-					trap_G2API_CleanGhoul2Models(&(ent->ghoul2));
-				}
-				ent->ghoul2 = NULL;
-				trap_G2API_DuplicateGhoul2Instance(precachedKyle, &ent->ghoul2);
-
-				if (ent->s.number >= MAX_CLIENTS)
-				{
-					ent->s.modelGhoul2 = 1;
-					ent->s.modelindex = G_ModelIndex("models/players/" DEFAULT_MODEL "/model.glm*default");
-				}
-			}
-			else
-			{
-				trap_G2API_SetSkin(ent->ghoul2, 0, skinHandle, skinHandle);
-
-				GLAName[0] = 0;
-				trap_G2API_GetGLAName( ent->ghoul2, 0, GLAName);
-
-				if (!GLAName[0] || (!strstr(GLAName, "players/_humanoid/") && ent->s.number < MAX_CLIENTS && !G_PlayerHasCustomSkeleton(ent)))
-				{ //a bad model
-					trap_G2API_CleanGhoul2Models(&(ent->ghoul2));
-					ent->ghoul2 = NULL;
-					trap_G2API_DuplicateGhoul2Instance(precachedKyle, &ent->ghoul2);
-				}
-
-				if (ent->s.number >= MAX_CLIENTS)
-				{
-					ent->s.modelGhoul2 = 1; //so we know to free it on the client when we're removed.
-
-					if (skin[0])
-					{ //append it after a *
-						Q_strcat(modelFullPath, sizeof(modelFullPath), va("*%s", skin) );
-					}
-
-					if ( ent->client->NPC_class == CLASS_VEHICLE )
-					{ //vehicles are tricky and send over their vehicle names as the model (the model is then retrieved based on the vehicle name)
-						ent->s.modelindex = G_ModelIndex(vehicleName);
-					}
-					else
-					{
-						ent->s.modelindex = G_ModelIndex(modelFullPath);
-					}
-				}
+				skinHandle = trap_R_RegisterSkin(va("models/players/%s/model_default.skin", modelname));
 			}
 		}
 		else
 		{
+			Q_strncpyz(truncModelName, modelname, sizeof(truncModelName));
+			p = Q_strrchr(truncModelName, '/');
+
+			if (skinName && skinName[0])
+			{
+				Q_strncpyz(skin, skinName, sizeof(skin));
+
+				if (p)
+				{
+					*p = 0;
+				}
+			}
+			else
+			{
+				Q_strncpyz(skin, "default", sizeof(skin));
+
+				if (p)
+				{
+					*p = 0;
+					p++;
+
+					while (p && *p)
+					{
+						skin[i] = *p;
+						i++;
+						p++;
+					}
+					skin[i] = 0;
+					i = 0;
+				}
+
+				if (!BG_IsValidCharacterModel(truncModelName, skin))
+				{
+					Q_strncpyz(skin, "default", sizeof(skin));
+				}
+				
+
+				
+				if ( BG_IsTeamGametype(g_gametype.integer) && g_gametype.integer != GT_SIEGE && !g_trueJedi.integer )
+				{
+					//[BugFix32]
+					//Also adjust customRGBA for team colors.
+					float colorOverride[3];
+
+					colorOverride[0] = colorOverride[1] = colorOverride[2] = 0.0f;
+
+					BG_ValidateSkinForTeam( truncModelName, skin, ent->client->sess.sessionTeam, colorOverride);
+					if (colorOverride[0] != 0.0f ||
+						colorOverride[1] != 0.0f ||
+						colorOverride[2] != 0.0f)
+					{
+						ent->client->ps.customRGBA[0] = colorOverride[0]*255.0f;
+						ent->client->ps.customRGBA[1] = colorOverride[1]*255.0f;
+						ent->client->ps.customRGBA[2] = colorOverride[2]*255.0f;
+					}
+
+					//BG_ValidateSkinForTeam( truncModelName, skin, ent->client->sess.sessionTeam, NULL );
+					//[/BugFix32]
+				}
+				else if (g_gametype.integer == GT_SIEGE)
+				{ //force skin for class if appropriate
+					if (ent->client->siegeClass != -1)
+					{
+						siegeClass_t *scl = &bgSiegeClasses[ent->client->siegeClass];
+						if (scl->forcedSkin[0])
+						{
+							Q_strncpyz(skin, scl->forcedSkin, sizeof(skin));
+						}
+					}
+				}
+			}
+		}
+
+		if (skin[0])
+		{
+			char *useSkinName;
+
+			if (strchr(skin, '|'))
+			{//three part skin
+				useSkinName = va("models/players/%s/|%s", truncModelName, skin);
+			}
+			else
+			{
+				useSkinName = va("models/players/%s/model_%s.skin", truncModelName, skin);
+			}
+
+			skinHandle = trap_R_RegisterSkin(useSkinName);
+		}
+
+		Q_strncpyz(modelFullPath, va("models/players/%s/model.glm", truncModelName), sizeof(modelFullPath));
+		handle = trap_G2API_InitGhoul2Model(&ent->ghoul2, modelFullPath, 0, skinHandle, -20, 0, 0);
+
+		if (handle<0)
+		{ //Huh. Guess we don't have this model. Use the default.
+
+			if (ent->ghoul2 && trap_G2_HaveWeGhoul2Models(ent->ghoul2))
+			{
+				trap_G2API_CleanGhoul2Models(&(ent->ghoul2));
+			}
+			ent->ghoul2 = NULL;
+			if (!G_LoadDefaultServerModel())
+				return;
 			trap_G2API_DuplicateGhoul2Instance(precachedKyle, &ent->ghoul2);
+
+			if (ent->s.number >= MAX_CLIENTS)
+			{
+				ent->s.modelGhoul2 = 1;
+				ent->s.modelindex = G_ModelIndex("models/players/" DEFAULT_MODEL "/model.glm*default");
+			}
+		}
+		else
+		{
+			trap_G2API_SetSkin(ent->ghoul2, 0, skinHandle, skinHandle);
+
+			GLAName[0] = 0;
+			trap_G2API_GetGLAName( ent->ghoul2, 0, GLAName);
+
+			if (!GLAName[0] || (!strstr(GLAName, "players/_humanoid/") && ent->s.number < MAX_CLIENTS && !G_PlayerHasCustomSkeleton(ent)))
+			{ //a bad model
+				trap_G2API_CleanGhoul2Models(&(ent->ghoul2));
+				ent->ghoul2 = NULL;
+				if (!G_LoadDefaultServerModel())
+					return;
+				trap_G2API_DuplicateGhoul2Instance(precachedKyle, &ent->ghoul2);
+			}
+
+			if (ent->s.number >= MAX_CLIENTS)
+			{
+				ent->s.modelGhoul2 = 1; //so we know to free it on the client when we're removed.
+
+				if (skin[0])
+				{ //append it after a *
+					Q_strcat(modelFullPath, sizeof(modelFullPath), va("*%s", skin) );
+				}
+
+				if ( ent->client->NPC_class == CLASS_VEHICLE )
+				{ //vehicles are tricky and send over their vehicle names as the model (the model is then retrieved based on the vehicle name)
+					ent->s.modelindex = G_ModelIndex(vehicleName);
+				}
+				else
+				{
+					ent->s.modelindex = G_ModelIndex(modelFullPath);
+				}
+			}
 		}
 	}
 	else
 	{
-		return;
+		if (!G_LoadDefaultServerModel())
+			return;
+		trap_G2API_DuplicateGhoul2Instance(precachedKyle, &ent->ghoul2);
 	}
 
 	//Attach the instance to this entity num so we can make use of client-server
@@ -2506,13 +2586,7 @@ void SetupGameGhoul2Model(gentity_t *ent, char *modelname, char *skinName)
 		// Setup the Muzzles.
 		for ( i = 0; i < MAX_VEHICLE_MUZZLES; i++ )
 		{
-			Com_sprintf( strTemp, 128, "*muzzle%i", i + 1 );
-			ent->m_pVehicle->m_iMuzzleTag[i] = trap_G2API_AddBolt( ent->ghoul2, 0, strTemp );
-			if ( ent->m_pVehicle->m_iMuzzleTag[i] == -1 )
-			{//ergh, try *flash?
-				Com_sprintf( strTemp, 128, "*flash%i", i + 1 );
-				ent->m_pVehicle->m_iMuzzleTag[i] = trap_G2API_AddBolt( ent->ghoul2, 0, strTemp );
-			}
+			ent->m_pVehicle->m_iMuzzleTag[i] = BG_VehicleMuzzleBolt( ent->ghoul2, ent->m_pVehicle->m_pVehicleInfo->type, i );
 		}
 
 		// Setup the Turrets.
@@ -2706,23 +2780,23 @@ static int G_ClientWeaponOptionFlagsForWeapon( const gclient_t *client, int weap
 
 	if (optionALevel == FORCE_LEVEL_2)
 	{
-		return EF_WP_OPTION_2;
+		return EF2_WP_OPTION_2;
 	}
 	else if (optionALevel == FORCE_LEVEL_3)
 	{
-		return EF_WP_OPTION_3;
+		return EF2_WP_OPTION_3;
 	}
 	else if (optionBLevel == FORCE_LEVEL_1)
 	{
-		return EF_WP_OPTION_4;
+		return EF2_WP_OPTION_4;
 	}
 	else if (optionBLevel == FORCE_LEVEL_2)
 	{
-		return (EF_WP_OPTION_2|EF_WP_OPTION_3);
+		return EF2_WP_OPTION_5;
 	}
 	else if (optionBLevel == FORCE_LEVEL_3)
 	{
-		return (EF_WP_OPTION_2|EF_WP_OPTION_4);
+		return EF2_WP_OPTION_6;
 	}
 
 	return 0;
@@ -2730,25 +2804,25 @@ static int G_ClientWeaponOptionFlagsForWeapon( const gclient_t *client, int weap
 
 static char G_ClientWeaponOptionIndexForFlags( int flags )
 {
-	flags &= (EF_WP_OPTION_2|EF_WP_OPTION_3|EF_WP_OPTION_4);
+	flags &= EF2_WP_OPTION_MASK;
 
-	if (flags == EF_WP_OPTION_2)
+	if (flags == EF2_WP_OPTION_2)
 	{
 		return '1';
 	}
-	else if (flags == EF_WP_OPTION_3)
+	else if (flags == EF2_WP_OPTION_3)
 	{
 		return '2';
 	}
-	else if (flags == EF_WP_OPTION_4)
+	else if (flags == EF2_WP_OPTION_4)
 	{
 		return '3';
 	}
-	else if (flags == (EF_WP_OPTION_2|EF_WP_OPTION_3))
+	else if (flags == EF2_WP_OPTION_5)
 	{
 		return '4';
 	}
-	else if (flags == (EF_WP_OPTION_2|EF_WP_OPTION_4))
+	else if (flags == EF2_WP_OPTION_6)
 	{
 		return '5';
 	}
@@ -2809,49 +2883,173 @@ static void G_BuildClientDualWeaponFlagsString( const gclient_t *client, char *o
 	out[MAX_WEAPONS - 1] = '\0';
 }
 
-static int G_SiegeClassRoleCountForTeam(int team, int playerClass, int ignoreClientNum)
+/*
+ * R71: replace an existing value in a CS_PLAYERS info string without using
+ * Info_SetValueForKey().  The latter removes/re-prepends keys and can reject a
+ * near-full 1024-byte client configstring even when the old and new option
+ * fields are the same fixed width.  This helper is transactional at the caller:
+ * it edits only the private copy and never touches the live configstring.
+ */
+static qboolean G_ReplaceClientInfoValue( char *info, int infoSize, const char *key, const char *value )
 {
-	int i;
-	int count = 0;
+	char marker[32];
+	char *valueStart;
+	char *valueEnd;
+	size_t currentLen;
+	size_t oldLen;
+	size_t newLen;
+	size_t tailLen;
 
-	for (i = 0; i < level.maxclients; i++)
+	if (!info || infoSize <= 0 || !key || !key[0] || !value)
 	{
-		gclient_t *cl = &level.clients[i];
-		int clTeam;
-		int classIndex;
-
-		if (i == ignoreClientNum || cl->pers.connected == CON_DISCONNECTED)
-		{
-			continue;
-		}
-
-		clTeam = cl->sess.sessionTeam;
-		if (clTeam == TEAM_SPECTATOR)
-		{
-			clTeam = cl->sess.siegeDesiredTeam;
-		}
-
-		if (clTeam != team || !cl->sess.siegeClass[0] || !Q_stricmp(cl->sess.siegeClass, "none"))
-		{
-			continue;
-		}
-
-		classIndex = BG_SiegeFindClassIndexByName(cl->sess.siegeClass);
-		if (classIndex < 0 || bgSiegeClasses[classIndex].playerClass != playerClass)
-		{
-			continue;
-		}
-
-		count++;
+		return qfalse;
 	}
 
-	return count;
+	Com_sprintf(marker, sizeof(marker), "\\%s\\", key);
+	valueStart = strstr(info, marker);
+	if (!valueStart)
+	{
+		return qfalse;
+	}
+	valueStart += strlen(marker);
+
+	valueEnd = strchr(valueStart, '\\');
+	if (!valueEnd)
+	{
+		valueEnd = info + strlen(info);
+	}
+
+	currentLen = strlen(info);
+	oldLen = (size_t)(valueEnd - valueStart);
+	newLen = strlen(value);
+	if (currentLen < oldLen || currentLen - oldLen + newLen >= (size_t)infoSize)
+	{
+		return qfalse;
+	}
+
+	tailLen = strlen(valueEnd) + 1;
+	if (newLen != oldLen)
+	{
+		memmove(valueStart + newLen, valueEnd, tailLen);
+	}
+	memcpy(valueStart, value, newLen);
+	return qtrue;
+}
+
+/* Restore the live active-weapon option after spawn scripts/profile restore. */
+static void G_RefreshClientActiveWeaponOptionState( gentity_t *ent )
+{
+	int optionFlags;
+
+	if (!ent || !ent->client)
+	{
+		return;
+	}
+
+	optionFlags = G_ClientWeaponOptionFlagsForWeapon(ent->client, ent->client->ps.weapon);
+	ent->client->ps.eFlags2 &= ~EF2_WP_OPTION_MASK;
+	ent->client->ps.eFlags2 |= optionFlags;
+}
+
+/*
+ * Keep the per-weapon model cache synchronized with the final profile restored
+ * by ClientSpawn.  ClientUserinfoChanged() can run before saved skillLevel[] is
+ * restored, which used to publish an all-base wpf string.  The cgame then
+ * treated those stale zeros as the model source for active and holstered
+ * weapons.  Update only the two option keys here; do not rerun the full
+ * userinfo/model pipeline during spawn.
+ */
+static qboolean G_RefreshClientOptionConfigstring( int clientNum, const gclient_t *client )
+{
+	char original[MAX_INFO_STRING];
+	char updated[MAX_INFO_STRING];
+	char weaponOptionFlags[MAX_WEAPONS];
+	char dualWeaponFlags[MAX_WEAPONS];
+	char oldWeaponOptionFlags[MAX_WEAPONS];
+	char oldDualWeaponFlags[MAX_WEAPONS];
+	char originalName[MAX_NETNAME];
+	char originalModel[MAX_QPATH];
+	char updatedName[MAX_NETNAME];
+	char updatedModel[MAX_QPATH];
+	const char *value;
+
+	if (!client || clientNum < 0 || clientNum >= level.maxclients)
+	{
+		return qfalse;
+	}
+
+	trap_GetConfigstring(CS_PLAYERS + clientNum, original, sizeof(original));
+	if (!original[0])
+	{
+		return qfalse;
+	}
+
+	/* The CS_PLAYERS entry is what makes a bot/player a visible client to the
+	 * cgame and UI (scoreboard, player list and Kick menu).  Never edit that
+	 * live string in place: Info_SetValueForKey removes an old key before it
+	 * discovers that the replacement would overflow. */
+	Q_strncpyz(updated, original, sizeof(updated));
+	Q_strncpyz(originalName, Info_ValueForKey(original, "n"), sizeof(originalName));
+	Q_strncpyz(originalModel, Info_ValueForKey(original, "model"), sizeof(originalModel));
+
+	G_BuildClientWeaponOptionFlagsString(client, weaponOptionFlags, sizeof(weaponOptionFlags));
+	G_BuildClientDualWeaponFlagsString(client, dualWeaponFlags, sizeof(dualWeaponFlags));
+
+	value = Info_ValueForKey(original, "wpf");
+	Q_strncpyz(oldWeaponOptionFlags, value, sizeof(oldWeaponOptionFlags));
+	value = Info_ValueForKey(original, "wdp");
+	Q_strncpyz(oldDualWeaponFlags, value, sizeof(oldDualWeaponFlags));
+
+	if (!Q_stricmp(oldWeaponOptionFlags, weaponOptionFlags) &&
+		!Q_stricmp(oldDualWeaponFlags, dualWeaponFlags))
+	{
+		return qtrue;
+	}
+
+	/* Both keys are published by ClientUserinfoChanged() at fixed width.
+	 * Replace only their values in our private copy, preserving every byte of
+	 * name/model and the ordering/size of all unrelated client fields. */
+	if (!G_ReplaceClientInfoValue(updated, sizeof(updated), "wpf", weaponOptionFlags) ||
+		!G_ReplaceClientInfoValue(updated, sizeof(updated), "wdp", dualWeaponFlags))
+	{
+		if (g_logClientInfo.integer)
+		{
+			G_LogPrintf("Client %i option configstring refresh skipped; wpf/wdp key missing or no room; original CS_PLAYERS preserved.\n", clientNum);
+		}
+		return qfalse;
+	}
+
+	Q_strncpyz(updatedName, Info_ValueForKey(updated, "n"), sizeof(updatedName));
+	Q_strncpyz(updatedModel, Info_ValueForKey(updated, "model"), sizeof(updatedModel));
+
+	/* A failed/partial option update must never erase or replace the identity
+	 * fields used by CG_NewClientInfo and UI_BuildPlayerList. */
+	if (!updatedName[0] || !updatedModel[0] ||
+		Q_stricmp(updatedName, originalName) ||
+		Q_stricmp(updatedModel, originalModel) ||
+		Q_stricmp(Info_ValueForKey(updated, "wpf"), weaponOptionFlags) ||
+		Q_stricmp(Info_ValueForKey(updated, "wdp"), dualWeaponFlags))
+	{
+		/* R71: this is now a corruption/identity guard rather than the normal
+		 * update path.  Preserve the original configstring silently; diagnostics
+		 * remain available in the logfile when explicitly requested. */
+		if (g_logClientInfo.integer)
+		{
+			G_LogPrintf("Client %i option configstring refresh rejected; original CS_PLAYERS preserved.\n", clientNum);
+		}
+		return qfalse;
+	}
+
+	trap_SetConfigstring(CS_PLAYERS + clientNum, updated);
+	return qtrue;
 }
 
 static qboolean G_SiegeBotChooseBalancedClass(gentity_t *ent, int team)
 {
 	siegeTeam_t *stm;
 	int i;
+	int roleCounts[SPC_MAX] = { 0 };
+	int classCounts[MAX_SIEGE_CLASSES] = { 0 };
 	int bestIndex = -1;
 	int bestRoleCount = 9999;
 	int bestClassCount = 9999;
@@ -2869,13 +3067,54 @@ static qboolean G_SiegeBotChooseBalancedClass(gentity_t *ent, int team)
 		return qfalse;
 	}
 
+	/* OBP R92: the old balance picker scanned all 64 clients once for the
+	 * candidate role and then again for the exact class, for every Siege class
+	 * in the theme.  Build both count tables in one live client walk instead.
+	 * With 16 classes this reduces the worst-case selector from roughly
+	 * 16 * 2 * MAX_CLIENTS client visits to MAX_CLIENTS + 16 lookups. */
+	for (i = 0; i < level.maxclients; i++)
+	{
+		gclient_t *cl = &level.clients[i];
+		int clTeam;
+		int classIndex;
+		int playerClass;
+
+		if (i == ent->s.number || cl->pers.connected == CON_DISCONNECTED)
+		{
+			continue;
+		}
+
+		clTeam = cl->sess.sessionTeam;
+		if (clTeam == TEAM_SPECTATOR)
+		{
+			clTeam = cl->sess.siegeDesiredTeam;
+		}
+
+		if (clTeam != team || !cl->sess.siegeClass[0] || !Q_stricmp(cl->sess.siegeClass, "none"))
+		{
+			continue;
+		}
+
+		classIndex = BG_SiegeFindClassIndexByName(cl->sess.siegeClass);
+		if (classIndex < 0 || classIndex >= MAX_SIEGE_CLASSES)
+		{
+			continue;
+		}
+
+		classCounts[classIndex]++;
+		playerClass = bgSiegeClasses[classIndex].playerClass;
+		if (playerClass >= 0 && playerClass < SPC_MAX)
+		{
+			roleCounts[playerClass]++;
+		}
+	}
+
 	for (i = 0; i < stm->numClasses && i < MAX_SIEGE_CLASSES_PER_TEAM; i++)
 	{
 		siegeClass_t *scl = stm->classes[i];
 		int classIndex;
 		int roleCount;
-		int classCount = 0;
-		int j;
+		int classCount;
 
 		if (!scl || !scl->name[0])
 		{
@@ -2894,29 +3133,8 @@ static qboolean G_SiegeBotChooseBalancedClass(gentity_t *ent, int team)
 			}
 		}
 
-		roleCount = G_SiegeClassRoleCountForTeam(team, scl->playerClass, ent->s.number);
-
-		for (j = 0; j < level.maxclients; j++)
-		{
-			gclient_t *cl = &level.clients[j];
-			int clTeam;
-
-			if (j == ent->s.number || cl->pers.connected == CON_DISCONNECTED)
-			{
-				continue;
-			}
-
-			clTeam = cl->sess.sessionTeam;
-			if (clTeam == TEAM_SPECTATOR)
-			{
-				clTeam = cl->sess.siegeDesiredTeam;
-			}
-
-			if (clTeam == team && cl->sess.siegeClass[0] && !Q_stricmp(cl->sess.siegeClass, scl->name))
-			{
-				classCount++;
-			}
-		}
+		roleCount = (scl->playerClass >= 0 && scl->playerClass < SPC_MAX) ? roleCounts[scl->playerClass] : 0;
+		classCount = (classIndex >= 0 && classIndex < MAX_SIEGE_CLASSES) ? classCounts[classIndex] : 0;
 
 		if (roleCount < bestRoleCount ||
 			(roleCount == bestRoleCount && classCount < bestClassCount))
@@ -3034,6 +3252,13 @@ void ClientUserinfoChanged( int clientNum ) {
 
 	// set model
 	Q_strncpyz( model, Info_ValueForKey (userinfo, "model"), sizeof( model ) );
+	if (!model[0] && BG_IsCooperativeGametype(g_gametype.integer)) {
+		char previous[MAX_INFO_STRING];
+		trap_GetConfigstring(CS_PLAYERS + clientNum, previous, sizeof(previous));
+		Q_strncpyz(model, Info_ValueForKey(previous, "model"), sizeof(model));
+		if (!model[0] && client->modelname[0])
+			Q_strncpyz(model, client->modelname, sizeof(model));
+	}
 
 	//[CoOp]
 	if (WinterGear)
@@ -3042,7 +3267,7 @@ void ClientUserinfoChanged( int clientNum ) {
 		if(skinname)
 		{//we're using a species player model, try to use their hoth clothes.
 			skinname++;
-			Q_strncpyz(skinname, "torso_g1|lower_e1", sizeof(skinname));
+			Q_strncpyz(skinname, "torso_g1|lower_e1", sizeof(model) - (skinname - model));
 		}
 	}
 	//[/CoOp]
@@ -3096,7 +3321,8 @@ void ClientUserinfoChanged( int clientNum ) {
 
 	//[BugFix32]
 	//update our customRGBA for team colors. 
-	if ( g_gametype.integer >= GT_TEAM && g_gametype.integer != GT_SIEGE && !g_trueJedi.integer )
+	if ( BG_IsTeamGametype(g_gametype.integer) && g_gametype.integer != GT_SINGLEPLAYER &&
+		g_gametype.integer != GT_SIEGE && !g_trueJedi.integer )
 	{
 		char skin[MAX_QPATH];
 		float colorOverride[3];
@@ -3342,7 +3568,7 @@ void ClientUserinfoChanged( int clientNum ) {
 	}
 */
 
-	if (g_gametype.integer >= GT_TEAM) {
+	if (BG_IsTeamGametype(g_gametype.integer)) {
 		client->pers.teamInfo = qtrue;
 	} else {
 		s = Info_ValueForKey( userinfo, "teamoverlay" );
@@ -3431,8 +3657,8 @@ void ClientUserinfoChanged( int clientNum ) {
 
 	if (modelChanged) //only going to be true for allowable server-side custom skeleton cases
 	{ //update the server g2 instance if appropriate
-		char *modelname = Info_ValueForKey (userinfo, "model");
-		SetupGameGhoul2Model(ent, modelname, NULL);
+		// Use the same effective model that was just published to the client.
+		SetupGameGhoul2Model(ent, model, NULL);
 
 		if (ent->ghoul2 && ent->client)
 		{
@@ -3480,15 +3706,23 @@ char *ClientConnect( int clientNum, qboolean firstTime, qboolean isBot ) {
 	gentity_t	*ent;
 	gentity_t	*te;
 
+	trap_GetUserinfo( clientNum, userinfo, sizeof( userinfo ) );
+	if (g_gametype.integer == GT_SINGLEPLAYER) {
+		if (isBot) return "Bots are disabled in Singleplayer.";
+		if (clientNum != 0 || Q_stricmp(Info_ValueForKey(userinfo, "ip"), "localhost"))
+			return "Singleplayer accepts only the local player.";
+	}
+
 	ent = &g_entities[ clientNum ];
 
-	trap_GetUserinfo( clientNum, userinfo, sizeof( userinfo ) );
+	/* Remove helpers left by an earlier occupant of this client slot. */
+	G_ReclaimClientEntitySlot(clientNum);
 	//[LastManStanding]
 	if(obp_lms.integer > 0 && BG_IsLMSGametype(g_gametype.integer) )
 	{//LMS mode, set up lives.
 		ent->lives = (obp_lmslives.integer >= 1) ? obp_lmslives.integer : 1; 
 		//[Coop]
-		if (g_gametype.integer == GT_SINGLE_PLAYER)
+		if (BG_IsCooperativeGametype(g_gametype.integer))
 		{//LMS mode, playing Coop, setup liveExp
 			ent->liveExp = 0;
 		}
@@ -3508,7 +3742,9 @@ char *ClientConnect( int clientNum, qboolean firstTime, qboolean isBot ) {
 
 	//[BugFix11]
 	//thanks to ensiform.  SVF_BOT isn't set until later in this function.
-	if ( !isBot && g_needpass.integer ) 
+	// The Singleplayer client was already authenticated as local slot 0 above.
+	// Keep any saved multiplayer server password without blocking New Game.
+	if ( !isBot && g_needpass.integer && g_gametype.integer != GT_SINGLEPLAYER ) 
 	{
 	//if ( !( ent->r.svFlags & SVF_BOT ) && !isBot && g_needpass.integer ) {
 	//[/BugFix11]
@@ -3553,6 +3789,64 @@ char *ClientConnect( int clientNum, qboolean firstTime, qboolean isBot ) {
 		//[/ExpSys]
 	}
 	G_ReadSessionData( client );
+
+	/* Map ownership rule:
+	 * - sess.skillPoints is progression and survives every map/map_restart.
+	 * - chosen Force/skills, saber choices and class/loadout snapshots belong
+	 *   only to the current map. A first connection must clear archived choices
+	 *   too, not just clients carried across a map change.
+	 * Normal deaths/respawns never execute ClientConnect, so they retain the
+	 * current map's selections exactly. Campaign saves restore their own profile
+	 * and world instead of starting a new manual selection. */
+	if (!isBot && !(g_gametype.integer == GT_SINGLEPLAYER &&
+		trap_Cvar_VariableIntegerValue("g_campaignLoading")))
+	{
+		client->sess.setForce = qfalse;
+		client->sess.selectedFP = 0;
+		client->sess.saberLevel = SS_NONE;
+		client->sess.siegeClass[0] = '\0';
+		client->sess.siegeClassTeam1[0] = '\0';
+		client->sess.siegeClassTeam2[0] = '\0';
+		client->sess.saberType[0] = '\0';
+		client->sess.saber2Type[0] = '\0';
+
+		/* Reset the server's authoritative userinfo copy before ClientBegin so
+		 * WP_InitForcePowers/ClientSpawn cannot consume the previous map's
+		 * profile or hilts even if the client-side cvar update arrives later. */
+		Info_SetValueForKey(userinfo, "forcepowers", DEFAULT_FORCEPOWERS);
+		Info_SetValueForKey(userinfo, "saber1", DEFAULT_SABER);
+		Info_SetValueForKey(userinfo, "saber2", "none");
+		trap_SetUserinfo(clientNum, userinfo);
+
+		client->pers.mapLoadoutResetPending = qtrue;
+		G_WriteClientSessionData(client);
+	}
+
+	/* R96: a carried sessionTeam must not bypass g_teamAutoJoin on the next
+	 * level.  firstTime is false for clients carried across a map change, so
+	 * explicitly return human clients to a clean spectator state when auto-join
+	 * is disabled.  Preserve the previous Siege side as the desired team so the
+	 * existing class/team selection can be reused when the player joins. */
+	if (!firstTime && !isBot && !g_teamAutoJoin.integer)
+	{
+		team_t carriedTeam = client->sess.sessionTeam;
+
+		if (g_gametype.integer == GT_SIEGE &&
+			(carriedTeam == TEAM_RED || carriedTeam == TEAM_BLUE))
+		{
+			client->sess.siegeDesiredTeam = carriedTeam;
+		}
+
+		client->sess.sessionTeam = TEAM_SPECTATOR;
+		client->sess.spectatorState = SPECTATOR_FREE;
+		client->sess.spectatorClient = 0;
+		if (g_gametype.integer == GT_POWERDUEL)
+		{
+			client->sess.duelTeam = DUELTEAM_FREE;
+		}
+		client->ps.persistant[PERS_TEAM] = TEAM_SPECTATOR;
+		G_WriteClientSessionData(client);
+	}
 
 	//[AdminSys]
 	client->sess.IPstring[0] = 0;
@@ -3617,7 +3911,7 @@ char *ClientConnect( int clientNum, qboolean firstTime, qboolean isBot ) {
 		trap_SendServerCommand( -1, va("print \"%s" S_COLOR_WHITE " %s\n\"", client->pers.netname, G_GetStringEdString("MP_SVGAME", "PLCONNECT")) );
 	}
 
-	if ( g_gametype.integer >= GT_TEAM &&
+	if ( BG_IsTeamGametype(g_gametype.integer) &&
 		client->sess.sessionTeam != TEAM_SPECTATOR ) {
 		BroadcastTeamChange( client, -1 );
 	}
@@ -3671,8 +3965,12 @@ void ClientBegin( int clientNum, qboolean allowTeamReset ) {
 	char		motd[1024];  
 
 	ent = g_entities + clientNum;
+	if (g_gametype.integer == GT_SINGLEPLAYER && (ent->r.svFlags & SVF_BOT)) {
+		trap_DropClient(clientNum, "Bots are disabled in Singleplayer.");
+		return;
+	}
 
-if ((ent->r.svFlags & SVF_BOT) && g_gametype.integer >= GT_TEAM)
+if ((ent->r.svFlags & SVF_BOT) && BG_IsTeamGametype(g_gametype.integer))
 {
     if (allowTeamReset)
     {
@@ -3707,14 +4005,44 @@ if ((ent->r.svFlags & SVF_BOT) && g_gametype.integer >= GT_TEAM)
         G_WriteClientSessionData(ent->client);
         ClientUserinfoChanged(clientNum);
 
-        // Re-run ClientBegin without the team-reset path.
+        /* On a level change the engine calls GAME_CLIENT_BEGIN for every
+           already-connected bot from one tight loop.  first-map addbot staging
+           does not run on this path.  Defer the physical begin while the bot is
+           still CON_CONNECTING so map 2+ uses the same stagger as map 1. */
+        if ( ent->client->pers.connected == CON_CONNECTING )
+        {
+            G_QueueBotBegin( clientNum, 0 );
+            return;
+        }
+
+        // Non-map team transition: keep the original immediate behavior.
         ClientBegin(clientNum, qfalse);
         return;
     }
 }
 
+/* Non-team gametypes take the same engine map-change path but do not pass
+   through the team-preservation block above. */
+if ( (ent->r.svFlags & SVF_BOT) && allowTeamReset && ent->client &&
+     ent->client->pers.connected == CON_CONNECTING )
+{
+    G_QueueBotBegin( clientNum, 0 );
+    return;
+}
+
 
 	client = level.clients + clientNum;
+
+	/* GAME_CLIENT_BEGIN with allowTeamReset is the map-start path, while
+	 * team changes call ClientBegin(..., qfalse). Send the one-shot reset only
+	 * for a fresh ClientConnect (initial connection or map/map_restart), never
+	 * for respawns or team transitions inside the map. */
+	if (allowTeamReset && client->pers.mapLoadoutResetPending &&
+		!(ent->r.svFlags & SVF_BOT))
+	{
+		trap_SendServerCommand(clientNum, "obpmapreset");
+		client->pers.mapLoadoutResetPending = qfalse;
+	}
 
 	if ( ent->r.linked ) {
 		trap_UnlinkEntity( ent );
@@ -4015,6 +4343,7 @@ void G_UpdateClientAnims(gentity_t *self, float animSpeedScale)
 	static int aFlags;
 	static float animSpeed, lAnimSpeedScale;
 	qboolean setTorso = qfalse;
+	int torsoBlendTime = 150;
 
 	torsoAnim = (self->client->ps.torsoAnim);
 	legsAnim = (self->client->ps.legsAnim);
@@ -4038,6 +4367,8 @@ void G_UpdateClientAnims(gentity_t *self, float animSpeedScale)
 	{
 		animSpeed = 50.0f / bgAllAnims[self->localAnimIndex].anims[legsAnim].frameLerp;
 		lAnimSpeedScale = (animSpeed *= animSpeedScale);
+		lAnimSpeedScale *= BG_OverloadAttackAnimRate(self->client->ps.powerups[PW_OVERLOADED],
+			self->client->ps.eFlags2, self->client->ps.weapon, legsAnim);
 
 		if (bgAllAnims[self->localAnimIndex].anims[legsAnim].loopFrames != -1)
 		{
@@ -4091,6 +4422,9 @@ tryTorso:
 
 		f = torsoAnim;
 
+		if (BG_PunchAnim(torsoAnim))
+			animSpeedScale = BG_PunchPlaybackRate(self->client->ps.userInt1, &bgAllAnims[self->localAnimIndex].anims[f]);
+
 		//[FatigueSys]
 		BG_SaberStartTransAnim(self->s.number, self->client->ps.fd.saberAnimLevel, self->client->ps.weapon, f, &animSpeedScale, self->client->ps.brokenLimbs, self->client->ps.userInt3);
 		//BG_SaberStartTransAnim(self->s.number, self->client->ps.fd.saberAnimLevel, self->client->ps.weapon, f, &animSpeedScale, self->client->ps.brokenLimbs);
@@ -4098,6 +4432,11 @@ tryTorso:
 
 		animSpeed = 50.0f / bgAllAnims[self->localAnimIndex].anims[f].frameLerp;
 		lAnimSpeedScale = (animSpeed *= animSpeedScale);
+		if (BG_PunchAnim(torsoAnim))
+			torsoBlendTime /= animSpeedScale;
+		else
+			lAnimSpeedScale *= BG_OverloadAttackAnimRate(self->client->ps.powerups[PW_OVERLOADED],
+				self->client->ps.eFlags2, self->client->ps.weapon, torsoAnim);
 
 		if (bgAllAnims[self->localAnimIndex].anims[f].loopFrames != -1)
 		{
@@ -4121,7 +4460,7 @@ tryTorso:
 			lastFrame = bgAllAnims[self->localAnimIndex].anims[f].firstFrame + bgAllAnims[self->localAnimIndex].anims[f].numFrames;
 		}
 
-		trap_G2API_SetBoneAnim(self->ghoul2, 0, "lower_lumbar", firstFrame, lastFrame, aFlags, lAnimSpeedScale, level.time, /*firstFrame why was it this before?*/-1, 150);
+		trap_G2API_SetBoneAnim(self->ghoul2, 0, "lower_lumbar", firstFrame, lastFrame, aFlags, lAnimSpeedScale, level.time, /*firstFrame why was it this before?*/-1, torsoBlendTime);
 
 		self->client->torsoAnimExecute = torsoAnim;
 		self->client->torsoLastFlip = self->client->ps.torsoFlip;
@@ -4136,7 +4475,7 @@ tryTorso:
 	if (setTorso &&
 		self->localAnimIndex <= 1)
 	{ //only set the motion bone for humanoids.
-		trap_G2API_SetBoneAnim(self->ghoul2, 0, "Motion", firstFrame, lastFrame, aFlags, lAnimSpeedScale, level.time, -1, 150);
+		trap_G2API_SetBoneAnim(self->ghoul2, 0, "Motion", firstFrame, lastFrame, aFlags, lAnimSpeedScale, level.time, -1, torsoBlendTime);
 	}
 
 #if 0 //disabled for now
@@ -4328,18 +4667,20 @@ void player_touch(gentity_t *self, gentity_t *other, trace_t *trace )
 			self->client->ps.velocity[1] = other->client->ps.velocity[1]*5.5f;
 			self->client->ps.velocity[0] = other->client->ps.velocity[0]*5.5f;
 
-			for(i=0;i<1024;i++)
+			for (i = 0; i < MAX_GENTITIES; i++)
 			{
 				gripper = &g_entities[i];
-				if(gripper && gripper->client)
+				if (gripper->inuse && gripper->client &&
+					gripper->client->ps.fd.forceGripEntityNum == other->client->ps.clientNum)
 				{
-					if(gripper->client->ps.fd.forceGripEntityNum == other->client->ps.clientNum)
-						break;
+					break;
 				}
 			}
 
-			if(gripper == NULL)
+			if (i == MAX_GENTITIES)
+			{
 				return;
+			}
 		
 			//G_Printf("Damage: %i\n",damage);
 			//G_Damage(gripEnt, self, self, NULL, NULL, 2, DAMAGE_NO_ARMOR, MOD_FORCE_DARK);
@@ -4384,9 +4725,9 @@ static qboolean G_PreserveSPProfileLoadoutForClient( gentity_t *ent )
 		return qfalse;
 	}
 
-	if ( g_gametype.integer == GT_SINGLE_PLAYER )
+	if ( BG_IsCooperativeGametype(g_gametype.integer) )
 	{
-		return (qboolean)( ent->s.number == 0 );
+		return (qboolean)( ent->s.number >= 0 && ent->s.number < level.maxclients && !(ent->r.svFlags & SVF_BOT) );
 	}
 
 	if ( G_UsingSPMapProgression() )
@@ -4460,6 +4801,23 @@ static void G_RestoreSPProfileLoadout( gentity_t *ent, const spProfileLoadoutSav
 	ent->client->ps.fd.saberAnimLevel = ent->client->ps.fd.saberDrawAnimLevel = ent->client->sess.saberLevel;
 	DetermineDodgeMax( ent );
 }
+
+void G_UseSpawnPointTargets(gentity_t *ent, gentity_t *spawnPoint)
+{
+	spProfileLoadoutSave_t profileLoadoutSave;
+	if (!ent || !ent->client || !spawnPoint || !spawnPoint->inuse) return;
+	// SP spawn scripts may give the player hard-coded weapons/Force powers;
+	// retain the character, skills and loadout selected in the OBP menus.
+	G_SaveSPProfileLoadout(ent, &profileLoadoutSave);
+	G_UseTargets(spawnPoint, ent);
+	G_RestoreSPProfileLoadout(ent, &profileLoadoutSave);
+	if (BG_IsCooperativeGametype(g_gametype.integer) || G_UsingSPMapProgression())
+		spawnPoint->target = NULL;
+	// Preparation may defer this until after ClientSpawn returns.
+	G_RefreshClientActiveWeaponOptionState(ent);
+	BG_PlayerStateToEntityState(&ent->client->ps, &ent->s, qtrue);
+	G_RefreshClientOptionConfigstring((int)(ent - g_entities), ent->client);
+}
 //[/CoOp]
 //[VisualWeapons]
 //prototype
@@ -4473,54 +4831,149 @@ extern qboolean WP_HasForcePowers( const playerState_t *ps );
 extern qboolean G_ValidSaberStyle(gentity_t *ent, int saberStyle);
 extern qboolean WP_SaberCanTurnOffSomeBlades( saberInfo_t *saber );
 //[StanceSelection]
-void ClientSpawn(gentity_t *ent) {
-	int					index;
-	vec3_t				spawn_origin, spawn_angles;
-	gclient_t			*client;
-	int					i;
-	clientPersistant_t	saved;
-	clientSession_t		savedSess;
-	int					persistant[MAX_PERSISTANT];
-	gentity_t			*spawnPoint;
-	int					flags, gameFlags;
-	int					savedPing;
-	int					accuracy_hits, accuracy_shots;
-	int					eventSequence;
-	char				userinfo[MAX_INFO_STRING];
-	forcedata_t			savedForce;
-	int					saveSaberNum = ENTITYNUM_NONE;
-	int					wDisable = 0;
-	int					savedSiegeIndex = 0;
-	spProfileLoadoutSave_t profileLoadoutSave;
-	//[ExpSys]
-	int					savedSkill[NUM_SKILLS];
-	//[/ExpSys]
-	//[DodgeSys]
-	int					savedDodgeMax;
-	//[/DodgeSys]
-	int					maxHealth;
-	saberInfo_t			saberSaved[MAX_SABERS];
-	int					l = 0;
-	void				*g2WeaponPtrs[MAX_SABERS];
-	char				*value;
-	char				*saber;
-	qboolean			changedSaber = qfalse;
-	qboolean			inSiegeWithClass = qfalse;
-
-
-	index = ent - g_entities;
-	client = ent->client;
-
-	//[ExpSys]
-	if(ent->client->sess.skillPoints < g_minForceRank.value)
-	{//the minForceRank was changed to a higher value than the player has
-		ent->client->sess.skillPoints = g_minForceRank.value;
-		ent->client->skillUpdated = qtrue;
+/* Reuse spawn loadout rules for checkpoint profile confirmation.  These
+ * helpers do not choose a spawn point, clear the client, or restart ICARUS. */
+static void G_InitClientLoadoutFuel(gclient_t *client)
+{
+	int holdableItems = client->ps.stats[STAT_HOLDABLE_ITEMS];
+	if (g_gametype.integer == GT_SIEGE && client->siegeClass >= 0 &&
+		client->siegeClass < bgNumSiegeClasses)
+	{
+		/* ClientSpawn has just cleared playerstate; class items still need
+		 * their normal fallback fuel before inventory is built below. */
+		holdableItems = bgSiegeClasses[client->siegeClass].invenItems & ~g_itemDisable.integer;
 	}
-	//[/ExpSys]]
+		if(client->skillLevel[SK_JETPACK] == FORCE_LEVEL_3 || client->skillLevel[SK_FLAMETHROWER] == FORCE_LEVEL_3 )
+		{
+			client->ps.jetpackFuel = 250;
+		}
+		else if(client->skillLevel[SK_JETPACK] == FORCE_LEVEL_2 || client->skillLevel[SK_FLAMETHROWER] == FORCE_LEVEL_2 )		
+		{
+			client->ps.jetpackFuel = 150;
+		}
+		else if(client->skillLevel[SK_JETPACK] == FORCE_LEVEL_1 || client->skillLevel[SK_FLAMETHROWER] == FORCE_LEVEL_1)
+		{
+			client->ps.jetpackFuel = 100;
+		}
+		else if (holdableItems & (1 << HI_JETPACK) || holdableItems & (1 << HI_FLAMETHROWER))
+		{	
+			client->ps.jetpackFuel = 100;			
+		}
+		else
+		{
+			client->ps.jetpackFuel = 0;
+		}
 
+
+
+		if(client->skillLevel[SK_CLOAK] == FORCE_LEVEL_3 || client->skillLevel[SK_ELECTROSHOCKER] == FORCE_LEVEL_3 || client->skillLevel[SK_SPHERESHIELD] == FORCE_LEVEL_3 || client->skillLevel[SK_OVERLOAD] == FORCE_LEVEL_3)
+		{
+			client->ps.cloakFuel = 250;
+		}	
+		else if(client->skillLevel[SK_CLOAK] == FORCE_LEVEL_2 || client->skillLevel[SK_ELECTROSHOCKER] == FORCE_LEVEL_2 || client->skillLevel[SK_SPHERESHIELD] == FORCE_LEVEL_2 || client->skillLevel[SK_OVERLOAD] == FORCE_LEVEL_2)
+		{
+			client->ps.cloakFuel = 150;
+		}		
+		else if(client->skillLevel[SK_CLOAK] == FORCE_LEVEL_1 || client->skillLevel[SK_ELECTROSHOCKER] == FORCE_LEVEL_1 || client->skillLevel[SK_SPHERESHIELD] == FORCE_LEVEL_1 || client->skillLevel[SK_OVERLOAD] == FORCE_LEVEL_1)
+		{
+			client->ps.cloakFuel = 100;
+		}	
+		else if (holdableItems & (1 << HI_CLOAK) || holdableItems & (1 << HI_ELECTROSHOCKER) || holdableItems & (1 << HI_SPHERESHIELD) || holdableItems & (1 << HI_OVERLOAD))
+		{	
+			client->ps.cloakFuel = 100;			
+		}
+		else
+		{
+			client->ps.cloakFuel = 0;
+		}
+
+
+}
+
+static void G_InitClientLoadoutHealth(gclient_t *client)
+{
+	int maxHealth;
+	// set max health
+
+
+	if(client->skillLevel[SK_HEALTH] == FORCE_LEVEL_3)
+		{
+		maxHealth = 999;
+		}
+	else if(client->skillLevel[SK_HEALTH] == FORCE_LEVEL_2)
+		{
+		maxHealth = 500;
+		}	
+	else if(client->skillLevel[SK_HEALTH] == FORCE_LEVEL_1)
+		{
+		maxHealth = 250;
+		}
+	else 
+		{
+		if (g_gametype.integer == GT_SIEGE && client->siegeClass >= 0 &&
+			client->siegeClass < bgNumSiegeClasses)
+		{
+			siegeClass_t *scl = &bgSiegeClasses[client->siegeClass];
+			maxHealth = 100;
+
+			if (scl->maxhealth)
+			{
+				maxHealth = scl->maxhealth;
+			}
+		}
+		else
+		{
+		maxHealth = 100;
+		}
+		}
+			
+
+	client->pers.maxHealth = maxHealth;//atoi( Info_ValueForKey( userinfo, "handicap" ) );
+	if ( client->pers.maxHealth < 1 || client->pers.maxHealth > maxHealth ) {
+	if(client->skillLevel[SK_HEALTH] == FORCE_LEVEL_3)
+		{
+		client->pers.maxHealth = 999;
+		}
+	else if(client->skillLevel[SK_HEALTH] == FORCE_LEVEL_2)
+		{
+		client->pers.maxHealth = 500;
+		}	
+	else if(client->skillLevel[SK_HEALTH] == FORCE_LEVEL_1)
+		{
+		client->pers.maxHealth = 250;
+		}
+	else 
+		{
+		if (g_gametype.integer == GT_SIEGE && client->siegeClass >= 0 &&
+			client->siegeClass < bgNumSiegeClasses)
+		{
+			siegeClass_t *scl = &bgSiegeClasses[client->siegeClass];
+			client->pers.maxHealth = 100;
+
+			if (scl->maxhealth)
+			{
+				client->pers.maxHealth = scl->maxhealth;
+			}
+		}
+		else
+		{
+		client->pers.maxHealth = 100;
+		}
+		}
+	}		
+		//client->pers.maxHealth = 100;
+	// clear entity values
+	client->ps.stats[STAT_MAX_HEALTH] = client->pers.maxHealth;
+
+}
+
+static void G_ApplyClientSaberSelection(gentity_t *ent, char *userinfo)
+{
+	gclient_t *client = ent->client;
+	int l = 0;
+	char *value, *saber;
+	qboolean changedSaber = qfalse;
 	//first we want the userinfo so we can see if we should update this client's saber -rww
-	trap_GetUserinfo( index, userinfo, sizeof(userinfo) );
 	while (l < MAX_SABERS)
 	{
 		switch (l)
@@ -4640,480 +5093,19 @@ void ClientSpawn(gentity_t *ent) {
 		}
 		*/
 		//[/StanceSelection]
+		/* Keep the hilt session snapshot current immediately; map changes no
+		 * longer depend on waiting for the next global session write. */
+		G_WriteClientSessionData(client);
 	}
 	l = 0;
 
-	//[ExpSys]
-	//always reinit force powers for bots since they're stupid and don't change their skill points when they gain experience.
-	if (client->ps.fd.forceDoInit || ent->r.svFlags & SVF_BOT)
-	//if (client->ps.fd.forceDoInit)
-	//[/ExpSys]
-	{ //force a reread of force powers
-		WP_InitForcePowers( ent );
-		client->ps.fd.forceDoInit = 0;
-	}
+}
 
-	//[TABBots]
-	if ( ent->r.svFlags & SVF_BOT && FindBotType(ent->s.number) == BOT_TAB
-		&& ent->client->ps.fd.saberAnimLevel != SS_STAFF 
-		&& ent->client->ps.fd.saberAnimLevel != SS_DUAL) 
-	{//TABBots randomly switch styles on respawn if not using a staff or dual
-		//[StanceSelection]
-		int newLevel = Q_irand( SS_FAST, SS_STAFF );
-
-		//new validation technique.
-		if ( !G_ValidSaberStyle(ent, newLevel) )
-		{//had an illegal style, revert to a valid one
-			int count;
-			for(count = SS_FAST; count < SS_STAFF; count++)
-			{
-				newLevel++;
-				if(newLevel > SS_STAFF)
-				{
-					newLevel = SS_FAST;
-				}
-
-				if(G_ValidSaberStyle(ent, newLevel))
-				{
-					break;
-				}
-			}
-		}
-
-		ent->client->ps.fd.saberAnimLevel = newLevel;
-		/*
-		ent->client->ps.fd.saberAnimLevel = ent->client->ps.fd.saberDrawAnimLevel 
-			= ent->client->sess.saberLevel = Q_irand(SS_FAST, SS_TAVION);
-		*/
-		//[/StanceSelection]
-	}
-	//[/TABBots]
-
-	//[StanceSelection]
-	/*
-	if (ent->client->ps.fd.saberAnimLevel != SS_STAFF &&
-		ent->client->ps.fd.saberAnimLevel != SS_DUAL &&
-		ent->client->ps.fd.saberAnimLevel == ent->client->ps.fd.saberDrawAnimLevel &&
-		ent->client->ps.fd.saberAnimLevel == ent->client->sess.saberLevel)
-	{
-		if (ent->client->sess.saberLevel < SS_FAST)
-		{
-			ent->client->sess.saberLevel = SS_FAST;
-		}
-		//[SaberSys]
-		//Revised to handle the hidden styles
-		else if (ent->client->sess.saberLevel > SS_TAVION)
-		{
-			ent->client->sess.saberLevel = SS_TAVION;
-		}
-		*//*
-		else if (ent->client->sess.saberLevel > SS_STRONG)
-		{
-			ent->client->sess.saberLevel = SS_STRONG;
-		}
-		*//*
-		//[/SaberSys]
-		ent->client->ps.fd.saberAnimLevel = ent->client->ps.fd.saberDrawAnimLevel = ent->client->sess.saberLevel;
-
-		//[SaberSys]
-		//don't want this anymore since we have more styles than saber offense powers at the moment with the hidden styles.
-		*//*
-		if (g_gametype.integer != GT_SIEGE &&
-			ent->client->ps.fd.saberAnimLevel > ent->client->ps.fd.forcePowerLevel[FP_SABER_OFFENSE])
-		{
-			ent->client->ps.fd.saberAnimLevel = ent->client->ps.fd.saberDrawAnimLevel = ent->client->sess.saberLevel = ent->client->ps.fd.forcePowerLevel[FP_SABER_OFFENSE];
-		}
-		*//*
-		//[/SaberSys]
-	}
-	*/
-
-	ent->client->ps.fd.saberAnimLevel = ent->client->ps.fd.saberDrawAnimLevel = ent->client->sess.saberLevel;
-	if ( g_gametype.integer != GT_SIEGE )
-	{
-		//let's just make sure the styles we chose are cool
-		if ( !G_ValidSaberStyle(ent, ent->client->ps.fd.saberAnimLevel) )
-		{//had an illegal style, revert to default
-			ent->client->ps.fd.saberAnimLevel = SS_MEDIUM;
-			ent->client->saberCycleQueue = ent->client->ps.fd.saberAnimLevel;
-		}
-	}
-	//[/StanceSelection]
-
-	// find a spawn point
-	// do it before setting health back up, so farthest
-	// ranging doesn't count this client
-	if ( client->sess.sessionTeam == TEAM_SPECTATOR ) {
-		spawnPoint = SelectSpectatorSpawnPoint ( 
-						spawn_origin, spawn_angles);
-	} else if (g_gametype.integer == GT_CTF || g_gametype.integer == GT_CTY) {
-		// all base oriented team games use the CTF spawn points
-		spawnPoint = SelectCTFSpawnPoint ( 
-						client->sess.sessionTeam, 
-						client->pers.teamState.state, 
-						spawn_origin, spawn_angles);
-	}
-	else if (g_gametype.integer == GT_SIEGE)
-	{
-		spawnPoint = SelectSiegeSpawnPoint (
-						client->siegeClass,
-						client->sess.sessionTeam, 
-						client->pers.teamState.state, 
-						spawn_origin, spawn_angles);
-	}
-	//[CoOp]
-	else if (g_gametype.integer == GT_SINGLE_PLAYER || G_UsingSPMapProgression())
-	{
-		spawnPoint = SelectSPSpawnPoint(spawn_origin, spawn_angles);
-	}
-	//[/CoOp]
-	else {
-		do {
-			if (g_gametype.integer == GT_POWERDUEL)
-			{
-				spawnPoint = SelectDuelSpawnPoint(client->sess.duelTeam, client->ps.origin, spawn_origin, spawn_angles);
-			}
-			else if (g_gametype.integer == GT_DUEL)
-			{	// duel 
-				spawnPoint = SelectDuelSpawnPoint(DUELTEAM_SINGLE, client->ps.origin, spawn_origin, spawn_angles);
-			}
-			else
-			{
-				// the first spawn should be at a good looking spot
-				if ( !client->pers.initialSpawn && client->pers.localClient ) {
-					client->pers.initialSpawn = qtrue;
-					spawnPoint = SelectInitialSpawnPoint( spawn_origin, spawn_angles, client->sess.sessionTeam );
-				} else {
-					// don't spawn near existing origin if possible
-					spawnPoint = SelectSpawnPoint ( 
-						client->ps.origin, 
-						spawn_origin, spawn_angles, client->sess.sessionTeam );
-				}
-			}
-
-			// Tim needs to prevent bots from spawning at the initial point
-			// on q3dm0...
-			if ( ( spawnPoint->flags & FL_NO_BOTS ) && ( ent->r.svFlags & SVF_BOT ) ) {
-				continue;	// try again
-			}
-			// just to be symetric, we have a nohumans option...
-			if ( ( spawnPoint->flags & FL_NO_HUMANS ) && !( ent->r.svFlags & SVF_BOT ) ) {
-				continue;	// try again
-			}
-
-			break;
-
-		} while ( 1 );
-	}
-	client->pers.teamState.state = TEAM_ACTIVE;
-
-	// toggle the teleport bit so the client knows to not lerp
-	// and never clear the voted flag
-	flags = ent->client->ps.eFlags & (EF_TELEPORT_BIT );
-	flags ^= EF_TELEPORT_BIT;
-	gameFlags = ent->client->mGameFlags & ( PSG_VOTED | PSG_TEAMVOTED);
-
-	// clear everything but the persistant data
-
-	saved = client->pers;
-	savedSess = client->sess;
-	savedPing = client->ps.ping;
-//	savedAreaBits = client->areabits;
-	accuracy_hits = client->accuracy_hits;
-	accuracy_shots = client->accuracy_shots;
-	for ( i = 0 ; i < MAX_PERSISTANT ; i++ ) {
-		persistant[i] = client->ps.persistant[i];
-	}
-	eventSequence = client->ps.eventSequence;
-
-	savedForce = client->ps.fd;
-
-	saveSaberNum = client->ps.saberEntityNum;
-
-	savedSiegeIndex = client->siegeClass;
-
-	//[ExpSys]
-
-	for(i = 0; i < NUM_SKILLS; i++)
-	{
-		savedSkill[i] = client->skillLevel[i];
-	}
-	//[/ExpSys]
-
-	//[DodgeSys]
-	savedDodgeMax = client->ps.stats[STAT_MAX_DODGE];
-	//[/DodgeSys]
-
-	l = 0;
-	while (l < MAX_SABERS)
-	{
-		saberSaved[l] = client->saber[l];
-		g2WeaponPtrs[l] = client->weaponGhoul2[l];
-		l++;
-	}
-
-	i = 0;
-	while (i < HL_MAX)
-	{
-		ent->locationDamage[i] = 0;
-		i++;
-	}
-
-	memset (client, 0, sizeof(*client)); // bk FIXME: Com_Memset?
-	client->bodyGrabIndex = ENTITYNUM_NONE;
-
-	//Get the skin RGB based on his userinfo
-	value = Info_ValueForKey (userinfo, "char_color_red");
-	if (value)
-	{
-		client->ps.customRGBA[0] = atoi(value);
-	}
-	else
-	{
-		client->ps.customRGBA[0] = 255;
-	}
-
-	value = Info_ValueForKey (userinfo, "char_color_green");
-	if (value)
-	{
-		client->ps.customRGBA[1] = atoi(value);
-	}
-	else
-	{
-		client->ps.customRGBA[1] = 255;
-	}
-
-	value = Info_ValueForKey (userinfo, "char_color_blue");
-	if (value)
-	{
-		client->ps.customRGBA[2] = atoi(value);
-	}
-	else
-	{
-		client->ps.customRGBA[2] = 255;
-	}
-
-	if ((client->ps.customRGBA[0]+client->ps.customRGBA[1]+client->ps.customRGBA[2]) < 100)
-	{ //hmm, too dark!
-		client->ps.customRGBA[0] = client->ps.customRGBA[1] = client->ps.customRGBA[2] = 255;
-	}
-
-	client->ps.customRGBA[3]=255;
-
-	//[BugFix32]
-	//update our customRGBA for team colors. 
-	if ( g_gametype.integer >= GT_TEAM && g_gametype.integer != GT_SIEGE && !g_trueJedi.integer )
-	{
-		char skin[MAX_QPATH];
-		char model[MAX_QPATH];
-		float colorOverride[3];
-
-		colorOverride[0] = colorOverride[1] = colorOverride[2] = 0.0f;
-		Q_strncpyz( model, Info_ValueForKey (userinfo, "model"), sizeof( model ) );
-
-		BG_ValidateSkinForTeam( model, skin, savedSess.sessionTeam, colorOverride);
-		if (colorOverride[0] != 0.0f ||
-			colorOverride[1] != 0.0f ||
-			colorOverride[2] != 0.0f)
-		{
-			client->ps.customRGBA[0] = colorOverride[0]*255.0f;
-			client->ps.customRGBA[1] = colorOverride[1]*255.0f;
-			client->ps.customRGBA[2] = colorOverride[2]*255.0f;
-		}
-	}
-	//[/BugFix32]
-
-	client->siegeClass = savedSiegeIndex;
-
-	//[ExpSys]
-
-	for(i = 0; i < NUM_SKILLS; i++)
-	{
-		client->skillLevel[i] = savedSkill[i];
-	}
-	//[/ExpSys]
-
-	//[DodgeSys]
-	client->ps.stats[STAT_MAX_DODGE] = savedDodgeMax;
-	//[/DodgeSys]
-
-	l = 0;
-	while (l < MAX_SABERS)
-	{
-		client->saber[l] = saberSaved[l];
-		client->weaponGhoul2[l] = g2WeaponPtrs[l];
-		l++;
-	}
-
-	//or the saber ent num
-	client->ps.saberEntityNum = saveSaberNum;
-	client->saberStoredIndex = saveSaberNum;
-
-	client->ps.fd = savedForce;
-
-	client->ps.duelIndex = ENTITYNUM_NONE;
-	
-
-	
-
-		if(client->skillLevel[SK_JETPACK] == FORCE_LEVEL_3 || client->skillLevel[SK_FLAMETHROWER] == FORCE_LEVEL_3 )
-		{
-			client->ps.jetpackFuel = 250;
-		}
-		else if(client->skillLevel[SK_JETPACK] == FORCE_LEVEL_2 || client->skillLevel[SK_FLAMETHROWER] == FORCE_LEVEL_2 )		
-		{
-			client->ps.jetpackFuel = 150;
-		}
-		else if(client->skillLevel[SK_JETPACK] == FORCE_LEVEL_1 || client->skillLevel[SK_FLAMETHROWER] == FORCE_LEVEL_1)
-		{
-			client->ps.jetpackFuel = 100;
-		}
-		else if (client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_JETPACK) || client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_FLAMETHROWER))
-		{	
-			client->ps.jetpackFuel = 100;			
-		}
-		else
-		{
-			client->ps.jetpackFuel = 0;
-		}
-
-
-
-		if(client->skillLevel[SK_CLOAK] == FORCE_LEVEL_3 || client->skillLevel[SK_ELECTROSHOCKER] == FORCE_LEVEL_3 || client->skillLevel[SK_SPHERESHIELD] == FORCE_LEVEL_3 || client->skillLevel[SK_OVERLOAD] == FORCE_LEVEL_3)
-		{
-			client->ps.cloakFuel = 250;
-		}	
-		else if(client->skillLevel[SK_CLOAK] == FORCE_LEVEL_2 || client->skillLevel[SK_ELECTROSHOCKER] == FORCE_LEVEL_2 || client->skillLevel[SK_SPHERESHIELD] == FORCE_LEVEL_2 || client->skillLevel[SK_OVERLOAD] == FORCE_LEVEL_2)
-		{
-			client->ps.cloakFuel = 150;
-		}		
-		else if(client->skillLevel[SK_CLOAK] == FORCE_LEVEL_1 || client->skillLevel[SK_ELECTROSHOCKER] == FORCE_LEVEL_1 || client->skillLevel[SK_SPHERESHIELD] == FORCE_LEVEL_1 || client->skillLevel[SK_OVERLOAD] == FORCE_LEVEL_1)
-		{
-			client->ps.cloakFuel = 100;
-		}	
-		else if (client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_CLOAK) || client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_ELECTROSHOCKER) || client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_SPHERESHIELD) || client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_OVERLOAD))
-		{	
-			client->ps.cloakFuel = 100;			
-		}
-		else
-		{
-			client->ps.cloakFuel = 0;
-		}
-
-	//spawn with 100
-	//client->ps.jetpackFuel = 100;
-	//client->ps.cloakFuel = 100;
-
-	client->pers = saved;
-	client->sess = savedSess;
-	client->ps.ping = savedPing;
-//	client->areabits = savedAreaBits;
-	client->accuracy_hits = accuracy_hits;
-	client->accuracy_shots = accuracy_shots;
-	client->lastkilled_client = -1;
-
-	for ( i = 0 ; i < MAX_PERSISTANT ; i++ ) {
-		client->ps.persistant[i] = persistant[i];
-	}
-	client->ps.eventSequence = eventSequence;
-	// increment the spawncount so the client will detect the respawn
-	client->ps.persistant[PERS_SPAWN_COUNT]++;
-	client->ps.persistant[PERS_TEAM] = client->sess.sessionTeam;
-
-	client->airOutTime = level.time + 12000;
-
-	// set max health
-
-
-	if(client->skillLevel[SK_HEALTH] == FORCE_LEVEL_3)
-		{
-		maxHealth = 999;
-		}
-	else if(client->skillLevel[SK_HEALTH] == FORCE_LEVEL_2)
-		{
-		maxHealth = 500;
-		}	
-	else if(client->skillLevel[SK_HEALTH] == FORCE_LEVEL_1)
-		{
-		maxHealth = 250;
-		}
-	else 
-		{
-		if (g_gametype.integer == GT_SIEGE && client->siegeClass != -1)
-		{
-			siegeClass_t *scl = &bgSiegeClasses[client->siegeClass];
-			maxHealth = 100;
-
-			if (scl->maxhealth)
-			{
-				maxHealth = scl->maxhealth;
-			}
-		}
-		else
-		{
-		maxHealth = 100;
-		}
-		}
-			
-
-	client->pers.maxHealth = maxHealth;//atoi( Info_ValueForKey( userinfo, "handicap" ) );
-	if ( client->pers.maxHealth < 1 || client->pers.maxHealth > maxHealth ) {
-	if(client->skillLevel[SK_HEALTH] == FORCE_LEVEL_3)
-		{
-		client->pers.maxHealth = 999;
-		}
-	else if(client->skillLevel[SK_HEALTH] == FORCE_LEVEL_2)
-		{
-		client->pers.maxHealth = 500;
-		}	
-	else if(client->skillLevel[SK_HEALTH] == FORCE_LEVEL_1)
-		{
-		client->pers.maxHealth = 250;
-		}
-	else 
-		{
-		if (g_gametype.integer == GT_SIEGE && client->siegeClass != -1)
-		{
-			siegeClass_t *scl = &bgSiegeClasses[client->siegeClass];
-			client->pers.maxHealth = 100;
-
-			if (scl->maxhealth)
-			{
-				client->pers.maxHealth = scl->maxhealth;
-			}
-		}
-		else
-		{
-		client->pers.maxHealth = 100;
-		}
-		}
-	}		
-		//client->pers.maxHealth = 100;
-	// clear entity values
-	client->ps.stats[STAT_MAX_HEALTH] = client->pers.maxHealth;
-	client->ps.eFlags = flags;
-	client->mGameFlags = gameFlags;
-
-	ent->s.groundEntityNum = ENTITYNUM_NONE;
-	ent->client = &level.clients[index];
-	ent->playerState = &ent->client->ps;
-	ent->takedamage = qtrue;
-	ent->inuse = qtrue;
-	ent->classname = "player";
-	ent->r.contents = CONTENTS_BODY;
-	ent->clipmask = MASK_PLAYERSOLID;
-	ent->die = player_die;
-	ent->touch = player_touch;
-	ent->waterlevel = 0;
-	ent->watertype = 0;
-	ent->flags = 0;
-	
-	VectorCopy (playerMins, ent->r.mins);
-	VectorCopy (playerMaxs, ent->r.maxs);
-	client->ps.crouchheight = CROUCH_MAXS_2;
-	client->ps.standheight = DEFAULT_MAXS_2;
-
-	client->ps.clientNum = index;
+static qboolean G_InitClientLoadoutEquipment(gentity_t *ent, qboolean checkpoint)
+{
+	gclient_t *client = ent->client;
+	int i, wDisable = 0;
+	qboolean inSiegeWithClass = qfalse;
 	//give default weapons
 	client->ps.stats[STAT_WEAPONS] = ( 1 << WP_NONE );
 
@@ -5151,7 +5143,7 @@ void ClientSpawn(gentity_t *ent) {
 		client->ps.stats[STAT_WEAPONS] = SpawnWeapons;
 
 		//[CoOp]
-		if(g_gametype.integer == GT_SINGLE_PLAYER)
+		if(BG_IsCooperativeGametype(g_gametype.integer))
 		{//I want MP to have Melee all the time, so you'll be able to punch/kick your
 		//NPC allies if they get stuck
 			client->ps.stats[STAT_WEAPONS] |= (1 << WP_MELEE);
@@ -5183,7 +5175,7 @@ void ClientSpawn(gentity_t *ent) {
 		&& !AllForceDisabled( g_forcePowerDisable.integer )
 		&& g_trueJedi.integer )
 	{
-		if ( g_gametype.integer >= GT_TEAM && (client->sess.sessionTeam == TEAM_BLUE || client->sess.sessionTeam == TEAM_RED) )
+		if ( !checkpoint && BG_IsTeamGametype(g_gametype.integer) && (client->sess.sessionTeam == TEAM_BLUE || client->sess.sessionTeam == TEAM_RED) )
 		{//In Team games, force one side to be merc and other to be jedi
 			if ( level.numPlayingClients > 0 )
 			{//already someone in the game
@@ -5218,7 +5210,7 @@ void ClientSpawn(gentity_t *ent) {
 					const char *teamName = TeamName( forceTeam );
 					//client->sess.sessionTeam = forceTeam;
 					SetTeam( ent, (char *)teamName );
-					return;
+					return qfalse;
 				}
 			}
 		}
@@ -5340,7 +5332,7 @@ void ClientSpawn(gentity_t *ent) {
 			}
 
 			//[CoOp]
-			if(g_gametype.integer == GT_SINGLE_PLAYER)
+			if(BG_IsCooperativeGametype(g_gametype.integer))
 			{//I want MP to have Melee all the time, so you'll be able to punch/kick your
 			//NPC allies if they get stuck
 				client->ps.stats[STAT_WEAPONS] |= (1 << WP_MELEE);
@@ -5547,7 +5539,8 @@ void ClientSpawn(gentity_t *ent) {
 	client->ps.stats[STAT_HOLDABLE_ITEM] = BG_GetItemIndexByTag(HI_BINOCULARS, IT_HOLDABLE);
 	*/
 
-	if (g_gametype.integer == GT_SIEGE && client->siegeClass != -1 &&
+	if (g_gametype.integer == GT_SIEGE && client->siegeClass >= 0 &&
+		client->siegeClass < bgNumSiegeClasses &&
 		client->sess.sessionTeam != TEAM_SPECTATOR)
 	{ //well then, we will use a custom weaponset for our class
 		int m = 0;
@@ -5612,11 +5605,9 @@ void ClientSpawn(gentity_t *ent) {
 		}
 	}
 
-	if (g_gametype.integer == GT_SIEGE &&
-		client->siegeClass != -1 &&
-		client->sess.sessionTeam != TEAM_SPECTATOR)
+	if (inSiegeWithClass)
 	{ //use class-specified inventory
-		client->ps.stats[STAT_HOLDABLE_ITEMS] = bgSiegeClasses[client->siegeClass].invenItems;
+		client->ps.stats[STAT_HOLDABLE_ITEMS] = bgSiegeClasses[client->siegeClass].invenItems & ~iDisable;
 		client->ps.stats[STAT_HOLDABLE_ITEM] = 0;
 		
 		//[DualGunsToggle]
@@ -5631,7 +5622,12 @@ void ClientSpawn(gentity_t *ent) {
 
 	
 		//[ExpSys]
-		client->ps.stats[STAT_HOLDABLE_ITEMS] = 0;
+		/* Preserve explicit Siege holdables while adding items granted by the
+		 * class skills. Other modes still start from an empty inventory. */
+		if (!inSiegeWithClass)
+		{
+			client->ps.stats[STAT_HOLDABLE_ITEMS] = 0;
+		}
 
 		
 		if(client->skillLevel[SK_JETPACK])
@@ -5710,9 +5706,8 @@ void ClientSpawn(gentity_t *ent) {
 		else 
 		{
 
-			if (g_gametype.integer == GT_SIEGE &&
-			client->siegeClass != -1 /*&&
-			bgSiegeClasses[client->siegeClass].startarmor*/)
+			if (g_gametype.integer == GT_SIEGE && client->siegeClass >= 0 &&
+				client->siegeClass < bgNumSiegeClasses)
 			{ //class specifies a start armor amount, so use it
 				siegeClass_t *scl = &bgSiegeClasses[client->siegeClass];
 				client->ps.stats[STAT_ARMOR] = client->ps.stats[STAT_MAX_ARMOR] = 100;
@@ -5899,428 +5894,371 @@ void ClientSpawn(gentity_t *ent) {
 		
 		if(client->skillLevel[SK_PISTOL] >= FORCE_LEVEL_1 && client->skillLevel[SK_PISTOLA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_BRYAR_PISTOL)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(client->skillLevel[SK_PISTOL] >= FORCE_LEVEL_1 && client->skillLevel[SK_PISTOLA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_BRYAR_PISTOL)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(client->skillLevel[SK_PISTOL] >= FORCE_LEVEL_1 && client->skillLevel[SK_PISTOLB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_BRYAR_PISTOL)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}
 		else if(client->skillLevel[SK_PISTOL] >= FORCE_LEVEL_1 && client->skillLevel[SK_PISTOLB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_BRYAR_PISTOL)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}		
 		else if(client->skillLevel[SK_PISTOL] >= FORCE_LEVEL_1 && client->skillLevel[SK_PISTOLB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_BRYAR_PISTOL)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}		
 		
 
 		if(client->skillLevel[SK_BLASTER] >= FORCE_LEVEL_1 && client->skillLevel[SK_BLASTERA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_BLASTER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(client->skillLevel[SK_BLASTER] >= FORCE_LEVEL_1 && client->skillLevel[SK_BLASTERA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_BLASTER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(client->skillLevel[SK_BLASTER] >= FORCE_LEVEL_1 && client->skillLevel[SK_BLASTERB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_BLASTER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}
 		else if(client->skillLevel[SK_BLASTER] >= FORCE_LEVEL_1 && client->skillLevel[SK_BLASTERB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_BLASTER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}
 		else if(client->skillLevel[SK_BLASTER] >= FORCE_LEVEL_1 && client->skillLevel[SK_BLASTERB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_BLASTER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}		
 
 
 		if(client->skillLevel[SK_DISRUPTOR] >= FORCE_LEVEL_1 && client->skillLevel[SK_DISRUPTORA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_DISRUPTOR)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(client->skillLevel[SK_DISRUPTOR] >= FORCE_LEVEL_1 && client->skillLevel[SK_DISRUPTORA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_DISRUPTOR)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(client->skillLevel[SK_DISRUPTOR] >= FORCE_LEVEL_1 && client->skillLevel[SK_DISRUPTORB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_DISRUPTOR)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}
 		else if(client->skillLevel[SK_DISRUPTOR] >= FORCE_LEVEL_1 && client->skillLevel[SK_DISRUPTORB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_DISRUPTOR)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}
 		else if(client->skillLevel[SK_DISRUPTOR] >= FORCE_LEVEL_1 && client->skillLevel[SK_DISRUPTORB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_DISRUPTOR)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}
 		
 		
 		if(client->skillLevel[SK_BOWCASTER] >= FORCE_LEVEL_1 && client->skillLevel[SK_BOWCASTERA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_BOWCASTER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(client->skillLevel[SK_BOWCASTER] >= FORCE_LEVEL_1 && client->skillLevel[SK_BOWCASTERA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_BOWCASTER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(client->skillLevel[SK_BOWCASTER] >= FORCE_LEVEL_1 && client->skillLevel[SK_BOWCASTERB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_BOWCASTER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}
 		else if(client->skillLevel[SK_BOWCASTER] >= FORCE_LEVEL_1 && client->skillLevel[SK_BOWCASTERB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_BOWCASTER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}
 		else if(client->skillLevel[SK_BOWCASTER] >= FORCE_LEVEL_1 && client->skillLevel[SK_BOWCASTERB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_BOWCASTER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}
 		
 
 		if(client->skillLevel[SK_REPEATER] >= FORCE_LEVEL_1 && client->skillLevel[SK_REPEATERA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_REPEATER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(client->skillLevel[SK_REPEATER] >= FORCE_LEVEL_1 && client->skillLevel[SK_REPEATERA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_REPEATER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(client->skillLevel[SK_REPEATER] >= FORCE_LEVEL_1 && client->skillLevel[SK_REPEATERB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_REPEATER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}		
 		else if(client->skillLevel[SK_REPEATER] >= FORCE_LEVEL_1 && client->skillLevel[SK_REPEATERB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_REPEATER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}			
 		else if(client->skillLevel[SK_REPEATER] >= FORCE_LEVEL_1 && client->skillLevel[SK_REPEATERB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_REPEATER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}		
 	
 	
 	
 		if(client->skillLevel[SK_DEMP2] >= FORCE_LEVEL_1 && client->skillLevel[SK_DEMP2A] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_DEMP2)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(client->skillLevel[SK_DEMP2] >= FORCE_LEVEL_1 && client->skillLevel[SK_DEMP2A] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_DEMP2)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(client->skillLevel[SK_DEMP2] >= FORCE_LEVEL_1 && client->skillLevel[SK_DEMP2B] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_DEMP2)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}
 		else if(client->skillLevel[SK_DEMP2] >= FORCE_LEVEL_1 && client->skillLevel[SK_DEMP2B] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_DEMP2)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}
 		else if(client->skillLevel[SK_DEMP2] >= FORCE_LEVEL_1 && client->skillLevel[SK_DEMP2B] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_DEMP2)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}		
 		
 
 
 		if(client->skillLevel[SK_FLECHETTE] >= FORCE_LEVEL_1 && client->skillLevel[SK_FLECHETTEA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_FLECHETTE)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(client->skillLevel[SK_FLECHETTE] >= FORCE_LEVEL_1 && client->skillLevel[SK_FLECHETTEA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_FLECHETTE)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(client->skillLevel[SK_FLECHETTE] >= FORCE_LEVEL_1 && client->skillLevel[SK_FLECHETTEB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_FLECHETTE)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}
 		else if(client->skillLevel[SK_FLECHETTE] >= FORCE_LEVEL_1 && client->skillLevel[SK_FLECHETTEB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_FLECHETTE)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}		
 		else if(client->skillLevel[SK_FLECHETTE] >= FORCE_LEVEL_1 && client->skillLevel[SK_FLECHETTEB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_FLECHETTE)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}
 
 
 		if(client->skillLevel[SK_CONCUSSION] >= FORCE_LEVEL_1 && client->skillLevel[SK_CONCUSSIONA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_CONCUSSION)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(client->skillLevel[SK_CONCUSSION] >= FORCE_LEVEL_1 && client->skillLevel[SK_CONCUSSIONA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_CONCUSSION)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(client->skillLevel[SK_CONCUSSION] >= FORCE_LEVEL_1 && client->skillLevel[SK_CONCUSSIONB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_CONCUSSION)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}
 		else if(client->skillLevel[SK_CONCUSSION] >= FORCE_LEVEL_1 && client->skillLevel[SK_CONCUSSIONB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_CONCUSSION)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}		
 		else if(client->skillLevel[SK_CONCUSSION] >= FORCE_LEVEL_1 && client->skillLevel[SK_CONCUSSIONB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_CONCUSSION)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}		
 
 		if(client->skillLevel[SK_ROCKET] >= FORCE_LEVEL_1 && client->skillLevel[SK_ROCKETA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_ROCKET_LAUNCHER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(client->skillLevel[SK_ROCKET] >= FORCE_LEVEL_1 && client->skillLevel[SK_ROCKETA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_ROCKET_LAUNCHER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(client->skillLevel[SK_ROCKET] >= FORCE_LEVEL_1 && client->skillLevel[SK_ROCKETB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_ROCKET_LAUNCHER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}
 		else if(client->skillLevel[SK_ROCKET] >= FORCE_LEVEL_1 && client->skillLevel[SK_ROCKETB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_ROCKET_LAUNCHER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}
 		else if(client->skillLevel[SK_ROCKET] >= FORCE_LEVEL_1 && client->skillLevel[SK_ROCKETB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_ROCKET_LAUNCHER)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}
 
 		if(client->skillLevel[SK_THERMAL] >= FORCE_LEVEL_1 && client->skillLevel[SK_THERMALA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_THERMAL)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(client->skillLevel[SK_THERMAL] >= FORCE_LEVEL_1 && client->skillLevel[SK_THERMALA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_THERMAL)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(client->skillLevel[SK_THERMAL] >= FORCE_LEVEL_1 && client->skillLevel[SK_THERMALB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_THERMAL)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}
 		else if(client->skillLevel[SK_THERMAL] >= FORCE_LEVEL_1 && client->skillLevel[SK_THERMALB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_THERMAL)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}
 		else if(client->skillLevel[SK_THERMAL] >= FORCE_LEVEL_1 && client->skillLevel[SK_THERMALB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_THERMAL)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}
 		
 		if(client->skillLevel[SK_TRIPMINE] >= FORCE_LEVEL_1 && client->skillLevel[SK_TRIPMINEA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_TRIP_MINE)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(client->skillLevel[SK_TRIPMINE] >= FORCE_LEVEL_1 && client->skillLevel[SK_TRIPMINEA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_TRIP_MINE)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(client->skillLevel[SK_TRIPMINE] >= FORCE_LEVEL_1 && client->skillLevel[SK_TRIPMINEB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_TRIP_MINE)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}		
 		else if(client->skillLevel[SK_TRIPMINE] >= FORCE_LEVEL_1 && client->skillLevel[SK_TRIPMINEB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_TRIP_MINE)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}	
 		else if(client->skillLevel[SK_TRIPMINE] >= FORCE_LEVEL_1 && client->skillLevel[SK_TRIPMINEB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_TRIP_MINE)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}	
 		
 		if(client->skillLevel[SK_DETPACK] >= FORCE_LEVEL_1 && client->skillLevel[SK_DETPACKA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_DET_PACK)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}
 		else if(client->skillLevel[SK_DETPACK] >= FORCE_LEVEL_1 && client->skillLevel[SK_DETPACKA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_DET_PACK)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}
 		else if(client->skillLevel[SK_DETPACK] >= FORCE_LEVEL_1 && client->skillLevel[SK_DETPACKB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_DET_PACK)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}	
 		else if(client->skillLevel[SK_DETPACK] >= FORCE_LEVEL_1 && client->skillLevel[SK_DETPACKB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_DET_PACK)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}	
 		else if(client->skillLevel[SK_DETPACK] >= FORCE_LEVEL_1 && client->skillLevel[SK_DETPACKB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_DET_PACK)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}	
 		
 		if(client->skillLevel[SK_OLD] >= FORCE_LEVEL_1 && client->skillLevel[SK_OLDA] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_BRYAR_OLD)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_2;
 		}					
 		else if(client->skillLevel[SK_OLD] >= FORCE_LEVEL_1 && client->skillLevel[SK_OLDA] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_BRYAR_OLD)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_3;
 		}			
 		else if(client->skillLevel[SK_OLD] >= FORCE_LEVEL_1 && client->skillLevel[SK_OLDB] == FORCE_LEVEL_1 && ent->client->ps.weapon == WP_BRYAR_OLD)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_4;
 		}	
 		else if(client->skillLevel[SK_OLD] >= FORCE_LEVEL_1 && client->skillLevel[SK_OLDB] == FORCE_LEVEL_2 && ent->client->ps.weapon == WP_BRYAR_OLD)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_3;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_5;
 		}	
 		else if(client->skillLevel[SK_OLD] >= FORCE_LEVEL_1 && client->skillLevel[SK_OLDB] == FORCE_LEVEL_3 && ent->client->ps.weapon == WP_BRYAR_OLD)
 		{
-			ent->client->ps.eFlags |= EF_WP_OPTION_2;
-			ent->client->ps.eFlags |= EF_WP_OPTION_4;
+			ent->client->ps.eFlags2 |= EF2_WP_OPTION_6;
 		}	
 		
 	if (ent->client->ps.fd.forcePowerSelected == FP_PUSH && ent->client->skillLevel[SK_PUSHA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_PUSH] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_PULL && ent->client->skillLevel[SK_PULLA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_PULL] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_HEAL && ent->client->skillLevel[SK_HEALA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_HEAL] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_PROTECT && ent->client->skillLevel[SK_PROTECTA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_PROTECT] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_ABSORB && ent->client->skillLevel[SK_ABSORBA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_ABSORB] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_TELEPATHY && ent->client->skillLevel[SK_TELEPATHYA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_TELEPATHY] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_TEAM_HEAL && ent->client->skillLevel[SK_STASISA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_TEAM_HEAL] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_GRIP && ent->client->skillLevel[SK_GRIPA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_GRIP] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_LIGHTNING && ent->client->skillLevel[SK_LIGHTNINGA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_LIGHTNING] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_DRAIN && ent->client->skillLevel[SK_DRAINA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_DRAIN] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_RAGE && ent->client->skillLevel[SK_RAGEA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_RAGE] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}
 	
 	if (ent->client->ps.fd.forcePowerSelected == FP_TEAM_FORCE && ent->client->skillLevel[SK_DESTRUCTIONA] == FORCE_LEVEL_2 && ent->client->ps.fd.forcePowerLevel[FP_TEAM_FORCE] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
+	ent->client->ps.eFlags2 |= EF2_FP_OPTION_2;
 	}		
 	
 		
 	if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_FLAMETHROWER) && ent->client->skillLevel[SK_FLAMETHROWERA] == FORCE_LEVEL_2 && ent->client->skillLevel[SK_FLAMETHROWER] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_2;	
+	ent->client->ps.eFlags2 |= EF2_HI_OPTION_2;	
 	}
 	else if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_FLAMETHROWER) && ent->client->skillLevel[SK_FLAMETHROWERA] == FORCE_LEVEL_3 && ent->client->skillLevel[SK_FLAMETHROWER] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_3;	
+	ent->client->ps.eFlags2 |= EF2_HI_OPTION_3;	
 	}
 		
 	if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_ELECTROSHOCKER) && ent->client->skillLevel[SK_ELECTROSHOCKERA] == FORCE_LEVEL_2 && ent->client->skillLevel[SK_ELECTROSHOCKER] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_2;	
+	ent->client->ps.eFlags2 |= EF2_HI_OPTION_2;	
 	}
 	else if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_ELECTROSHOCKER) && ent->client->skillLevel[SK_ELECTROSHOCKERA] == FORCE_LEVEL_3 && ent->client->skillLevel[SK_ELECTROSHOCKER] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_3;	
+	ent->client->ps.eFlags2 |= EF2_HI_OPTION_3;	
 	}		
 
-	if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_SQUADTEAM) && ent->client->skillLevel[SK_SQUADTEAMA] == FORCE_LEVEL_2 && ent->client->skillLevel[SK_SQUADTEAM] >= FORCE_LEVEL_1)
+	if ((ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_SQUADTEAM)) &&
+		ent->client->skillLevel[SK_SQUADTEAM] >= FORCE_LEVEL_1)
 	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_2;	
+		ent->client->ps.eFlags2 &= ~EF2_SQUADTEAM_MASK;
+		ent->client->ps.eFlags2 |= G_SquadTeamVariantFlag(ent);
 	}
-	else if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_SQUADTEAM) && ent->client->skillLevel[SK_SQUADTEAMA] == FORCE_LEVEL_3 && ent->client->skillLevel[SK_SQUADTEAM] >= FORCE_LEVEL_1)
-	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_3;	
-	}
-	else if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_SQUADTEAM) && ent->client->skillLevel[SK_SQUADTEAMB] == FORCE_LEVEL_1 && ent->client->skillLevel[SK_SQUADTEAM] >= FORCE_LEVEL_1)
-	{
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;
-	}
-	else if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_SQUADTEAM) && ent->client->skillLevel[SK_SQUADTEAMB] == FORCE_LEVEL_2 && ent->client->skillLevel[SK_SQUADTEAM] >= FORCE_LEVEL_1)
-	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_2;
-	ent->client->ps.eFlags |= EF_HI_OPTION_3;		
-	}
-	else if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_SQUADTEAM) && ent->client->skillLevel[SK_SQUADTEAMB] == FORCE_LEVEL_3 && ent->client->skillLevel[SK_SQUADTEAM] >= FORCE_LEVEL_1)
-	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_2;
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;	
-	}	
-	else if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_SQUADTEAM) && ent->client->skillLevel[SK_SQUADTEAMC] == FORCE_LEVEL_1 && ent->client->skillLevel[SK_SQUADTEAM] >= FORCE_LEVEL_1)
-	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_3;
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;	
-	}
-	else if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_SQUADTEAM) && ent->client->skillLevel[SK_SQUADTEAMC] == FORCE_LEVEL_2 && ent->client->skillLevel[SK_SQUADTEAM] >= FORCE_LEVEL_1)
-	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_2;
-	ent->client->ps.eFlags |= EF_HI_OPTION_3;	
-	ent->client->ps.eFlags |= EF_FP_OPTION_2;	
-	}
-	else if(ent->client->ps.stats[STAT_HOLDABLE_ITEMS] & (1 << HI_SQUADTEAM) && ent->client->skillLevel[SK_SQUADTEAMC] == FORCE_LEVEL_3 && ent->client->skillLevel[SK_SQUADTEAM] >= FORCE_LEVEL_1)
-	{
-	ent->client->ps.eFlags |= EF_HI_OPTION_3;	
-	}	
 		//[/DualPistols]
 			if(client->skillLevel[SK_GRAPPLE])
 		{
@@ -6330,10 +6268,7 @@ void ClientSpawn(gentity_t *ent) {
 			}
 		}								
 	
-	if (g_gametype.integer == GT_SIEGE &&
-		client->siegeClass != -1 &&
-		bgSiegeClasses[client->siegeClass].powerups &&
-		client->sess.sessionTeam != TEAM_SPECTATOR)
+	if (inSiegeWithClass && bgSiegeClasses[client->siegeClass].powerups)
 	{ //this class has some start powerups
 		i = 0;
 		while (i < PW_NUM_POWERUPS)
@@ -6435,16 +6370,16 @@ void ClientSpawn(gentity_t *ent) {
 	}
 	//[/Reload]
 
-	client->ps.isJediMaster = qfalse;
+	if (!checkpoint) client->ps.isJediMaster = qfalse;
 
-	if (client->ps.fallingToDeath)
+	if (!checkpoint && client->ps.fallingToDeath)
 	{
 		client->ps.fallingToDeath = 0;
 		client->noCorpse = qtrue;
 	}
 
 	//Do per-spawn force power initialization
-	WP_SpawnInitForcePowers( ent );
+	if (!checkpoint) WP_SpawnInitForcePowers( ent );
 
 	//[StanceSelection]
 	//set saberAnimLevelBase
@@ -6484,7 +6419,7 @@ void ClientSpawn(gentity_t *ent) {
 
 	// health will count down towards max_health
 	if (g_gametype.integer == GT_SIEGE &&
-		client->siegeClass != -1 &&
+		client->siegeClass >= 0 && client->siegeClass < bgNumSiegeClasses &&
 		bgSiegeClasses[client->siegeClass].starthealth)
 	{ //class specifies a start health, so use it
 		ent->health = client->ps.stats[STAT_HEALTH] = bgSiegeClasses[client->siegeClass].starthealth;
@@ -6513,9 +6448,8 @@ void ClientSpawn(gentity_t *ent) {
 		}
 		else 
 		{
-			if (g_gametype.integer == GT_SIEGE &&
-			client->siegeClass != -1 /*&&
-			bgSiegeClasses[client->siegeClass].startarmor*/)
+			if (g_gametype.integer == GT_SIEGE && client->siegeClass >= 0 &&
+				client->siegeClass < bgNumSiegeClasses)
 			{ //class specifies a start armor amount, so use it
 				siegeClass_t *scl = &bgSiegeClasses[client->siegeClass];
 				client->ps.stats[STAT_ARMOR] = client->ps.stats[STAT_MAX_ARMOR] = 100;
@@ -6553,13 +6487,577 @@ void ClientSpawn(gentity_t *ent) {
 	client->ps.stats[STAT_DODGE] = client->ps.stats[STAT_MAX_DODGE];
 	//[/DodgeSys]
 
+	return qtrue;
+}
+
+/* A checkpoint already owns a live actor and restored script tasks.  Apply
+ * only the newly confirmed profile; ordinary ClientSpawn would discard those
+ * tasks, choose a map spawn, run a killbox, and fire spawnpoint targets. */
+qboolean G_ApplyCheckpointProfile(gentity_t *ent)
+{
+	gclient_t *client;
+	vec3_t checkpointAngles;
+	char userinfo[MAX_INFO_STRING];
+	char profile[MAX_FORCE_PROFILE_STRING];
+	int clientNum;
+	qboolean saberRestored;
+
+	if (!G_CampaignCheckpointProfilePending() || g_gametype.integer != GT_SINGLEPLAYER ||
+		!ent || ent != &g_entities[0] || !ent->inuse || !ent->client ||
+		(ent->r.svFlags & SVF_BOT) || !ent->client->pers.localClient ||
+		ent->client->pers.connected != CON_CONNECTED ||
+		ent->client->sess.sessionTeam == TEAM_SPECTATOR)
+	{
+		return qfalse;
+	}
+
+	client = ent->client;
+	VectorCopy(client->ps.viewangles, checkpointAngles);
+	clientNum = (int)(ent - g_entities);
+	trap_GetUserinfo(clientNum, userinfo, sizeof(userinfo));
+	Q_strncpyz(profile, Info_ValueForKey(userinfo, "forcepowers"), sizeof(profile));
+	BG_UpgradeSpecialCharacterProfile(profile, sizeof(profile));
+	if (!Info_Validate(userinfo) || !WP_ForceProfileStructurallyValid(profile))
+	{
+		return qfalse;
+	}
+
+	/* Stop the old profile while its levels/targets still describe the old
+ 	 * effects, then let the existing point-cost/disable rules read the choice. */
+	saberRestored = WP_ResetSaberForCheckpointProfile(ent);
+	WP_SpawnInitForcePowers(ent);
+	WP_InitForcePowers(ent);
+	client->ps.fd.forceDoInit = 0;
+	G_ApplyClientSaberSelection(ent, userinfo);
+	client->ps.fd.saberAnimLevel = client->ps.fd.saberDrawAnimLevel = client->sess.saberLevel;
+	if (!G_ValidSaberStyle(ent, client->ps.fd.saberAnimLevel))
+	{
+		client->ps.fd.saberAnimLevel = SS_MEDIUM;
+		client->saberCycleQueue = SS_MEDIUM;
+	}
+
+	/* Personal toggles belong to the previous selection.  World-owned support
+ 	 * entities, mounted vehicles, mission inventory and script state remain
+ 	 * part of the restored checkpoint and are not destroyed here. */
+	client->jetPackOn = qfalse;
+	client->jetPackTime = client->jetPackToggleTime = 0;
+	client->jetPackDebRecharge = client->jetPackDebReduce = 0;
+	client->cloakToggleTime = client->cloakDebRecharge = client->cloakDebReduce = 0;
+	client->sphereshieldToggleTime = client->overloadToggleTime = 0;
+	client->flameTime = client->dioxisTime = client->iceTime = 0;
+	client->electroshockerTime = client->lasersupportTime = client->orbitalstrikeTime = 0;
+	client->ps.powerups[PW_CLOAKED] = 0;
+	client->ps.powerups[PW_SPHERESHIELDED] = 0;
+	client->ps.powerups[PW_OVERLOADED] = 0;
+	client->ps.eFlags &= ~(EF_FIRING | EF_ALT_FIRING | EF_DUAL_WEAPONS |
+		EF_JETPACK | EF_JETPACK_ACTIVE | EF_JETPACK_FLAMING | EF_SEEKERDRONE);
+	client->ps.eFlags2 &= ~(EF2_WP_OPTION_MASK | EF2_FP_OPTION_MASK |
+		EF2_HI_OPTION_MASK | EF2_OVERLOAD_MASK | EF2_SQUADTEAM_MASK);
+	client->dualGunsDisabledWeapons = client->dualGunsToggleDebounce = 0;
+	client->ps.stats[STAT_HEAT] = 0;
+	client->ps.weaponChargeTime = client->ps.weaponChargeSubtractTime = 0;
+	ent->reloadCooldown = 0;
+	ent->justReloaded = qfalse;
+	/* -100 denotes the personal sentry placement action, not a map terminal.
+	 * Do not let an old deployment finish under a newly selected item profile. */
+	if (client->isHacking == -100)
+	{
+		client->isHacking = 0;
+		client->ps.hackingTime = client->ps.hackingBaseTime = 0;
+	}
+	client->ps.zoomMode = 0;
+	client->ps.zoomLocked = qfalse;
+	client->ps.zoomTime = 0;
+	client->ps.stats[STAT_WEAPONS] = 0;
+	client->ps.stats[STAT_HOLDABLE_ITEMS] = 0;
+	client->ps.stats[STAT_HOLDABLE_ITEM] = 0;
+	client->ps.weapon = WP_NONE;
+	client->ps.trueJedi = client->ps.trueNonJedi = qfalse;
+	memset(client->ps.ammo, 0, sizeof(client->ps.ammo));
+
+	G_InitClientLoadoutFuel(client);
+	G_InitClientLoadoutHealth(client);
+	if (!G_InitClientLoadoutEquipment(ent, qtrue))
+	{
+		return qfalse;
+	}
+	if (!saberRestored && (client->ps.stats[STAT_WEAPONS] & (1u << WP_SABER)))
+	{
+		/* An invalid saved throw can have no owned saber left. Create only
+		 * the missing personal equipment, using the newly confirmed hilt. */
+		WP_SaberInitBladeData(ent);
+	}
+
+	/* Consume the menu's held buttons before simulation resumes.  This is a
+ 	 * continuation at the saved transform, not a movement/animation frame. */
+	client->ps.weaponstate = WEAPON_READY;
+	client->ps.weaponTime = 0;
+	client->ps.pm_flags |= PMF_RESPAWNED;
+	client->ps.persistant[PERS_SPAWN_COUNT]++;
+	client->ps.commandTime = level.time;
+	client->ps.eFlags ^= EF_TELEPORT_BIT;
+	client->buttons = client->oldbuttons = client->latched_buttons = 0;
+	client->pers.cmd.buttons = client->pers.cmd.generic_cmd = 0;
+	client->pers.cmd.forwardmove = client->pers.cmd.rightmove = client->pers.cmd.upmove = 0;
+	client->pers.cmd.weapon = client->ps.weapon;
+	client->pers.cmd.serverTime = level.time;
+	/* Raw usercmd angles can change while the profile menu is open. Rebase
+	 * their offset so the first resumed Pmove keeps the checkpoint heading. */
+	SetClientViewAngle(ent, checkpointAngles);
+	client->inactivityTime = level.time + g_inactivity.integer * 1000;
+	G_RefreshClientActiveWeaponOptionState(ent);
+	ClientUserinfoChanged(clientNum);
+	BG_PlayerStateToEntityState(&client->ps, &ent->s, qtrue);
+	G_RefreshClientOptionConfigstring(clientNum, client);
+	G_WriteClientSessionData(client);
+	return qtrue;
+}
+
+void ClientSpawn(gentity_t *ent) {
+	int					index;
+	vec3_t				spawn_origin, spawn_angles;
+	gclient_t			*client;
+	int					i;
+	clientPersistant_t	saved;
+	clientSession_t		savedSess;
+	int					persistant[MAX_PERSISTANT];
+	gentity_t			*spawnPoint;
+	int					flags, gameFlags;
+	int					savedPing;
+	int					accuracy_hits, accuracy_shots;
+	int					eventSequence;
+	char				userinfo[MAX_INFO_STRING];
+	forcedata_t			savedForce;
+	int					saveSaberNum = ENTITYNUM_NONE;
+	int					savedSiegeIndex = 0;
+	int savedUnavailableSpecialCharacter;
+	//[ExpSys]
+	int					savedSkill[NUM_SKILLS];
+	//[/ExpSys]
+	//[DodgeSys]
+	int					savedDodgeMax;
+	//[/DodgeSys]
+	saberInfo_t			saberSaved[MAX_SABERS];
+	int					l = 0;
+	void				*g2WeaponPtrs[MAX_SABERS];
+	char				*value;
+
+
+	if (!ent || !ent->client)
+	{
+		return;
+	}
+
+	index = (int)(ent - g_entities);
+	if (index < 0 || index >= level.maxclients)
+	{
+		G_Printf("OBP: ignored ClientSpawn for non-client entity %i\n",
+			(index >= 0 && index < MAX_GENTITIES) ? index : ent->s.number);
+		return;
+	}
+
+	client = ent->client;
+
+	//[ExpSys]
+	G_CleanupSpecialCharacter(ent);
+
+	if(ent->client->sess.skillPoints < g_minForceRank.value)
+	{//the minForceRank was changed to a higher value than the player has
+		ent->client->sess.skillPoints = g_minForceRank.value;
+		ent->client->skillUpdated = qtrue;
+	}
+	//[/ExpSys]]
+
+	trap_GetUserinfo(index, userinfo, sizeof(userinfo));
+	G_ApplyClientSaberSelection(ent, userinfo);
+
+	//[ExpSys]
+	//always reinit force powers for bots since they're stupid and don't change their skill points when they gain experience.
+	/* A class change does not set forceDoInit. Apply its complete ranks before
+	 * saving skills and deriving fuel, health, weapons, items or variants. */
+	if (client->ps.fd.forceDoInit || ent->r.svFlags & SVF_BOT ||
+		(g_gametype.integer == GT_SIEGE && client->siegeClass >= 0 &&
+		client->siegeClass < bgNumSiegeClasses))
+	//if (client->ps.fd.forceDoInit)
+	//[/ExpSys]
+	{ //force a reread of force powers
+		WP_InitForcePowers( ent );
+		client->ps.fd.forceDoInit = 0;
+	}
+
+	//[TABBots]
+	if ( ent->r.svFlags & SVF_BOT && FindBotType(ent->s.number) == BOT_TAB
+		&& ent->client->ps.fd.saberAnimLevel != SS_STAFF 
+		&& ent->client->ps.fd.saberAnimLevel != SS_DUAL) 
+	{//TABBots randomly switch styles on respawn if not using a staff or dual
+		//[StanceSelection]
+		int newLevel = Q_irand( SS_FAST, SS_STAFF );
+
+		//new validation technique.
+		if ( !G_ValidSaberStyle(ent, newLevel) )
+		{//had an illegal style, revert to a valid one
+			int count;
+			for(count = SS_FAST; count < SS_STAFF; count++)
+			{
+				newLevel++;
+				if(newLevel > SS_STAFF)
+				{
+					newLevel = SS_FAST;
+				}
+
+				if(G_ValidSaberStyle(ent, newLevel))
+				{
+					break;
+				}
+			}
+		}
+
+		ent->client->ps.fd.saberAnimLevel = newLevel;
+		/*
+		ent->client->ps.fd.saberAnimLevel = ent->client->ps.fd.saberDrawAnimLevel 
+			= ent->client->sess.saberLevel = Q_irand(SS_FAST, SS_TAVION);
+		*/
+		//[/StanceSelection]
+	}
+	//[/TABBots]
+
+	//[StanceSelection]
+	/*
+	if (ent->client->ps.fd.saberAnimLevel != SS_STAFF &&
+		ent->client->ps.fd.saberAnimLevel != SS_DUAL &&
+		ent->client->ps.fd.saberAnimLevel == ent->client->ps.fd.saberDrawAnimLevel &&
+		ent->client->ps.fd.saberAnimLevel == ent->client->sess.saberLevel)
+	{
+		if (ent->client->sess.saberLevel < SS_FAST)
+		{
+			ent->client->sess.saberLevel = SS_FAST;
+		}
+		//[SaberSys]
+		//Revised to handle the hidden styles
+		else if (ent->client->sess.saberLevel > SS_TAVION)
+		{
+			ent->client->sess.saberLevel = SS_TAVION;
+		}
+		*//*
+		else if (ent->client->sess.saberLevel > SS_STRONG)
+		{
+			ent->client->sess.saberLevel = SS_STRONG;
+		}
+		*//*
+		//[/SaberSys]
+		ent->client->ps.fd.saberAnimLevel = ent->client->ps.fd.saberDrawAnimLevel = ent->client->sess.saberLevel;
+
+		//[SaberSys]
+		//don't want this anymore since we have more styles than saber offense powers at the moment with the hidden styles.
+		*//*
+		if (g_gametype.integer != GT_SIEGE &&
+			ent->client->ps.fd.saberAnimLevel > ent->client->ps.fd.forcePowerLevel[FP_SABER_OFFENSE])
+		{
+			ent->client->ps.fd.saberAnimLevel = ent->client->ps.fd.saberDrawAnimLevel = ent->client->sess.saberLevel = ent->client->ps.fd.forcePowerLevel[FP_SABER_OFFENSE];
+		}
+		*//*
+		//[/SaberSys]
+	}
+	*/
+
+	ent->client->ps.fd.saberAnimLevel = ent->client->ps.fd.saberDrawAnimLevel = ent->client->sess.saberLevel;
+	if ( g_gametype.integer != GT_SIEGE )
+	{
+		//let's just make sure the styles we chose are cool
+		if ( !G_ValidSaberStyle(ent, ent->client->ps.fd.saberAnimLevel) )
+		{//had an illegal style, revert to default
+			ent->client->ps.fd.saberAnimLevel = SS_MEDIUM;
+			ent->client->saberCycleQueue = ent->client->ps.fd.saberAnimLevel;
+		}
+	}
+	//[/StanceSelection]
+
+	// find a spawn point
+	// do it before setting health back up, so farthest
+	// ranging doesn't count this client
+	if ( client->sess.sessionTeam == TEAM_SPECTATOR ) {
+		spawnPoint = SelectSpectatorSpawnPoint ( 
+						spawn_origin, spawn_angles);
+	} else if (g_gametype.integer == GT_CTF || g_gametype.integer == GT_CTY || g_gametype.integer == GT_TEAM) {
+		/* TEAM also tries CTF/CTY team spawn entities first.  On ordinary TDM
+		   maps SelectCTFSpawnPoint falls back to the existing team/DM selector. */
+		spawnPoint = SelectCTFSpawnPoint ( 
+						client->sess.sessionTeam, 
+						client->pers.teamState.state, 
+						spawn_origin, spawn_angles);
+	}
+	else if (g_gametype.integer == GT_SIEGE)
+	{
+		spawnPoint = SelectSiegeSpawnPoint (
+						client->siegeClass,
+						client->sess.sessionTeam, 
+						client->pers.teamState.state, 
+						spawn_origin, spawn_angles);
+	}
+	//[CoOp]
+	else if (BG_IsCooperativeGametype(g_gametype.integer))
+	{
+		spawnPoint = SelectSPTeamSpawnPoint(client->sess.sessionTeam,
+			client->pers.teamState.state, spawn_origin, spawn_angles);
+	}
+	else if (G_UsingSPMapProgression())
+	{
+		spawnPoint = SelectSPSpawnPoint(spawn_origin, spawn_angles);
+	}
+	//[/CoOp]
+	else {
+		do {
+			if (g_gametype.integer == GT_POWERDUEL)
+			{
+				spawnPoint = SelectDuelSpawnPoint(client->sess.duelTeam, client->ps.origin, spawn_origin, spawn_angles);
+			}
+			else if (g_gametype.integer == GT_DUEL)
+			{	// duel 
+				spawnPoint = SelectDuelSpawnPoint(DUELTEAM_SINGLE, client->ps.origin, spawn_origin, spawn_angles);
+			}
+			else
+			{
+				// the first spawn should be at a good looking spot
+				if ( !client->pers.initialSpawn && client->pers.localClient ) {
+					client->pers.initialSpawn = qtrue;
+					spawnPoint = SelectInitialSpawnPoint( spawn_origin, spawn_angles, client->sess.sessionTeam );
+				} else {
+					// don't spawn near existing origin if possible
+					spawnPoint = SelectSpawnPoint ( 
+						client->ps.origin, 
+						spawn_origin, spawn_angles, client->sess.sessionTeam );
+				}
+			}
+
+			// Tim needs to prevent bots from spawning at the initial point
+			// on q3dm0...
+			if ( ( spawnPoint->flags & FL_NO_BOTS ) && ( ent->r.svFlags & SVF_BOT ) ) {
+				continue;	// try again
+			}
+			// just to be symetric, we have a nohumans option...
+			if ( ( spawnPoint->flags & FL_NO_HUMANS ) && !( ent->r.svFlags & SVF_BOT ) ) {
+				continue;	// try again
+			}
+
+			break;
+
+		} while ( 1 );
+	}
+	client->pers.teamState.state = TEAM_ACTIVE;
+
+	// toggle the teleport bit so the client knows to not lerp
+	// and never clear the voted flag
+	flags = ent->client->ps.eFlags & (EF_TELEPORT_BIT );
+	flags ^= EF_TELEPORT_BIT;
+	gameFlags = ent->client->mGameFlags & ( PSG_VOTED | PSG_TEAMVOTED);
+
+	// clear everything but the persistant data
+
+	saved = client->pers;
+	savedSess = client->sess;
+	savedUnavailableSpecialCharacter = client->specialcharacterUnavailable;
+	savedPing = client->ps.ping;
+//	savedAreaBits = client->areabits;
+	accuracy_hits = client->accuracy_hits;
+	accuracy_shots = client->accuracy_shots;
+	for ( i = 0 ; i < MAX_PERSISTANT ; i++ ) {
+		persistant[i] = client->ps.persistant[i];
+	}
+	eventSequence = client->ps.eventSequence;
+
+	savedForce = client->ps.fd;
+
+	saveSaberNum = client->ps.saberEntityNum;
+
+	savedSiegeIndex = client->siegeClass;
+
+	//[ExpSys]
+
+	for(i = 0; i < NUM_SKILLS; i++)
+	{
+		savedSkill[i] = client->skillLevel[i];
+	}
+	//[/ExpSys]
+
+	//[DodgeSys]
+	savedDodgeMax = client->ps.stats[STAT_MAX_DODGE];
+	//[/DodgeSys]
+
+	l = 0;
+	while (l < MAX_SABERS)
+	{
+		saberSaved[l] = client->saber[l];
+		g2WeaponPtrs[l] = client->weaponGhoul2[l];
+		l++;
+	}
+
+	i = 0;
+	while (i < HL_MAX)
+	{
+		ent->locationDamage[i] = 0;
+		i++;
+	}
+
+	memset (client, 0, sizeof(*client)); // bk FIXME: Com_Memset?
+	// Definition availability changes with selection/map loading, not a respawn.
+	client->specialcharacterUnavailable = savedUnavailableSpecialCharacter;
+	client->bodyGrabIndex = ENTITYNUM_NONE;
+
+	//Get the skin RGB based on his userinfo
+	value = Info_ValueForKey (userinfo, "char_color_red");
+	if (value)
+	{
+		client->ps.customRGBA[0] = atoi(value);
+	}
+	else
+	{
+		client->ps.customRGBA[0] = 255;
+	}
+
+	value = Info_ValueForKey (userinfo, "char_color_green");
+	if (value)
+	{
+		client->ps.customRGBA[1] = atoi(value);
+	}
+	else
+	{
+		client->ps.customRGBA[1] = 255;
+	}
+
+	value = Info_ValueForKey (userinfo, "char_color_blue");
+	if (value)
+	{
+		client->ps.customRGBA[2] = atoi(value);
+	}
+	else
+	{
+		client->ps.customRGBA[2] = 255;
+	}
+
+	if ((client->ps.customRGBA[0]+client->ps.customRGBA[1]+client->ps.customRGBA[2]) < 100)
+	{ //hmm, too dark!
+		client->ps.customRGBA[0] = client->ps.customRGBA[1] = client->ps.customRGBA[2] = 255;
+	}
+
+	client->ps.customRGBA[3]=255;
+
+	//[BugFix32]
+	//update our customRGBA for team colors. 
+	if ( BG_IsTeamGametype(g_gametype.integer) && g_gametype.integer != GT_SINGLEPLAYER &&
+		g_gametype.integer != GT_SIEGE && !g_trueJedi.integer )
+	{
+		char skin[MAX_QPATH];
+		char model[MAX_QPATH];
+		float colorOverride[3];
+
+		colorOverride[0] = colorOverride[1] = colorOverride[2] = 0.0f;
+		Q_strncpyz( model, Info_ValueForKey (userinfo, "model"), sizeof( model ) );
+
+		BG_ValidateSkinForTeam( model, skin, savedSess.sessionTeam, colorOverride);
+		if (colorOverride[0] != 0.0f ||
+			colorOverride[1] != 0.0f ||
+			colorOverride[2] != 0.0f)
+		{
+			client->ps.customRGBA[0] = colorOverride[0]*255.0f;
+			client->ps.customRGBA[1] = colorOverride[1]*255.0f;
+			client->ps.customRGBA[2] = colorOverride[2]*255.0f;
+		}
+	}
+	//[/BugFix32]
+
+	client->siegeClass = savedSiegeIndex;
+
+	//[ExpSys]
+
+	for(i = 0; i < NUM_SKILLS; i++)
+	{
+		client->skillLevel[i] = savedSkill[i];
+	}
+	//[/ExpSys]
+
+	//[DodgeSys]
+	client->ps.stats[STAT_MAX_DODGE] = savedDodgeMax;
+	//[/DodgeSys]
+
+	l = 0;
+	while (l < MAX_SABERS)
+	{
+		client->saber[l] = saberSaved[l];
+		client->weaponGhoul2[l] = g2WeaponPtrs[l];
+		l++;
+	}
+
+	//or the saber ent num
+	client->ps.saberEntityNum = saveSaberNum;
+	client->saberStoredIndex = saveSaberNum;
+
+	client->ps.fd = savedForce;
+
+	client->ps.duelIndex = ENTITYNUM_NONE;
+	
+
+	
+
+	G_InitClientLoadoutFuel(client);
+
+	//spawn with 100
+	//client->ps.jetpackFuel = 100;
+	//client->ps.cloakFuel = 100;
+
+	client->pers = saved;
+	client->sess = savedSess;
+	client->ps.ping = savedPing;
+//	client->areabits = savedAreaBits;
+	client->accuracy_hits = accuracy_hits;
+	client->accuracy_shots = accuracy_shots;
+	client->lastkilled_client = -1;
+
+	for ( i = 0 ; i < MAX_PERSISTANT ; i++ ) {
+		client->ps.persistant[i] = persistant[i];
+	}
+	client->ps.eventSequence = eventSequence;
+	// increment the spawncount so the client will detect the respawn
+	client->ps.persistant[PERS_SPAWN_COUNT]++;
+	client->ps.persistant[PERS_TEAM] = client->sess.sessionTeam;
+
+	client->airOutTime = level.time + 12000;
+
+	G_InitClientLoadoutHealth(client);
+	client->ps.eFlags = flags;
+	client->mGameFlags = gameFlags;
+
+	ent->s.groundEntityNum = ENTITYNUM_NONE;
+	ent->client = &level.clients[index];
+	ent->playerState = &ent->client->ps;
+	ent->takedamage = qtrue;
+	ent->inuse = qtrue;
+	ent->classname = "player";
+	ent->r.contents = CONTENTS_BODY;
+	ent->clipmask = MASK_PLAYERSOLID;
+	ent->die = player_die;
+	ent->touch = player_touch;
+	ent->waterlevel = 0;
+	ent->watertype = 0;
+	ent->flags = 0;
+	
+	VectorCopy (playerMins, ent->r.mins);
+	VectorCopy (playerMaxs, ent->r.maxs);
+	client->ps.crouchheight = CROUCH_MAXS_2;
+	client->ps.standheight = DEFAULT_MAXS_2;
+
+	client->ps.clientNum = index;
+	if (!G_InitClientLoadoutEquipment(ent, qfalse))
+	{
+		return;
+	}
+
 	G_SetOrigin( ent, spawn_origin );
 	VectorCopy( spawn_origin, client->ps.origin );
 
 	// the respawned flag will be cleared after the attack and jump keys come up
 	client->ps.pm_flags |= PMF_RESPAWNED;
 
-	trap_GetUsercmd( client - level.clients, &ent->client->pers.cmd );
+	trap_GetUsercmd( index, &ent->client->pers.cmd );
 	SetClientViewAngle( ent, spawn_angles );
 
 	if ( ent->client->sess.sessionTeam == TEAM_SPECTATOR ) {
@@ -6588,23 +7086,23 @@ void ClientSpawn(gentity_t *ent) {
 			//[DualPistols]
 			if (client->ps.eFlags & EF_DUAL_WEAPONS)
 				{
-					if (client->ps.eFlags & EF_WP_OPTION_2 && client->ps.eFlags & EF_WP_OPTION_4)
+					if (client->ps.eFlags2 & EF2_WP_OPTION_6)
 					{
 				client->ps.legsAnim = WeaponReadyAnim12[client->ps.weapon];
 					}
-					else if (client->ps.eFlags & EF_WP_OPTION_2 && client->ps.eFlags & EF_WP_OPTION_3)
+					else if (client->ps.eFlags2 & EF2_WP_OPTION_5)
 					{
 				client->ps.legsAnim = WeaponReadyAnim10[client->ps.weapon];
 					}
-					else if (client->ps.eFlags & EF_WP_OPTION_4)
+					else if (client->ps.eFlags2 & EF2_WP_OPTION_4)
 					{
 				client->ps.legsAnim = WeaponReadyAnim8[client->ps.weapon];
 					}
-					else if (client->ps.eFlags & EF_WP_OPTION_3)
+					else if (client->ps.eFlags2 & EF2_WP_OPTION_3)
 					{
 				client->ps.legsAnim = WeaponReadyAnim6[client->ps.weapon];
 					}
-					else if (client->ps.eFlags & EF_WP_OPTION_2)
+					else if (client->ps.eFlags2 & EF2_WP_OPTION_2)
 					{
 				client->ps.legsAnim = WeaponReadyAnim4[client->ps.weapon];
 					}
@@ -6616,23 +7114,23 @@ void ClientSpawn(gentity_t *ent) {
 
 			else
 				{
-					if (client->ps.eFlags & EF_WP_OPTION_2 && client->ps.eFlags & EF_WP_OPTION_4)
+					if (client->ps.eFlags2 & EF2_WP_OPTION_6)
 					{
 				client->ps.legsAnim = WeaponReadyAnim11[client->ps.weapon];
 					}
-					else if (client->ps.eFlags & EF_WP_OPTION_2 && client->ps.eFlags & EF_WP_OPTION_3)
+					else if (client->ps.eFlags2 & EF2_WP_OPTION_5)
 					{
 				client->ps.legsAnim = WeaponReadyAnim9[client->ps.weapon];
 					}
-					else if (client->ps.eFlags & EF_WP_OPTION_4)
+					else if (client->ps.eFlags2 & EF2_WP_OPTION_4)
 					{
 				client->ps.legsAnim = WeaponReadyAnim7[client->ps.weapon];
 					}
-					else if (client->ps.eFlags & EF_WP_OPTION_3)
+					else if (client->ps.eFlags2 & EF2_WP_OPTION_3)
 					{
 				client->ps.legsAnim = WeaponReadyAnim5[client->ps.weapon];
 					}
-					else if (client->ps.eFlags & EF_WP_OPTION_2)
+					else if (client->ps.eFlags2 & EF2_WP_OPTION_2)
 					{
 				client->ps.legsAnim = WeaponReadyAnim3[client->ps.weapon];
 					}
@@ -6665,7 +7163,7 @@ void ClientSpawn(gentity_t *ent) {
 		UpdatePlayerScriptTarget();
 		/* moved down so that the player script name can propogate thru ICARUS.
 		G_UseTargets( spawnPoint, ent );
-		if ((g_gametype.integer == GT_SINGLE_PLAYER || G_UsingSPMapProgression()) && spawnPoint)
+		if ((BG_IsCooperativeGametype(g_gametype.integer) || G_UsingSPMapProgression()) && spawnPoint)
 		{//remove the target of the spawnpoint to prevent multiple target firings
 			spawnPoint->target = NULL;
 		}
@@ -6685,8 +7183,14 @@ void ClientSpawn(gentity_t *ent) {
 		*/
 	}
 
-	//set teams for NPCs to recognize
-	if (g_gametype.integer == GT_SIEGE)
+	// The SP campaign protagonist is allied with authored player NPCs. Its
+	// internal red slot remains an implementation detail of the OBP join flow.
+	if (g_gametype.integer == GT_SINGLEPLAYER &&
+		client->sess.sessionTeam != TEAM_SPECTATOR) {
+		client->playerTeam = ent->s.teamowner = NPCTEAM_PLAYER;
+		client->enemyTeam = NPCTEAM_ENEMY;
+	}
+	else if (g_gametype.integer == GT_SIEGE)
 	{ //Imperial (team1) team is allied with "enemy" NPCs in this mode
 		if (client->sess.sessionTeam == SIEGETEAM_TEAM1)
 		{
@@ -6758,22 +7262,18 @@ void ClientSpawn(gentity_t *ent) {
 	//rww - make sure client has a valid icarus instance
 	trap_ICARUS_FreeEnt( ent );
 	trap_ICARUS_InitEnt( ent );
+	G_CampaignBegin(ent);
 
 	//[CoOp]
-	if(!level.intermissiontime)
-	{//we want to use all the spawnpoint's triggers if we're not in intermission.
-		// JK2/JA SP spawnpoint scripts sometimes give the "player" a hard-coded
-		// weapon/Force setup.  Let the scripts run for doors, cameras, targets,
-		// objectives, etc., then restore the menu-selected profile loadout.
-		G_SaveSPProfileLoadout( ent, &profileLoadoutSave );
-		G_UseTargets( spawnPoint, ent );
-		G_RestoreSPProfileLoadout( ent, &profileLoadoutSave );
-		if ((g_gametype.integer == GT_SINGLE_PLAYER || G_UsingSPMapProgression()) && spawnPoint)
-		{//remove the target of the spawnpoint to prevent multiple target firings
-			spawnPoint->target = NULL;
-		}
-	}
+	if (!level.intermissiontime && !G_CampaignDeferSpawnTargets(ent, spawnPoint))
+		G_UseSpawnPointTargets(ent, spawnPoint);
 	//[/CoOp]
+
+	/* Publish the final active and per-weapon option state after all profile and
+	 * spawn-script restoration has completed. */
+	G_RefreshClientActiveWeaponOptionState(ent);
+	BG_PlayerStateToEntityState(&client->ps, &ent->s, qtrue);
+	G_RefreshClientOptionConfigstring((int)(ent - g_entities), client);
 
 	if (g_gametype.integer == GT_SIEGE && client->sess.sessionTeam != TEAM_SPECTATOR)
 	{
@@ -6811,6 +7311,8 @@ void ClientDisconnect( int clientNum ) {
 		return;
 	}
 
+	G_CleanupSpecialCharacter(ent);
+
 	i = 0;
 
 	while (i < NUM_FORCE_POWERS)
@@ -6822,20 +7324,14 @@ void ClientDisconnect( int clientNum ) {
 		i++;
 	}
 
-	i = TRACK_CHANNEL_1;
-
-	while (i < NUM_TRACK_CHANNELS)
-	{
-		if (ent->client->ps.fd.killSoundEntIndex[i-50] && ent->client->ps.fd.killSoundEntIndex[i-50] < MAX_GENTITIES && ent->client->ps.fd.killSoundEntIndex[i-50] > 0)
-		{
-			G_MuteSound(ent->client->ps.fd.killSoundEntIndex[i-50], CHAN_VOICE);
-		}
-		i++;
-	}
+	/* Direct cleanup cannot exhaust G_Spawn while many bots disconnect. */
+	G_FreeClientSoundTrackers(ent->client);
+	G_FreeClientSaberEntity(ent);
 	i = 0;
 	
 	//[BugFix38]
 	G_LeaveVehicle( ent, qtrue );
+	G_FreeClientOwnedEntities(ent);
 
 	/*if (ent->client->ps.m_iVehicleNum)
 	{ //tell it I'm getting off
@@ -6972,7 +7468,7 @@ static qboolean G_IsForceBalanceGametype(void)
 {
 	switch (g_gametype.integer)
 	{
-	case GT_SINGLE_PLAYER:
+	case GT_COOPERATIVE:
 	case GT_TEAM:
 	case GT_SIEGE:
 	case GT_CTF:
@@ -7098,7 +7594,7 @@ void CheckTeamBotBalance(void)
 
 		//send out the related messages.
 		//[ClientNumFix]
-		trap_SendServerCommand( HumanSwitchEnt-g_entities, "cp \"You were Team Switched for Game Balance\n\"" );
+		trap_SendServerCommand( HumanSwitchEnt-g_entities, "cp \"@@@OBP_EVENTS_YOU_WERE_TEAM_SWITCHED_FOR_GAME_BALANCE_B5302F0437\"" );
 		//trap_SendServerCommand( HumanSwitchEnt->client->ps.clientNum, "cp \"You were Team Switched for Game Balance\n\"" );
 		//[/ClientNumFix]
 		trap_SendServerCommand(-1, va("print \"AutoGameBalancer: Moved %s" S_COLOR_WHITE " to %s Team because there wasn't enough humans on that team.\n\"",
@@ -7137,6 +7633,7 @@ void CheckTeamBalance(void)
 		qboolean ScoreBalance = qfalse;
 
 		CheckTeamDebounce = level.time;
+		if (trap_Cvar_VariableIntegerValue("g_obpArmyRosterLock")) return;
 
 		counts[TEAM_BLUE] = TeamCount( -1, TEAM_BLUE );
 		counts[TEAM_RED] = TeamCount( -1, TEAM_RED );
@@ -7192,7 +7689,7 @@ void CheckTeamBalance(void)
 			if(ent)
 			{//switch teams
 				//[ClientNumFix]
-				trap_SendServerCommand( ent-g_entities, "cp \"You were Team Switched for Game Balance\n\"" );
+				trap_SendServerCommand( ent-g_entities, "cp \"@@@OBP_EVENTS_YOU_WERE_TEAM_SWITCHED_FOR_GAME_BALANCE_B5302F0437\"" );
 				//trap_SendServerCommand( ent->client->ps.clientNum, "cp \"You were Team Switched for Game Balance\n\"" );
 				//[/ClientNumFix]
 				SetTeam(ent, "");
@@ -7219,13 +7716,24 @@ qboolean G_StandardHumanoid( gentity_t *self )
 {
 	char GLAName[MAX_QPATH];
 
-	if ( !self || !self->ghoul2 )
+	if ( !self || !self->ghoul2 || !trap_G2_HaveWeGhoul2Models( self->ghoul2 ) )
 	{
 		return qfalse;
 	}
 
-	trap_G2API_GetGLAName( &self->ghoul2, 0, GLAName );
-	assert(GLAName[0]);
+	// G2API_GetGLAName expects the Ghoul2 instance itself, not the address
+	// of the pointer that stores it.  Passing &self->ghoul2 made the engine
+	// interpret unrelated memory as CGhoul2Info_v and could leave GLAName
+	// empty, tripping the debug assertion that used to be here.  An NPC can also briefly
+	// have no usable GLA while its model is being replaced/cleaned up, so
+	// treat that case as non-humanoid instead of asserting.
+	GLAName[0] = '\0';
+	trap_G2API_GetGLAName( self->ghoul2, 0, GLAName );
+	if ( !GLAName[0] )
+	{
+		return qfalse;
+	}
+
 	if ( GLAName[0] ) 
 	{
 		if ( !Q_stricmpn( "models/players/_humanoid", GLAName, 24 ) )///_humanoid", GLAName, 36) )
@@ -7287,7 +7795,7 @@ qboolean LMS_EnoughPlayers()
 		return qfalse;
 	}
 
-	if(g_gametype.integer >= GT_TEAM 
+	if(BG_IsTeamGametype(g_gametype.integer) 
 		&& (TeamCount( -1, TEAM_RED ) == 0 || TeamCount( -1, TEAM_BLUE ) == 0) )
 	{//have to have at least one player on each team to be able to play LMS
 		return qfalse;
@@ -7297,3 +7805,10 @@ qboolean LMS_EnoughPlayers()
 }
 //[/LastManStanding]
 
+/* BEGIN GENERATED CAMPAIGN SAVE REGISTRATION */
+#ifndef OBP_SAVE_REGISTRY_SCAN
+#define OBP_SAVE_TU_g_client
+#include "g_savegame_functions.inc"
+#undef OBP_SAVE_TU_g_client
+#endif
+/* END GENERATED CAMPAIGN SAVE REGISTRATION */

@@ -8,9 +8,9 @@
 {
 	assetGlobalDef 
 	{
-		font					"ergoec" 18				// font
-		smallFont				"ocr_a" 18				// font
-		bigFont					"anewhope" 20			// font
+		font					"arialnb" 14				// font
+		smallFont				"arialnb" 14				// font
+		bigFont					"arialnb" 14			// font
 		small2Font				"arialnb" 	14	
 		cursor					"obp/menu/cursor"			// cursor	
 		gradientBar				"ui/assets/gradientbar2.tga"	// gradient bar
@@ -42,19 +42,20 @@
 		fullScreen				0
 		//outOfBoundsClick										// disabled so top bar cannot close/block profile menus
 		rect					0 0 640 45
-		focusColor			0.82 0.84 0.88 1
+		focusColor			1 1 1 1
 		disableColor			0.82 0.84 0.88 1
 
 		descX					320
 		descY					421
-		descScale				1
-		descColor			0.82 0.84 0.88 1
+		descScale				0.75
+		descColor			1 1 1 1
 		descAlignment			ITEM_ALIGN_CENTER
 
 		onOpen  
-		{ 
-			uiScript 			setBotButton
-		}
+		{
+				hide obp_word_hover ;
+				uiScript 			setBotButton
+			}
 
 
 
@@ -68,7 +69,7 @@
 			backcolor			0.1 0.1 0.1 0.5
 			border				1
 			bordercolor			.33 .33 .33 1
-			forecolor			0.82 0.84 0.88 1
+			forecolor			1 1 1 1
 			visible 			1
 			decoration
 		}
@@ -76,39 +77,47 @@
 		itemdef
 		{
 			name				about
-			text				@MENUS_ABOUT
+			text				"@OBP_UI_ABOUT_4EFCA0D10C"
 			descText			@MENUS_ABOUT
-			rect				5 0 70 32
+			rect				1 4 78 19
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			font				2
-			textscale			0.8
+			font				4
+			textscale			1.0
 			textstyle			0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx			35
-			textaligny			3
-			forecolor			0.82 0.84 0.88 1
+			textalignx			39
+			textaligny			1
+			forecolor			0.8 0.8 0.8 1
 			backcolor			0 0 0 0
 			visible				1
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	5 0 70 32 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_1 ;
 			}
 
 			
 			mouseExit
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 action 
 			{
+				close sp_savegame ; close sp_loadgame ; close ingameMissionSelect ; close ingame_campaign_objectives ; close ingame_siegeobjectives ;
+                hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				open			ingame_about ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;				
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				close			ingame_player ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
@@ -117,7 +126,8 @@ action
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
+				close				ingame_playervehicles1 ;
+				close				ingame_playervehicles2 ;
 			}
 		}
 
@@ -126,41 +136,49 @@ action
 		itemDef 
 		{
 			name				class
-			text				@MENUS_JOIN
+			text				"@OBP_UI_JOIN_FD30FE681B"
 			descText			@MENUS_JOIN
 			type				1
 			style				WINDOW_STYLE_FILLED
-			rect				85 0 70 32
-			font				2
-			textscale			0.8
+			rect				81 4 78 19
+			font				4
+			textscale			1.0
 			textstyle			0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx         	35
-			textaligny			3
-			forecolor			0.82 0.84 0.88 1
+			textalignx         	39
+			textaligny			1
+			forecolor			0.8 0.8 0.8 1
 			backcolor			0 0 0 0
 			visible			1
 			cvartest			"g_gametype"
-			showcvar			{ "7" }
+			showcvar			{ "8" }
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	85 0 70 32 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_2 ;
 			}
 
 			
 			mouseExit
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 action 
 			{
+				close sp_savegame ; close sp_loadgame ; close ingameMissionSelect ; close ingame_campaign_objectives ; close ingame_siegeobjectives ;
+                hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				open			ingame_siegeclass ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;	
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				close			ingame_player ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
@@ -169,51 +187,60 @@ action
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
+				close				ingame_playervehicles1 ;
+				close				ingame_playervehicles2 ;
 			} 
 		}
 
 		itemDef 
 		{
 			name				player
-			text				@MENUS_PROFILE_LOWER
+			text				"@OBP_UI_PROFILE_D696A35BDD"
 			descText			@MENUS_PROFILE_DESC
 			type				1
 			style				WINDOW_STYLE_FILLED
-			rect				85 0 70 32
-			font				2
-			textscale			0.8
+			rect				81 4 78 19
+			font				4
+			textscale			1.0
 			textstyle			0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx         	35
-			textaligny			3
-			forecolor			0.82 0.84 0.88 1
+			textalignx         	39
+			textaligny			1
+			forecolor			0.8 0.8 0.8 1
 			backcolor			0 0 0 0
 			visible				1
 			cvartest			"g_gametype"
 			//[OLDGAMETYPES]
-			showcvar			{ "0", "1", "2", "3", "4", "5", "6", "8", "9" }
+			showcvar			{ "0", "1", "2", "3", "4", "5", "6", "7", "9", "10" }
 			//showcvar			{ "0", "1", "2", "3", "4", "5", "6", "8" }
 			//[/OLDGAMETYPES]
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	85 0 70 32 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_3 ;
 			}
 
 			
 			mouseExit
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 action 
 			{
+				close sp_savegame ; close sp_loadgame ; close ingameMissionSelect ; close ingame_campaign_objectives ; close ingame_siegeobjectives ;
+                hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				open			ingame_player ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;		
 				close			ingame_player2 ; 
+				close			ingame_player3 ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
 				close			ingame_playergunnery3 ;
@@ -221,7 +248,8 @@ action
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
+				close				ingame_playervehicles1 ;
+				close				ingame_playervehicles2 ;
 			} 
 		}
 
@@ -230,18 +258,18 @@ action
 		itemDef 
 		{
 			name				chat
-			text				@MENUS_VOICE_CHAT			
+			text				"@OBP_UI_V_CHAT_B5B82A6C13"			
 			descText			@MENUS_VOICE_CHAT
 			type				1
 			style				WINDOW_STYLE_FILLED
-			rect				165 20 70 20
-			font				2
-			textscale			0.8
+			rect				161 24 78 19
+			font				4
+			textscale			1.0
 			textstyle			0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx         	35
-			textaligny			3
-			forecolor			0.82 0.84 0.88 1
+			textalignx         	39
+			textaligny			1
+			forecolor			0.8 0.8 0.8 1
 			backcolor			0 0 0 0
 			visible				1
 //[BotTweaks]
@@ -253,29 +281,38 @@ action
 				"1" ;
 				"2" ;
 				"3" ;
-				"4"
+				"4" ;
+				"5"
 			}
 //			showcvar			{ "7" }
 //[/BotTweaks]
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	165 20 70 20 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_4 ;
 			}
 
 			
 			mouseExit
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 action 
 			{
+				close sp_savegame ; close sp_loadgame ; close ingameMissionSelect ; close ingame_campaign_objectives ; close ingame_siegeobjectives ;
+                hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				open			ingame_voicechat ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;	
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				close			ingame_player ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
@@ -284,7 +321,8 @@ action
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
+				close				ingame_playervehicles1 ;
+				close				ingame_playervehicles2 ;
 			} 
 		}
 
@@ -293,21 +331,22 @@ action
 		itemDef 
 		{
 			name				addBot
-			text				@MENUS_ADD_BOT
-			descText			"Open the add-bot menu"
+			text				"@OBP_UI_ADD_BOT_AAFF8980D4"
+			descText			"@OBP_DESC_OPEN_THE_ADD_BOT_MENU_35D1DD95D5"
 			type				ITEM_TYPE_BUTTON
 			style				WINDOW_STYLE_FILLED
-			rect				165 0 70 32
-			font				2
-			textscale			0.8
+			rect				161 4 78 19
+			font				4
+			textscale			1.0
 			textstyle			0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx          	35
-			textaligny			3
-			forecolor			0.82 0.84 0.88 1
+			textalignx          	39
+			textaligny			1
+			forecolor			0.8 0.8 0.8 1
 			backcolor			0 0 0 0
 			visible				1
-			cvarTest			"sv_running"
+			cvarTest			"g_gametype"
+			hideCvar { "0" }
 //			disableCvar 
 //			{ 
 //				"0" 
@@ -315,22 +354,30 @@ action
 			
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	165 0 70 32 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_5 ;
 			}
 
 			mouseExit
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 action 
 			{
+				close sp_savegame ; close sp_loadgame ; close ingameMissionSelect ; close ingame_campaign_objectives ; close ingame_siegeobjectives ;
+                hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ;  
 				
 				open			ingame_addbot ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;	
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				close			ingame_player ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
@@ -339,46 +386,55 @@ action
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
+				close				ingame_playervehicles1 ;
+				close				ingame_playervehicles2 ;
 			}
 		}
 
 		itemDef 
 		{
 			name				controls
-			text				@MENUS_CONTROLS2
+			text				"@OBP_UI_CONTROLS_799C269135"
 			descText			@MENUS_CONFIGURE_GAME_CONTROLS
 			type				1
 			style				WINDOW_STYLE_FILLED
-			rect				250 0 70 32
-			font				2
-			textscale			0.8
+			rect				241 4 78 19
+			font				4
+			textscale			1.0
 			textstyle			0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx          35
-			textaligny			3
-			forecolor			0.82 0.84 0.88 1
+			textalignx          39
+			textaligny			1
+			forecolor			0.8 0.8 0.8 1
 			backcolor			0 0 0 0
 			visible				1
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	250 0 70 32 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_6 ;
 			}
 
 			
 			mouseExit
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 action 
 			{
+				close sp_savegame ; close sp_loadgame ; close ingameMissionSelect ; close ingame_campaign_objectives ; close ingame_siegeobjectives ;
+                hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				open			ingame_controls ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;	
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				close			ingame_player ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
@@ -387,46 +443,55 @@ action
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
+				close				ingame_playervehicles1 ;
+				close				ingame_playervehicles2 ;
 			}
 		}
 
 		itemDef 
 		{
 			name				setup
-			text				@MENUS_SETUP_INGAME
+			text				"@OBP_UI_SETUP_7013AF4C42"
 			descText			@MENUS_CONFIGURE_GAME_SETTINGS
 			type				1
 			style				WINDOW_STYLE_FILLED
-			rect				330 0 70 32
-			font				2
-			textscale			0.8
+			rect				321 4 78 19
+			font				4
+			textscale			1.0
 			textstyle			0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx          35
-			textaligny			3
-			forecolor			0.82 0.84 0.88 1
+			textalignx          39
+			textaligny			1
+			forecolor			0.8 0.8 0.8 1
 			backcolor			0 0 0 0
 			visible				1
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	330 0 70 32 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_7 ;
 			}
 
 			
 			mouseExit
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 action 
 			{
+				close sp_savegame ; close sp_loadgame ; close ingameMissionSelect ; close ingame_campaign_objectives ; close ingame_siegeobjectives ;
+                hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				open			ingame_setup ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;		
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				close			ingame_player ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
@@ -435,14 +500,15 @@ action
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
+				close				ingame_playervehicles1 ;
+				close				ingame_playervehicles2 ;
 			}
 		}
 
 		itemDef 
 		{
 			name				vote
-			text				@MENUS_VOTE
+			text				"@OBP_UI_VOTE_CD5588DB6F"
 			descText			@MENUS_VOTE
 			type				1
 			style				WINDOW_STYLE_FILLED
@@ -451,35 +517,43 @@ action
 			{ 
 				"1" 
 			}
-			rect				410 0 70 32
-			font				2
-			textscale			.8
+			rect				401 4 78 19
+			font				4
+			textscale			1.0
 			textstyle			0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx          35
-			textaligny			3
-			forecolor			0.82 0.84 0.88 1
+			textalignx          39
+			textaligny			1
+			forecolor			0.8 0.8 0.8 1
 			backcolor			0 0 0 0
 			visible				1
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	410 0 70 32 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_8 ;
 			}
 
 			
 			mouseExit
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 action 
 			{
+				close sp_savegame ; close sp_loadgame ; close ingameMissionSelect ; close ingame_campaign_objectives ; close ingame_siegeobjectives ;
+                hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				open			ingame_vote ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;		
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				close			ingame_player ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
@@ -488,14 +562,15 @@ action
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
+				close				ingame_playervehicles1 ;
+				close				ingame_playervehicles2 ;
 			}
 		}
 
 		itemDef 
 		{
 			name				callvote
-			text				@MENUS_CALL_VOTE
+			text				"@OBP_UI_CALL_VOTE_F601836D88"
 			descText			@MENUS_CALL_VOTE
 			type				1
 			style				WINDOW_STYLE_FILLED
@@ -505,35 +580,43 @@ action
 				"1" 
 			}
 
-			rect				495 0 70 32
-			font				2
-			textscale			.8
+			rect				481 4 78 19
+			font				4
+			textscale			1.0
 			textstyle			0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx          35
-			textaligny			3
-			forecolor			0.82 0.84 0.88 1
+			textalignx          39
+			textaligny			1
+			forecolor			0.8 0.8 0.8 1
 			backcolor			0 0 0 0
 			visible				1
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	495 0 70 32 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_9 ;
 			}
 
 			
 			mouseExit
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 action 
 			{
+				close sp_savegame ; close sp_loadgame ; close ingameMissionSelect ; close ingame_campaign_objectives ; close ingame_siegeobjectives ;
+                hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				open			ingame_callvote ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;		
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				close			ingame_player ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
@@ -542,46 +625,55 @@ action
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
+				close				ingame_playervehicles1 ;
+				close				ingame_playervehicles2 ;
 			}
 		}
 
 		itemDef 
 		{
 			name				leave
-			text				@MENUS_EXIT_INGAME
+			text				"@OBP_UI_EXIT_D17D84A604"
 			descText			@MENUS_EXIT_INGAME
 			type				1
 			style				WINDOW_STYLE_FILLED
-			rect				575 0 70 32
-			font				2
-			textscale			0.8
+			rect				561 4 78 19
+			font				4
+			textscale			1.0
 			textstyle			0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx          35
-			textaligny			3
-			forecolor			0.82 0.84 0.88 1
+			textalignx          39
+			textaligny			1
+			forecolor			0.8 0.8 0.8 1
 			backcolor			0 0 0 0
 			visible				1
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	575 0 70 32 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_10 ;
 			}
 
 			
 			mouseExit
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 action 
 			{
+				close sp_savegame ; close sp_loadgame ; close ingameMissionSelect ; close ingame_campaign_objectives ; close ingame_siegeobjectives ;
+                hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				open			ingame_leave ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;	
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				close			ingame_player ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
@@ -590,40 +682,49 @@ action
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
+				close				ingame_playervehicles1 ;
+				close				ingame_playervehicles2 ;
 			}
 		} 
 
                 itemDef 
 		{
 			name				music
-			text				"Music"
-			descText			"Open the music menu"
+			text				"@OBP_UI_MUSIC_6EB00B4B26"
+			descText			"@OBP_DESC_OPEN_THE_MUSIC_MENU_10D1ED54AF"
 			style				WINDOW_STYLE_EMPTY
 			type				ITEM_TYPE_BUTTON
-			rect				5 20 70 20
-			font			      2
-			textscale			0.8
+			rect				1 24 78 19
+			font			      4
+			textscale			1.0
 			textstyle		      0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx          35
-			textaligny			3
-			forecolor			0.82 0.84 0.88 1
+			textalignx          39
+			textaligny			1
+			forecolor			0.8 0.8 0.8 1
 			backcolor			0 0 0 0
 			visible				1
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	5 20 70 20 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_11 ;
 			}
 			action 
 			{
+				close sp_savegame ; close sp_loadgame ; close ingameMissionSelect ; close ingame_campaign_objectives ; close ingame_siegeobjectives ;
+                hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ;  
 				
 				open			ingame_music ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;		
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				close			ingame_player ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
@@ -632,48 +733,54 @@ action
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
+				close				ingame_playervehicles1 ;
+				close				ingame_playervehicles2 ;
 			}
-			mouseenter 
-			{  
-				show			musicButton
-			}
+			
 			mouseexit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
             }
 
                 itemDef 
 		{
 			name				optimize
-			text				"Optimize"
-			descText			"Open optimization settings"
+			text				"@OBP_UI_OPTIMIZE_AA5F530ACB"
+			descText			"@OBP_DESC_OPEN_OPTIMIZATION_SETTINGS_3E5B343FF2"
 			style				WINDOW_STYLE_EMPTY
 			type				ITEM_TYPE_BUTTON
-			rect				330 20 80 20
-			font			      2
-			textscale			0.8
+			rect				321 24 78 19
+			font			      4
+			textscale			1.0
 			textstyle		      0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx          35
-			textaligny			3
-			forecolor			0.82 0.84 0.88 1
+			textalignx          39
+			textaligny			1
+			forecolor			0.8 0.8 0.8 1
 			backcolor			0 0 0 0
 			visible				1
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	330 20 80 20 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_12 ;
 			}
 			action 
 			{
+				close sp_savegame ; close sp_loadgame ; close ingameMissionSelect ; close ingame_campaign_objectives ; close ingame_siegeobjectives ;
+                hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ;  
 				
 				open			ingame_optimize ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;		
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				close			ingame_player ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
@@ -682,49 +789,55 @@ action
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
+				close				ingame_playervehicles1 ;
+				close				ingame_playervehicles2 ;
 			}
-			mouseenter 
-			{  
-				show			optimizeButton
-			}
+			
 			mouseexit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
             }
 
                 itemDef 
 		{
 			name				views
-			text				"View"
-			descText			"View"
+			text				"@OBP_UI_VIEW_DCC839A401"
+			descText			"@OBP_DESC_VIEW_DCC839A401"
 			type			      1
 			style				WINDOW_STYLE_FILLED
-			rect				250 20 75 20
-			font			      2
-			textscale			0.8
+			rect				241 24 78 19
+			font			      4
+			textscale			1.0
 			textstyle	            0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx          35
-			textaligny			3
-			forecolor			0.82 0.84 0.88 1
+			textalignx          39
+			textaligny			1
+			forecolor			0.8 0.8 0.8 1
 			backcolor			0 0 0 0
 			visible				1
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	250 20 75 20 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_13 ;
 			}
 
 			action 
 			{
+				close sp_savegame ; close sp_loadgame ; close ingameMissionSelect ; close ingame_campaign_objectives ; close ingame_siegeobjectives ;
+                hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				open			ingame_view ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				close			ingame_player ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
@@ -733,15 +846,13 @@ action
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
+				close				ingame_playervehicles1 ;
+				close				ingame_playervehicles2 ;
 			}
-			mouseenter 
-			{ 
-				show			viewButton
-			}
+			
 			mouseexit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}
 		 }
 
@@ -749,34 +860,42 @@ action
                itemDef 
 		{
 			name				crosshair
-			text				"Crosshair"
-			descText			"Crosshair"
+			text				"@OBP_UI_CROSSHAIR_8B3214B0CE"
+			descText			"@OBP_DESC_CROSSHAIR_8B3214B0CE"
 			type				1
 			style				WINDOW_STYLE_FILLED
-			rect				85 20 70 20
-			font				2
-			textscale			0.8
+			rect				81 24 78 19
+			font				4
+			textscale			1.0
 			textstyle			0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx          35
-			textaligny			3
-			forecolor			0.82 0.84 0.88 1
+			textalignx          39
+			textaligny			1
+			forecolor			0.8 0.8 0.8 1
 			backcolor			0 0 0 0
 			visible				1
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	85 20 70 20 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_14 ;
 			}
 
 			action 
 			{
+				close sp_savegame ; close sp_loadgame ; close ingameMissionSelect ; close ingame_campaign_objectives ; close ingame_siegeobjectives ;
+                hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				open			ingame_crosshair ;
 				close			ingame_playerforce1 ;
 				close			ingame_playerforce2 ;
 				close			ingame_player2 ;
+				close			ingame_player3 ;
 				close			ingame_player ;
 				close			ingame_playergunnery1 ;
 				close			ingame_playergunnery2 ;
@@ -785,15 +904,13 @@ action
 				close			ingame_playergadgets1 ;
 				close			ingame_playergadgets2 ;
 				close			ingame_playerabilities ;
-				close			ingame_playervehicles ;	
+				close				ingame_playervehicles1 ;
+				close				ingame_playervehicles2 ;
 			}
-			mouseenter 
-			{ 
-				show			CrosshairButton
-			}
+			
 			mouseexit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}	  	  
 
              }
@@ -802,57 +919,380 @@ action
                itemDef 
 		{
 			name				suicide
-			text				"Suicide"
-			descText			"Suicide"
+			text				"@OBP_UI_SUICIDE_54755533D3"
+			descText			"@OBP_DESC_SUICIDE_54755533D3"
 			type				1
 			style				WINDOW_STYLE_FILLED
-			rect				575 20 70 32
-			font				2
-			textscale			0.8
+			rect				561 24 78 19
+			font				4
+			textscale			1.0
 			textstyle			0
 			textalign			ITEM_ALIGN_CENTER
-			textalignx          35
-			textaligny			3
-			forecolor			0.82 0.84 0.88 1
+			textalignx          39
+			textaligny			1
+			forecolor			0.8 0.8 0.8 1
 			backcolor			0 0 0 0
 			visible				1
 			mouseEnter
 			{
-				show			button_glow ;
-				setitemrect		button_glow	575 20 70 32 ;
+				hide obp_word_hover ;
+
+				
+				
+				play "sound/interface/button2.wav" ;
+			
+show obp_word_15 ;
 			}
 
 			action 
 			{
+				close sp_savegame ; close sp_loadgame ; close ingameMissionSelect ; close ingame_campaign_objectives ; close ingame_siegeobjectives ;
+                hide obp_word_hover ;
 				play				"sound/interface/button1.mp3" ; 
 				
 				exec			"exec kill.cfg"
-                        uiScript		closeingame 
+                        uiScript		closeingame
 			}
-			mouseenter 
-			{ 
-				show			suicidebutton
-			}
+			
 			mouseexit 
 			{
-				hide			button_glow ;
+				hide obp_word_hover ;
 			}	  	  
 
 		}
 	
 
 		// Shared hover glow for text buttons that use dynamic setitemrect.
+		
+
+		// Shared hover graphic: decoration cannot steal focus or intercept input.
+		
+	
 		itemDef
 		{
-			name				button_glow
-			group				none
-			style				WINDOW_STYLE_SHADER
-			rect				0 0 0 0
-			background			"gfx/menus/menu_buttonback"
-			forecolor			0.82 0.84 0.88 1
-			visible				0
+			name obp_word_1
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 1 4 78 19
+			text "@OBP_UI_ABOUT_4EFCA0D10C"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 39
+			textaligny 1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
 			decoration
 		}
-}
+		itemDef
+		{
+			name obp_word_2
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 81 4 78 19
+			text "@OBP_UI_JOIN_FD30FE681B"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 39
+			textaligny 1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_3
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 81 4 78 19
+			text "@OBP_UI_PROFILE_D696A35BDD"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 39
+			textaligny 1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_4
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 161 24 78 19
+			text "@OBP_UI_V_CHAT_B5B82A6C13"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 39
+			textaligny 1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_5
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 161 4 78 19
+			text "@OBP_UI_ADD_BOT_AAFF8980D4"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 39
+			textaligny 1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_6
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 241 4 78 19
+			text "@OBP_UI_CONTROLS_799C269135"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 39
+			textaligny 1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_7
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 321 4 78 19
+			text "@OBP_UI_SETUP_7013AF4C42"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 39
+			textaligny 1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_8
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 401 4 78 19
+			text "@OBP_UI_VOTE_CD5588DB6F"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 39
+			textaligny 1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_9
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 481 4 78 19
+			text "@OBP_UI_CALL_VOTE_F601836D88"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 39
+			textaligny 1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_10
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 561 4 78 19
+			text "@OBP_UI_EXIT_D17D84A604"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 39
+			textaligny 1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_11
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 1 24 78 19
+			text "@OBP_UI_MUSIC_6EB00B4B26"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 39
+			textaligny 1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_12
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 321 24 78 19
+			text "@OBP_UI_OPTIMIZE_AA5F530ACB"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 39
+			textaligny 1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_13
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 241 24 78 19
+			text "@OBP_UI_VIEW_DCC839A401"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 39
+			textaligny 1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_14
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 81 24 78 19
+			text "@OBP_UI_CROSSHAIR_8B3214B0CE"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 39
+			textaligny 1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+		itemDef
+		{
+			name obp_word_15
+			group obp_word_hover
+			type ITEM_TYPE_TEXT
+			style WINDOW_STYLE_EMPTY
+			rect 561 24 78 19
+			text "@OBP_UI_SUICIDE_54755533D3"
+			font 4
+			textscale 1.0
+			textalign ITEM_ALIGN_CENTER
+			textalignx 39
+			textaligny 1
+			textstyle ITEM_TEXTSTYLE_BLINK
+			forecolor 1 1 1 1
+			visible 0
+			decoration
+		}
+        itemDef {
+            name campaign_save text "@OBP_UI_SAVE_GAME_D64F623D89"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 161 4 78 19
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 39 textaligny 1
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            cvarTest "g_gametype" showCvar { "0" }
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show campaign_save_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { close sp_savegame ; close sp_loadgame ; close ingameMissionSelect ; close ingame_campaign_objectives ; close ingame_siegeobjectives ;
+                hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript openSaveGame ; }
+        }
+        itemDef {
+            name campaign_save_hover group obp_word_hover text "@OBP_UI_SAVE_GAME_D64F623D89"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 161 4 78 19
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 39 textaligny 1
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+            cvarTest "g_gametype" showCvar { "0" }
+        }
+        itemDef {
+            name campaign_load text "@OBP_UI_LOAD_GAME_DC415DBD4B"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 161 24 78 19
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 39 textaligny 1
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            cvarTest "g_gametype" showCvar { "0" }
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show campaign_load_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { close sp_savegame ; close sp_loadgame ; close ingameMissionSelect ; close ingame_campaign_objectives ; close ingame_siegeobjectives ;
+                hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript openLoadGame ; }
+        }
+        itemDef {
+            name campaign_load_hover group obp_word_hover text "@OBP_UI_LOAD_GAME_DC415DBD4B"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 161 24 78 19
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 39 textaligny 1
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+            cvarTest "g_gametype" showCvar { "0" }
+        }
+        itemDef {
+            name campaign_objectives text "@OBP_UI_MISSION_E6B85BFBF5"
+            type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED rect 401 24 78 19
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 39 textaligny 1
+            textstyle ITEM_TEXTSTYLE_NORMAL backcolor 0 0 0 0 forecolor .8 .8 .8 1 visible 1
+            cvarTest "g_gametype" showCvar { "0" ; "6" ; "8" }
+            mouseEnter { hide obp_word_hover ; play "sound/interface/button2.wav" ; show campaign_objectives_hover ; }
+            mouseExit { hide obp_word_hover ; }
+            action { close sp_savegame ; close sp_loadgame ; close ingameMissionSelect ; close ingame_campaign_objectives ; close ingame_siegeobjectives ;
+                hide obp_word_hover ; play "sound/interface/button1.mp3" ; uiScript openCampaignMission ; }
+        }
+        itemDef {
+            name campaign_objectives_hover group obp_word_hover text "@OBP_UI_MISSION_E6B85BFBF5"
+            type ITEM_TYPE_TEXT style WINDOW_STYLE_EMPTY rect 401 24 78 19
+            font 4 textscale 1.0 textalign ITEM_ALIGN_CENTER textalignx 39 textaligny 1
+            textstyle ITEM_TEXTSTYLE_BLINK forecolor 1 1 1 1 visible 0 decoration
+            cvarTest "g_gametype" showCvar { "0" ; "6" ; "8" }
+        }
+
+	}
 }
 //[/NewMenus]
