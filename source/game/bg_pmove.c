@@ -13248,7 +13248,7 @@ void PM_UpdateViewAngles( playerState_t *ps, const usercmd_t *cmd ) {
 					else
 					{
 						lockedYawValue = 0;//gent->owner->client->ps.vehicleAngles[YAW];
-						lockedYaw = qtrue;
+						lockedYaw = !pVeh->m_pVehicleInfo->stationary;
 						yawMax = pVeh->m_pVehicleInfo->lookYaw;
 						yawMin = -yawMax;
 						rootPitch = 0;//gent->owner->client->ps.vehicleAngles[PITCH];//???  what if goes over 90 when add the min/max?
@@ -16986,7 +16986,16 @@ void PmoveSingle (pmove_t *pmove) {
 #endif
 #endif
 
-	if (pm_entSelf && pm_entSelf->s.NPC_class!=CLASS_VEHICLE
+	if (pm_entSelf && pm_entSelf->s.NPC_class == CLASS_VEHICLE &&
+		pm_entSelf->m_pVehicle && pm_entSelf->m_pVehicle->m_pVehicleInfo->stationary)
+	{
+		// The fixed installation never falls, slides, walks or receives movement prediction.
+		VectorClear(pm->ps->velocity);
+		VectorClear(pm->ps->moveDir);
+		pm->ps->speed = 0;
+		noAnimate = qtrue;
+	}
+	else if (pm_entSelf && pm_entSelf->s.NPC_class!=CLASS_VEHICLE
 		&& pm->ps->m_iVehicleNum)
 	{ //a player riding a vehicle
 		bgEntity_t *veh = pm_entVeh;

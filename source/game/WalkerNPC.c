@@ -147,6 +147,14 @@ static void ProcessMoveCommands( Vehicle_t *pVeh )
 	playerState_t *parentPS = &parent->client->ps;
 #endif
 
+	if (pVeh->m_pVehicleInfo->stationary)
+	{
+		parentPS->speed = 0;
+		VectorClear(parentPS->velocity);
+		VectorClear(parentPS->moveDir);
+		pVeh->m_ucmd.forwardmove = pVeh->m_ucmd.rightmove = 0;
+		return;
+	}
 	speedIdleDec = pVeh->m_pVehicleInfo->decelIdle * pVeh->m_fTimeModifier;
 	speedMax = pVeh->m_pVehicleInfo->speedMax;
 
@@ -380,6 +388,7 @@ static void ProcessOrientCommands( Vehicle_t *pVeh )
 	float speed;
 	bgEntity_t *parent = pVeh->m_pParentEntity;
 	playerState_t *parentPS, *riderPS;
+	if (pVeh->m_pVehicleInfo->stationary) return;
 
 #ifdef _JK2MP
 	bgEntity_t *rider = NULL;
@@ -488,6 +497,7 @@ static void AnimateVehicle( Vehicle_t *pVeh )
 	int iFlags = SETANIM_FLAG_NORMAL, iBlend = 300;
 	gentity_t *parent = (gentity_t *)pVeh->m_pParentEntity;
 	float fSpeedPercToMax;
+	if (pVeh->m_pVehicleInfo->stationary) return;
 
 	// We're dead (boarding is reused here so I don't have to make another variable :-).
 	if ( parent->health <= 0 ) 

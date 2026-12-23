@@ -16191,6 +16191,9 @@ void FireVehicleWeapon( gentity_t *ent, qboolean alt_fire )
 		return;
 	}
 
+	// Stationary batteries are dispatched exactly once, in VEH_TurretThink.
+	if (pVeh->m_pVehicleInfo->stationary) return;
+
 	if(pVeh->bTransAnimFlag)
 	{
 		//Can never fire during transition anims

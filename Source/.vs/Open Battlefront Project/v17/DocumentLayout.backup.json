@@ -3,12 +3,12 @@
   "WorkspaceRootPath": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\",
   "Documents": [
     {
-      "AbsoluteMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\NPC_AI_Jedi.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
-      "RelativeMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|solutionrelative:game\\NPC_AI_Jedi.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
-    },
-    {
       "AbsoluteMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\g_items.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
       "RelativeMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|solutionrelative:game\\g_items.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\NPC_AI_Jedi.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
+      "RelativeMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|solutionrelative:game\\NPC_AI_Jedi.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
     },
     {
       "AbsoluteMoniker": "D:0:0:{5B587283-8429-4F8B-AECA-C09BF364B617}|game\\JK2_game.vcxproj|E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\bg_public.h||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
@@ -65,7 +65,7 @@
       "DocumentGroups": [
         {
           "DockedWidth": 200,
-          "SelectedChildIndex": 6,
+          "SelectedChildIndex": 13,
           "Children": [
             {
               "$type": "Bookmark",
@@ -74,6 +74,10 @@
             {
               "$type": "Bookmark",
               "Name": "ST:0:0:{34e76e81-ee4a-11d0-ae2e-00a0c90fffc3}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:1:0:{d212f56b-c48a-434c-a121-1c5d80b59b9f}"
             },
             {
               "$type": "Bookmark",
@@ -93,16 +97,15 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 0,
+              "DocumentIndex": 1,
               "Title": "NPC_AI_Jedi.c",
               "DocumentMoniker": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\NPC_AI_Jedi.c",
               "RelativeDocumentMoniker": "game\\NPC_AI_Jedi.c",
               "ToolTip": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\NPC_AI_Jedi.c",
               "RelativeToolTip": "game\\NPC_AI_Jedi.c",
-              "ViewState": "AgIAAPcFAAAAAAAAAAAiwCgGAABaAAAAAAAAAA==",
+              "ViewState": "AgIAAPoFAAAAAAAAAAAiwCgGAABaAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000423|",
-              "WhenOpened": "2026-12-06T01:14:27.099Z",
-              "EditorCaption": ""
+              "WhenOpened": "2026-12-06T01:14:27.099Z"
             },
             {
               "$type": "Document",
@@ -164,15 +167,16 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 1,
+              "DocumentIndex": 0,
               "Title": "g_items.c",
               "DocumentMoniker": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\g_items.c",
               "RelativeDocumentMoniker": "game\\g_items.c",
               "ToolTip": "E:\\Program Files (x86)\\LucasArts\\Star Wars Jedi Knight Jedi Academy Code and Server\\GameData\\Source\\game\\g_items.c",
               "RelativeToolTip": "game\\g_items.c",
-              "ViewState": "AgIAAHwQAAAAAAAAAAAIwH8QAAACAAAAAAAAAA==",
+              "ViewState": "AgIAABQTAAAAAAAAAAAWwDMTAAAmAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000423|",
-              "WhenOpened": "2026-09-12T21:31:00.721Z"
+              "WhenOpened": "2026-09-12T21:31:00.721Z",
+              "EditorCaption": ""
             },
             {
               "$type": "Document",

@@ -671,6 +671,7 @@ vehField_t vehicleFields[] =
 	{"mouseYaw", VFOFS(mouseYaw), VF_FLOAT},			// The mouse yaw override.
 	{"mousePitch", VFOFS(mousePitch), VF_FLOAT},			// The mouse yaw override.
 	{"turningSpeed", VFOFS(turningSpeed), VF_FLOAT},	//how quickly you can turn
+	{"stationary", VFOFS(stationary), VF_BOOL},
 	{"turnWhenStopped", VFOFS(turnWhenStopped), VF_BOOL},//whether or not you can turn when not moving
 	{"traction", VFOFS(traction), VF_FLOAT},		//how much your command input affects velocity
 	{"friction", VFOFS(friction), VF_FLOAT},		//how much velocity is cut on its own
@@ -974,6 +975,7 @@ void BG_VehicleSetDefaults( vehicleInfo_t *vehicle )
 	vehicle->pitchLimit = VEH_DEFAULT_PITCH_LIMIT;		//how far it can pitch forward or backward
 	vehicle->braking = VEH_DEFAULT_BRAKING;				//when pressing on decelerator (backwards)
 	vehicle->turningSpeed = VEH_DEFAULT_TURNING_SPEED;	//how quickly you can turn
+	vehicle->stationary = qfalse;
 	vehicle->turnWhenStopped = qfalse;					//whether or not you can turn when not moving	
 	vehicle->traction = VEH_DEFAULT_TRACTION;			//how much your command input affects velocity
 	vehicle->friction = VEH_DEFAULT_FRICTION;			//how much velocity is cut on its own

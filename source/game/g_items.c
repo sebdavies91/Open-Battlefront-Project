@@ -3749,9 +3749,9 @@ void G_PrecacheInventorySpawnables(void)
         SK_SQUADTEAML
     };
     static const char *const mountVehicleTypes[] = {
-        "eopie", "gunshipx", "turbolaser_tower", "barc", "atrt", "tx130",
+        "eopie", "gunshipx", "republic_turret", "cis_turret", "rebel_turret", "turbolaser_tower", "mandalorian_turret", "pirate_turret", "barc", "atrt", "tx130",
         "atap", "atte", "a6juggernaut", "arc-170", "v-wing", "n1",
-        "rep_ywing", "ntb630", "jsf-vader", "theta-t2c", "royalnaboo", "maulspeeder",
+        "rep_ywing", "ntb630", "JediStarFighter", "theta-t2c", "royalnaboo", "maulspeeder",
         "trade_fed_maf", "stap_mst", "dwarfspider", "aat_hat", "hailfire_droid", "og9",
         "mtt", "droidfighter2", "droidtf", "grievous", "hyenabomber", "trade_fed_bomber",
         "scimitar", "tfshuttle", "trident", "tauntaun", "snow-speeder-tfp", "rey_speeder",
@@ -3762,7 +3762,7 @@ void G_PrecacheInventorySpawnables(void)
         "tie-bomber", "tie-scimitar", "tie-advanced", "lambdashuttle", "zeta_shuttle", "bantha",
         "twin_pod", "swoop_blue", "arrow23", "basilisk", "mal40", "canderous_tank",
         "mz8", "obp_davaab", "fangfighter", "obp_gladiator", "slave1_jango", "pursuer",
-        "kyr_galaar", "razor_crest_veh", "gauntlet", "rancor_vehicle", "z-95", "swoop",
+        "kyr_galaar", "razor_crest_veh", "gauntlet", "rancor_vehicle", "t16_skyhopper", "swoop",
         "lukespeeder", "skiff", "wlo5", "khetanna", "sandcrawler", "hh87_starhopper",
         "r41", "star_viper", "hutt_medium_bomber", "punishing_one", "skipray", "yv929",
         "outrider", "swoop_mp",
@@ -4552,7 +4552,7 @@ void ItemUse_VehicleMount(gentity_t *ent)
 		}
 		else if (ent->client->skillLevel[SK_LIGHTVEHICLEA] == FORCE_LEVEL_3)
 		{
-			VehicleMount = NPC_SpawnType(ent, "turbolaser_tower", va("player%iVehicleMount", ent->s.number), qtrue);
+			VehicleMount = NPC_SpawnType(ent, "republic_turret", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
 		else if (ent->client->skillLevel[SK_MEDIUMVEHICLEA] == FORCE_LEVEL_1)
 		{
@@ -4600,7 +4600,7 @@ void ItemUse_VehicleMount(gentity_t *ent)
 		}
 		else if (ent->client->skillLevel[SK_BOMBERSHIPA] == FORCE_LEVEL_3)
 		{
-			VehicleMount = NPC_SpawnType(ent, "jsf-vader", va("player%iVehicleMount", ent->s.number), qtrue);
+			VehicleMount = NPC_SpawnType(ent, "JediStarFighter", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
 		else if (ent->client->skillLevel[SK_TRANSPORTSHIPA] == FORCE_LEVEL_1)
 		{
@@ -4625,7 +4625,7 @@ void ItemUse_VehicleMount(gentity_t *ent)
 		}
 		else if (ent->client->skillLevel[SK_LIGHTVEHICLEB] == FORCE_LEVEL_3)
 		{
-			VehicleMount = NPC_SpawnType(ent, "turbolaser_tower", va("player%iVehicleMount", ent->s.number), qtrue);
+			VehicleMount = NPC_SpawnType(ent, "cis_turret", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
 		else if (ent->client->skillLevel[SK_MEDIUMVEHICLEB] == FORCE_LEVEL_1)
 		{
@@ -4698,7 +4698,7 @@ void ItemUse_VehicleMount(gentity_t *ent)
 		}
 		else if (ent->client->skillLevel[SK_LIGHTVEHICLEC] == FORCE_LEVEL_3)
 		{
-			VehicleMount = NPC_SpawnType(ent, "turbolaser_tower", va("player%iVehicleMount", ent->s.number), qtrue);
+			VehicleMount = NPC_SpawnType(ent, "rebel_turret", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
 		else if (ent->client->skillLevel[SK_MEDIUMVEHICLEC] == FORCE_LEVEL_1)
 		{
@@ -4844,7 +4844,7 @@ void ItemUse_VehicleMount(gentity_t *ent)
 		}
 		else if (ent->client->skillLevel[SK_LIGHTVEHICLEE] == FORCE_LEVEL_3)
 		{
-			VehicleMount = NPC_SpawnType(ent, "turbolaser_tower", va("player%iVehicleMount", ent->s.number), qtrue);
+			VehicleMount = NPC_SpawnType(ent, "mandalorian_turret", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
 		else if (ent->client->skillLevel[SK_MEDIUMVEHICLEE] == FORCE_LEVEL_1)
 		{
@@ -4913,11 +4913,11 @@ void ItemUse_VehicleMount(gentity_t *ent)
 		}
 		else if (ent->client->skillLevel[SK_LIGHTVEHICLEF] == FORCE_LEVEL_2)
 		{
-			VehicleMount = NPC_SpawnType(ent, "z-95", va("player%iVehicleMount", ent->s.number), qtrue);
+			VehicleMount = NPC_SpawnType(ent, "t16_skyhopper", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
 		else if (ent->client->skillLevel[SK_LIGHTVEHICLEF] == FORCE_LEVEL_3)
 		{
-			VehicleMount = NPC_SpawnType(ent, "turbolaser_tower", va("player%iVehicleMount", ent->s.number), qtrue);
+			VehicleMount = NPC_SpawnType(ent, "pirate_turret", va("player%iVehicleMount", ent->s.number), qtrue);
 		}
 		else if (ent->client->skillLevel[SK_MEDIUMVEHICLEF] == FORCE_LEVEL_1)
 		{

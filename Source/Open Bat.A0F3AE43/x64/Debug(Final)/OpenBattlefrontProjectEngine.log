@@ -128,8 +128,8 @@
     bg_panimate.c
     bg_pmove.c
     bg_saber.c
-    bg_saberLoad.c
     bg_saga.c
+    bg_saberLoad.c
     bg_slidemove.c
     bg_vehicleLoad.c
     bg_weapons.c

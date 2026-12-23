@@ -830,7 +830,8 @@ static void VEH_PilotTurretFireVolley( Vehicle_t *pVeh, gentity_t *parent, genti
         pVeh->m_iMuzzleTime[muzzle] = 0;
         WP_CalcVehMuzzle( parent, muzzle );
         VectorCopy( pVeh->m_vMuzzleDir[muzzle], shotDir );
-        VEH_TurretAimShotAtPilotCrosshair( pVeh, parent, aimTurretStats, muzzle,
+        if (!pVeh->m_pVehicleInfo->stationary)
+            VEH_TurretAimShotAtPilotCrosshair( pVeh, parent, aimTurretStats, muzzle,
             pVeh->m_vMuzzlePos[muzzle], shotDir );
 
         lastMissile = WP_FireVehicleWeapon( parent,
@@ -1268,6 +1269,37 @@ void VEH_TurretObeyPassengerControl( Vehicle_t *pVeh, gentity_t *parent, int tur
 	}
 }
 
+// Emplacements use the actual operator's aim and the actual muzzle axes.
+static void VEH_StationaryTurretThink(Vehicle_t *pVeh, gentity_t *parent)
+{
+    turretStats_t *t = &pVeh->m_pVehicleInfo->turret[0];
+    gentity_t *pilot = G_VehicleOccupant(parent, 0);
+    vec3_t angles;
+    float yaw = 0, pitch = 0, targetYaw, targetPitch;
+    int i;
+    if (!pilot || !pilot->client || pilot->health <= 0 || pVeh->m_iBoarding ||
+        parent->health <= 0 || !t->yawBone || !t->pitchBone ||
+        t->yawAxis < 0 || t->yawAxis > 2 || t->pitchAxis < 0 || t->pitchAxis > 2)
+        return;
+
+    targetYaw = AngleSubtract(pilot->client->ps.viewangles[YAW], pVeh->m_vOrientation[YAW]);
+    targetPitch = AngleNormalize180(pilot->client->ps.viewangles[PITCH]);
+    if (targetPitch < t->pitchClampUp) targetPitch = t->pitchClampUp;
+    if (targetPitch > t->pitchClampDown) targetPitch = t->pitchClampDown;
+    VEH_TurretGetStoredBoneAngle(parent, t->yawBone, t->yawAxis, &yaw);
+    VEH_TurretGetStoredBoneAngle(parent, t->pitchBone, t->pitchAxis, &pitch);
+    VectorClear(angles);
+    angles[t->yawAxis] = VEH_TurretStepAngle(yaw, targetYaw, t->fTurnSpeed);
+    NPC_SetBoneAngles(parent, t->yawBone, angles);
+    VectorClear(angles);
+    angles[t->pitchAxis] = VEH_TurretStepAngle(pitch, targetPitch, t->fTurnSpeed);
+    NPC_SetBoneAngles(parent, t->pitchBone, angles);
+    for (i = 0; i < MAX_VEHICLE_MUZZLES; ++i) pVeh->m_iMuzzleTime[i] = 0;
+    if (parent->client->ps.electrifyTime <= level.time &&
+        (pilot->client->pers.cmd.buttons & BUTTON_ATTACK))
+        VEH_PilotTurretFireVolley(pVeh, parent, pilot, 0, 0, qtrue);
+}
+
 void VEH_TurretThink( Vehicle_t *pVeh, gentity_t *parent, int turretNum )
 //-----------------------------------------------------
 {
@@ -1279,6 +1311,12 @@ void VEH_TurretThink( Vehicle_t *pVeh, gentity_t *parent, int turretNum )
 	gentity_t	*turretEnemy = NULL;
 	int			curMuzzle = 0;//?
 	
+
+	if (pVeh->m_pVehicleInfo->stationary)
+	{
+		if (turretNum == 0) VEH_StationaryTurretThink(pVeh, parent);
+		return;
+	}
 
 	if ( !turretStats || !turretStats->iAmmoMax )
 	{//not a valid turret

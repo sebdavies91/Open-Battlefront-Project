@@ -196,6 +196,12 @@ qboolean	G_TryPushingEntity( gentity_t *check, gentity_t *pusher, vec3_t move, v
 		return qtrue;
 	}
 
+	// Ground emplacements block movers rather than being displaced.
+	if (check->m_pVehicle && check->m_pVehicle->m_pVehicleInfo->stationary)
+	{
+		if (blockingEnt) *blockingEnt = check;
+		return qfalse;
+	}
 	// save off the old position
 	if (pushed_p >= &pushed[MAX_GENTITIES]) {
 		G_Error( "pushed_p >= &pushed[MAX_GENTITIES]" );

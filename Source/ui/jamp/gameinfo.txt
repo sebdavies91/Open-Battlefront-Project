@@ -1,0 +1,58 @@
+// Game type info
+//
+// description, g_gametype enum
+//
+// 0 - GT_SINGLEPLAYER, // only Singleplayer > New Game; omitted from these lists
+// 1 - GT_FFA,				// free for all
+// 2 - GT_HOLOCRON,		// ffa with holocrons
+// 3 - GT_JEDIMASTER,		// jedi master
+// 4 - GT_DUEL,		// one on one tournament
+// 5 - GT_POWERDUEL,
+// 6 - GT_COOPERATIVE,	// cooperative scripted maps
+// 7 - GT_TEAM,				// team ffa
+// 8 - GT_SIEGE,				// siege
+// 9 - GT_CTF,				// capture the flag
+// 10 - GT_CTY,				// capture the ysalimari
+
+//[OLDGAMETYPES]
+//ui_netGameType
+//0 = FFA
+//1 = Holocron FFA
+//2 = Jedi Master
+//3 = Duel
+//4 = Power Duel
+//5 = Co-Op
+//6 = Team FFA 
+//7 = Siege
+//8 = Capture the Flag
+//9 = Capture the Ysalimari
+
+gametypes {
+  { "Free For All" 1 }
+  { "Holocron Free For All" 2 }
+  { "Jedi Master" 3 }
+  { "Duel" 4 }
+  { "Power Duel" 5 }
+  { "Cooperative" 6 }
+  { "Team FFA" 7 } 
+  { "Siege" 8 }
+  { "Capture the Flag" 9 }
+  { "Capture the Ysalimari" 10 }
+}
+
+
+joingametypes {
+  { "All" -1 }
+  { "Free For All" 1 }
+  { "Holocron Free For All" 2 }
+  { "Jedi Master" 3 }
+  { "Duel" 4 }
+  { "Power Duel" 5 }
+  { "Cooperative" 6 }
+  { "Team FFA" 7 } 
+  { "Siege" 8 }
+  { "Capture the Flag" 9 }
+  { "Capture the Ysalimari" 10 }
+}
+
+//[/OLDGAMETYPES]

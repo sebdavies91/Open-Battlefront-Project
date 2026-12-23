@@ -2539,7 +2539,8 @@ gentity_t *NPC_Spawn_Do( gentity_t *ent )
 		return NULL;
 	}
 
-	if (ent->spawnflags & NSF_DROP_TO_FLOOR)
+	if ((ent->spawnflags & NSF_DROP_TO_FLOOR) ||
+		(newent->m_pVehicle && newent->m_pVehicle->m_pVehicleInfo->stationary))
 		NPC_DropSpawnToFloor(newent);
 
 	/* OBP R107: spawn only the Hutt Medium Bomber 32 units higher.
@@ -5287,6 +5288,34 @@ gentity_t *NPC_SpawnType( gentity_t *ent, char *npc_type, char *targetname, qboo
 	//rwwFIXMEFIXME: Care about who is issuing this command/other clients besides 0?
 	//Spawn it at spot of first player
 	//FIXME: will gib them!
+	if (isVehicle && BG_VehicleGetIndex(npc_type) > 0 &&
+		g_vehicleInfo[BG_VehicleGetIndex(npc_type)].stationary)
+	{
+		vehicleInfo_t *info = &g_vehicleInfo[BG_VehicleGetIndex(npc_type)];
+		vec3_t mins, maxs, start, yaw;
+		float radius = info->width * 0.5f;
+		VectorSet(yaw, 0, ent->client->ps.viewangles[YAW], 0);
+		AngleVectors(yaw, forward, NULL, NULL);
+		VectorMA(ent->r.currentOrigin, radius + 64, forward, start);
+		trap_Trace(&trace, ent->r.currentOrigin, NULL, NULL, start, ent->s.number, MASK_SOLID);
+		if (trace.fraction < 1.0f) goto stationaryBlocked;
+		VectorSet(mins, -radius, -radius, DEFAULT_MINS_2);
+		VectorSet(maxs, radius, radius, info->height + DEFAULT_MINS_2);
+		start[2] += 48;
+		VectorCopy(start, end);
+		end[2] -= 192;
+		trap_Trace(&trace, start, mins, maxs, end, ent->s.number, MASK_PLAYERSOLID);
+		if (trace.startsolid || trace.allsolid || trace.fraction == 1.0f ||
+			trace.plane.normal[2] < 0.85f || trace.entityNum != ENTITYNUM_WORLD)
+		{
+stationaryBlocked:
+			G_FreeEntity(NPCspawner);
+			trap_SendServerCommand(ent->s.number, "print \"Turret requires clear level ground.\\n\"");
+			return NULL;
+		}
+		VectorCopy(trace.endpos, end);
+		goto stationaryPlacementDone;
+	}
 	if (isVehicle && targetname && !Q_strncmp(targetname, "obp_special_", 12))
 	{
 	/* Preserve the original special-character placement along the player's
@@ -5307,6 +5336,7 @@ gentity_t *NPC_SpawnType( gentity_t *ent, char *npc_type, char *targetname, qboo
 	trap_Trace(&trace, trace.endpos, NULL, NULL, end, 0, MASK_SOLID);
 	VectorCopy(trace.endpos, end);
 	end[2] += 24;
+stationaryPlacementDone:
 	G_SetOrigin(NPCspawner, end);
 	VectorCopy(NPCspawner->r.currentOrigin, NPCspawner->s.origin);
 	//set the yaw so that they face away from player

@@ -1,0 +1,59 @@
+//---------------------------------------------------------
+// jk2mpingame.txt 
+// 
+// .menu files to load for the JAMP ingame menu system
+//
+//---------------------------------------------------------
+{
+	loadMenu { "ui/jamp/campaign_saves.menu" }
+	loadMenu { "ui/jamp/campaign_missions.menu" }
+	loadMenu { "ui/missionfailed.menu" }
+	loadMenu { "ui/missioncomplete.menu" }
+	loadMenu { "ui/jamp/connect.menu"			}
+
+	loadMenu { "ui/jamp/ingame_about.menu" 		}
+	loadMenu { "ui/jamp/ingame_addbot.menu" 		}
+	loadMenu { "ui/jamp/ingame_callvote.menu" 		}
+	loadMenu { "ui/jamp/ingame_controls.menu" 		}
+	loadMenu { "ui/jamp/ingame_join.menu" 			}
+      loadMenu { "ui/jamp/Ingame_Crosshair.menu" 		  }
+      
+     loadMenu { "ui/jamp/ingame_music.menu" 			  }
+  
+      loadMenu { "ui/jamp/ingame_optimize.menu" 		  }
+  
+	loadMenu { "ui/jamp/ingame_view.menu" 		        }
+	loadMenu { "ui/jamp/ingame_leave.menu" 		}
+ 	loadMenu { "ui/jamp/ingame.menu" 			}
+	loadMenu { "ui/jamp/ingame_player.menu" 		}
+	loadMenu { "ui/jamp/ingame_player2.menu" 		}
+	loadMenu { "ui/jamp/ingame_player3.menu" 		}
+	loadMenu { "ui/jamp/ingame_playerforce1.menu" 		}
+	loadMenu { "ui/jamp/ingame_playerforce2.menu" 		}
+	//[NewMenus]
+	loadMenu { "ui/jamp/ingame_playergunnery1.menu"		}
+	loadMenu { "ui/jamp/ingame_playergunnery2.menu"		}
+	loadMenu { "ui/jamp/ingame_playergunnery3.menu"		}
+	loadMenu { "ui/jamp/ingame_playergadgets1.menu"		}
+	loadMenu { "ui/jamp/ingame_playergadgets2.menu"		}
+	loadMenu { "ui/jamp/ingame_playerabilities.menu"	}
+	loadMenu { "ui/jamp/ingame_playervehicles1.menu"	}
+	loadMenu { "ui/jamp/ingame_playervehicles2.menu"	}
+	//[/NewMenus]
+
+	loadMenu { "ui/jamp/ingame_saber.menu" 		}
+		loadMenu { "ui/jamp/ingame_saber2.menu" 		}
+	loadMenu { "ui/jamp/ingame_setup.menu" 		}
+	loadMenu { "ui/jamp/ingame_siegeobjectives.menu"	}
+	loadMenu { "ui/jamp/ingame_vote.menu" 			}
+	loadMenu { "ui/jamp/ingame_orders.menu" 		}
+
+	loadMenu { "ui/jamp/ingame_voicechat.menu" 		}
+	loadMenu { "ui/jamp/siege_msg.menu" 			}
+	loadMenu { "ui/jamp/siege_class.menu" 			}
+	loadMenu { "ui/jamp/vid_warning.menu" 			}
+
+	loadMenu { "ui/jamp/ingame_objectives.menu" 		}
+
+}
+

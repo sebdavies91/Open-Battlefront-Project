@@ -90,7 +90,7 @@
 			text				"@OBP_UI_NAME_2683CAD48A"
 			ownerdraw			UI_BOTNAME
 //[TABBot]
-			rect				213 75 320 20 
+			rect				144 75 458 20 
 			//rect				285 75 230 30 
 //[TABBot]
 			textalign			0
@@ -116,7 +116,7 @@
 		itemDef 
 		{
 			name				gametypefield
-			rect				213 95 320 202
+			rect				144 95 458 202
 			style				WINDOW_STYLE_FILLED
 			type				ITEM_TYPE_LISTBOX
 			elementwidth		120
@@ -165,11 +165,11 @@ show obp_word_4 ;
 			text				"@OBP_UI_TEAM_47355F4616"
 			ownerdraw			UI_REDBLUE
 //[TABBot]
-			rect				163 300 305 20 
+			rect				144 300 180 20 
 			//rect				245 305 236 30 
 //[/TABBot]
-			textalign			ITEM_ALIGN_RIGHT	
-			textalignx			100
+			textalign			ITEM_ALIGN_LEFT	
+			textalignx			5
 			textaligny			0    
 			font				4
 			textscale			1.0
@@ -217,11 +217,11 @@ show obp_word_5 ;
 			text				"@OBP_UI_SKILL_8870DC9D0F"
 			ownerdraw			UI_BOTSKILL
 //[TABBot]
-			rect				163 320 305 20 
+			rect				144 320 180 20 
 			//rect				245 320 236 30 
 //[/TABBot]
-			textalign			ITEM_ALIGN_RIGHT	
-			textalignx			100
+			textalign			ITEM_ALIGN_LEFT	
+			textalignx			5
 			textaligny			0    
 			font				4
 			textscale			1.0
@@ -270,9 +270,9 @@ show obp_word_6 ;
 //[/AotCAI]
 				"@OBP_OPTIONS_HYBRID_6C67DC13F8"			3
 			}
-			rect				163 340 305 20
-	   		textalign			ITEM_ALIGN_RIGHT
-			textalignx			100
+			rect				144 340 180 20
+	   		textalign			ITEM_ALIGN_LEFT
+			textalignx			5
 			textaligny			0
 			font				4
 			textscale			1.0
@@ -314,9 +314,9 @@ show obp_word_7 ;
 			type				1
 			style				WINDOW_STYLE_EMPTY
 
-			rect				474 320 59 30 
-			textalignx			59
-			textaligny			2
+			rect				325 305 185 20 
+			textalignx			60
+			textaligny			0
 			font				4
 			textscale			1.0
 			textalign			ITEM_ALIGN_RIGHT
@@ -367,7 +367,7 @@ show obp_word_8 ;
 			group obp_word_hover
 			type ITEM_TYPE_TEXT
 			style WINDOW_STYLE_EMPTY
-			rect 213 75 320 20
+			rect 144 75 458 20
 			text "@OBP_UI_NAME_2683CAD48A"
 			font 4
 			textscale 1.0
@@ -385,12 +385,12 @@ show obp_word_8 ;
 		group obp_word_hover
 		type ITEM_TYPE_OWNERDRAW
 		style WINDOW_STYLE_EMPTY
-		rect 163 300 305 20
+		rect 144 300 180 20
 		text "@OBP_UI_TEAM_47355F4616"
 		font 4
 		textscale 1.0
-		textalign ITEM_ALIGN_RIGHT
-		textalignx 100
+		textalign ITEM_ALIGN_LEFT
+		textalignx 5
 		textaligny 0
 		ownerdraw UI_REDBLUE
 		textstyle ITEM_TEXTSTYLE_BLINK
@@ -406,12 +406,12 @@ show obp_word_8 ;
 		group obp_word_hover
 		type ITEM_TYPE_OWNERDRAW
 		style WINDOW_STYLE_EMPTY
-		rect 163 320 305 20
+		rect 144 320 180 20
 		text "@OBP_UI_SKILL_8870DC9D0F"
 		font 4
 		textscale 1.0
-		textalign ITEM_ALIGN_RIGHT
-		textalignx 100
+		textalign ITEM_ALIGN_LEFT
+		textalignx 5
 		textaligny 0
 		ownerdraw UI_BOTSKILL
 		textstyle ITEM_TEXTSTYLE_BLINK
@@ -427,12 +427,12 @@ show obp_word_8 ;
 		group obp_word_hover
 		type ITEM_TYPE_MULTI
 		style WINDOW_STYLE_EMPTY
-		rect 163 340 305 20
+		rect 144 340 180 20
 		text "@OBP_UI_BOT_TYPE_1DCA9AA7AA"
 		font 4
 		textscale 1.0
-		textalign ITEM_ALIGN_RIGHT
-		textalignx 100
+		textalign ITEM_ALIGN_LEFT
+		textalignx 5
 		textaligny 0
 		cvar "ui_bottype"
 		cvarfloatlist {  
@@ -456,13 +456,13 @@ show obp_word_8 ;
 			group obp_word_hover
 			type ITEM_TYPE_TEXT
 			style WINDOW_STYLE_EMPTY
-			rect 474 320 59 30
+			rect 325 305 185 20
 			text "@OBP_UI_ADD_BOT_AAFF8980D4"
 			font 4
 			textscale 1.0
 			textalign ITEM_ALIGN_RIGHT
-			textalignx 59
-			textaligny 2
+			textalignx 60
+			textaligny 0
 			textstyle ITEM_TEXTSTYLE_BLINK
 			forecolor 1 1 1 1
 			visible 0

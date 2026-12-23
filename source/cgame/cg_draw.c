@@ -9086,6 +9086,29 @@ qboolean CG_CalcVehicleMuzzlePoint( int entityNum, vec3_t start, vec3_t d_f, vec
 
 				if ( turretStats->iAmmoMax && turretStats->passengerNum < 0 )
 				{
+					if (vehCent->m_pVehicle->m_pVehicleInfo->stationary)
+					{
+						Vehicle_t *v = vehCent->m_pVehicle;
+						vec3_t pos = {0,0,0}, dir = {0,0,0};
+						int m, count = 0;
+						for (m = 0; m < MAX_VEHICLE_MUZZLES; ++m)
+						{
+							if (v->m_pVehicleInfo->weapMuzzle[m] != turretStats->iWeapon ||
+								v->m_iMuzzleTag[m] < 0) continue;
+							v->m_iMuzzleTime[m] = 0;
+							CG_CalcVehMuzzle(v, vehCent, m);
+							VectorAdd(pos, v->m_vMuzzlePos[m], pos);
+							VectorAdd(dir, v->m_vMuzzleDir[m], dir);
+							++count;
+						}
+						if (count)
+						{
+							VectorScale(pos, 1.0f/count, start);
+							VectorNormalize2(dir, d_f);
+							VectorClear(d_rt); VectorClear(d_up);
+							return qtrue;
+						}
+					}
 					/*
 					 * Khetanna V10 / generic pilot-turret crosshair correction:
 					 * the visible reticle is the centre of the rendered camera, not

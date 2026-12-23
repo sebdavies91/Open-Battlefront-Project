@@ -1460,35 +1460,59 @@ static void UI_RefreshSiegeMission(void)
 	}
 }
 
-static qboolean UI_CampaignProfileWorldLive(void)
+// Implemented in ui_shared.c; unlike focus, visibility survives page changes.
+extern int Display_VisibleMenuCount(void);
+
+// Keep a single pause request for the entire in-game menu session.
+static qboolean ui_menuPauseRequested = qfalse;
+
+static qboolean UI_CampaignWorldMustRemainLive(void)
 {
     uiClientState_t state;
     trap_GetClientState(&state);
     if (state.connState != CA_ACTIVE ||
         !BG_IsCooperativeGametype((int)trap_Cvar_VariableValue("g_gametype")) ||
         trap_Cvar_VariableValue("ui_demoPlayback")) return qfalse;
+    // Preserve actual campaign pre-join/checkpoint flow and cinematics.
+    // Merely opening character, saber, skill or class menus is not a cinematic.
     return trap_Cvar_VariableValue("g_campaignProfileSelecting") ||
         trap_Cvar_VariableValue("ui_myteam") == TEAM_SPECTATOR ||
-        UI_CampaignCheckpointProfilePending();
+        UI_CampaignCheckpointProfilePending() ||
+        trap_Cvar_VariableValue("cg_campaignCinematic") ||
+        trap_Cvar_VariableValue("g_campaignVideo");
 }
 
-static void UI_KeepCampaignProfileLive(void)
+static void UI_RequestMenuPause(qboolean requested)
 {
-    menuDef_t *menu;
-    if (!BG_IsCooperativeGametype((int)trap_Cvar_VariableValue("g_gametype"))) return;
-    // Shell, settings, objectives, closing a page and stale local pause latches
-    // must not freeze a world being observed before Join Game.
-    if (UI_CampaignProfileWorldLive()) {
-        if (trap_Cvar_VariableValue("cl_paused")) trap_Cvar_Set("cl_paused", "0");
+    ui_menuPauseRequested = requested;
+    trap_Cvar_Set("cl_paused", requested && !UI_CampaignWorldMustRemainLive() ? "1" : "0");
+}
+
+static void UI_SyncMenuPause(void)
+{
+    uiClientState_t state;
+    const qboolean paused = trap_Cvar_VariableValue("cl_paused") != 0;
+
+    if (ui_menuPauseRequested) {
+        trap_GetClientState(&state);
+        if (state.connState != CA_ACTIVE || !(trap_Key_GetCatcher() & KEYCATCH_UI) ||
+            !Display_VisibleMenuCount()) {
+            UI_RequestMenuPause(qfalse);
+            return;
+        }
+    }
+
+    // Real campaign presentation must remain live, including if Escape
+    // was opened before the cinematic/pre-join state was published.
+    if (UI_CampaignWorldMustRemainLive()) {
+        if (paused) trap_Cvar_Set("cl_paused", "0");
         return;
     }
-    if (!(trap_Key_GetCatcher() & KEYCATCH_UI)) return;
-    menu = Menu_GetFocused();
-    if (menu && menu->window.name &&
-        (!Q_stricmpn(menu->window.name, "ingame_player", sizeof("ingame_player") - 1) ||
-         !Q_stricmpn(menu->window.name, "ingame_saber", sizeof("ingame_saber") - 1)) &&
-        trap_Cvar_VariableValue("cl_paused"))
-        trap_Cvar_Set("cl_paused", "0");
+    if (!ui_menuPauseRequested) return;
+
+    // Restore the same pause request after any in-session page transition.
+    // SV_CheckPaused still decides whether the local server may actually pause.
+    if (!paused) trap_Cvar_Set("cl_paused", "1");
 }
 
 void _UI_Refresh( int realtime )
@@ -1526,7 +1550,7 @@ void _UI_Refresh( int realtime )
 
 	UI_UpdateCvars();
 	UI_UpdateCheckpointProfile();
-	UI_KeepCampaignProfileLive();
+	UI_SyncMenuPause();
 
 	/* cgame raises this once when a human client enters a new map or
 	 * map_restart. map_restart does not necessarily recreate the UI VM, so the
@@ -7335,7 +7359,7 @@ static void UI_CampaignSaveSlot(char **args, qboolean saving)
         UI_SaveMultiplayerSettings();
         trap_Key_SetCatcher(trap_Key_GetCatcher() & ~KEYCATCH_UI);
         trap_Key_ClearStates();
-        trap_Cvar_Set("cl_paused", "0");
+        UI_RequestMenuPause(qfalse);
         Menus_CloseAll();
         trap_Cmd_ExecuteText(EXEC_APPEND, va("load %s\n", UI_CampaignSaveName(slot)));
     }
@@ -7397,7 +7421,7 @@ static void UI_UpdateCampaignFailure(void)
     // The failed-mission overlay captures input, not simulation time. A
     // previously open pause menu must not leave the live world paused.
     if (UI_CampaignFailureActive() && trap_Cvar_VariableValue("cl_paused"))
-        trap_Cvar_Set("cl_paused", "0");
+        UI_RequestMenuPause(qfalse);
     ready = UI_CampaignFailureActive() && trap_Cvar_VariableValue("ui_campaignChoicesKnown") == 1 &&
         !trap_Cvar_VariableValue("ui_campaignRetryPending");
     trap_Cvar_Set("ui_campaignRetryReady", ready && trap_Cvar_VariableValue("ui_campaignRestartAllowed") == 1 ? "1" : "0");
@@ -7434,7 +7458,7 @@ static void UI_OpenCampaignFailure(void)
     if (!Menus_FindByName("missionfailed_menu")) return;
     trap_Cvar_Set("ui_spSaveStatus", "");
     trap_Cvar_Set("ui_spCheckpointAvailable", "0");
-    trap_Cvar_Set("cl_paused", "0");
+    UI_RequestMenuPause(qfalse);
     trap_Key_ClearStates();
     trap_Key_SetCatcher(KEYCATCH_UI);
     Menus_CloseAll();
@@ -7479,7 +7503,7 @@ static void UI_UpdateCampaignComplete(void)
     qboolean ready;
     if (!menu || !(menu->window.flags & WINDOW_VISIBLE)) return;
     if (UI_CampaignCompleteActive() && trap_Cvar_VariableValue("cl_paused"))
-        trap_Cvar_Set("cl_paused", "0");
+        UI_RequestMenuPause(qfalse);
     ready = UI_CampaignCompleteActive() && trap_Cvar_VariableValue("ui_campaignChoicesKnown") == 1 &&
         !trap_Cvar_VariableValue("ui_campaignRetryPending");
     trap_Cvar_Set("ui_campaignNextReady", ready && trap_Cvar_VariableValue("ui_campaignNextAllowed") == 1 ? "1" : "0");
@@ -7491,7 +7515,7 @@ static void UI_OpenCampaignComplete(void)
     if (!UI_CampaignCompleteActive()) return;
     if (!Menus_FindByName("missioncomplete_menu")) UI_LoadSingleMenuFile("ui/missioncomplete.menu");
     if (!Menus_FindByName("missioncomplete_menu")) return;
-    trap_Cvar_Set("cl_paused", "0");
+    UI_RequestMenuPause(qfalse);
     trap_Key_ClearStates();
     trap_Key_SetCatcher(KEYCATCH_UI);
     Menus_CloseAll();
@@ -7514,7 +7538,7 @@ static void UI_CampaignCompleteChoice(char **args)
         if (trap_Cvar_VariableValue("ui_campaignRestartAllowed") != 1) return;
     } else return;
     trap_Key_ClearStates();
-    trap_Cvar_Set("cl_paused", "0");
+    UI_RequestMenuPause(qfalse);
     // Keep the result visible until the server accepts the exact result/action.
     trap_Cmd_ExecuteText(EXEC_APPEND, va("cmd spMissionComplete %s %s\n", choice, time));
 }
@@ -7537,7 +7561,7 @@ static void UI_CampaignFailureChoice(char **args)
     } else return;
     trap_Cvar_Set("ui_spSaveStatus", "");
     trap_Key_ClearStates();
-    trap_Cvar_Set("cl_paused", "0");
+    UI_RequestMenuPause(qfalse);
     trap_Cmd_ExecuteText(EXEC_APPEND, va("cmd spMissionRetry %s %s\n", choice, time));
 }
 
@@ -7831,7 +7855,7 @@ static void UI_RunMenuScript(char **args)
                 !trap_Cvar_VariableValue("ui_campaignContinue")) return;
             trap_Key_SetCatcher(trap_Key_GetCatcher() & ~KEYCATCH_UI);
             trap_Key_ClearStates();
-            trap_Cvar_Set("cl_paused","0");
+            UI_RequestMenuPause(qfalse);
             Menus_CloseAll();
             trap_Cmd_ExecuteText(EXEC_APPEND,va("cmd spMissionChoose %d\n",choice));
         } else if (Q_stricmp(name, "openSaveGame") == 0) {
@@ -8096,7 +8120,7 @@ static void UI_RunMenuScript(char **args)
 			trap_Cvar_Set("ui_singlePlayerActive", "0");
 			trap_Cmd_ExecuteText( EXEC_NOW, "quit");
 		} else if (Q_stricmp(name, "Controls") == 0) {
-		  trap_Cvar_Set( "cl_paused", UI_CampaignProfileWorldLive() ? "0" : "1" );
+		  UI_RequestMenuPause(qtrue);
 			trap_Key_SetCatcher( KEYCATCH_UI );
 			Menus_CloseAll();
 			Menus_ActivateByName("setup_menu2");
@@ -8150,7 +8174,7 @@ static void UI_RunMenuScript(char **args)
 		} else if (Q_stricmp(name, "closeingame") == 0) {
 			trap_Key_SetCatcher( trap_Key_GetCatcher() & ~KEYCATCH_UI );
 			trap_Key_ClearStates();
-			trap_Cvar_Set( "cl_paused", "0" );
+			UI_RequestMenuPause(qfalse);
 			Menus_CloseAll();
 		} else if (Q_stricmp(name, "voteMap") == 0) {
 			if (ui_currentNetMap.integer >=0 && ui_currentNetMap.integer < uiInfo.mapCount) {
@@ -8292,7 +8316,7 @@ static void UI_RunMenuScript(char **args)
 				}
 				trap_Key_SetCatcher( trap_Key_GetCatcher() & ~KEYCATCH_UI );
 				trap_Key_ClearStates();
-				trap_Cvar_Set( "cl_paused", "0" );
+				UI_RequestMenuPause(qfalse);
 				Menus_CloseAll();
 			}
 		} else if (Q_stricmp(name, "voiceOrdersTeam") == 0) {
@@ -8305,7 +8329,7 @@ static void UI_RunMenuScript(char **args)
 				}
 				trap_Key_SetCatcher( trap_Key_GetCatcher() & ~KEYCATCH_UI );
 				trap_Key_ClearStates();
-				trap_Cvar_Set( "cl_paused", "0" );
+				UI_RequestMenuPause(qfalse);
 				Menus_CloseAll();
 			}
 		} else if (Q_stricmp(name, "voiceOrders") == 0) {
@@ -8326,7 +8350,7 @@ static void UI_RunMenuScript(char **args)
 
 				trap_Key_SetCatcher( trap_Key_GetCatcher() & ~KEYCATCH_UI );
 				trap_Key_ClearStates();
-				trap_Cvar_Set( "cl_paused", "0" );
+				UI_RequestMenuPause(qfalse);
 				Menus_CloseAll();
 			}
 		}
@@ -11836,13 +11860,13 @@ static void UI_ParseGameInfo(const char *teamFile) {
 static void UI_Pause(qboolean b) {
 	if (b) {
 		// pause the game and set the ui keycatcher
-	  trap_Cvar_Set( "cl_paused", UI_CampaignProfileWorldLive() ? "0" : "1" );
+	  UI_RequestMenuPause(qtrue);
 		trap_Key_SetCatcher( KEYCATCH_UI );
 	} else {
 		// unpause the game and clear the ui keycatcher
 		trap_Key_SetCatcher( trap_Key_GetCatcher() & ~KEYCATCH_UI );
 		trap_Key_ClearStates();
-		trap_Cvar_Set( "cl_paused", "0" );
+		UI_RequestMenuPause(qfalse);
 	}
 }
 
@@ -12653,13 +12677,16 @@ void _UI_KeyEvent( int key, qboolean down ) {
 				if ((!Q_stricmp(menu->window.name, "missionfailed_menu") && UI_CampaignFailureActive()) ||
                     (!Q_stricmp(menu->window.name, "missioncomplete_menu") && UI_CampaignCompleteActive())) return;
 				Menus_CloseAll();
+                trap_Key_SetCatcher(trap_Key_GetCatcher() & ~KEYCATCH_UI);
+                trap_Key_ClearStates();
+                UI_RequestMenuPause(qfalse);
 			} else {
 				Menu_HandleKey(menu, key, down );
 			}
 		} else {
 			trap_Key_SetCatcher( trap_Key_GetCatcher() & ~KEYCATCH_UI );
 			trap_Key_ClearStates();
-			trap_Cvar_Set( "cl_paused", "0" );
+			UI_RequestMenuPause(qfalse);
 		}
   }
 
@@ -12718,13 +12745,14 @@ void _UI_SetActiveMenu( uiMenuCommand_t menu ) {
 	  case UIMENU_NONE:
 			trap_Key_SetCatcher( trap_Key_GetCatcher() & ~KEYCATCH_UI );
 			trap_Key_ClearStates();
-			trap_Cvar_Set( "cl_paused", "0" );
+			UI_RequestMenuPause(qfalse);
 			Menus_CloseAll();
 
 		  return;
 	  case UIMENU_MAIN:
 		{
 			qboolean active = qfalse;
+			UI_RequestMenuPause(qfalse);
 
 			//trap_Cvar_Set( "sv_killserver", "1" );
 			trap_Key_SetCatcher( KEYCATCH_UI );
@@ -12760,6 +12788,7 @@ void _UI_SetActiveMenu( uiMenuCommand_t menu ) {
       Menus_ActivateByName("team");
 		  return;
 	  case UIMENU_POSTGAME:
+			UI_RequestMenuPause(qfalse);
 			//trap_Cvar_Set( "sv_killserver", "1" );
 			trap_Key_SetCatcher( KEYCATCH_UI );
 			if (uiInfo.inGameLoad) {
@@ -12771,7 +12800,7 @@ void _UI_SetActiveMenu( uiMenuCommand_t menu ) {
 		  return;
 	  case UIMENU_INGAME:
 			UI_BuildPlayerList();
-		  trap_Cvar_Set( "cl_paused", UI_CampaignProfileWorldLive() ? "0" : "1" );
+		  UI_RequestMenuPause(qtrue);
 			trap_Key_SetCatcher( KEYCATCH_UI );
 			Menus_CloseAll();
 			Menus_ActivateByName("ingame");
@@ -12779,7 +12808,7 @@ void _UI_SetActiveMenu( uiMenuCommand_t menu ) {
 	  case UIMENU_CAMPAIGN_OBJECTIVES:
 			if (!BG_IsCooperativeGametype((int)trap_Cvar_VariableValue("g_gametype"))) return;
 			UI_BuildPlayerList();
-			trap_Cvar_Set("cl_paused", UI_CampaignProfileWorldLive() ? "0" : "1");
+			UI_RequestMenuPause(qtrue);
 			trap_Key_SetCatcher(KEYCATCH_UI);
 			Menus_CloseAll();
 			Menus_ActivateByName("ingame");
@@ -12792,7 +12821,7 @@ void _UI_SetActiveMenu( uiMenuCommand_t menu ) {
 			UI_OpenCampaignComplete();
 			return;
 	  case UIMENU_PLAYERCONFIG:
-		 // trap_Cvar_Set( "cl_paused", "1" );
+			UI_RequestMenuPause(qtrue);
 			UI_PrepareCheckpointProfile();
 			trap_Key_SetCatcher( KEYCATCH_UI );
 			UI_BuildPlayerList();
@@ -12801,7 +12830,7 @@ void _UI_SetActiveMenu( uiMenuCommand_t menu ) {
 			UpdateForceUsed();
 		  return;
 	  case UIMENU_PLAYERFORCE:
-		 // trap_Cvar_Set( "cl_paused", "1" );
+			UI_RequestMenuPause(qtrue);
 			trap_Key_SetCatcher( KEYCATCH_UI );
 			UI_BuildPlayerList();
 			Menus_CloseAll();
@@ -12841,6 +12870,7 @@ void _UI_SetActiveMenu( uiMenuCommand_t menu ) {
 			return;
 	  case UIMENU_CLASSSEL:
 			if (trap_Cvar_VariableValue("g_gametype") == GT_SINGLEPLAYER) return;
+			UI_RequestMenuPause(qtrue);
 			trap_Key_SetCatcher( KEYCATCH_UI );
 			Menus_CloseAll();
 			Menus_ActivateByName("ingame_siegeclass");

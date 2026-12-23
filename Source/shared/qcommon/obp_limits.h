@@ -58,7 +58,9 @@
 /* R193 pairs expanded projectile/Force/item protection, local renderer
  * admission, missing-material recovery, scheduler/audio scalability, precise
  * client frame pacing and occupied-enemy-vehicle targeting. Wire stays P47. */
-#define OBP_MODULE_COMPATIBILITY_REVISION 193
+/* R194 adds stationary vehicle definitions and matching game/cgame aim and movement.
+ * Rebuild engine and all modules; the P47 network field layout is unchanged. */
+#define OBP_MODULE_COMPATIBILITY_REVISION 194
 
 /*
  * V38 raises the gameplay entity-number space from 2048 to 4096 after real

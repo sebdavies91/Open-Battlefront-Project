@@ -183,6 +183,7 @@ typedef struct
 	float		mouseYaw;		// The mouse yaw override.
 	float		mousePitch;		// The mouse pitch override.
 	float		turningSpeed;	//how quickly you can turn
+	qboolean	stationary; // OBP: anchored, occupied emplacement
 	qboolean	turnWhenStopped;//whether or not you can turn when not moving
 	float		traction;		//how much your command input affects velocity
 	float		friction;		//how much velocity is cut on its own

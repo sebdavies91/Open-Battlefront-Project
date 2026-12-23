@@ -560,6 +560,14 @@ bool ValidateBoard( Vehicle_t *pVeh, bgEntity_t *pEnt )
 		return false;
 	}
 
+	if (pVeh->m_pVehicleInfo->stationary)
+	{
+		if (pVeh->m_pPilot || !ent || !ent->client || ent->health <= 0) return false;
+		// Enclosed emplacement: no direction-dependent mount animation.
+		pVeh->m_iBoarding = 0;
+		return true;
+	}
+
 	if ( pVeh->m_pPilot != NULL )
 	{//already have a driver!
 		if ( pVeh->m_pVehicleInfo->type == VH_FIGHTER || pVeh->m_pVehicleInfo->type == VH_FLOATER )
@@ -2170,7 +2178,8 @@ static bool Update( Vehicle_t *pVeh, const usercmd_t *pUmcd )
 		if (pilotEnt)
 		{
 			if (!pilotEnt->inuse || !pilotEnt->client || pilotEnt->health <= 0 ||
-				pilotEnt->client->pers.connected != CON_CONNECTED)
+				(pilotEnt->client->pers.connected != CON_CONNECTED &&
+				 !(pVeh->m_pVehicleInfo->stationary && pilotEnt->NPC)))
 			{
 				pVeh->m_pVehicleInfo->Eject( pVeh, pVeh->m_pPilot, qtrue );
 				return false;
@@ -2217,7 +2226,8 @@ static bool Update( Vehicle_t *pVeh, const usercmd_t *pUmcd )
 		
 #ifdef _JK2MP
 		if (!pilotEnt->inuse || !pilotEnt->client || pilotEnt->health <= 0 ||
-			pilotEnt->client->pers.connected != CON_CONNECTED)
+			(pilotEnt->client->pers.connected != CON_CONNECTED &&
+				 !(pVeh->m_pVehicleInfo->stationary && pilotEnt->NPC)))
 #else
 		if (pilotEnt->health <= 0)
 #endif
