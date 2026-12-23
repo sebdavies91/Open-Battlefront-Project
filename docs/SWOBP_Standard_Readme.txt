@@ -13,7 +13,7 @@ File Name: SWOBP_Standard_Readme.txt
 Author: Mandalore1st & OJP Team
 Legacy SW OJP Enhanced Universe Standard Release Date: 01-08-2020
 SW Open Battlefront Project Standard Release Date: 28-07-2026
-SW Open Battlefront Project Expanded Update Date: 23-12-2026
+SW Open Battlefront Project Standard Update Date: 23-12-2026
 Filesize: To be confirmed in final upload
 
 ============================================================================================================================================
@@ -39,7 +39,7 @@ B) INSTALLATION
 1) A clean installation is recommended.
 2) Extract the supplied Standard archive and copy its folders, libraries and executables into Jedi Academy/GameData, preserving the original directory layout. Do not copy the GameData folder inside another GameData folder.
 3) Retain the original Jedi Academy base files. The new native game executable and dedicated server are located directly in GameData, alongside SDL2.dll and the supplied x64 renderer libraries.
-4) The openbattlefrontproject folder contains the shared Assets package,OBPS_Bots.pk3 and OBPS_Maps.pk3 data, the matching x64 gameplay modules, configuration files and server launchers. Preserve the supplied package names. Only install the Standard bot and map packages supplied with this edition.
+4) The openbattlefrontproject folder contains the shared Assets package, matching OBP_UI.pk3, OBPS_Bots.pk3 and OBPS_Maps.pk3 data, the matching x64 gameplay modules, configuration files and server launchers. Preserve the supplied package names. Only install the Standard bot and map packages supplied with this edition.
 5) Select ONE edition only. Do not mix the Standard and Expanded bot/map packages in the same mod installation or stack earlier asset/UI overlays over the new version.
 6) For the original Outcast campaign presentation, install the required resources from your owned Outcast game if not already present. The source distribution provides IMPORT_OUTCAST_SUPPORT.cmd and INSTALL_CAMPAIGN_VIDEOS.cmd for optional installation of the relevant original resources. The video installer is only necessary if the required original RoQ files are not installed.
 

@@ -752,6 +752,7 @@ Agility	/	Mandalore1st
 Armor	/	Mandalore1st
 Health	/	Mandalore1st
 Power	/	Mandalore1st
+Radar	/	Mandalore1st
 Resistance	/	Mandalore1st
 Strength	/	Mandalore1st
 
@@ -1065,7 +1066,6 @@ J) VEHICLES
 Vehicle	/	Model	/	Author
 
 A-Wing Starfighter	/	a-wing	/	Astromash & Manquesa
-A5 Juggernaut	/	a5juggernaut	/	kubli? & Mandalore1st
 A6 Juggernaut	/	a6juggernaut	/	Mandalore1st
 AAC-1 Speeder Tank	/	aac1	/	Mandalore1st
 AAT Tank	/	aat_hat	/	Unknown
@@ -1149,6 +1149,8 @@ R-41 Starchaser	/	r41_if	/	Inyri Forge? & Mandalore1st
 Rancor	/	rancor	/	Mandalore1st & Unknown
 Ravensclaw	/	ravensclawvm	/	Mars Marshall
 Razor Crest	/	razor_crest_26	/	Cradle of the Cube & Mandalore1st & Pra Viilon?
+Rebel Assault Tank (RAT)	/	a5juggernaut	/	kubli? & Mandalore1st
+Rebellion Defensive Turret	/	obp_reb_turret	/	Mandalore1st & Raven Software
 Republic BTL-B Y-Wing	/	rep_ywing	/	Mandalore1st
 Republic Shuttle	/	republicshuttle	/	Unknown
 Rey's Speeder	/	reys_speeder_tfa	/	L0rd Trĭlоbyte & Mandalore1st & Pra Viilon
@@ -1163,6 +1165,7 @@ STAP Speeder	/	stap_mst	/	OJP Team
 StarViper	/	star_viper	/	Mandalore1st & minilogoguy18
 StarViper II	/	star_viper	/	Mandalore1st & minilogoguy18
 Swoop	/	swoop	/	MagSul & Raven Software
+T-16 Skyhopper	/	obp_t16	/	LucasArts & Mandalore1st & Petroglyph
 T-47 Snowspeeder	/	snow-speeder-tfp	/	Darth Alex
 T1-B Tank	/	t1b	/	Mandalore1st
 T3-B Tank	/	t3b	/	Mandalore1st
@@ -1182,6 +1185,7 @@ Trade Federation Shuttle	/	tfshuttle	/	Unknown
 Trident Assault Craft	/	trident	/	Mandalore1st
 Turbolaser Tower	/	turbolaser_tower	/	Mandalore1st & Unknown
 Twin Pod Cloud Car	/	twin_pod	/	Monsoontide
+Twin Pod Cloud Car	/	obp_cloudcar	/	LucasArts & Mandalore1st & Petroglyph
 TX-130 Tank	/	tx130	/	Mandalore1st
 U-Wing	/	uwing_r10	/	Mandalore1st
 V-19 Starfighter	/	v-19	/	Zymotico
@@ -1226,7 +1230,7 @@ Texture Overhaul	/	Mr.Zz
 N) ENGINE AND TOOLS
 -------------------
 
-OBP Engine	/	Mandalore1st & OJP Team
+OBP Engine	/	Mandalore1st & OJP Team & OpenJK Team & Raven Software
 
 O) SOUND, MUSIC AND VISUAL EFFECTS
 ----------------------------------
@@ -1237,12 +1241,8 @@ OBP Audio & Visual Effects	/	Mandalore1st
 ASSET LICENCES
 ============================================================================================================================================
 
-Dark Eye (DRK-1): Keith Greene (ScienceofSpock) & Mandalore1st.
-Original: https://kg3d.co/wp-content/uploads/2024/05/KG3D.co-Sith_Probe_Droid.zip
 Adapted for OBP under CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
 Full credits, adaptation details and licence: docs/obp_dark_eye/CREDITS.txt and ORIGINAL_MODEL_LICENSE.txt.
-
-Droideka II: source credits are included in docs/obp_droideka_ii/CREDITS.txt.
 
 Original asset licences and redistribution conditions remain applicable.
 
