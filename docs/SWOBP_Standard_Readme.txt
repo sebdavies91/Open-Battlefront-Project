@@ -14,7 +14,7 @@ Author: Mandalore1st & OJP Team
 Legacy SW OJP Enhanced Universe Standard Release Date: 01-08-2020
 SW Open Battlefront Project Standard Release Date: 28-07-2026
 SW Open Battlefront Project Standard Update Date: 23-12-2026
-Filesize: To be confirmed in final upload
+Filesize: 2.8 GB
 
 ============================================================================================================================================
 GENERAL DESCRIPTION
